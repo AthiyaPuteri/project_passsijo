@@ -1,0 +1,2 @@
+# Netlify: react-router handles every address, so a reload of /app/market must return index.html.
+/*    /index.html   200

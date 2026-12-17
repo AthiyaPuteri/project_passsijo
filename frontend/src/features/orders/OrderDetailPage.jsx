@@ -35,7 +35,7 @@ export function OrderDetailPage({ order, summary = null, funds = null, fills = n
       ) : null}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
         <OrderSummaryCard order={order} summary={summary} />
-        <OrderFundsCard funds={funds} />
+        <OrderFundsCard funds={funds} lotSize={order.lotSize} />
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
         <OrderFillsCard fills={fills} lotSize={order.lotSize} />

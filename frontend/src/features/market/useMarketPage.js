@@ -12,6 +12,9 @@ export const MARKET_PAGE_SIZE = 10;
 
 const authContextNow = () => `auth:${useAuthStore.getState().generation}`;
 
+/** 404 QUOTE_NOT_FOUND: the server answered, and this instrument has no price. Asking again would not help, so it is not a failure. */
+const hasNoPrice = (answer) => answer?.error?.status === 404;
+
 const STATUS_LABEL = { SUSPENDED: 'Dihentikan sementara', DELISTED: 'Tidak diperdagangkan' };
 
 /**
@@ -23,7 +26,7 @@ const STATUS_LABEL = { SUSPENDED: 'Dihentikan sementara', DELISTED: 'Tidak diper
  *   GET /accounts                             the account box of the hero (information only)
  *
  * The page number is the caller's (the address). Changing it aborts the reads of the old page and clears their data, so a page is never shown under
- * another page's number; a quote that fails leaves that row's price "—" and the rest of the page as it is. The change, the high, the low and the
+ * another page's number; a quote that fails leaves that row's price "—" and the rest of the page as it is (an instrument without a price, 404, is "—" too, but not a failure to retry). The change, the high, the low and the
  * volume of a row are NOT in any list or quote field of the contract, so they stay null (see docs/backend-dependencies.md MKT-05, MKT-06). Whether a row is on the Pantauan comes from the layout's read (pantauanContext.js).
  * No timer, no cache, no store of business data, no write.
  *
@@ -89,7 +92,7 @@ export function useMarketPage(page) {
           suspended: item.status !== 'ACTIVE' ? STATUS_LABEL[item.status] : null,
         };
       });
-      const failed = quoteMap ? pageItems.filter((item) => !quoteMap.get(item.instrumentId)?.quote).length : quotes.error ? pageItems.length : 0;
+      const failed = quoteMap ? pageItems.filter((item) => !quoteMap.get(item.instrumentId)?.quote && !hasNoPrice(quoteMap.get(item.instrumentId))).length : quotes.error ? pageItems.length : 0;
       const body = {
         rows,
         page,

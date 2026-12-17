@@ -12,6 +12,7 @@ export const account = deepFreeze({
   createdAt: '2026-11-01T02:00:00Z',
   activeRun: {
     paperRunId: activeRun.paperRunId,
+    runNumber: activeRun.runNumber,
     startedAt: activeRun.startedAt,
     rulesVersion: activeRun.rulesVersion,
     cashAvailabilityPolicy: activeRun.cashAvailabilityPolicy,

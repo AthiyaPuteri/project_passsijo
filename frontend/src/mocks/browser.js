@@ -1,6 +1,7 @@
 import { setupWorker } from 'msw/browser';
 import { resetAuthMock } from './auth/index.js';
 import { handlers } from './handlers/index.js';
+import { resetOrderPlacement } from './orderPlacement.js';
 import { resetOrderSimulation } from './orderSimulation.js';
 import { SCENARIO_NAMES, getScenario, resetScenario, setScenario } from './scenarios.js';
 import { onUnhandledFrame } from './unhandled.js';
@@ -28,7 +29,7 @@ export function getWorker() {
 function installDeveloperControls(target, search) {
   if (!target) return;
   // resetAuth forgets every mock session, token, cookie and lock. The auth state itself (tokens, the cookie jar) is not exposed here.
-  target.bionsMock = Object.freeze({ setScenario, getScenario, resetScenario, resetOrderSimulation, resetAuth: () => resetAuthMock(), scenarios: SCENARIO_NAMES });
+  target.bionsMock = Object.freeze({ setScenario, getScenario, resetScenario, resetOrderSimulation, resetOrderPlacement, resetAuth: () => resetAuthMock(), scenarios: SCENARIO_NAMES });
 
   const requested = new URLSearchParams(search ?? '').get('mockScenario');
   if (requested === null) return;

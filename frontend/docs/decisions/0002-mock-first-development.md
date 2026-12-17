@@ -14,6 +14,10 @@ Frontend dikerjakan lebih dulu tanpa integrasi backend. Backend repo (`project_p
 3. Mode dikendalikan `VITE_API_MODE` (`mock` | `real`), default `mock`.
 4. Aplikasi bermode mock tidak boleh diklaim sebagai integrasi backend.
 
+## Tambahan 2026-12-17: build demo
+
+Satu pengecualian untuk aturan "MSW tidak pernah masuk build": `npm run build:demo` (Vite mode `demo`, nilai di `.env.demo`) membuat situs mockup publik tanpa backend, misalnya di Netlify. Build ini wajib `VITE_API_MODE=mock`, menolak `VITE_APP_ENV=production`, menampilkan banner demo, dan memakai `noindex`. Build biasa (`npm run build`) tetap menolak mode `mock` dan tetap bebas dari kode mock (diuji di `productionIsolation.test.js`).
+
 ## Konsekuensi
 
 - Syarat CP3 "integrasi REST API dan login" baru terpenuhi setelah tahap integrasi (Batch 22).

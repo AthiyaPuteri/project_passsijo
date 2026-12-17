@@ -51,7 +51,10 @@ const ACCOUNT_SELECT = `
   SELECT a.account_id, a.label, a.account_mode, a.base_currency, a.status,
          ${tsText('a.created_at')} AS created_at,
          r.paper_run_id AS active_run_id, ${tsText('r.started_at')} AS active_run_started_at,
-         r.rules_version AS active_run_rules_version, r.cash_availability_policy AS active_run_cash_policy
+         r.rules_version AS active_run_rules_version, r.cash_availability_policy AS active_run_cash_policy,
+         (SELECT COUNT(*) FROM bns_paper_run n
+           WHERE n.account_id = r.account_id
+             AND (n.started_at < r.started_at OR (n.started_at = r.started_at AND n.paper_run_id <= r.paper_run_id))) AS active_run_number
     FROM bns_investment_account a
     LEFT JOIN bns_paper_run r ON r.account_id = a.account_id AND r.status = 'ACTIVE'`;
 
@@ -66,6 +69,7 @@ function mapAccount(row) {
     activeRun: row.ACTIVE_RUN_ID
       ? {
           paperRunId: toId(row.ACTIVE_RUN_ID),
+          runNumber: toCount(row.ACTIVE_RUN_NUMBER),
           startedAt: row.ACTIVE_RUN_STARTED_AT,
           rulesVersion: row.ACTIVE_RUN_RULES_VERSION,
           cashAvailabilityPolicy: row.ACTIVE_RUN_CASH_POLICY,
@@ -90,11 +94,12 @@ export const accountsRepository = {
     return result.rows[0] ? mapAccount(result.rows[0]) : null;
   },
 
-  /** Every simulation run of an account, newest first. */
+  /** Every simulation run of an account, newest first. `runNumber` counts the account's own runs from 1 (the oldest); the id is shared by all accounts. */
   async listRunsForAccount(connection, accountId) {
     const result = await connection.execute(
       `SELECT r.paper_run_id, r.status, ${tsText('r.started_at')} AS started_at, ${tsText('r.ended_at')} AS ended_at,
-              r.rules_version, r.engine_version, r.cash_availability_policy
+              r.rules_version, r.engine_version, r.cash_availability_policy,
+              ROW_NUMBER() OVER (ORDER BY r.started_at, r.paper_run_id) AS run_number
          FROM bns_paper_run r
         WHERE r.account_id = :accountId
         ORDER BY r.started_at DESC, r.paper_run_id DESC`,
@@ -102,6 +107,7 @@ export const accountsRepository = {
     );
     return result.rows.map((row) => ({
       paperRunId: toId(row.PAPER_RUN_ID),
+      runNumber: toCount(row.RUN_NUMBER),
       status: row.STATUS,
       startedAt: row.STARTED_AT,
       endedAt: row.ENDED_AT,

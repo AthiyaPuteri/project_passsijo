@@ -110,7 +110,7 @@ export function IndexCard({ section }) {
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
         <div className="min-w-0">
           <h2 id="indeks-title" className="text-section text-ink">{title}</h2>
-          {section.data ? <p className="mt-1 text-label text-ink-3">{section.data.code}, pengganti IHSG di pasar simulasi BIONS</p> : null}
+          {section.data ? <p className="mt-1 text-label text-ink-3">{section.data.code}{section.data.isComposite ? ', pengganti IHSG di pasar simulasi BIONS' : ', indeks pasar simulasi BIONS'}</p> : null}
         </div>
         <RangeSwitch />
       </div>

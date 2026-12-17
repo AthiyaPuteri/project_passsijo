@@ -69,13 +69,19 @@ describe('index', () => {
     expect(buildIndex({ indices: answer({ previousClose: '0.0000' }) })).toMatchObject({ change: null, percent: null });
   });
 
+  it('shows the composite index wherever it is in the answer; without it, the first one, not called the composite', () => {
+    const item = (code) => answer({ code }).indices[0];
+    expect(buildIndex({ indices: { indices: [item('SIM30'), item('SIMBANK'), item('SIMCOMP')] } })).toMatchObject({ code: 'SIMCOMP', isComposite: true });
+    expect(buildIndex({ indices: { indices: [item('SIM30'), item('SIMBANK')] } })).toMatchObject({ code: 'SIM30', isComposite: false });
+  });
+
   it('without a level there is no level; with no index at all, nothing', () => {
     expect(buildIndex({ indices: answer({ close: null }) }).close).toBeNull();
     expect(buildIndex({ indices: { indices: [] } })).toBeNull();
   });
 
   it('builds no history and no breadth: the model has nothing the contract does not give', () => {
-    expect(Object.keys(buildIndex({ indices: answer({}) })).sort()).toEqual(['change', 'close', 'code', 'isStale', 'percent', 'sessionDate', 'title']);
+    expect(Object.keys(buildIndex({ indices: answer({}) })).sort()).toEqual(['change', 'close', 'code', 'isComposite', 'isStale', 'percent', 'sessionDate', 'title']);
   });
 });
 
@@ -179,8 +185,8 @@ describe('hardening (Batch 9c): the index change is exact', () => {
 
 describe('hardening (Batch 9c): the hero shows the run the cards show', () => {
   it('names the selected run, active or archived', () => {
-    expect(buildHero(account, { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z', status: 'ACTIVE' }).detail).toBe('Run 2, aktif sejak 1 Des 2026');
-    expect(buildHero(account, { paperRunId: 1, startedAt: '2026-11-01T02:00:00Z', status: 'ARCHIVED' }).detail).toBe('Run 1, diarsipkan, dimulai 1 Nov 2026');
+    expect(buildHero(account, { paperRunId: 42, runNumber: 2, startedAt: '2026-12-01T02:00:00Z', status: 'ACTIVE' }).detail).toBe('Run 2, aktif sejak 1 Des 2026');
+    expect(buildHero(account, { paperRunId: 41, runNumber: 1, startedAt: '2026-11-01T02:00:00Z', status: 'ARCHIVED' }).detail).toBe('Run 1, diarsipkan, dimulai 1 Nov 2026');
     expect(buildHero(account, null).detail).toBe('Belum ada run aktif');
   });
 

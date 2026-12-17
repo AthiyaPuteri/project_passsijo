@@ -132,7 +132,7 @@ describe('zero-share positions and quantities that contradict each other (12c)',
 });
 
 describe('the account answer (its runs)', () => {
-  const runs = [{ paperRunId: 1, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z', endedAt: '2026-12-01T01:59:00Z' }, { paperRunId: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z', endedAt: null }];
+  const runs = [{ paperRunId: 1, runNumber: 1, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z', endedAt: '2026-12-01T01:59:00Z' }, { paperRunId: 2, runNumber: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z', endedAt: null }];
   it('reads every run with its status and times', () => {
     expect(normalizeAccountRuns({ accountId: 1, runs })).toEqual({ accountId: 1, runs });
   });

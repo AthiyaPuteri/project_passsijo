@@ -44,7 +44,7 @@ const EMPTY = {
  *
  * @param {object} props
  * @param {{ status: 'loading' | 'error' | 'empty' | 'ready', polling?: boolean, reason?: 'none' | 'filtered' | 'range' | 'noAccount' | 'noRun', error?: any, retry?: () => void, retrying?: boolean, stale?: boolean,
- *   data: null | { rows: object[], page: number, pageCount: number, total: number, from: number, to: number, runId?: number | string | null } }} props.section
+ *   data: null | { rows: object[], page: number, pageCount: number, total: number, from: number, to: number, runNumber?: number | null } }} props.section
  * @param {number} props.page the page being shown or loading (1-based)
  * @param {string | null} props.status the status filter (null = all)
  * @param {(page: number) => void} props.onPageChange
@@ -144,7 +144,7 @@ export function OrderListCard({ section, page, status = null, onPageChange, onSt
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <p role="status" className="text-label text-ink-2">
-          {section.status === 'ready' ? `Menampilkan ${data.from}–${data.to} dari ${data.total} order${data.runId === null || data.runId === undefined ? '' : ` di run ${data.runId}`}, halaman ${data.page} dari ${data.pageCount}` : busy ? `Memuat halaman ${page}…` : ''}
+          {section.status === 'ready' ? `Menampilkan ${data.from}–${data.to} dari ${data.total} order${data.runNumber ? ` di run ${data.runNumber}` : ''}, halaman ${data.page} dari ${data.pageCount}` : busy ? `Memuat halaman ${page}…` : ''}
         </p>
         <div className="flex flex-wrap gap-3" role="group" aria-label="Halaman daftar">
           <Button variant="secondary" aria-describedby="halaman-sebelumnya" disabled={section.status !== 'ready' || data.page <= 1} onClick={() => go(data.page - 1)}>Sebelumnya</Button>

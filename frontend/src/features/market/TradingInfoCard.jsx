@@ -14,8 +14,7 @@ function Row({ label, children }) {
 
 /**
  * "Harga hari ini" and "Aturan perdagangan" (FigCraft "Detail saham"): today's session figures and the trading rules of the instrument, in two lists
- * of one card. A figure that is not given is "Belum tersedia", never zero (today's figures come from the latest daily bar when it is the server's today, and the volume has no unit because the contract names none; the contract gives the tick ladder
- * and price limits as objects of no documented shape, so they are not shown).
+ * of one card. A figure that is not given is "Belum tersedia", never zero (today's figures and price limits come from the latest daily bar when it is the server's today, and the volume has no unit because the contract names none).
  *
  * @param {{ today: { open: string | null, high: string | null, low: string | null, previousClose: string | null, volume: number | null, inProgress?: boolean }, rules: { lotSize: string | null, tick: string | null, range: string | null, orderType: string | null, settlement: string | null } }} props
  */

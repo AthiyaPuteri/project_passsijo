@@ -15,7 +15,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const listOf = (over = {}) => ({
   status: 'ready', stale: false, polling: false, error: null, retry: vi.fn(),
-  data: { rows: ORDERS_PREVIEW.rows, page: 2, pageCount: 3, total: 25, from: 11, to: 20, runId: 2 }, ...over,
+  data: { rows: ORDERS_PREVIEW.rows, page: 2, pageCount: 3, total: 25, from: 11, to: 20, runNumber: 2 }, ...over,
 });
 const showList = (list = listOf(), over = {}) => render(
   <OrdersPage hero={ORDERS_PREVIEW.account} list={list} page={2} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} {...over} />,
@@ -33,11 +33,11 @@ describe('paging says where it goes (screen reader description; the visible word
   });
 
   it('first and last page: the disabled button says why (there is no such page); never a page number that does not exist', () => {
-    const { unmount } = showList(listOf({ data: { rows: ORDERS_PREVIEW.rows, page: 1, pageCount: 3, total: 25, from: 1, to: 10, runId: 2 } }), { page: 1 });
+    const { unmount } = showList(listOf({ data: { rows: ORDERS_PREVIEW.rows, page: 1, pageCount: 3, total: 25, from: 1, to: 10, runNumber: 2 } }), { page: 1 });
     expect(describedBy(within(listCard()).getByRole('button', { name: 'Sebelumnya' }))).toBe('Tidak ada halaman sebelumnya');
     expect(describedBy(within(listCard()).getByRole('button', { name: 'Berikutnya' }))).toBe('Ke halaman 2 dari 3');
     unmount();
-    showList(listOf({ data: { rows: ORDERS_PREVIEW.rows, page: 3, pageCount: 3, total: 25, from: 21, to: 25, runId: 2 } }), { page: 3 });
+    showList(listOf({ data: { rows: ORDERS_PREVIEW.rows, page: 3, pageCount: 3, total: 25, from: 21, to: 25, runNumber: 2 } }), { page: 3 });
     expect(describedBy(within(listCard()).getByRole('button', { name: 'Berikutnya' }))).toBe('Tidak ada halaman berikutnya');
   });
 

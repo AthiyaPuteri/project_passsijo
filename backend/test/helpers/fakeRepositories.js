@@ -311,9 +311,10 @@ export function createFakeRepositories(store) {
     },
   };
 
+  const runNumberOf = (run) => d().runs.filter((r) => r.accountId === run.accountId && (r.startedAt < run.startedAt || (r.startedAt === run.startedAt && r.paperRunId <= run.paperRunId))).length;
   const activeRunOf = (accountId) => {
     const run = d().runs.find((r) => r.accountId === accountId && r.status === 'ACTIVE');
-    return run ? { paperRunId: run.paperRunId, startedAt: run.startedAt, rulesVersion: run.rulesVersion, cashAvailabilityPolicy: run.cashAvailabilityPolicy } : null;
+    return run ? { paperRunId: run.paperRunId, runNumber: runNumberOf(run), startedAt: run.startedAt, rulesVersion: run.rulesVersion, cashAvailabilityPolicy: run.cashAvailabilityPolicy } : null;
   };
   const publicAccount = ({ userId: _owner, ...account }) => ({ ...account, activeRun: activeRunOf(account.accountId) });
 
@@ -326,7 +327,7 @@ export function createFakeRepositories(store) {
       return account ? publicAccount(account) : null;
     },
     async listRunsForAccount(_c, accountId) {
-      return d().runs.filter((r) => r.accountId === accountId).map(({ accountId: _a, ...run }) => run);
+      return d().runs.filter((r) => r.accountId === accountId).map(({ accountId: _a, ...run }) => ({ ...run, runNumber: runNumberOf({ ...run, accountId }) }));
     },
   };
 

@@ -82,8 +82,23 @@ describe('the data service of the order list and detail', () => {
     await expect(api.listOrders(ask)).rejects.toBe(failure);
   });
 
+  const asked = { accountId: 1, paperRunId: 2, instrumentId: 2, side: 'BUY', orderType: 'LIMIT', quantity: 500, limitPrice: '1250.00', timeInForce: 'DAY' };
+  const estimate = (over = {}) => ({ ...asked, symbol: 'DEMO-B', grossValue: '625000.00', estimatedFees: '937.50', estimatedTotal: '625937.50', lotSize: 100, priceStep: '5.00', referencePrice: '1245.00', lowerLimit: '1185.00', upperLimit: '1305.00', firstStatus: 'PENDING_ACK', sessionDate: '2026-12-10', expiresAt: '2026-12-10T09:00:00Z', asOf: '2026-12-10T07:06:00Z', ...over });
+
+  it('estimateOrder reads GET /orders/estimate with the six fields of the order, and nothing else', async () => {
+    const { get, api } = make(estimate());
+    const signal = new AbortController().signal;
+    const answer = await api.estimateOrder({ request: asked, signal });
+    expect(get).toHaveBeenCalledExactlyOnceWith('/orders/estimate', { signal, query: { accountId: 1, paperRunId: 2, instrumentId: 2, side: 'BUY', quantity: 500, limitPrice: '1250.00' } });
+    expect(answer).toMatchObject({ grossValue: '625000.00', estimatedFees: '937.50', estimatedTotal: '625937.50', firstStatus: 'PENDING_ACK' });
+  });
+
+  it.each([['another price', { limitPrice: '1255.00' }], ['another side', { side: 'SELL', estimatedTotal: '624062.50' }], ['another account', { accountId: 2 }], ['another quantity', { quantity: 600 }], ['a total that contradicts the fees', { estimatedTotal: '625000.00' }]])('REFUSES an estimate with %s', async (_name, over) => {
+    await expect(make(estimate(over)).api.estimateOrder({ request: asked })).rejects.toMatchObject({ code: ERROR_CODES.INVALID_RESPONSE });
+  });
+
   it('offers reads only: no placing, no cancelling, no changing', () => {
     const api = createOrderApi({ get: vi.fn() });
-    expect(Object.keys(api).sort()).toEqual(['getOrder', 'listOrders']);
+    expect(Object.keys(api).sort()).toEqual(['estimateOrder', 'getOrder', 'listOrders']);
   });
 });

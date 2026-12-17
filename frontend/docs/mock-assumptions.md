@@ -30,7 +30,7 @@ Semua data fiktif 100%: pengguna `raka_demo` (`raka.demo@example.test`), instrum
 
 | No. | Domain | Field / Endpoint | Asumsi | Alasan | Risiko | Verifikasi Batch 22 |
 |---|---|---|---|---|---|---|
-| A1 | Instrumen | `priceStepRules`, `priceLimit` | `priceStepRules = {tickSize}`, `priceLimit = {lowerLimit, upperLimit}` | Kontrak hanya menyebut objek, tanpa bentuk | Bentuk asli berbeda → form order Batch 12+ salah baca | Cocokkan dengan respons asli |
+| A1 | Instrumen | `priceStepRules`, `priceLimit` | Bentuk sesuai skema OpenAPI (`PriceStepRules`, `PriceLimitRule`); batas 5% dari penutupan sebelumnya adalah asumsi mock | Skema tersedia sejak 14e | Batas mock lebih sempit daripada batas server | Cocokkan dengan respons asli |
 | A2 | Instrumen | `venueCode` | `'SIMX'` | Nilai tidak ditentukan | Rendah | Cocokkan |
 | A3 | Instrumen | Tick ladder | Tick 25 / 5 / 5 / 10 per instrumen (DEMO-A..D), lot 100 | Fiksi agar validasi harga bisa diuji | Aturan tick asli bertingkat per rentang harga | Cocokkan aturan tick asli |
 | A4 | Market | Batas harga | ±5% dari `previousClose`, dilebarkan keluar ke kelipatan tick (DEMO-A: 5.075–5.625, sama dengan prototipe) | Aturan limit tidak didokumentasikan | Angka batas berbeda | Cocokkan |
@@ -55,8 +55,9 @@ Semua data fiktif 100%: pengguna `raka_demo` (`raka.demo@example.test`), instrum
 | A23 | Auth | Token | Mock tidak memeriksa token; auth bukan bagian Batch 5 | Di luar lingkup | Perilaku 401 asli berbeda | Batch 7/22 |
 | A24 | Umum | Base path | Mock hanya melayani `/api/v1`; base path lain gagal sebagai request tak tertangani | Mencegah jatuh diam-diam ke backend asli | Konfigurasi path lain tidak bisa dimock | — |
 | A25 | Skenario | `empty` | Berlaku per-endpoint ("layar ini kosong"), bukan seluruh dunia; satu resource yang hilang = 404 yang didokumentasikan | Kontrak tidak mendefinisikan "dunia kosong" | Rendah | — |
-| A26 | Umum | Cakupan | Hanya `GET`; submit/cancel order, reset-run, `/market/indices` tidak dimock | Di luar Batch 5 | — | Batch terkait |
+| A26 | Umum | Cakupan | `GET`, langkah masuk, dan `POST /orders`; pembatalan order dan reset-run tidak dimock | Di luar Batch 5 | — | Batch terkait |
 | A27 | Simulasi | Kopling | Simulasi status order tidak mengubah cash/positions/performance | Bukan matching engine | Layar terpisah bisa tampak tidak sinkron saat order terisi | — |
+| A28 | Order | Order yang dikirim di mode mock | Disimpan di memori halaman dan hilang saat halaman dimuat ulang; menahan dana atau saham; biaya 0,15% per sisi; nilai maksimum Rp1 miliar; pindah ke WORKING setelah 2 detik dan tidak pernah terisi | Mock bukan matching engine | Angka biaya dan batas berbeda dari server | `mocks/orderPlacement.js` |
 | A28 | Simulasi | Waktu | Plan memakai detik sejak simulasi dimulai (7: →FILLED 6 dtk; 8: →PARTIALLY_FILLED 5 dtk →FILLED 10 dtk; 9: →REJECTED 3 dtk; 10: →PENDING_ACK 4 dtk →WORKING 7 dtk) | Nilai dipilih agar mudah diamati | Rendah | — |
 | A29 | Sistem | Jam | Waktu "sekarang" dataset dibekukan di `2026-12-10T07:06:00Z` | Data deterministik | Tanggal terlihat lama | — |
 | A30 | Auth | Kode 401 asli | **Diperbarui oleh Batch 8a (belum diterapkan di mock; dikerjakan di 8b):** pada rute bearer backend memakai `AUTH_REQUIRED`, `TOKEN_EXPIRED`, `TOKEN_INVALID`, `SESSION_ENDED`; pada refresh `REFRESH_TOKEN_INVALID`, `REFRESH_TOKEN_REUSED`, `SESSION_EXPIRED`. A22 (401 → `SESSION_EXPIRED`) hanya perkiraan awal | Kode asli ditemukan di kode backend (read only) | Mock 8b harus meniru kode asli | Sudah terverifikasi terhadap kode backend; verifikasi runtime di Batch 22 |

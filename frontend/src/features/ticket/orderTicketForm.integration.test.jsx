@@ -14,7 +14,7 @@ import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * Batch 13b: the order ticket with its data and its local form, through the real route tree, the read hooks, the authenticated read transport and the mock API (MSW). jsdom evidence, not a browser; the mock
- * API is not the real backend. Nothing here may ever send an order: every test also watches the requests.
+ * API is not the real backend. Typing never sends anything: these tests watch the requests (reviewing and sending are in orderSend.integration.test.jsx).
  */
 setupMockServer();
 
@@ -69,8 +69,8 @@ describe('the data of the ticket comes from the contract reads, not from anythin
     expect(lots(p)).toHaveValue('');
     expect(p).toHaveTextContent('1 lot = 100 lembar.');
     expect(p.textContent).not.toMatch(/4\.992\.500/); // the settled cash of the same run is not the buying power
-    expect(within(p).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Belum tersedia');
-    expect(within(p).getByText('Biaya').nextSibling).toHaveTextContent('Belum tersedia');
+    expect(within(p).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Dihitung saat ditinjau');
+    expect(within(p).getByText('Biaya').nextSibling).toHaveTextContent('Dihitung saat ditinjau');
     expect(writes()).toEqual([]);
   });
 
@@ -98,7 +98,7 @@ describe('the data of the ticket comes from the contract reads, not from anythin
 });
 
 describe('typing: local, strict, never rounded, never sent', () => {
-  it('reads a price and lots as typed and says how it read them (price in rupiah, lots in shares); the review button stays disabled and lists why (TKT-01, TKT-02, 13c)', async () => {
+  it('reads a price and lots as typed and says how it read them (price in rupiah, lots in shares); the review button opens only when both are valid, and typing asks the server nothing', async () => {
     const user = userEvent.setup();
     const p = await open();
     await user.type(price(p), '5.500');
@@ -107,9 +107,10 @@ describe('typing: local, strict, never rounded, never sent', () => {
     expect(p).toHaveTextContent('Dibaca sebagai Rp5.500,00 per lembar.');
     expect(p).toHaveTextContent('5 lot = 500 lembar.');
     const review = within(p).getByRole('button', { name: 'Tinjau order beli' });
+    expect(review).toBeEnabled();
+    expect(reads(/estimate/)).toBe(0);
+    await user.clear(lots(p));
     expect(review).toBeDisabled();
-    expect(review).toHaveAccessibleDescription(/TKT-01/);
-    expect(review).toHaveAccessibleDescription(/TKT-02/);
     expect(p.textContent).not.toMatch(/diterima|berhasil|terkirim|sukses/i);
     expect(writes()).toEqual([]);
   });
@@ -141,13 +142,13 @@ describe('typing: local, strict, never rounded, never sent', () => {
     }
   });
 
-  it('a price that is off any price step or far from the market is NOT called valid or invalid: the ticket has no price rule to say so, and it says that', async () => {
+  it('a price off its step is refused with the step of that price level; the steppers stay disabled (TKT-16)', async () => {
     const user = userEvent.setup();
     const p = await open();
-    await user.type(price(p), '5.501');
-    expect(within(p).queryByRole('alert')).not.toBeInTheDocument();
-    expect(p).toHaveTextContent('Kelipatan harga dan batas harga harian belum ditetapkan dalam kontrak API');
-    expect(within(p).getByRole('button', { name: 'Kurangi harga limit' })).toBeDisabled(); // no step rule: no stepping
+    await user.type(price(p), '5.510');
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Di tingkat harga ini, harga harus kelipatan Rp25,00.');
+    expect(within(p).getByRole('button', { name: 'Tinjau order beli' })).toBeDisabled();
+    expect(within(p).getByRole('button', { name: 'Kurangi harga limit' })).toBeDisabled();
     expect(within(p).getByRole('button', { name: 'Tambah harga limit' })).toBeDisabled();
   });
 

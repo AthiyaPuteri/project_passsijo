@@ -45,7 +45,8 @@ describe('what the quote and the latest session say together', () => {
   });
 
   it('"today" is the latest bar only when it is the server\'s day; it says whether the session still runs', () => {
-    expect(sessionReference(quote(), [bar()], day).today).toEqual({ open: '5350.00', high: '5525.00', low: '5300.00', previousClose: '5350.00', volume: 1248000, inProgress: true });
+    expect(sessionReference(quote(), [bar()], day).today).toEqual({ open: '5350.00', high: '5525.00', low: '5300.00', previousClose: '5350.00', lowerLimit: null, upperLimit: null, volume: 1248000, inProgress: true });
+    expect(sessionReference(quote(), [bar({ lowerLimit: '5075.00', upperLimit: '5625.00' })], day).today).toMatchObject({ lowerLimit: '5075.00', upperLimit: '5625.00' });
     expect(sessionReference(quote(), [bar({ isFinal: true })], day).today.inProgress).toBe(false);
     expect(sessionReference(quote(), [bar({ sessionDate: '2026-12-09' })], day).today).toBeNull();
   });

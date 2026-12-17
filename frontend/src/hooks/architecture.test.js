@@ -82,9 +82,9 @@ describe('architecture of stores and hooks (Batch 6)', () => {
     }
   });
 
-  it('only the preferences store and sign-out marker wrapper touch browser storage', () => {
+  it('only the preferences store, the sign-out marker wrapper and the note of unresolved orders touch browser storage', () => {
     const users = code.filter((p) => /localStorage|sessionStorage/.test(strip(readFileSync(p, 'utf8')))).map(rel);
-    expect(users.sort()).toEqual(['src/services/signOutMarker.js', 'src/stores/usePreferencesStore.js']);
+    expect(users.sort()).toEqual(['src/services/signOutMarker.js', 'src/services/unresolvedOrderStore.js', 'src/stores/usePreferencesStore.js']);
   });
 
   it('only the preferences store uses the persist middleware, and it always has a partialize allowlist', () => {

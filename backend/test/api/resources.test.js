@@ -19,7 +19,7 @@ describe('accounts (AUTH-03)', () => {
   test('lists only my accounts, with the active run', async () => {
     const { app } = await buildTestApp();
     const res = await request(app).get('/api/v1/accounts').set(await signIn(app, 'budi')).expect(200);
-    expect(res.body.data).toEqual([expect.objectContaining({ accountId: 11, mode: 'PAPER', activeRun: expect.objectContaining({ paperRunId: 101 }) })]);
+    expect(res.body.data).toEqual([expect.objectContaining({ accountId: 11, mode: 'PAPER', activeRun: expect.objectContaining({ paperRunId: 101, runNumber: 1 }) })]);
     expect(JSON.stringify(res.body)).not.toMatch(/userId/);
   });
 
@@ -37,6 +37,7 @@ describe('accounts (AUTH-03)', () => {
     const auth = await signIn(app, 'budi');
     const res = await request(app).get('/api/v1/accounts/11').set(auth).expect(200);
     expect(res.body.runs).toHaveLength(1);
+    expect(res.body.runs[0]).toMatchObject({ paperRunId: 101, runNumber: 1 }); // the id is global, the number is the account's own
     await request(app).get('/api/v1/accounts/abc').set(auth).expect(400);
   });
 });

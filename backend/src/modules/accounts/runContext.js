@@ -21,13 +21,18 @@ export async function lockActiveRun(connection, accountsRepository, { userId, ac
     const account = await accountsRepository.findAccountForUser(connection, { accountId, userId });
     throw account ? runNotFound() : accountNotFound();
   }
+  assertRunIsActive(context);
+  return context;
+}
+
+/** A run context may be used for a new action, or 409 PAPER_RUN_CLOSED / ACCOUNT_NOT_ACTIVE. */
+export function assertRunIsActive(context) {
   if (context.runStatus !== 'ACTIVE') {
     throw conflict('PAPER_RUN_CLOSED', 'This simulation run has ended. Refresh to use the current run.');
   }
   if (context.accountStatus !== 'ACTIVE') {
     throw conflict('ACCOUNT_NOT_ACTIVE', 'This account cannot be used for new actions right now.');
   }
-  return context;
 }
 
 /**

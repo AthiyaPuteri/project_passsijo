@@ -11,12 +11,14 @@ const UNCERTAIN_TEXT = Object.freeze({
   OUTCOME_UNCONFIRMED: 'Server sendiri belum memastikan hasilnya.',
   IN_PROGRESS: 'Server masih memproses permintaan ini.',
   UNRECOGNIZED: 'Server menjawab dengan sesuatu yang belum dikenali, jadi hasilnya belum dapat dipastikan.',
-  RECEIPT_NOT_FOUND: 'Pemeriksaan belum menemukan hasil. Itu belum berarti order tidak ada: mungkin belum sampai, mungkin masih diproses.',
+  PAGE_RELOADED: 'Halaman dimuat ulang sebelum ada jawaban dari server. Order mungkin sudah diterima, mungkin belum.',
+  RESEND_NOT_SENT: 'Pengiriman ulang tidak sempat keluar. Order dari pengiriman pertama mungkin sudah diterima.',
+  RECEIPT_NOT_FOUND: 'Server belum mencatat hasil untuk order ini. Itu belum berarti order tidak ada: mungkin tidak pernah sampai, mungkin masih diproses.',
   RECEIPT_UNREADABLE: 'Jawaban pemeriksaan tidak dapat dipercaya, jadi hasilnya tetap belum pasti.',
   RECEIPT_ORDER_MISSING: 'Catatan pengiriman ada, tetapi ordernya belum dapat ditemukan. Hasilnya tetap belum pasti.',
   RECEIPT_ORDER_MISMATCH: 'Catatan pengiriman menunjuk ke order yang tidak cocok. Hasilnya tetap belum pasti.',
   RECOVERY_AUTH_REQUIRED: 'Pemeriksaan butuh masuk (login) yang masih berlaku. Order mungkin sudah diterima.',
-  SERVER_UNAVAILABLE: 'Server sedang tidak tersedia untuk pemeriksaan. Order mungkin sudah diterima.',
+  SERVER_UNAVAILABLE: 'Server sedang tidak tersedia. Order mungkin sudah diterima.',
 });
 
 const REJECTED_TEXT = Object.freeze({
@@ -61,11 +63,13 @@ function AcceptedRows({ order, label }) {
 
 /**
  * What became of an order submission (organism; FigCraft s19 "Order diterima", s37 "Order jual diterima", s38 "Hasil order belum pasti"), Batch 14c. It draws the state it is given (submissionController.getState()) and calls the callbacks it is
- * given; it has no request, no store, no router, no clock, no key and no arithmetic. It is NOT shown anywhere in the customer application: it exists for tests and for the development preview (StockDetailRoute, `resultPreview`).
+ * given; it has no request, no store, no router, no clock, no key and no arithmetic. OrderDialogs.jsx shows it in the dialog frame.
  *
  * Words it keeps to:
+ *  - SUBMITTING says the order is on its way; leaving does not stop it.
  *  - ACCEPTED says "Order diterima untuk diproses" and that this is not yet filled: received, not executed and not settled. It shows the reservation figures only as "menurut server" and only when the server gave them.
- *  - OUTCOME_UNCERTAIN says the status "belum dapat dipastikan", never "gagal", and tells the user not to send the same order again; its one action is "Periksa status" (a check of the receipt, never a new order).
+ *  - OUTCOME_UNCERTAIN says the status "belum dapat dipastikan", never "gagal", and tells the user not to send the same order again; its first action is "Periksa status" (a check of the receipt, never a new order).
+ *    When a check found no receipt, the SAME order may be sent again ("Kirim ulang order ini": same key, so at most one order). After a check the customer may also let go of it ("Lepaskan catatan").
  *  - REJECTED says no order was made, only for a rejection the contract establishes. AUTH_REQUIRED says the sign-in ended before anything was made.
  *  - `unavailable` (the attempt is gone, for example after the session changed) says the status can not be checked from here and sends the user to the order list: no key is made, no order is re-sent.
  *
@@ -77,18 +81,22 @@ function AcceptedRows({ order, label }) {
  * @param {boolean} [props.unavailable] the attempt of this context is gone (see submissionController `lostOnSessionChange`)
  * @param {boolean} [props.canRetry] whether the SAME intent may be sent again (the model says: a request that never left, a 503 that made nothing, a 401)
  * @param {string} [props.label] the symbol the order is for ("DEMO-A")
+ * @param {string} [props.backTo] the symbol of the page behind, for "Kembali ke ..." (default: `label`)
+ * @param {string} [props.titleId] id for the heading, when something outside is named by it (the dialog)
+ * @param {() => void} [props.onAbandon] "Lepaskan catatan"; without it the panel does not offer it
  * @param {() => void} [props.onRecover] "Periksa status"
  * @param {() => void} [props.onRetry] "Coba lagi" (same intent)
  * @param {() => void} [props.onClose] "Kembali ke ..."
  * @param {(orderId: number) => void} [props.onOpenOrder] "Lihat detail order"
  * @param {() => void} [props.onOpenOrders] "Buka Daftar order"
  */
-export function SubmissionResultPanel({ submission, unavailable = false, canRetry = false, label = '', onRecover, onRetry, onClose, onOpenOrder, onOpenOrders }) {
+export function SubmissionResultPanel({ submission, unavailable = false, canRetry = false, label = '', backTo = label, titleId, onRecover, onRetry, onAbandon, onClose, onOpenOrder, onOpenOrders }) {
   const id = useId();
+  const headingId = titleId ?? `${id}-title`;
   const status = unavailable ? 'UNAVAILABLE' : submission?.status ?? 'IDLE';
   const outcome = submission?.outcome ?? null;
   const request = submission?.attempt?.request ?? null;
-  const back = <Button variant="secondary" onClick={onClose}>{label ? `Kembali ke ${label}` : 'Kembali'}</Button>;
+  const back = <Button variant="secondary" onClick={onClose}>{backTo ? `Kembali ke ${backTo}` : 'Kembali'}</Button>;
 
   let title;
   let message;
@@ -96,11 +104,17 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
   let body = null;
   let actions;
   let warning = null;
+  let release = null;
 
-  if (status === 'ACCEPTED' && outcome?.order) {
+  if (status === 'SUBMITTING') {
+    title = 'Mengirim order…';
+    message = 'Menunggu jawaban server. Jangan kirim order yang sama dari tempat lain.';
+    body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><RequestRows request={request} label={label} /></dl>;
+    actions = back;
+  } else if (status === 'ACCEPTED' && outcome?.order) {
     title = 'Order diterima untuk diproses.';
     message = `Diterima berarti server sudah menerima order ini. Itu belum berarti order terisi atau selesai.${outcome.recovered ? ' Status ini dipastikan lewat pemeriksaan ulang.' : ''}`;
-    body = <AcceptedRows order={outcome.order} label={label} />;
+    body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><AcceptedRows order={outcome.order} label={label} /></dl>;
     actions = (
       <>
         {back}
@@ -118,11 +132,23 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
       </>
     );
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><RequestRows request={request} label={label} /></dl>;
-    warning = 'Jangan kirim order yang sama lagi. Periksa status dulu supaya order tidak terkirim dua kali.';
+    warning = canRetry
+      ? 'Jangan mengisi order yang sama di tiket baru. "Kirim ulang order ini" memakai nomor permintaan yang sama, jadi order tidak akan tercatat dua kali.'
+      : 'Jangan kirim order yang sama lagi. Periksa status dulu supaya order tidak terkirim dua kali.';
+    release = onAbandon ? (
+      <div className="flex flex-col gap-3 border-t border-line pt-4 text-label text-ink-2">
+        <p>Sudah memeriksa Daftar order dan selesai dengan order ini? Lepaskan catatannya supaya Anda dapat mengisi order lain.</p>
+        <div className="flex flex-wrap justify-end gap-3">
+          <Button variant="secondary" onClick={onOpenOrders}>Buka Daftar order</Button>
+          <Button variant="secondary" onClick={onAbandon}>Lepaskan catatan</Button>
+        </div>
+      </div>
+    ) : null;
     actions = (
       <>
         {back}
-        <Button onClick={onRecover} aria-describedby={`${id}-warning`}>Periksa status</Button>
+        <Button variant={canRetry ? 'secondary' : 'primary'} onClick={onRecover} aria-describedby={`${id}-warning`}>Periksa status</Button>
+        {canRetry ? <Button onClick={onRetry} aria-describedby={`${id}-warning`}>Kirim ulang order ini</Button> : null}
       </>
     );
   } else if (status === 'RECOVERING') {
@@ -169,8 +195,8 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
   }
 
   return (
-    <section aria-labelledby={`${id}-title`} aria-busy={status === 'RECOVERING' ? 'true' : undefined} className="flex w-full min-w-0 flex-col gap-4">
-      <h2 id={`${id}-title`} className="text-section text-ink">{title}</h2>
+    <section aria-labelledby={headingId} aria-busy={status === 'RECOVERING' || status === 'SUBMITTING' ? 'true' : undefined} className="flex w-full min-w-0 flex-col gap-4">
+      <h2 id={headingId} tabIndex={-1} className="text-section text-ink outline-none">{title}</h2>
       <div role="status" aria-atomic="true" className="flex flex-col gap-1 text-body text-ink-2">
         <span className="block">{message}</span>
         {detail}
@@ -178,6 +204,7 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
       {body}
       {warning ? <p id={`${id}-warning`} className="rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{warning}</p> : null}
       <div className="flex flex-wrap justify-end gap-3">{actions}</div>
+      {release}
     </section>
   );
 }

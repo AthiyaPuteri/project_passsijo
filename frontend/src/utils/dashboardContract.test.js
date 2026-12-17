@@ -14,8 +14,8 @@ const performance = (over = {}) => ({
 
 describe('accounts', () => {
   it('keeps a UI-safe subset and the active run', () => {
-    const [account] = normalizeAccounts({ data: [{ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', createdAt: '2026-11-01T02:00:00Z', secret: 'x', activeRun: { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY', extra: 1 } }] });
-    expect(account).toEqual({ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY' } });
+    const [account] = normalizeAccounts({ data: [{ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', createdAt: '2026-11-01T02:00:00Z', secret: 'x', activeRun: { paperRunId: 2, runNumber: 1, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY', extra: 1 } }] });
+    expect(account).toEqual({ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, runNumber: 1, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY' } });
     expect(JSON.stringify(account)).not.toMatch(/secret|createdAt|extra/);
   });
 

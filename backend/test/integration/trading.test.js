@@ -117,6 +117,32 @@ describeOracle('Slice B1 trading loop on Oracle', () => {
     expect(extraField.body.error.details[0].issue).toBe('UNKNOWN_FIELD:status');
   });
 
+  test('an estimate runs the same checks as the order, gives its costs and limits, and changes nothing', async () => {
+    const estimate = (order) => {
+      const { orderType: _type, timeInForce: _tif, ...query } = order;
+      return api.get(`/api/v1/orders/estimate?${new URLSearchParams(query)}`);
+    };
+    const before = await cash();
+    const ok = await estimate(buy(100)).expect(200);
+    expect(ok.body).toMatchObject({
+      accountId, paperRunId: runId, instrumentId: BNSA, symbol: 'BNSA', side: 'BUY', quantity: 100, limitPrice: '5400.00',
+      grossValue: '540000.00', estimatedFees: '810.00', estimatedTotal: '540810.00',
+      lotSize: 100, priceStep: '25.00', referencePrice: '5400.00', lowerLimit: '4320.00', upperLimit: '6475.00',
+    });
+    expect(['PENDING_ACK', 'QUEUED']).toContain(ok.body.firstStatus);
+
+    const limit = await estimate(buy(100, '9000.00')).expect(400);
+    expect(limit.body.error.details[0]).toMatchObject({ location: 'query', field: 'limitPrice', issue: 'PRICE_OUTSIDE_LIMIT', lowerLimit: '4320.00', upperLimit: '6475.00' });
+    expect((await estimate(buy(150)).expect(400)).body.error.details[0].issue).toBe('INVALID_LOT_MULTIPLE');
+    expect((await estimate(buy(100, '5410.00')).expect(400)).body.error.details[0]).toMatchObject({ issue: 'INVALID_PRICE_STEP', priceStep: '25.00' });
+    expect((await estimate(buy(100, '156.00', { instrumentId: DGTL })).expect(409)).body.error.code).toBe('INSTRUMENT_SUSPENDED');
+    expect((await estimate(buy(100, '5400.00', { side: 'SELL' })).expect(409)).body.error.code).toBe('INSUFFICIENT_SHARES');
+
+    const after = await cash();
+    expect(after.buyingPower).toBe(before.buyingPower);
+    expect((await api.get(`/api/v1/orders?accountId=${accountId}&paperRunId=${runId}`).expect(200)).body.total).toBe(0);
+  });
+
   test('a buy order holds value + fees; retry with the same key replays it (TRADE-10, TRADE-11)', async () => {
     const key = randomUUID();
     const res = await api.post('/api/v1/orders', buy(100), key).expect(201);
@@ -227,6 +253,10 @@ describeOracle('Slice B1 trading loop on Oracle', () => {
     const positions = (await budi.get(`/api/v1/accounts/${account.accountId}/positions`).expect(200)).body.data;
     const bnsa = positions.find((p) => p.symbol === 'BNSA');
     expect(bnsa.sellableQuantity).toBeGreaterThanOrEqual(200);
+
+    const query = new URLSearchParams({ accountId: account.accountId, paperRunId: account.activeRun.paperRunId, instrumentId: BNSA, side: 'SELL', quantity: 100, limitPrice: '5400.00' });
+    const estimate = await budi.get(`/api/v1/orders/estimate?${query}`).expect(200);
+    expect(estimate.body).toMatchObject({ side: 'SELL', grossValue: '540000.00', estimatedFees: '1350.00', estimatedTotal: '538650.00' });
 
     // Each sell asks for a bit more than half of the sellable shares.
     const quantity = (Math.floor(bnsa.sellableQuantity / 200) + 1) * 100;

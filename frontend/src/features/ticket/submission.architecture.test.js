@@ -4,8 +4,8 @@ import { join, relative, sep } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Batch 14b: the submission code exists and is TESTED, but it is NOT REACHABLE from the application. These tests prove the reachability from the SOURCE (who imports whom) and the layering. They do not prove, and
- * this batch does not claim, that no mutation could ever be added later: they pin down that none is wired now. The build check (src/mocks/productionIsolation.test.js) covers the bundle.
+ * The submission code (Batch 14b/14c) and how the application reaches it since Batch 14e: ONE chain, ticket -> useOrderSubmission -> controller + orderTransport -> services. These tests pin down that chain and its layers
+ * from the SOURCE (who imports whom).
  */
 const root = join(import.meta.dirname, '..', '..', '..');
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
@@ -21,26 +21,42 @@ const SUBMISSION_SERVICES = ['src/services/orderSubmissionApi.js', 'src/services
 const resolve = (from, spec) => (spec.startsWith('.') ? rel(join(root, from, '..', spec)) : spec);
 const importersOf = (file) => app.filter((p) => importsOf(p).some((spec) => resolve(p, spec).replace(/\.jsx?$/, '') === file.replace(/\.jsx?$/, '')));
 
-describe('Batch 14b: nothing in the application can reach a submission', () => {
-  it('no application file imports the submission or recovery services, the controller or the context', () => {
-    for (const file of [...SUBMISSION_SERVICES, 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionContext.js']) expect(importersOf(file), file).toEqual([]);
+describe('one way to send an order', () => {
+  it('the services are reached through orderTransport.js only; the controller, the context and the transport through the hook only; the hook through the ticket hook only', () => {
+    for (const file of SUBMISSION_SERVICES) expect(importersOf(file), file).toEqual(['src/services/orderTransport.js']);
+    for (const file of ['src/services/orderTransport.js', 'src/services/unresolvedOrderStore.js', 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionContext.js']) expect(importersOf(file), file).toEqual(['src/features/ticket/useOrderSubmission.js']);
+    expect(importersOf('src/features/ticket/useOrderSubmission.js')).toEqual(['src/features/ticket/useOrderTicket.js']);
+    expect(importersOf('src/features/ticket/submissionModel.js').sort()).toEqual(['src/features/ticket/submissionController.js', 'src/features/ticket/useOrderSubmission.js']);
   });
-  it('the only application files that import the submission model are the controller; the key and request utilities are imported only by the submission files', () => {
-    expect(importersOf('src/features/ticket/submissionModel.js')).toEqual(['src/features/ticket/submissionController.js']);
-    for (const util of ['src/utils/idempotencyKey.js', 'src/utils/placeOrderContract.js']) {
-      for (const importer of importersOf(util)) expect(SUBMISSION_FILES, `${importer} imports ${util}`).toContain(importer);
-    }
+  it('the key is made by the controller only; the request is built by the ticket hook', () => {
+    const makers = app.filter((p) => p !== 'src/utils/idempotencyKey.js' && /newIdempotencyKey/.test(strip(read(p))));
+    expect(makers).toEqual(['src/features/ticket/submissionController.js']);
+    expect(app.filter((p) => p !== 'src/utils/placeOrderContract.js' && /buildPlaceOrderRequest/.test(strip(read(p))))).toEqual(['src/features/ticket/useOrderTicket.js']);
+  });
+  it('orderTransport.js hands out a POST for the submission service and reads for the recovery, and nothing more', () => {
+    const text = strip(read('src/services/orderTransport.js'));
+    expect(text).toMatch(/createOrderSubmissionApi\(Object\.freeze\(\{ post: getAuthTransport\(\)\.post \}\)\)/);
+    expect(text).toMatch(/createOrderRecoveryApi\(getReadTransport\(\)\)/);
+    expect(text).not.toMatch(/\.(put|patch|delete|request|get)\b/);
   });
   it('the app transport getters never hand out a write: readTransport.js stays GET-only and nothing in authServices wires a submission', () => {
     const readTransport = strip(read('src/services/readTransport.js'));
     expect(readTransport).not.toMatch(/\.(post|put|patch|delete)\s*\(|orderSubmission|submission/i);
     expect(strip(read('src/services/authServices.js'))).not.toMatch(/orderSubmission|submission/i);
   });
-  it('no ticket, review or route file names a submission, a key or a POST: Review and Submit are still the 13c/13d components', () => {
-    for (const file of app.filter((p) => /^src\/(features\/ticket\/(OrderTicket|OrderReviewDialog|ReviewSummary|useOrderTicket|reviewModel|ticketModel)|app\/)/.test(p))) {
-      expect(strip(read(file)), file).not.toMatch(/orderSubmission|orderRecovery|submissionController|submissionModel|submissionContext|Idempotency|randomUUID|placeOrder|recover\(/);
+  it('what is drawn knows no submission code: the ticket, the review and the routes name no controller, key or service', () => {
+    for (const file of app.filter((p) => /^src\/(features\/ticket\/(OrderTicket|OrderReviewDialog|ReviewSummary|OrderDialogs|reviewModel|ticketModel)|app\/)/.test(p))) {
+      expect(strip(read(file)), file).not.toMatch(/orderSubmission|orderRecovery|orderTransport|submissionController|submissionModel|submissionContext|Idempotency|randomUUID|placeOrder|recover\(/);
     }
-    expect(read('src/features/ticket/OrderReviewDialog.jsx')).toMatch(/<Button disabled aria-describedby=\{`\$\{id\}-send-reason`\}>/); // the send button is still disabled
+  });
+  it('the hook sends exactly what was reviewed: one submit, of the request the estimate was asked for, and only when the estimate is ready', () => {
+    const hook = strip(read('src/features/ticket/useOrderTicket.js'));
+    expect(hook.match(/submission\.submit\(/g)).toHaveLength(1);
+    expect(hook).toMatch(/if \(estimate\.status !== 'ready'\) return;\s*if \(submission\.submit\(request, instrument\.symbol\)\)/);
+    expect(hook).toMatch(/const reviewed = request !== null && stored\.key === key && asked\.mark === fingerprintOf\(request\);/);
+  });
+  it('the note of an unresolved order holds no token and is the only storage of the feature', () => {
+    expect(strip(read('src/services/unresolvedOrderStore.js'))).not.toMatch(/token|localStorage|document\.cookie|email|fullName/i);
   });
   it('there is no route, endpoint constant or global that exposes a generic mutation', () => {
     expect(strip(read('src/app/routes.jsx'))).not.toMatch(/submit|submission|placeOrder|orders\/new/i);
@@ -65,8 +81,8 @@ describe('Batch 14c: the result panel and the recovery service', () => {
     expect(text).not.toMatch(/BigInt|parseFloat|parseInt|Number\(|\*\s*\d|toFixed|\bMath\./);
     for (const spec of importsOf('src/features/ticket/SubmissionResultPanel.jsx')) expect(spec).toMatch(/^(react|\.\.\/\.\.\/components\/index\.js|\.\.\/orders\/orderStatus\.js|\.\/TicketRow\.jsx)$/);
   });
-  it('the result panel and its fixture are reached only through the development preview, which only the route (behind the build-time gate) imports', () => {
-    expect(importersOf('src/features/ticket/SubmissionResultPanel.jsx')).toEqual(['src/features/ticket/SubmissionResultPreview.jsx']);
+  it('the result panel is drawn by the dialogs of the ticket and the development preview; its fixture only by the preview, which only the route (behind the build-time gate) imports', () => {
+    expect(importersOf('src/features/ticket/SubmissionResultPanel.jsx').sort()).toEqual(['src/features/ticket/OrderDialogs.jsx', 'src/features/ticket/SubmissionResultPreview.jsx']);
     expect(importersOf('src/features/ticket/resultFixture.js')).toEqual(['src/features/ticket/SubmissionResultPreview.jsx']);
     expect(importersOf('src/features/ticket/SubmissionResultPreview.jsx')).toEqual(['src/app/pages/StockDetailRoute.jsx']);
     expect(strip(read('src/app/pages/StockDetailRoute.jsx'))).toMatch(/const ResultPreview = import\.meta\.env\.DEV && \(import\.meta\.env\.VITE_API_MODE === 'mock' \|\| !import\.meta\.env\.VITE_API_MODE\)/);
@@ -115,6 +131,6 @@ describe('Batch 14b: layering and what each file does not do', () => {
   });
   it('the test mock of POST /orders lives under src/test and is imported only by tests', () => {
     expect(app.filter((p) => importsOf(p).some((spec) => /test\/submissionMock/.test(spec)))).toEqual([]);
-    expect(app.some((p) => p.startsWith('src/mocks/') && /POST|http\.post/.test(strip(read(p))) && /orders/.test(strip(read(p))) && !/auth/.test(p))).toBe(false);
+    expect(app.filter((p) => p.startsWith('src/mocks/') && /http\.post\(\s*apiPath\('\/orders'/.test(strip(read(p))))).toEqual(['src/mocks/handlers/orders.js']); // the demo's own placement (src/mocks/orderPlacement.js)
   });
 });

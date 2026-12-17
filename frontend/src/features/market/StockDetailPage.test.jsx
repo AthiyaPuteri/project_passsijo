@@ -126,7 +126,7 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
       expect(within(panel).getByRole('textbox', { name })).toHaveValue('');
     }
     for (const button of within(panel).getAllByRole('button')) expect(button).toBeDisabled();
-    expect(within(panel).getByRole('button', { name: 'Tinjau order beli' })).toHaveAccessibleDescription(/belum dapat diisi dan belum mengirim order/);
+    expect(within(panel).getByRole('button', { name: 'Tinjau order beli' })).toHaveAccessibleDescription(/belum dapat diisi/);
     expect(panel.textContent).not.toMatch(/Rp\d|\d\.\d{3}/); // no amount, no price: nothing is made up
     expect(within(panel).getAllByText('Belum tersedia').length).toBeGreaterThanOrEqual(3);
     expect(container.querySelectorAll('form, button[type="submit"]')).toHaveLength(0);
@@ -154,13 +154,24 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
     const info = card('Harga hari ini dan aturan perdagangan');
     expect(within(info).getByText('100 lembar')).toBeInTheDocument();
     expect(within(info).getByText('T+2')).toBeInTheDocument();
-    expect(within(info).getAllByText('Belum tersedia').length).toBe(8); // 5 figures + tick, range and order type
+    expect(within(info).getAllByText('Belum tersedia').length).toBe(7); // 5 figures + tick and range
+    expect(within(info).getByText('Limit, berlaku hari ini')).toBeInTheDocument();
     expect(within(info).queryByText('Sesi masih berjalan')).not.toBeInTheDocument();
   });
 
   it('a lot size or settlement the instrument does not give is "Belum tersedia", not a guess', () => {
     show({ instrument: { ...instrument, data: { ...instrument.data, lotSize: null, settlementDays: null } } });
-    expect(within(card('Harga hari ini dan aturan perdagangan')).getAllByText('Belum tersedia').length).toBe(5); // lot, tick, range, order type, settlement (today's figures are given)
+    expect(within(card('Harga hari ini dan aturan perdagangan')).getAllByText('Belum tersedia').length).toBe(4); // lot, tick, range, settlement (today's figures are given)
+  });
+
+  it('the price step at the last price and today\'s limits are shown when the server gives them', () => {
+    show({
+      instrument: { ...instrument, data: { ...instrument.data, priceSteps: [{ below: '5000.00', tick: '10.00' }, { below: null, tick: '25.00' }] } },
+      reference: { ...none, today: { open: '5350.00', high: '5525.00', low: '5300.00', previousClose: '5350.00', lowerLimit: '5075.00', upperLimit: '5625.00', volume: 1248000, inProgress: true } },
+    });
+    const info = card('Harga hari ini dan aturan perdagangan');
+    expect(info).toHaveTextContent('Rp25,00 (di harga terakhir)');
+    expect(info).toHaveTextContent('Rp5.075,00 sampai Rp5.625,00');
   });
 
   it('the position: shares in lots when they divide, the average cost, the exact profit with its direction; "Jual" is disabled', () => {

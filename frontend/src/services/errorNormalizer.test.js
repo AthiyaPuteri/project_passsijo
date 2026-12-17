@@ -61,6 +61,11 @@ describe('normalizeDetails', () => {
     expect(JSON.stringify(entry)).not.toContain('token');
   });
 
+  it('keeps the figures that explain an issue (numbers, or text that is a number), and no other text', () => {
+    const [entry] = normalizeDetails([{ field: 'limitPrice', issue: 'PRICE_OUTSIDE_LIMIT', lowerLimit: '4320.00', upperLimit: '6475.00', lotSize: 100, note: 'server text', nested: { a: 1 } }]).fieldErrors;
+    expect(entry.values).toEqual({ lowerLimit: '4320.00', upperLimit: '6475.00', lotSize: 100 });
+  });
+
   it('keeps only primitive values of the object form (nested data is dropped)', () => {
     const details = normalizeDetails({
       required: '10.00',

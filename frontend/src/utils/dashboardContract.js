@@ -82,6 +82,7 @@ export function normalizeAccounts(body) {
       status: text(account.status, 'status', { max: 20 }),
       activeRun: run && {
         paperRunId: id(run.paperRunId, 'paperRunId'),
+        runNumber: run.runNumber === undefined || run.runNumber === null ? null : id(run.runNumber, 'runNumber'),
         startedAt: instant(run.startedAt, 'startedAt'),
         rulesVersion: text(run.rulesVersion, 'rulesVersion', { max: 60, optional: true }) ?? undefined,
         cashAvailabilityPolicy: text(run.cashAvailabilityPolicy, 'cashAvailabilityPolicy', { max: 60, optional: true }) ?? undefined,

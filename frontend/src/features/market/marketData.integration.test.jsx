@@ -320,6 +320,8 @@ describe('prices of the rows', () => {
     await within(await within(await table()).findByRole('row', { name: /DEMO-A/ })).findByText('5.500,00');
     expect(row.textContent).not.toMatch(/900|0,00/);
     expect(within(row).getAllByText('Belum tersedia').length).toBeGreaterThan(0);
+    expect(screen.queryByText(/belum dapat dimuat\./)).not.toBeInTheDocument(); // not a failure: asking again would not help
+    expect(within(list()).queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument();
   });
 
   it('a null or malformed price is refused for that row (never shown as zero)', async () => {

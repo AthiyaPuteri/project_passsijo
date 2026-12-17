@@ -45,15 +45,15 @@ afterEach(() => {
 
 const readContext = () => {
   const { accountId, runId } = useWorkspaceStore.getState();
-  return submissionContextOf({ authGeneration: useAuthStore.getState().generation, accountId, runId });
+  return submissionContextOf({ authGeneration: useAuthStore.getState().generation, accountId, runId, userId: useAuthStore.getState().user?.userId });
 };
 
-function world({ newKey = vi.fn(newIdempotencyKey), timeoutMs, expiredTokens = new Set(), ...mockOptions } = {}) {
+function world({ newKey = vi.fn(newIdempotencyKey), timeoutMs, expiredTokens = new Set(), unresolved = null, ...mockOptions } = {}) {
   const mock = createSubmissionMock({ expiredTokens, ...mockOptions });
   server.use(...mock.handlers);
   const transport = createAuthTransport({ client: createHttpClient({ baseUrl: 'http://localhost/api/v1', timeoutMs }), getAuth: readAuthSnapshot });
   const reads = Object.freeze({ get: (path, options = {}) => transport.get(path, { ...options, auth: 'bearer' }) });
-  const controller = createSubmissionController({ api: createOrderSubmissionApi(transport), recovery: createOrderRecoveryApi(reads), readContext, newKey });
+  const controller = createSubmissionController({ api: createOrderSubmissionApi(transport), recovery: createOrderRecoveryApi(reads), readContext, newKey, unresolved });
   return { mock, controller, newKey, expiredTokens };
 }
 /** An attempt in OUTCOME_UNCERTAIN: sent once, the answer lost. */
@@ -312,7 +312,8 @@ describe('the attempt is not the screen (SUB-11): session, account, run', () => 
 
 describe('submissionContextOf', () => {
   it('is session + account + run, with no workspace generation', () => {
-    expect(submissionContextOf({ authGeneration: 4, accountId: 1, runId: 2 })).toEqual({ key: '4:1:2', authGeneration: 4, accountId: 1, runId: 2 });
+    expect(submissionContextOf({ authGeneration: 4, accountId: 1, runId: 2 })).toEqual({ key: '4:1:2', authGeneration: 4, accountId: 1, runId: 2, userId: null });
+    expect(submissionContextOf({ authGeneration: 4, accountId: 1, runId: 2, userId: 9 })).toMatchObject({ key: '4:1:2', userId: 9 }); // says whose order may be restored; not part of the key
     expect(submissionContextOf({ authGeneration: 4, accountId: null, runId: 2 })).toMatchObject({ key: '4:-:2', accountId: null });
   });
   it('an unknown or invalid account or run is null (never a number), and a bad generation throws', () => {
@@ -325,5 +326,63 @@ describe('submissionContextOf', () => {
     const w = world();
     expect(await w.controller.submit(request())).toEqual({ started: false, reason: 'CONTEXT_MISMATCH' });
     expect(w.mock.calls).toHaveLength(0);
+  });
+});
+
+describe('Batch 14e: the note of an unresolved attempt (SUB-04)', () => {
+  const notes = () => {
+    const map = new Map();
+    return { map, save: vi.fn((record) => { map.set(record.key, record); return true; }), remove: vi.fn((key) => map.delete(key)), find: ({ userId, accountId, runId }) => [...map.values()].find((r) => r.userId === userId && r.request.accountId === accountId && r.request.paperRunId === runId) ?? null };
+  };
+  it('is written BEFORE the order is sent and removed when the outcome is known', async () => {
+    const unresolved = notes();
+    const { controller, mock } = world({ unresolved });
+    const running = controller.submit(request(), { label: 'DEMO-A' });
+    expect(unresolved.map.size).toBe(1);
+    expect(mock.calls).toHaveLength(0);
+    await running;
+    expect(controller.getState().status).toBe(S.ACCEPTED);
+    expect(unresolved.map.size).toBe(0);
+  });
+  it('a definite refusal removes it; an uncertain outcome keeps it', async () => {
+    const refused = notes();
+    await world({ unresolved: refused, directive: () => ({ refuse: { status: 409, code: 'INSUFFICIENT_SHARES' } }) }).controller.submit(request());
+    expect(refused.map.size).toBe(0);
+    const kept = notes();
+    await uncertain({ unresolved: kept });
+    expect(kept.map.size).toBe(1);
+  });
+  it('a new controller (a page load) restores it for the same user, account and run, with the same key; reading the state notifies nobody', async () => {
+    const unresolved = notes();
+    const first = await uncertain({ unresolved });
+    const { key } = first.controller.getState().attempt;
+    const second = world({ unresolved }).controller;
+    const listener = vi.fn();
+    second.subscribe(listener);
+    const state = second.getState();
+    expect(state).toMatchObject({ status: S.OUTCOME_UNCERTAIN, attempt: { key }, outcome: { reason: 'PAGE_RELOADED' } });
+    expect(second.getState()).toBe(state); // stable between reads, as React needs
+    expect(listener).not.toHaveBeenCalled();
+    goTo(B);
+    expect(second.getState().status).toBe(S.IDLE);
+    goTo(A);
+    expect(second.getState().attempt.key).toBe(key);
+  });
+  it('it can not be submitted over, and is gone after "abandon" (which needs a check first)', async () => {
+    const unresolved = notes();
+    await uncertain({ unresolved });
+    const { controller, newKey } = world({ unresolved, readDirective: () => ({ hide: true }) });
+    await controller.submit(request());
+    expect(newKey).not.toHaveBeenCalled();
+    expect(controller.abandon()).toMatchObject({ done: false });
+    await controller.recover();
+    expect(controller.abandon()).toEqual({ done: true });
+    expect(controller.getState().status).toBe(S.IDLE);
+    expect(unresolved.map.size).toBe(0);
+  });
+  it('a browser that keeps nothing does not stop the order', async () => {
+    const { controller } = world({ unresolved: { save: () => false, remove: () => {}, find: () => null } });
+    await controller.submit(request());
+    expect(controller.getState().status).toBe(S.ACCEPTED);
   });
 });

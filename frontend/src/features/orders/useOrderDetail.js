@@ -4,6 +4,7 @@ import { useReadResource } from '../../hooks/useReadResource.js';
 import { getMarketApi, getOrderApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { useWorkspaceAccount } from '../market/useWorkspaceAccount.js';
+import { buildEvents, buildFills, buildFunds } from './orderDetailModel.js';
 import { shouldPollOrder } from './orderPolling.js';
 import { usePolledValue } from './usePolledValue.js';
 
@@ -13,7 +14,7 @@ const isMissing = (error) => error?.status === 404;
 /**
  * The data of the order detail (Batch 11b):
  *
- *   GET /orders/{orderId}          the order (the contract's answer is the Order only: its history, reservation and fills are not in the schema, so they are NOT read here, ORD-02)
+ *   GET /orders/{orderId}          the order with what it holds, its fills and its history (schema OrderDetail); a part the answer does not carry is "not available"
  *   GET /instruments/{id}          its lot size (an order carries shares only); without it the quantity is shown in shares, and that is not an error
  *
  * The read is keyed by the order AND by the request context (session, workspace, account, run), and the request carries no account or run: the order says which it belongs to, and the screen
@@ -86,6 +87,9 @@ export function useOrderDetail(orderId) {
           submittedAt: value.placedAt,
           expiresAt: value.expiresAt,
         },
+        funds: buildFunds(value),
+        fills: buildFills(value.fills),
+        events: buildEvents(value.events),
       },
     };
   }, [order, current, poll, lot, ready, inContext, workspace]);

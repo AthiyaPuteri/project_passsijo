@@ -1,6 +1,8 @@
 /**
  * Placing, viewing and cancelling orders (developer guide 9.4 and 9.5).
  *
+ * Estimating an order (GET /orders/estimate) runs the same checks without locking or writing anything.
+ *
  * Placing an order is ONE transaction:
  *  1. Check ORDER_SUBMISSION is not paused, lock the run and cash account (lock order steps 1-2).
  *  2. Check the instrument: exists, active, not suspended, has a rule in force.
@@ -21,7 +23,7 @@ import { minorToMoney, positiveMoneyToMinor } from '../../shared/money.js';
 import { toOffset } from '../../shared/pagination.js';
 import { jakartaDate, toDbTimestamp } from '../../shared/time.js';
 import { computeCashView } from '../ledger/ledger.rules.js';
-import { findOwnedRun, lockActiveRun } from '../accounts/runContext.js';
+import { assertRunIsActive, findOwnedRun, lockActiveRun } from '../accounts/runContext.js';
 import {
   FINAL_ORDER_STATES,
   OPEN_ORDER_STATES,
@@ -37,10 +39,6 @@ import {
 /** The fee schedule used for new orders (BNS_FEE_SCHEDULE.NAME); its newest version in force applies. */
 export const FEE_SCHEDULE_NAME = 'SIM-FEE';
 
-/** A "fix your input" error that points at one body field. */
-const ruleViolation = (field, issue, message, extra = {}) =>
-  badRequest('VALIDATION_FAILED', 'Please check the highlighted fields.', [{ location: 'body', field, issue, message, ...extra }]);
-
 export function createTradingService({
   db,
   repository,
@@ -53,8 +51,23 @@ export function createTradingService({
   clock,
   marketConfig,
 }) {
-  /** Checks the instrument and the order against the rule in force. Returns what the order needs. */
-  async function checkInstrumentAndPrice(connection, { instrumentId, quantity, limitPriceMinor, nowText }) {
+  /**
+   * Every check an order must pass, and what it would cost. Shared by placeOrder (inside its locked
+   * transaction) and estimateOrder (reads only), so an estimate can never disagree with the order.
+   * Writes nothing. Throws the same errors for both.
+   *
+   * @param {object} options
+   * @param {object} options.run        the run context (locked when placing)
+   * @param {'body'|'query'} options.location  where the order fields were sent (for the error details)
+   * @param {boolean} options.lock      lock the position of a SELL (placing) or only read it (estimate)
+   */
+  async function assessOrder(connection, { run, order, now, location, lock }) {
+    const { instrumentId, side, quantity } = order;
+    const limitPriceMinor = positiveMoneyToMinor(order.limitPrice);
+    const nowText = toDbTimestamp(now);
+    const violation = (field, issue, message, extra = {}) =>
+      badRequest('VALIDATION_FAILED', 'Please check the highlighted fields.', [{ location, field, issue, message, ...extra }]);
+
     const instrument = await repository.findInstrumentForOrder(connection, { instrumentId, now: nowText });
     if (!instrument) throw notFound('INSTRUMENT_NOT_FOUND', 'Instrument not found.');
     if (instrument.isSuspended) throw conflict('INSTRUMENT_SUSPENDED', `${instrument.symbol} cannot be traded right now.`);
@@ -62,20 +75,92 @@ export function createTradingService({
 
     const { rule } = instrument;
     if (quantity % rule.lotSize !== 0) {
-      throw ruleViolation('quantity', 'INVALID_LOT_MULTIPLE', `Quantity must be a multiple of ${rule.lotSize} shares (1 lot).`, { lotSize: rule.lotSize });
+      throw violation('quantity', 'INVALID_LOT_MULTIPLE', `Quantity must be a multiple of ${rule.lotSize} shares (1 lot).`, { lotSize: rule.lotSize });
     }
+    const priceStepMinor = tickFor(limitPriceMinor, rule.stepRules);
     if (!isOnPriceStep(limitPriceMinor, rule.stepRules)) {
-      const tick = minorToMoney(tickFor(limitPriceMinor, rule.stepRules));
-      throw ruleViolation('limitPrice', 'INVALID_PRICE_STEP', `At this price level the price must move in steps of ${tick}.`, { priceStep: tick });
+      const tick = minorToMoney(priceStepMinor);
+      throw violation('limitPrice', 'INVALID_PRICE_STEP', `At this price level the price must move in steps of ${tick}.`, { priceStep: tick });
     }
-    return instrument;
+
+    // Which session does the order belong to?
+    const today = jakartaDate(now);
+    const todaySession = await marketRepository.findSession(connection, { venueId: instrument.venueId, sessionDate: today });
+    const todayPhases = todaySession ? await marketRepository.listPhases(connection, todaySession.sessionId) : [];
+    const next = await repository.findNextTradingSession(connection, { venueId: instrument.venueId, afterDate: today });
+    const target = chooseTargetSession({ now, today: todaySession, todayPhases, next });
+    if (!target) throw serviceUnavailable('CALENDAR_NOT_AVAILABLE', 'The trading calendar has no upcoming trading day.');
+    // A fill on that day must have a known T+2 date. No date is ever guessed (TRADE-13).
+    const due = await marketRepository.findDueSession(connection, {
+      venueId: instrument.venueId,
+      tradeDate: target.session.sessionDate,
+      settlementDays: rule.settlementDays,
+    });
+    if (!due) {
+      throw serviceUnavailable('SETTLEMENT_CALENDAR_MISSING', 'The trading calendar does not include the settlement day for this order yet.');
+    }
+
+    // Daily price limits around the reference price of that session.
+    const reference = await repository.findReferencePrice(connection, {
+      instrumentId,
+      sessionId: target.session.sessionId,
+      datasetId: marketConfig.datasetId,
+    });
+    if (!reference) throw serviceUnavailable('MARKET_DATA_UNAVAILABLE', `No reference price is available for ${instrument.symbol} yet.`);
+    const limits = priceLimits({
+      referenceMinor: reference.priceMinor,
+      method: rule.limitMethod,
+      parameters: rule.limitParameters,
+      stepRules: rule.stepRules,
+    });
+    if (limitPriceMinor < limits.lowerMinor || limitPriceMinor > limits.upperMinor) {
+      throw violation('limitPrice', 'PRICE_OUTSIDE_LIMIT', 'The price is outside today\'s allowed range.', {
+        lowerLimit: minorToMoney(limits.lowerMinor),
+        upperLimit: minorToMoney(limits.upperMinor),
+        referencePrice: minorToMoney(reference.priceMinor),
+      });
+    }
+
+    const feeSchedule = await repository.findCurrentFeeSchedule(connection, { name: FEE_SCHEDULE_NAME, now: nowText });
+    if (!feeSchedule) throw serviceUnavailable('FEE_SCHEDULE_MISSING', 'The fee schedule is not available.');
+
+    // Value check (also protects the NUMBER(15,2) columns from overflow).
+    const { grossMinor, reservedMinor } = buyReservation({ quantity, limitPriceMinor, buyRates: feeSchedule.rules.buy });
+    if (grossMinor > run.policy.maxOrderValueMinor) {
+      throw violation('quantity', 'ORDER_VALUE_TOO_LARGE', `One order may be worth at most ${minorToMoney(run.policy.maxOrderValueMinor)}.`, {
+        maxOrderValue: minorToMoney(run.policy.maxOrderValueMinor),
+      });
+    }
+
+    const assessed = { instrument, limitPriceMinor, priceStepMinor, target, reference, limits, feeSchedule, grossMinor };
+    if (side === 'BUY') {
+      const cash = computeCashView(await ledgerRepository.readCashParts(connection, run));
+      if (reservedMinor > cash.buyingPower) {
+        throw conflict('INSUFFICIENT_BUYING_POWER', 'The available virtual cash is not enough for this order.', {
+          required: minorToMoney(reservedMinor),
+          available: minorToMoney(cash.buyingPower),
+        });
+      }
+      return { ...assessed, feesMinor: reservedMinor - grossMinor, reservation: { cashAccountId: run.cashAccountId, reservedMinor } };
+    }
+    const key = { paperRunId: run.paperRunId, instrumentId };
+    const position = lock ? await repository.lockPosition(connection, key) : await repository.findPosition(connection, key);
+    const held = position ? await repository.sumActiveSellReservations(connection, position.positionId) : 0;
+    const sellable = position ? position.settledQuantity - held : 0;
+    if (quantity > sellable) {
+      throw conflict('INSUFFICIENT_SHARES', 'You do not have enough settled shares to sell.', { required: quantity, available: Math.max(sellable, 0) });
+    }
+    const feesMinor = sumMinor(feeBreakdown(grossMinor, feeSchedule.rules.sell));
+    if (feesMinor >= grossMinor) {
+      throw violation('quantity', 'FEES_EXCEED_VALUE', `The fees (${minorToMoney(feesMinor)}) would be at least the value of this sale.`);
+    }
+    return { ...assessed, feesMinor, reservation: { positionId: position.positionId, reservedQuantity: quantity } };
   }
 
   return {
     /** POST /orders. Idempotent: the Idempotency-Key is also stored as the order's client_order_key. */
     async placeOrder({ userId, idempotencyKey, order }) {
       const { accountId, paperRunId, instrumentId, side, quantity } = order;
-      const limitPriceMinor = positiveMoneyToMinor(order.limitPrice);
 
       return idempotency.run({
         userId,
@@ -89,79 +174,14 @@ export function createTradingService({
           const now = clock.now();
           const nowText = toDbTimestamp(now);
 
-          const instrument = await checkInstrumentAndPrice(connection, { instrumentId, quantity, limitPriceMinor, nowText });
-
-          // Which session does the order belong to?
-          const today = jakartaDate(now);
-          const todaySession = await marketRepository.findSession(connection, { venueId: instrument.venueId, sessionDate: today });
-          const todayPhases = todaySession ? await marketRepository.listPhases(connection, todaySession.sessionId) : [];
-          const next = await repository.findNextTradingSession(connection, { venueId: instrument.venueId, afterDate: today });
-          const target = chooseTargetSession({ now, today: todaySession, todayPhases, next });
-          if (!target) throw serviceUnavailable('CALENDAR_NOT_AVAILABLE', 'The trading calendar has no upcoming trading day.');
-          // A fill on that day must have a known T+2 date. No date is ever guessed (TRADE-13).
-          const due = await marketRepository.findDueSession(connection, {
-            venueId: instrument.venueId,
-            tradeDate: target.session.sessionDate,
-            settlementDays: instrument.rule.settlementDays,
+          // While the run is locked: check everything, then hold cash (BUY) or shares (SELL).
+          const { instrument, limitPriceMinor, target, reference, feeSchedule, feesMinor, reservation } = await assessOrder(connection, {
+            run,
+            order,
+            now,
+            location: 'body',
+            lock: true,
           });
-          if (!due) {
-            throw serviceUnavailable('SETTLEMENT_CALENDAR_MISSING', 'The trading calendar does not include the settlement day for this order yet.');
-          }
-
-          // Daily price limits around the reference price of that session.
-          const reference = await repository.findReferencePrice(connection, {
-            instrumentId,
-            sessionId: target.session.sessionId,
-            datasetId: marketConfig.datasetId,
-          });
-          if (!reference) throw serviceUnavailable('MARKET_DATA_UNAVAILABLE', `No reference price is available for ${instrument.symbol} yet.`);
-          const limits = priceLimits({
-            referenceMinor: reference.priceMinor,
-            method: instrument.rule.limitMethod,
-            parameters: instrument.rule.limitParameters,
-            stepRules: instrument.rule.stepRules,
-          });
-          if (limitPriceMinor < limits.lowerMinor || limitPriceMinor > limits.upperMinor) {
-            throw ruleViolation('limitPrice', 'PRICE_OUTSIDE_LIMIT', 'The price is outside today\'s allowed range.', {
-              lowerLimit: minorToMoney(limits.lowerMinor),
-              upperLimit: minorToMoney(limits.upperMinor),
-              referencePrice: minorToMoney(reference.priceMinor),
-            });
-          }
-
-          const feeSchedule = await repository.findCurrentFeeSchedule(connection, { name: FEE_SCHEDULE_NAME, now: nowText });
-          if (!feeSchedule) throw serviceUnavailable('FEE_SCHEDULE_MISSING', 'The fee schedule is not available.');
-
-          // Value check (also protects the NUMBER(15,2) columns from overflow).
-          const value = buyReservation({ quantity, limitPriceMinor, buyRates: feeSchedule.rules.buy });
-          if (value.grossMinor > run.policy.maxOrderValueMinor) {
-            throw ruleViolation('quantity', 'ORDER_VALUE_TOO_LARGE', `One order may be worth at most ${minorToMoney(run.policy.maxOrderValueMinor)}.`);
-          }
-
-          // Hold cash (BUY) or shares (SELL) while the run is locked.
-          let reservation;
-          if (side === 'BUY') {
-            const cash = computeCashView(await ledgerRepository.readCashParts(connection, run));
-            if (value.reservedMinor > cash.buyingPower) {
-              throw conflict('INSUFFICIENT_BUYING_POWER', 'The available virtual cash is not enough for this order.', {
-                required: minorToMoney(value.reservedMinor),
-                available: minorToMoney(cash.buyingPower),
-              });
-            }
-            reservation = { cashAccountId: run.cashAccountId, reservedMinor: value.reservedMinor };
-          } else {
-            const position = await repository.lockPosition(connection, { paperRunId: run.paperRunId, instrumentId });
-            const held = position ? await repository.sumActiveSellReservations(connection, position.positionId) : 0;
-            const sellable = position ? position.settledQuantity - held : 0;
-            if (quantity > sellable) {
-              throw conflict('INSUFFICIENT_SHARES', 'You do not have enough settled shares to sell.', { required: quantity, available: Math.max(sellable, 0) });
-            }
-            const sellFees = sumMinor(feeBreakdown(value.grossMinor, feeSchedule.rules.sell));
-            if (sellFees >= value.grossMinor) {
-              throw ruleViolation('quantity', 'FEES_EXCEED_VALUE', `The fees (${minorToMoney(sellFees)}) would be at least the value of this sale.`);
-            }
-            reservation = { positionId: position.positionId, reservedQuantity: quantity };
-          }
 
           const orderId = await repository.insertOrder(connection, {
             accountId,
@@ -183,7 +203,7 @@ export function createTradingService({
             eventKey: 'submitted',
             eventType: 'SUBMITTED',
             occurredAt: nowText,
-            payload: { estimatedFees: side === 'BUY' ? minorToMoney(value.reservedMinor - value.grossMinor) : null, referenceSource: reference.source },
+            payload: { estimatedFees: side === 'BUY' ? minorToMoney(feesMinor) : null, referenceSource: reference.source },
           });
           if (target.status === 'QUEUED') {
             await repository.addOrderEvent(connection, {
@@ -225,14 +245,61 @@ export function createTradingService({
               status: target.status,
               sessionDate: target.session.sessionDate,
               expiresAt: target.session.closesAt,
-              reservedCash: side === 'BUY' ? minorToMoney(value.reservedMinor) : '0.00',
+              reservedCash: side === 'BUY' ? minorToMoney(reservation.reservedMinor) : '0.00',
               reservedQuantity: side === 'SELL' ? quantity : 0,
-              estimatedFees: side === 'BUY' ? minorToMoney(value.reservedMinor - value.grossMinor) : null,
+              estimatedFees: side === 'BUY' ? minorToMoney(feesMinor) : null,
               createdAt: nowText,
               version: 1,
             },
           };
         },
+      });
+    },
+
+    /**
+     * GET /orders/estimate: what this order would cost and which rules it meets, right now.
+     * Runs the same checks as placeOrder in one read-only snapshot: nothing is locked, held or stored,
+     * so it is a promise of nothing. Placing the order checks everything again.
+     */
+    async estimateOrder({ userId, order }) {
+      const { accountId, paperRunId, instrumentId, side, quantity } = order;
+      return db.withReadOnlySnapshot(async (connection) => {
+        await serviceControls.assertEnabled(connection, 'ORDER_SUBMISSION');
+        const run = await findOwnedRun(connection, accountsRepository, { userId, accountId, paperRunId });
+        assertRunIsActive(run);
+        const now = clock.now();
+        const { instrument, limitPriceMinor, priceStepMinor, target, reference, limits, grossMinor, feesMinor } = await assessOrder(connection, {
+          run,
+          order,
+          now,
+          location: 'query',
+          lock: false,
+        });
+        const buy = side === 'BUY';
+        return {
+          accountId,
+          paperRunId: run.paperRunId,
+          instrumentId,
+          symbol: instrument.symbol,
+          side,
+          orderType: 'LIMIT',
+          quantity,
+          limitPrice: minorToMoney(limitPriceMinor),
+          timeInForce: 'DAY',
+          grossValue: minorToMoney(grossMinor),
+          estimatedFees: minorToMoney(feesMinor),
+          // BUY: the cash that would be held. SELL: what would come in after the fees.
+          estimatedTotal: minorToMoney(buy ? grossMinor + feesMinor : grossMinor - feesMinor),
+          lotSize: instrument.rule.lotSize,
+          priceStep: minorToMoney(priceStepMinor),
+          referencePrice: minorToMoney(reference.priceMinor),
+          lowerLimit: minorToMoney(limits.lowerMinor),
+          upperLimit: minorToMoney(limits.upperMinor),
+          firstStatus: target.status,
+          sessionDate: target.session.sessionDate,
+          expiresAt: target.session.closesAt,
+          asOf: toDbTimestamp(now),
+        };
       });
     },
 
