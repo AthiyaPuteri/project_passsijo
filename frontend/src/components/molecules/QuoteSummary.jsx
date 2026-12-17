@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { cx } from '../../utils/cx.js';
+import { isSameJakartaDay } from '../../utils/dates.js';
+import { directionToneClass } from '../atoms/direction.js';
+import { MoneyText } from '../atoms/MoneyText.jsx';
+import { Spinner } from '../atoms/Spinner.jsx';
+import { Timestamp } from '../atoms/Timestamp.jsx';
+
+/** Avatar letter: the last part of a synthetic code ("DEMO-A" → "A"), else the first letter. */
+function avatarLetter(symbol) {
+  return symbol.split('-').pop().charAt(0).toUpperCase();
+}
+
+/** Same Jakarta day as "now": time only ("14.05 WIB"); any other day: date and time. */
+function asOfKind(asOf, now) {
+  try {
+    return isSameJakartaDay(asOf, now) ? 'time' : 'datetime';
+  } catch {
+    return 'datetime'; // invalid values are reported by Timestamp itself
+  }
+}
+
+/**
+ * Summary card for one instrument quote (FigCraft "Detail saham" header).
+ * It only displays what it is given: prices are canonical money strings, the percentage is
+ * pre-formatted text from the caller (the percentage source is NOT DOCUMENTED yet), and
+ * nothing is computed here. A missing price shows "Belum tersedia", never zero.
+ *
+ * @param {object} props
+ * @param {string} props.symbol e.g. "DEMO-A"
+ * @param {string} [props.name] e.g. "Saham sintetis A"
+ * @param {string | null} [props.price] canonical money string
+ * @param {{ amount: string | null, percent?: string | null } | null} [props.change] amount is signed canonical money
+ * @param {string | null} [props.asOf] UTC instant when the price applies. Shown as time only
+ *   ("14.05 WIB") when it falls on the same Asia/Jakarta day as `now`, otherwise as date and time.
+ * @param {string | Date} [props.now] the reference "today" for the caption (UTC instant string or Date).
+ *   Defaults to the moment the component first rendered. Pass it from a clock owned by the app/tests.
+ * @param {string} [props.caption] text before the time, e.g. "dari penutupan kemarin, harga sintetis"
+ * @param {React.ReactNode} [props.status] e.g. a StatusBadge
+ * @param {React.ReactNode} [props.actions] e.g. a Button
+ * @param {boolean} [props.stale=false] shows a "data may have changed" note
+ * @param {string} [props.staleMessage]
+ * @param {boolean} [props.loading=false]
+ * @param {string} [props.className]
+ */
+export function QuoteSummary({
+  symbol,
+  name,
+  price,
+  change,
+  asOf,
+  now,
+  caption,
+  status,
+  actions,
+  stale = false,
+  staleMessage = 'Data mungkin sudah berubah. Nilai bisa berbeda dengan kondisi saat ini.',
+  loading = false,
+  className,
+}) {
+  const [mountedAt] = useState(() => new Date());
+  // FigCraft cards are flat on the page background, so no shadow here (review decision K).
+  const cardClass = cx('rounded-card bg-panel p-4 md:p-6 lg:px-8', className);
+
+  if (loading) {
+    return (
+      <section aria-label={`Kutipan ${symbol}`} aria-busy="true" className={cardClass}>
+        <Spinner label="Memuat harga…" />
+      </section>
+    );
+  }
+
+  return (
+    <section aria-label={`Kutipan ${symbol}`} className={cardClass}>
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:gap-6">
+        <div className="flex items-center gap-4">
+          <div
+            aria-hidden="true"
+            className="flex size-14 shrink-0 items-center justify-center rounded-md bg-teal-deep text-section font-bold text-panel"
+          >
+            {avatarLetter(symbol)}
+          </div>
+          <div className="min-w-0">
+            <p className="text-section font-bold text-ink">{symbol}</p>
+            {name ? <p className="text-label text-ink-2">{name}</p> : null}
+          </div>
+        </div>
+
+        <div aria-hidden="true" className="hidden w-px self-stretch bg-line lg:block" />
+
+        <div className="flex min-w-0 flex-1 flex-col gap-1">
+          <MoneyText value={price} symbol={false} size="display" />
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            {change ? (
+              <span className={cx('flex flex-wrap items-baseline gap-x-2 text-label font-bold', directionToneClass(change.amount))}>
+                <MoneyText value={change.amount} symbol={false} signed tone="auto" size="label" className="font-bold" />
+                {change.percent ? <span>({change.percent})</span> : null}
+              </span>
+            ) : (
+              <span className="text-label text-ink-2">Perubahan belum tersedia</span>
+            )}
+            {caption || asOf ? (
+              <span className="text-caption text-ink-3">
+                {caption ? `${caption} ` : ''}
+                <Timestamp value={asOf} kind={asOfKind(asOf, now ?? mountedAt)} />
+              </span>
+            ) : null}
+          </div>
+        </div>
+
+        {status || actions ? (
+          <div className="flex flex-wrap items-center gap-3 lg:justify-end">
+            {status}
+            {actions}
+          </div>
+        ) : null}
+      </div>
+
+      {stale ? (
+        <p role="note" className="mt-4 rounded-lg bg-warning-soft px-4 py-3 text-label text-warning">
+          {staleMessage}
+        </p>
+      ) : null}
+    </section>
+  );
+}

@@ -1,0 +1,462 @@
+# FE-BIONS
+## Backend Dependencies & Integration Backlog
+
+**Project:** BIONS Frontend
+**Status:** Frontend-first development
+**Scope:** Authentication & Session Management — Batch 8
+**Backend Integration:** DEFERRED
+**Last updated:** 16 Desember 2026 (Batch 9 Final Closeout)
+
+---
+
+## 1. Tujuan
+
+Dokumen ini mencatat seluruh ketergantungan frontend terhadap backend yang ditemukan selama pengembangan BIONS.
+
+Pengembangan frontend tetap berjalan menggunakan kontrak API dan mock yang telah tersedia.
+
+Pengujian dan perubahan backend akan dilakukan pada tahap integrasi tersendiri.
+
+**Prinsip utama:**
+
+- Frontend boleh melanjutkan pengembangan berdasarkan kontrak yang sudah disepakati.
+- Backend tidak diubah selama fase frontend.
+- Keberhasilan pengujian dengan MSW tidak dianggap sebagai bukti keberhasilan integrasi backend nyata.
+- Temuan keamanan yang membutuhkan backend tetap dicatat sebagai production blocker.
+- Tidak membuat workaround frontend yang mengklaim memperbaiki masalah keamanan backend.
+
+---
+
+## 2. Backend Issues
+
+### BE-01 — Logout Cookie Ownership (B-4)
+
+**Status:** OPEN
+**Prioritas:** HIGH
+**Kategori:** Backend Security
+
+**Permasalahan:**
+
+Implementasi logout backend berpotensi membersihkan refresh cookie tanpa memastikan bahwa sesi yang diwakili access token Bearer sama dengan sesi yang diwakili refresh cookie.
+
+**Dampak terhadap frontend:**
+
+- Dua tab browser dapat mempunyai konteks autentikasi lokal yang berbeda.
+- Logout dari satu tab berpotensi memengaruhi refresh cookie yang dipakai tab lainnya.
+- Frontend tidak dapat membuktikan kesamaan session ownership hanya melalui `/me`.
+- Sign-out service tidak dapat menjamin pengelolaan cookie lintas sesi sepenuhnya aman.
+
+**Kebutuhan backend:**
+
+Memastikan kebijakan logout mempertimbangkan hubungan antara Bearer session dan refresh cookie session.
+
+**Validasi saat integrasi:**
+
+- Logout dengan Bearer dan cookie dari sesi yang sama.
+- Logout dengan Bearer dan cookie dari sesi berbeda.
+- Logout ketika cookie sudah tidak valid.
+- Logout ketika access token sudah kedaluwarsa.
+- Logout dalam kondisi dua tab menggunakan konteks autentikasi berbeda.
+
+**Kriteria penyelesaian:**
+
+Perilaku logout terhadap session dan cookie telah didefinisikan, diimplementasikan, dan dibuktikan melalui pengujian backend.
+
+---
+
+### BE-02 — Refresh Error Cookie Handling (B-9)
+
+**Status:** OPEN
+**Prioritas:** HIGH
+**Kategori:** Backend Security
+
+**Permasalahan:**
+
+Backend berpotensi menghapus refresh cookie ketika endpoint refresh mengalami kegagalan internal, termasuk HTTP 5xx.
+
+**Dampak terhadap frontend:**
+
+- Pengguna dapat kehilangan kemampuan memulihkan sesi akibat gangguan server sementara.
+- Frontend tidak dapat mengasumsikan cookie masih tersedia setelah refresh gagal.
+- Automatic retry dapat menimbulkan risiko tambahan ketika hasil rotasi token tidak pasti.
+
+**Kebutuhan backend:**
+
+Memastikan penanganan cookie membedakan kegagalan autentikasi definitif dan kegagalan server sementara.
+
+**Validasi saat integrasi:**
+
+- Refresh sukses.
+- Refresh token invalid.
+- Refresh token expired.
+- Refresh token reused.
+- Refresh HTTP 500.
+- Refresh HTTP 503.
+- Network failure saat refresh.
+- Respons refresh hilang setelah server memproses rotasi.
+
+**Kriteria penyelesaian:**
+
+Perilaku refresh cookie pada setiap kategori kegagalan telah diverifikasi dan konsisten dengan kontrak keamanan.
+
+---
+
+## 3. Authentication Integration Dependencies
+
+| ID | Area | Ketergantungan backend | Status |
+|---|---|---|---|
+| BE-03 | Login | Respons `POST /auth/login` untuk login sukses dan verification required harus sesuai kontrak. | NOT VERIFIED |
+| BE-04 | Device Verification | Backend harus memvalidasi challenge, OTP, expiration, dan attemptsLeft. | NOT VERIFIED |
+| BE-05 | Identity Verification | `GET /me` harus mengembalikan identitas dan role sesuai kontrak. | NOT VERIFIED |
+| BE-06 | Session Bootstrap | Refresh cookie harus mendukung pemulihan sesi setelah browser reload. | NOT VERIFIED |
+| BE-07 | Refresh Rotation | Rotasi refresh token harus konsisten ketika digunakan dari browser. | NOT VERIFIED |
+| BE-08 | Session Revocation | Logout harus menghasilkan pencabutan sesi sesuai kontrak. | NOT VERIFIED |
+| BE-09 | Cookie Attributes | HttpOnly, Secure, SameSite, Path, dan atribut cookie lainnya harus sesuai deployment. | NOT VERIFIED |
+| BE-10 | CORS & Origin | Browser harus dapat menggunakan endpoint autentikasi pada origin frontend yang diizinkan. | NOT VERIFIED |
+| BE-11 | Authorization | Backend harus memvalidasi role dan hak akses secara independen dari frontend. | NOT VERIFIED |
+| BE-12 | Error Contract | HTTP status dan application error code harus sesuai OpenAPI. | NOT VERIFIED |
+
+**Catatan:** NOT VERIFIED berarti belum diuji menggunakan frontend yang terhubung ke backend nyata. Ini tidak berarti implementasi backend pasti salah.
+
+---
+
+## 4. Cross-Tab Session Dependencies
+
+### FE-BE-01 — Active Refresh & Sign-Out Marker
+
+**Status:** MITIGATED IN FRONTEND — BACKEND VALIDATION PENDING (Batch 8g-3b)
+**Prioritas:** HIGH
+**Owner:** Frontend, dengan dependency pada backend session behavior
+
+**Temuan:**
+
+Refresh sesi aktif belum memeriksa sign-out marker.
+
+**Risiko:**
+
+Tab lain dapat mencoba refresh meskipun logout telah terjadi pada tab berbeda.
+
+Hasilnya bergantung pada validitas cookie dan status sesi di backend.
+
+**Mitigasi frontend (8g-3b):** refresh sesi aktif membaca marker di dalam critical section yang sama dengan refresh (shared Web Lock sudah dipegang, generation sudah diperiksa ulang). Marker `valid/stale/malformed` memblokir tanpa POST dan mengakhiri sesi lokal tab itu; storage tidak terbaca memblokir tanpa mengakhiri sesi. Terbukti di jsdom dan di browser dua tab dengan mock; **bukan** bukti perilaku cookie backend nyata.
+
+**Tindak lanjut:**
+
+- Verifikasi interaksi dengan backend nyata pada tahap integrasi (INT-08, INT-10).
+- Risiko sisa: marker bukan identitas sesi (FE-BE-06); keluar yang dikonfirmasi ditegakkan oleh server, bukan marker.
+
+---
+
+### FE-BE-02 — Cross-Tab Logout Synchronization
+
+**Status:** DEFERRED
+**Prioritas:** HIGH
+**Owner:** Frontend, dengan dependency pada backend session identity
+
+**Temuan:**
+
+Logout Tab A tidak otomatis mengubah authentication state Tab B.
+
+**Risiko:**
+
+Tab B dapat tetap menampilkan konten privat berdasarkan sesi lokalnya sampai terjadi perubahan atau pemeriksaan autentikasi berikutnya.
+
+**Tindak lanjut:**
+
+- Evaluasi kebutuhan sinkronisasi lintas tab.
+- Hindari menganggap sign-out marker sebagai bukti identitas sesi.
+- Pastikan mitigasi tidak menghapus sesi akun lain secara tidak tepat.
+- Verifikasi session revocation pada backend nyata.
+
+---
+
+### FE-BE-03 — Session Ownership Verification
+
+**Status:** BE-DEPENDENT
+**Prioritas:** HIGH
+
+**Temuan:**
+
+Verifikasi `/me` membuktikan identitas pengguna yang terkait dengan access token, tetapi belum membuktikan bahwa refresh cookie yang sedang digunakan berasal dari authentication session ID yang sama.
+
+**Tindak lanjut:**
+
+Evaluasi apakah kontrak backend memerlukan mekanisme untuk memverifikasi hubungan antara access token, refresh cookie, dan authentication session.
+
+Keputusan implementasi harus mempertimbangkan kebijakan keamanan serta risiko B-4.
+
+---
+
+### FE-BE-04 — Orphaned Backend Session
+
+**Status:** BE-DEPENDENT (OPEN RISK)
+**Prioritas:** HIGH
+
+**Temuan:**
+
+Backend mungkin sudah membuat sesi ketika proses login atau verifikasi di frontend terputus sebelum sesi diterima secara lokal.
+
+Contoh:
+
+- Pengguna membatalkan proses sign-in.
+- Halaman ditutup setelah backend membuat sesi.
+- `/me` gagal setelah login berhasil.
+- Respons login lama dibuang karena generation berubah.
+
+**Dampak:**
+
+Refresh cookie mungkin tetap tersedia sehingga bootstrap pada reload berpotensi memulihkan sesi yang tidak berhasil diselesaikan di UI.
+
+**Tindak lanjut:**
+
+Evaluasi kebijakan penanganan sesi yang sudah dibuat backend tetapi tidak diterima frontend.
+
+Jangan melakukan logout otomatis sebagai workaround tanpa kepastian session ownership.
+
+### FE-BE-05 — Access Token Revocation Semantics
+
+**Status:** BE-DEPENDENT
+**Prioritas:** HIGH
+
+**Temuan:**
+
+Belum diverifikasi apakah access token yang sudah diterbitkan langsung kehilangan validitas setelah logout, atau tetap berlaku sampai expiry.
+
+**Dampak terhadap frontend:**
+
+Menentukan berapa lama tab lain (yang tidak melakukan logout) dapat memakai API setelah sesi dicabut. Frontend tidak dapat menyimpulkannya dari mock.
+
+**Tindak lanjut:**
+
+Backend mendefinisikan dan membuktikan semantik pencabutan access token dan pemeriksaan status sesi pada request. Verifikasi saat integrasi (INT-06, INT-10).
+
+---
+
+### FE-BE-06 — Sign-Out Marker Is Not Session Identity
+
+**Status:** DOCUMENTED LIMITATION
+
+**Temuan:**
+
+Marker `{v, at}` tidak membuktikan kepemilikan sesi atau identitas pengguna. Sign-in yang sukses di tab mana pun menghapus marker sesuai kontrak.
+
+**Dampak:**
+
+Gerbang marker (FE-BE-01) hanya menutup celah saat keluar tidak pasti dan marker masih ada. Identitas pada refresh tetap dijaga verifikasi `/me` (R4) hanya untuk akun yang berbeda; sesi berbeda milik akun yang sama tidak terdeteksi (FE-BE-03). Tidak ada klaim keamanan di luar itu.
+
+---
+
+## 5. Browser Integration Test Backlog
+
+Pengujian berikut belum diselesaikan menggunakan backend nyata.
+
+| ID | Skenario | Expected result |
+|---|---|---|
+| INT-01 | Customer login | Login berhasil, `/me` valid, masuk area Customer. |
+| INT-02 | Staff login + OTP | Challenge dan kode diverifikasi, masuk area Staff sesuai grant. |
+| INT-03 | Browser reload | Sesi yang valid dipulihkan melalui HttpOnly refresh cookie. |
+| INT-04 | Refresh token expired | Frontend menangani sesi tidak valid dengan aman. |
+| INT-05 | Refresh HTTP 500/503 | Tidak ada retry otomatis yang tidak aman. |
+| INT-06 | Customer logout | Session revocation dan cookie behavior sesuai kontrak. |
+| INT-07 | Staff logout | Sama seperti Customer, termasuk verification lifecycle. |
+| INT-08 | Logout outcome uncertain | Frontend dan backend tidak menghasilkan pemulihan sesi yang tidak diharapkan. |
+| INT-09 | Dua tab refresh bersamaan | Rotasi token dan Web Locks bekerja sesuai kebijakan. |
+| INT-10 | Tab A logout, Tab B refresh | Session revocation dan cross-tab behavior aman. |
+| INT-11 | Dua sesi berbeda dalam browser | Logout tidak salah mencabut cookie/session lain. |
+| INT-12 | CORS dan Origin | Browser dapat mengirim request yang diizinkan. |
+| INT-13 | Cookie attributes | HttpOnly, Secure, SameSite, dan Path sesuai kebijakan deployment. |
+| INT-14 | Role authorization | Backend menolak akses yang tidak dimiliki user. |
+| INT-15 | Error contract | HTTP status dan error code sesuai OpenAPI. |
+
+---
+
+## 5a. Customer Dashboard Dependencies (Batch 9a, 9b)
+
+Sejak Batch 9b Beranda membaca data lewat service frontend (`src/services/dashboardApi.js` di atas `readTransport.js`, hanya GET, Bearer) dan dijawab oleh **MSW** pada mode mock. Tidak ada endpoint ringkasan: kontrak (`backend/docs/openapi.yaml`, dibaca saja) tidak punya `/dashboard`, jadi layar disusun dari pembacaan terpisah. **"Terhubung (mock)" berarti frontend sudah memanggil endpoint yang sama dengan kontrak dan dijawab MSW; bukan bukti terhadap backend nyata.** Bentuk respons dibaca dari skema OpenAPI, dan perbedaan dengan backend nyata belum diketahui.
+
+| ID | Kebutuhan layar | Endpoint OpenAPI yang dipakai | Status |
+|---|---|---|---|
+| DASH-01 | Total ekuitas, laba bersih, kas, nilai saham, modal bersih | `GET /api/v1/accounts/{accountId}/performance?paperRunId`, `GET .../cash?paperRunId` | CONNECTED (MOCK); backend NOT VERIFIED |
+| DASH-02 | Akun dan run aktif (label, `activeRun.paperRunId`, `startedAt`) | `GET /api/v1/accounts` | CONNECTED (MOCK); NOT VERIFIED |
+| DASH-03 | Posisi saham (jumlah, rata-rata, harga, nilai, laba/rugi) | `GET .../positions?paperRunId` + valuasi per holding dari `performance.holdings` (dicocokkan per `instrumentId`) | CONNECTED (MOCK); NOT VERIFIED |
+| DASH-04 | Order terbaru | `GET /api/v1/orders?accountId&paperRunId&page=1&pageSize=3` | CONNECTED (MOCK); NOT VERIFIED |
+| DASH-05 | Level indeks, perubahan dari `previousClose`, penanda basi | `GET /api/v1/market/indices` (hanya level terbaru; `isStale` dipakai untuk pemberitahuan "data indeks terakhir per ...") | CONNECTED (MOCK); NOT VERIFIED |
+| DASH-06 | **Grafik penutupan harian 22 hari bursa** indeks | **Tidak ada endpoint riwayat indeks** (riwayat hanya per instrumen: `GET /instruments/{id}/bars`, bukan pengganti indeks) | **CONTRACT PENDING**: area grafik menampilkan "belum tersedia"; tidak ada grafik karangan |
+| DASH-07 | **Jumlah saham naik/turun/tetap**, volume, nilai transaksi, frekuensi | **Tidak ada di OpenAPI** | **CONTRACT PENDING**: keenamnya "Belum tersedia" |
+| DASH-08 | Riset terbaru (judul, penerbit, versi, waktu terbit) | `GET /api/v1/research?page=1&pageSize=2` | CONNECTED (MOCK); NOT VERIFIED |
+| DASH-09 | Diskusi komunitas terbaru | **`GET /api/v1/feed?page=1&pageSize=2`** (koreksi: entri 9a menyebut `GET /posts`, yang di OpenAPI hanya `POST` untuk menulis; membaca memakai `/feed`) | CONNECTED (MOCK); NOT VERIFIED |
+| DASH-10 | Strip "Pantauan" di layout | `GET /api/v1/watchlists`, `.../items` | NOT CONNECTED pada 9b (strip masih kerangka). Catatan penelusuran (pemulihan dokumentasi 2026-12-16): strip Pantauan dikerjakan kemudian di Batch 10d (`PantauanStrip`, lihat MKT-12 dan MKT-22); status baris ini dipertahankan sebagai catatan historis 9b. |
+| DASH-11 | Asisten riset AI ("Segera hadir") | Tidak ada; `VITE_ENABLE_AI=false` | DEFERRED (tanpa interaksi) |
+| DASH-12 | Pindah akun | Hanya satu akun | DEFERRED (informasi saja) |
+| DASH-13 | "Modal awal run" | **Nilai kas awal tidak dapat dibaca lewat GET**: hanya ada di respons `POST /accounts/{id}/runs`. `performance.netContributions` (kas awal + tambah dana − tarik dana) dipakai sebagai "Modal bersih run" | PERBEDAAN dengan prototype (dua baris 9a diganti: Modal bersih run, Laba/rugi terealisasi) |
+| DASH-14 | Jumlah lot (posisi dan order) | `GET /api/v1/instruments?pageSize=100` (`lotSize`). Bila instrumen di luar 100 pertama atau `lotSize` null, layar menulis jumlah lembar | NOT VERIFIED; batas 100 instrumen |
+| DASH-15 | Indeks yang ditampilkan | Kontrak tidak menyebut indeks utama; frontend memakai **indeks pertama** dari daftar | KEPUTUSAN FRONTEND; perlu konfirmasi kontrak |
+| DASH-16 | Nomor run ("Run 2") | Kontrak tidak punya nomor urut run; frontend menampilkan `paperRunId` | KEPUTUSAN FRONTEND; perlu konfirmasi |
+| DASH-17 | Komposisi kas dan saham | Dihitung frontend dari `settledCash` dan `marketValue` (piutang/utang belum settle tidak termasuk, agar keduanya berjumlah 100%) | KEPUTUSAN FRONTEND |
+| DASH-18 | Penegakan Bearer pada endpoint bisnis | Handler mock bisnis **tidak** menegakkan Bearer (hanya `/me`, logout); data mock sama untuk semua pengguna. Perilaku 401 di tes disimulasikan lewat skenario `error` | ASUMSI MOCK |
+| DASH-19 | Penanda "basi" dan waktu data | Hanya tersedia di: `performance.valuationStale`, `performance.holdings[].isStale` dan `priceAsOf`, `market/indices[].isStale`. Tidak ada pada `cash`, `positions`, `orders`, `research`, `feed`. Layar hanya menandai basi dari field itu dan tidak mengarang waktu | NOT VERIFIED; keadaan "gagal memuat ulang, data lama dipertahankan" belum dapat dipicu dari UI (tanpa kontrol refresh) |
+| DASH-20 | Identitas keuangan kontrak | Layar memeriksa `totalEquity = settledCash + unsettledSellReceivables - unsettledBuyPayables + marketValue` dan `netProfitLoss = totalEquity - netContributions` (deskripsi OpenAPI). Bila tidak cocok: komposisi tidak ditampilkan dan ada catatan; angka tetap ditampilkan apa adanya | KEPUTUSAN FRONTEND; perlu konfirmasi rumus backend |
+| DASH-21 | Perubahan dan persen indeks | Dihitung frontend dari `close` dan `previousClose` (aritmetika bilangan bulat, dua desimal), hanya bila keduanya positif | KEPUTUSAN FRONTEND; kontrak tidak menyediakan perubahan |
+| DASH-22 | Akun tanpa run aktif | `Account.activeRun` dapat `null` (kontrak); layar menulis "Belum ada run simulasi aktif." dan tidak memanggil endpoint per-akun | NOT VERIFIED |
+
+Catatan: `returnPercent` bernilai `null` di kontrak, jadi layar menulis "Imbal hasil dalam persen belum tersedia." dan tidak menghitung persentase sendiri. Uang tetap string kanonik, waktu UTC, `null` tetap `null` (tidak pernah jadi nol). Mock yang ditambah di 9b mengikuti pola yang ada dan hanya hidup di `src/mocks`: `GET /market/indices`, `GET /research`, `GET /feed`.
+
+---
+
+## 5b. Pasar & Detail Saham Dependencies (Batch 10a, 10b, 10c, 10d)
+
+Batch 10a hanya visual. **Batch 10b** menghubungkan Pasar dan Detail Saham ke data layer frontend (`services/marketApi.js` → `readTransport` GET-only → `useReadResource`). Pada mode mock datanya dijawab MSW; pada mode non-mock layer yang sama akan memanggil backend, tetapi **integrasi backend tetap DEFERRED** (tidak dijalankan/diuji). Kolom Endpoint hanya memuat path yang ada di OpenAPI; tanpa path berarti `CONTRACT PENDING`. Fixture visual 10a sudah dihapus dari aplikasi (kini `src/test/marketFixtures.js`, hanya untuk test).
+
+| ID | Kebutuhan UI | Endpoint (OpenAPI) | Status 10b | Catatan |
+|---|---|---|---|---|
+| MKT-01 | Daftar instrumen (tabel Daftar saham) | `GET /api/v1/instruments?page&pageSize` | CONNECTED (MSW) | `pageSize` 10 (kontrak 1..100, default 20). Respons `{data,page,pageSize,total}` divalidasi; halaman yang dijawab harus sama dengan yang diminta. |
+| MKT-02 | Detail instrumen (nama, status, lot, settlementDays) | `GET /api/v1/instruments/{instrumentId}` | CONNECTED (MSW) | `priceStepRules` dan `priceLimit` adalah objek tanpa bentuk terdokumentasi: tidak dipakai; "Kelipatan harga", "Rentang harga hari ini" tampil "Belum tersedia". |
+| MKT-03 | Harga terakhir (quote) | `GET /api/v1/instruments/{instrumentId}/quote` | CONNECTED (MSW) | Satu request per baris halaman aktif (maks 10) dan satu di detail. Quote untuk instrumen lain ditolak (INVALID_RESPONSE). 404 `QUOTE_NOT_FOUND` = harga belum ada. |
+| MKT-04 | Umur/timestamp quote | quote: `observedAt`, `isStale`, `ageSeconds`, `maxQuoteAgeSeconds`, `tradingStatus` | CONNECTED (MSW) | `observedAt` ditampilkan per quote; `isStale` → "Data lama"/catatan; `tradingStatus` → badge sesi. Tidak ada timestamp global daftar (tiap quote dibaca pada waktunya sendiri). |
+| MKT-05 | Perubahan harga dan persen | tidak ada field di quote; `previousClose` pada bar harian (`GET /instruments/{id}/bars`) | CONDITIONAL (10c, MSW) | Perubahan = `lastPrice` quote vs `previousClose` bar TERBARU, dihitung eksak (BigInt, setengah menjauhi nol), HANYA bila: hari Jakarta `observedAt` quote = `sessionDate` bar terbaru yang berharga (hari quote dibandingkan dengan hari bar, bukan dipakai sebagai hari server), `previousClose` bar terisi, quote tidak `isStale`, instrumen sama. Selain itu "Perubahan belum tersedia". Tidak pernah selisih dua penutupan terakhir. Bukti semantik: kolom DB `previous_close` berkomentar "Previous close." dan backend memakainya sebagai harga referensi batas (`NVL(limit_reference_price, previous_close)`), tetapi OpenAPI tidak mendefinisikannya. **Perlu konfirmasi backend** bahwa `previousClose` = penutupan hari perdagangan sebelumnya; atau tambahkan field change pada quote. Untuk indeks, perubahan memakai `previousClose` di `GET /market/indices`. |
+| MKT-06 | Tertinggi, terendah, volume per baris daftar | tidak ada field level daftar | CONTRACT PENDING | Tampil "—"/"Belum tersedia". Hanya ada di bar harian per instrumen. Butuh field di daftar atau endpoint batch. |
+| MKT-07 | Grafik harga harian | `GET /api/v1/instruments/{instrumentId}/bars[?from&to]` | CONNECTED (10c, MSW) | Hanya interval HARIAN (tidak ada parameter interval). `from`/`to` = tanggal Jakarta, keduanya inklusif; tanpa parameter = 30 hari sampai hari ini menurut jam SERVER, dan jawabannya menyebut `from`/`to` yang dipakai (field respons OpenAPI). Maks 366 hari (400 `RANGE_TOO_LONG`; backend menolak selisih ≥ 366 hari), `from` > `to` = 400 `AFTER_TO`. Backend mengurutkan dari yang terlama (dibuktikan dari kode, bukan OpenAPI); FE mengurutkan sendiri dan menolak tanggal ganda. Hanya revisi terbaru tiap hari. Bar tanpa harga = OHLC semuanya null; sebagian null atau OHLC bertentangan = seluruh jawaban ditolak (INVALID_RESPONSE). `isFinal` false = sesi berjalan. Tidak ada paging. |
+| MKT-08 | Pencarian saham | tidak ada parameter pencarian di `GET /instruments` | CONTRACT PENDING | Input pencarian tetap tampil tapi nonaktif dengan teks "Pencarian saham belum tersedia." Tidak ada parameter `search`/`q`, tidak ada filter lokal satu halaman, tidak ada pemuatan seluruh katalog. Perlu parameter pencarian server-side di kontrak. |
+| MKT-09 | Paging daftar | `page`, `pageSize` pada MKT-01 | CONNECTED (MSW) | Halaman ada di alamat (`?page=N`, tidak valid → 1). Jumlah halaman = ceil(`total`/`pageSize`) dari server. Halaman di luar jangkauan ≠ katalog kosong (`total` 0). Respons halaman lama dibatalkan/diabaikan. |
+| MKT-10 | Kartu indeks | `GET /api/v1/market/indices` | CONNECTED (MSW) | Jumlah kartu = jumlah indeks dari server (mock hanya SIMCOMP; SIMBANK/SIM30 prototipe tidak ada). Hanya level terbaru, tanpa riwayat. |
+| MKT-11 | Status sesi pasar | `GET /api/v1/market/sessions/today` | NOT USED | Badge sesi memakai `tradingStatus` quote. Endpoint ini belum dibaca. |
+| MKT-12 | Pantauan saya / bintang / ticker Pantauan | `GET /api/v1/watchlists` (daftar milik pengguna BESERTA item dan quote terbaru tiap item). Koreksi: `GET /watchlists/{id}/items` yang tertulis pada versi dokumen 10a TIDAK ada di OpenAPI; endpoint item hanya `POST` dan `DELETE`. | CONNECTED (10d, MSW, hanya baca) | Ticker di layout dan bintang di Pasar membaca SATU request ini. Detail di MKT-22. |
+| MKT-13 | Posisi Anda di Detail Saham | `GET /api/v1/accounts/{accountId}/positions?paperRunId`, `GET /api/v1/accounts/{accountId}/performance?paperRunId` | CONNECTED (MSW) | Memakai `totalQuantity`, `sellableQuantity`, `averageCost` (positions) dan `unrealizedProfitLoss` per holding (performance). Akun/run dari `GET /accounts` + workspace store; tanpa akun/run tidak ada request privat. Tombol Jual nonaktif. |
+| MKT-14 | Tiket order | endpoint order | DEFERRED ke Batch 13+ | Panel hanya placeholder tanpa input. |
+| MKT-15 | Aturan "Jenis order", "Penyelesaian pukul 08.00" | tidak ada field terdokumentasi (hanya `settlementDays`) | CONTRACT PENDING | Penyelesaian tampil `T+{settlementDays}`; sisanya "Belum tersedia". |
+| MKT-16 | Bearer pada handler bisnis MSW | n/a | KETERBATASAN MOCK | Seperti DASH-18, handler bisnis MSW belum menegakkan Bearer; "Bearer terlampir" dibuktikan dari header request klien, bukan dari penolakan server. |
+| MKT-17 | Satuan volume | OpenAPI: `volume: integer` tanpa satuan | CONTRACT PENDING (OpenAPI) | Komentar kolom DB `bns_market_daily_bar.volume`: "Volume in shares." (bukan OpenAPI). FE menampilkan volume sebagai angka polos tanpa label lot/lembar (grafik, tabel, rata-rata, kartu Harga hari ini). Backend memetakan volume kosong ke `0`, sehingga 0 tidak dapat dibedakan dari "tidak ada". Minta satuan didokumentasikan di OpenAPI. |
+| MKT-18 | Pustaka grafik | n/a | KEPUTUSAN | Recharts BELUM ada di `package.json` dan TIDAK dipasang tanpa persetujuan. Grafik lilin + volume + garis harga terakhir digambar dengan SVG buatan sendiri (`StockChartPanel`, `chartModel`); Recharts tidak punya lilin native sehingga tetap memerlukan kode kustom. Tidak ada bagian grafik yang BLOCKED. Usulan dependency (opsional, perlu persetujuan): `recharts` hanya jika tim ingin tooltip/animasi bawaan. |
+| MKT-19 | Rentang grafik dan sumber tanggal server | bars tanpa parameter + `from`&`to` | CONNECTED (10c, diperbaiki pada tindak lanjut 10c, MSW) | **Tidak ada jam perangkat.** 1 bln = permintaan default kontrak (tanpa parameter, 30 hari sampai hari ini server): tidak ada tanggal dihitung di klien. 3 bln/6 bln/1 thn = `from`&`to` dengan `to` = `to` pada jawaban default (hari server, Asia/Jakarta, sumber terdokumentasi: field respons `to` pada bars) dan `from` dihitung mundur: 90/180/365 hari inklusif (selisih 89/179/364 hari, di bawah batas backend 366). Mengirim `to` eksplisit membuat panjang rentang pasti walau hari server berganti di antara dua permintaan. Jika jawaban default gagal atau tidak menyebut `to`/`from` yang sah, rentang lebih panjang berstatus "Rentang ini belum dapat ditampilkan" dan TIDAK mengirim permintaan; 1 bln tetap berjalan. Grafik TIDAK bergantung pada quote: kegagalan atau timestamp lama pada quote tidak memengaruhi rentang. Asumsi yang masih perlu konfirmasi: jawaban default tanpa `from`/`to` selalu menamai hari server pada `to` (terbukti di kode backend `getBars`, tidak dijanjikan eksplisit di OpenAPI selain "Default: the 30 days up to today"). |
+| MKT-20 | Kesegaran quote | quote: `observedAt`, `asOf`, `ageSeconds`, `maxQuoteAgeSeconds`, `isStale`, `tradingStatus` | CONNECTED (10c, MSW) | UI menampilkan waktu pengamatan, "Umur harga saat dibaca server: N, batas M" (nilai `ageSeconds`/`maxQuoteAgeSeconds` dari server, bukan umur saat ini), catatan bila `isStale`, dan status sesi dari `tradingStatus`. Tidak ada kata "real-time", tidak ada ambang stale buatan, dan pasar CLOSED tidak dianggap stale. Umur dapat berbeda dari waktu layar dibuka: nilai itu milik saat server menjawab. |
+| MKT-21 | Harga hari ini (kartu info) | bar terbaru dari jawaban default bars | CONNECTED (10c, MSW) | Pembukaan/tertinggi/terendah/penutupan kemarin/volume hanya dari bar terbaru bila `sessionDate` = `to` jawaban default (hari server); jika tidak "Belum tersedia". Tidak butuh quote dan tidak ada request tambahan (jawaban yang sama dengan grafik 1 bln). Jika `isFinal` false: "Sesi masih berjalan". |
+| MKT-22 | Model baca ticker Pantauan | `GET /watchlists` → `Watchlist{watchlistId,name,createdAt,items[]}`, `WatchlistItem{instrumentId,symbol,name,status,sortOrder,addedAt,quote{lastPrice,observedAt,tradingStatus,ageSeconds,isStale}\|null}` | CONNECTED (10d, MSW) | Milik PENGGUNA (kontrak tidak mengaitkannya dengan akun atau paper run): request tidak membawa akun/run dan tidak bergantung pada Account Selector. Maks 10 daftar × 50 item. Kontrak TIDAK menyebut daftar mana yang menjadi "Pantauan" strip: FE menampilkan instrumen dari SEMUA daftar (daftar terlama dulu, tiap instrumen sekali, maks 20 digambar, sisanya "dan N lainnya") dan status "ada di pantauan" = ada di salah satu daftar. **Perlu keputusan backend/produk**: satu daftar default, atau gabungan. Item membawa quote-nya sendiri (harga hanya milik item itu): satu request, bukan satu per instrumen. `lastPrice` dan `quote` dapat null (tampil "Belum tersedia", bukan nol). Item TIDAK punya `previousClose` atau perubahan: strip menampilkan "—" ("Perubahan belum tersedia"). Opsi bila perubahan diperlukan: field change pada item watchlist (disarankan), atau bars default per item (sampai 20 request tambahan di setiap pemuatan layout; tidak dilakukan karena beban). Kesegaran: `isStale` → "Data lama" dan waktu pengamatan untuk pembaca layar; tanpa kata "real-time"; tanpa polling, jadi harga ticker adalah saat dibaca, diperbarui hanya oleh muat ulang/retry. |
+| MKT-23 | Mutasi watchlist | `POST /watchlists`, `POST /watchlists/{id}/items`, `DELETE /watchlists/{id}/items/{instrumentId}`, `DELETE /watchlists/{id}` | DEFERRED ke Batch 17 (WatchlistsPage) | Tidak ada mutasi di 10d: tombol "Tambah ke pantauan"/"Hapus dari pantauan" di Detail saham digambar nonaktif, "Pantauan saya" di Pasar nonaktif, "Kelola pantauan" hanya menaut ke `/app/watchlists` (placeholder). Layar FigCraft s43 (Kelola pantauan: daftar, Tambah saham, Hapus) = Batch 17. Mock hanya membaca; mutasi tidak dimock. |
+| MKT-24 | Keterbatasan mock Pantauan | n/a | KETERBATASAN MOCK | Satu daftar fiktif "Pantauan utama" berisi DEMO-A..D; quote item identik dengan quote route instrumen. Satu pengguna mock, jadi kepemilikan daftar antar pengguna tidak terbukti di mock (handler bisnis MSW tidak menegakkan Bearer, seperti DASH-18/MKT-16). Skenario `watchlists` ditambahkan (success/slow/error/empty). Perilaku nyata kontrak `404 WATCHLIST_NOT_FOUND` untuk daftar pengguna lain tidak diuji (belum ada endpoint baca per-daftar). |
+| MKT-25 | Pertimbangan kinerja | n/a | CATATAN | Pantauan = 1 request per pemuatan layout (bukan per halaman, bukan per instrumen); di mode dev React StrictMode menggandakan sekali (yang pertama dibatalkan), di build tidak. Pasar: 1 request daftar + 1 quote per baris (maks 10) + indeks + akun; Detail: instrumen + quote + bars default (+1 bars untuk rentang 3/6/12 bln) + akun/posisi/performa. Tidak ada polling. Field harga pada daftar instrumen (MKT-06) akan menghapus N quote per halaman. |
+
+Batch 10c menambah grafik harian, rentang, tabel alternatif, kesegaran quote, dan perubahan harga bersyarat (baris MKT-05, 07, 17-21 di bawah). Pembacaan 10b/10c tidak melakukan mutasi: semua request GET (dibuktikan test integrasi). Backlog lama tetap berlaku, termasuk **Account Selector yang ditunda dari Batch 9** dan seluruh DASH-01..22. Status integrasi backend tetap DEFERRED.
+
+## 5c. Daftar Order & Detail Order Dependencies (Batch 11a, 11b, 11c)
+
+Batch 11a hanya visual (fixture mock, kini dipindah ke `src/test/ordersFixtures.js`, hanya test). **Batch 11b** menghubungkan Daftar Order dan Detail Order ke data layer frontend (`services/orderApi.js` → `readTransport` GET-only → `useReadResource`); pada mode mock datanya dijawab MSW, pada mode non-mock layer yang sama akan memanggil backend, tetapi **integrasi backend tetap DEFERRED** (tidak dijalankan/diuji). Kolom Endpoint hanya memuat path yang ada di OpenAPI; tanpa path berarti `CONTRACT PENDING`. Bukti dari kode backend (read-only) disebut sebagai "bukti kode", bukan kontrak.
+
+| ID | Kebutuhan UI | Endpoint (OpenAPI) | Status | Catatan |
+|---|---|---|---|---|
+| ORD-01 | Daftar order (tabel) | `GET /api/v1/orders?accountId&paperRunId&status&page&pageSize` | CONNECTED (11b, MSW) | `accountId` wajib; `paperRunId` default run ACTIVE akun (FE selalu mengirimnya eksplisit dari workspace); terbaru dulu; respons `{data[Order],page,pageSize,total,paperRunId}`. FE memakai `pageSize` 10 (kontrak 1..100), mengirim `status` hanya bila ada filter, dan MENOLAK jawaban yang halamannya/run-nya berbeda, yang memuat order akun/run lain, atau (bila difilter) order berstatus lain (INVALID_RESPONSE). Field `Order`: `orderId, accountId, paperRunId, instrumentId, symbol, side, orderType(LIMIT), quantity(lembar), limitPrice, timeInForce(DAY), status, version, sessionDate, expiresAt, submittedAt, queuedAt, cancelRequestedAt, terminalReasonCode, filledQuantity`. Waktu pada daftar = `submittedAt`, jika null `queuedAt`, jika null "Belum tersedia". |
+| ORD-02 | Detail order | `GET /api/v1/orders/{orderId}` | PARTIAL (11b: hanya Order; events/fills/reservation CONTRACT PENDING, DEFERRED pada 11c) | Skema respons di OpenAPI hanya `Order`; deskripsi menyebut "history, reservation and fills" tetapi bentuknya TIDAK ada di skema, sehingga 11b tidak membaca/menormalisasinya (kartu Dana, Isian, Riwayat menampilkan "belum tersedia"). Bukti kode (`trading.service.getOrder`, bukan kontrak): `reservation{status,reservedCash,reservedQuantity}`, `fills[{fillId,quantity,price,executedAt}]`, `events[{sequenceNo,eventType,occurredAt,reasonCode}]`. Permintaan detail TIDAK membawa akun/run (endpoint tidak punya parameter itu): isolasi dijamin FE dengan membandingkan `accountId`/`paperRunId` pada jawaban dengan akun/run terpilih; order di luar konteks diperlakukan "tidak ditemukan" (kalimat sama dengan 404, tanpa data pribadi). `404 ORDER_NOT_FOUND` juga untuk order pengguna lain. Perlu dokumentasi skema detail di OpenAPI (Batch 11c memeriksa ulang: masih hanya `Order`, sehingga events/fills/reservation DEFERRED). |
+| ORD-03 | Riwayat kejadian (kata-kata) | `events[].eventType` dan `reasonCode` (bukti kode, tidak di OpenAPI) | CONTRACT PENDING | Jenis event teramati di kode: `SUBMITTED, QUEUED, CANCEL_REQUESTED, CANCEL_CONFIRMED, CANCEL_REJECTED, FILL, PARTIAL_FILL, REJECTED, TRADE` (dan lainnya mungkin ada). Pemetaan jenis → kalimat ("Dikirim", "Aktif di pasar", "Terisi 1 lot di 5.500,00") belum dapat diverifikasi; 11a menerima kalimat dari pemanggil dan tidak memilih jenis. Urutan: `sequenceNo` naik; FigCraft menampilkan terbaru di atas. |
+| ORD-04 | Isian (fill): waktu, jumlah, harga, nilai, biaya | `fills[]` (bukti kode) | PARTIAL | Fill hanya punya `quantity`, `price`, `executedAt`. **Nilai dan biaya TIDAK ada**: UI menampilkan "Belum tersedia"; tidak ada perkalian atau penjumlahan (nilai = jumlah × harga dan biaya per fill butuh rumus/field yang disetujui). Harga rata-rata terisi dan "Biaya terpakai" pada Ringkasan juga tidak ada di kontrak. |
+| ORD-05 | "Dana untuk order ini" (ditahan, terpakai, masih ditahan) | `reservation{reservedCash,reservedQuantity,status}` (bukti kode); `POST /orders` mengembalikan `reservedCash`, `estimatedFees` | CONTRACT PENDING | "Ditahan saat dikirim", "Terpakai untuk N lot terisi" dan "Masih ditahan" tidak sebagai field; formula (ditahan − terpakai) tidak diverifikasi. Kalimat tanggal settlement T+N dari FigCraft tidak dipakai (kontrak hanya `settlementDays` pada instrumen, tanpa jam). Kartu menampilkan "belum tersedia" bila tidak diberi. |
+| ORD-06 | Jumlah dalam lot | `Order.quantity` (lembar); `lotSize` ada di instrumen (`GET /instruments`, `/instruments/{id}`) | CONNECTED (11b, join di FE) | Order tidak membawa ukuran lot. Daftar membaca `GET /instruments?page=1&pageSize=100` (satu request; instrumen di luar 100 pertama = lembar); detail membaca `GET /instruments/{instrumentId}`. Lot hanya bila habis dibagi; bila gagal/null = lembar, bukan error. Field `lotSize` pada Order akan menghilangkan join ini. |
+| ORD-07 | Catatan alasan di bawah saham ("Tidak ada DEMO-C yang bisa dijual", "Harga tidak tercapai sampai tutup") | `terminalReasonCode` (kode tanpa daftar di OpenAPI; contoh kode di backend: `CUSTOMER_CANCEL`) | CONTRACT PENDING | Pemetaan kode → kalimat belum terverifikasi; kalimat prototipe bukan data API. Jangan menampilkan kode mentah. |
+| ORD-08 | Status order | `Order.status` enum `QUEUED, PENDING_ACK, WORKING, PARTIALLY_FILLED, FILLED, CANCELED, REJECTED, EXPIRED, UNKNOWN` | VERIFIED (OpenAPI); kebijakan 11b | Daftar sama dengan rencana frontend. Normalizer kontrak menerima teks status apa pun (agar satu status baru tidak merusak seluruh daftar); presentasi (`orderStatus.js`) memetakan kata: status di luar daftar (termasuk `__proto__`, `toString`) = "Status belum dikenal" (netral, catatan, tanpa tombol, tidak dianggap berhasil/gagal). **`CANCELED` selalu "Dibatalkan"** (catatan review 11a: status saja tidak menyatakan ada fill atau tidak); kalimat "sisa N lot dibatalkan, M lot yang terisi tetap berlaku" hanya dari `filledQuantity` kontrak; `PARTIALLY_FILLED`, `CANCELED` dengan fill, dan `CANCELED` tanpa fill tidak digabung. Backend aktual mungkin tidak memakai semua status. |
+| ORD-09 | Filter daftar (status) dan tab Semua / Terbuka / Selesai | `status` (query) | PARTIAL (11b: satu status) | Bukti kode: backend memvalidasi `status` sebagai SATU nilai enum (`z.enum`) dan mencocokkan persis; OpenAPI hanya menulis `string`. FE mengimplementasikan filter satu status (select "Status" + alamat `?status=`), bukan kelompok. "Terbuka"/"Selesai" (kelompok status) dan angka tab TIDAK ada di kontrak dan tidak ada endpoint hitungan: tetap nonaktif tanpa angka; tidak ada filter lokal pada satu halaman. Filter lain (sisi, instrumen, tanggal) tidak ada di kontrak dan tidak dibaca dari alamat. Perlu keputusan: dukungan beberapa status/kelompok dan hitungan. |
+| ORD-10 | "Status diperbarui otomatis selama ada order terbuka" | tidak ada push/SSE di OpenAPI; polling GET biasa | IMPLEMENTED (11c, FE polling) | Kalimat ditampilkan di Daftar Order HANYA saat polling aktif (ada order tidak final di halaman). Lihat ORD-19..24. |
+| ORD-11 | "Berlaku sampai … hari ini" | `Order.expiresAt` | READY IN OPENAPI | Ditampilkan sebagai tanggal dan jam (tanpa kata "hari ini": butuh jam referensi). |
+| ORD-12 | Batalkan sisa | `POST /orders/{orderId}/cancel` (`expectedVersion` opsional, `Idempotency-Key`) | DEFERRED ke Batch 15 | Tombol digambar nonaktif dengan alasan; tanpa dialog dan tanpa request. Dialog konfirmasi FigCraft s39 dan hasil s40 ("Dibatalkan sebagian" + pesan) = Batch 15 (pesan dan label status sudah ada sebagai tampilan). |
+| ORD-13 | Kirim order / tiket order | `POST /orders` | DEFERRED ke Batch 13-14 | Tidak ada pada 11a. |
+| ORD-14 | Akun dan run di hero ("Akun simulasi utama, Run 2, aktif sejak 1 Des 2026") | `GET /accounts` | 11b | Kotak hanya informasi; Account Selector tetap backlog Batch 9. |
+| ORD-15 | Keterbatasan mock | n/a | KETERBATASAN MOCK | Dataset mock `orders.js` (11 order, id 1..11) tidak memiliki events, fills, atau reservation, dan id/isinya berbeda dari prototipe (1042/1031/1019/987). Fixture 11a bersifat presentasional dan terpisah; 11b harus memutuskan perluasan mock dengan bentuk yang sudah terverifikasi (ORD-02). Handler bisnis MSW belum menegakkan Bearer (DASH-18/MKT-16). |
+| ORD-16 | Kepemilikan dan isolasi akun/run | list: `accountId` (wajib) dan `paperRunId`; detail: tanpa keduanya | PARTIAL | Order milik pengguna dan terikat pada akun dan paper run (field pada `Order`). List dapat difilter akun+run lewat query; detail tidak, sehingga FE memverifikasi dari jawaban (ORD-02). Backend memeriksa kepemilikan run (`findOwnedRun`) dan 404 untuk order orang lain (bukti kode + OpenAPI). Mock MSW tidak menegakkan Bearer dan route detailnya mengembalikan order mana pun (diuji: FE tetap menyembunyikan order di luar konteks); keandalan jaminan backend perlu diverifikasi di Batch 22. |
+| ORD-17 | Filter dan halaman di URL | `status`, `page` | IMPLEMENTED (11b, FE) | Alamat `?status=<enum>&page=<n>`: nilai tidak sah diabaikan dan dikatakan (status), halaman tidak sah = 1; status baru mulai di halaman 1; Back/Forward dan muat ulang mempertahankan daftar. Tanpa parameter lain. |
+| ORD-18 | Status dan data tidak dikenal / kontradiktif | `filledQuantity`, `quantity`, `limitPrice` | KEBIJAKAN FE | `filledQuantity` di atas `quantity`, harga/kuantitas tidak sah, side bukan BUY/SELL, atau id tidak sah = seluruh jawaban ditolak (INVALID_RESPONSE), tidak dikoreksi. `filledQuantity` kosong = "Jumlah terisi belum tersedia" tanpa tombol batal. |
+| ORD-19 | Definisi status akhir (terminal) | `Order.status` | VERIFIED DARI KODE BACKEND + MOCK, BUKAN OPENAPI | `FILLED, CANCELED, REJECTED, EXPIRED` (`FINAL_ORDER_STATES` di `trading.rules.js`; cancel pada status ini = 409 `ORDER_NOT_CANCELABLE`; mock tidak punya transisi keluar dari status ini). OpenAPI tidak mendaftarkannya: perlu dikonfirmasi tertulis. Hanya status ini yang menghentikan polling. |
+| ORD-20 | Kebijakan interval polling | Panduan FE §10.3 (5 dtk untuk order yang sedang dilihat) | KONFIGURASI FE, BUKAN KONTRAK | `orderPolling.js` (`intervalMs` 5000, `maxIntervalMs` 40000), memakai `createPoller` yang sudah ada: tanpa request tumpang tindih, jeda berlipat dua setiap gagal sampai 8x (tanpa badai request), tab tersembunyi menghentikan dan tab terlihat membaca ulang seketika, berhenti saat unmount/logout/ganti akun/run/order. Pembacaan pertama tetap dari `useReadResource`; poll pertama satu interval sesudahnya. Satu poller per layar (halaman daftar = satu request `GET /orders` per interval, bukan per baris). **Koreksi (follow-up 11c, 2026-12-16):** angka "12 request/menit" adalah hitungan FE sendiri (60 dtk / 5 dtk), BUKAN batas yang ada di backend; pemeriksaan kode backend ada di ORD-25. Setelah gagal, jeda polling kini tidak pernah lebih pendek dari `Retry-After` yang dikirim server (dibatasi 15 menit; berlaku untuk satu jeda). |
+| ORD-21 | Semantik UNKNOWN dan status di luar enum | `Order.status` | KEBIJAKAN FE | `UNKNOWN` ("Hasil belum pasti") BUKAN akhir: polling berlanjut dan tidak pernah dianggap berhasil atau gagal. Status di luar enum juga tidak dianggap akhir (polling konservatif) dan tampil "Status belum dikenal". Backend perlu menjelaskan kapan UNKNOWN diselesaikan dan oleh siapa. |
+| ORD-22 | Events, fills, reservation pada detail | `GET /orders/{orderId}` (hanya skema `Order` di OpenAPI) | CONTRACT PENDING; DEFERRED (BUKAN COMPLETED) | Kartu Dana, Isian, Riwayat tetap "belum tersedia". Riwayat TIDAK dibuat dari perubahan status hasil polling dan mock TIDAK diubah agar tampak resmi. Dibutuhkan: skema OpenAPI untuk `events[]`, `fills[]`, `reservation` (bentuk dari bukti kode ada di ORD-02) atau endpoint terpisah, termasuk daftar `eventType`/`reasonCode` dan biaya per fill. |
+| ORD-23 | Konsistensi pembaruan status daftar vs detail | `GET /orders`, `GET /orders/{orderId}` | KETERBATASAN KONTRAK | Daftar dan detail adalah dua pembacaan terpisah pada waktu berbeda: tidak ada snapshot atomik, tidak ada ETag/`If-None-Match`, dan tidak ada filter "diubah sejak". Layar dapat sesaat berbeda; FE tidak mengklaim sebaliknya. Poll yang gagal menandai data "mungkin tidak terbaru" tanpa mengubah status. Poll dengan akun/run berbeda = "tidak ditemukan". Pembaruan bersyarat/`version` perlu dipertimbangkan backend. |
+| ORD-24 | Keterbatasan mock untuk polling | n/a | KETERBATASAN MOCK | Transisi status mock datang dari simulasi `orderSimulation.js` (jam yang dapat disuntik; bukan endpoint). MSW tidak menegakkan Bearer, tidak ada rate limit, tidak ada latensi/kegagalan jaringan nyata, dan tidak mensimulasikan UNKNOWN yang kemudian selesai. Backend nyata NOT EXECUTED / BLOCKED; otorisasi backend per order tetap perlu diverifikasi (ORD-16). |
+| ORD-25 | Batas laju (rate limit) untuk polling order | `GET /orders`, `GET /orders/{orderId}`; `429`/`503` + `Retry-After` | BACKEND VERIFICATION REQUIRED (production/gateway); tidak ada batas pada kode backend | Bukti kode backend (read-only, bukan kontrak): satu-satunya rate limiter umum adalah `loginRateLimit` (`middleware/rateLimit.js`), dipasang hanya pada `POST /auth/register`, `/auth/login`, `/auth/login/verify`: per alamat IP, 20 per 15 menit (`LOGIN_RATE_LIMIT_PER_15_MIN`), dihitung di memori proses. Rute order (`authenticate` + `validate`) tidak memakai limiter apa pun, jadi TIDAK ADA batas 12 request/menit per pengguna/token pada kode. `429` lain yang ada: `TOO_MANY_CODES`, `TOO_MANY_POSTS`, `TOO_MANY_UPLOADS` (bukan rute order). `Retry-After` ada pada `503 DATABASE_BUSY` (2 dtk), `503 SERVICE_UNAVAILABLE` (10 dtk), dan `429 TOO_MANY_REQUESTS` login; OpenAPI mendokumentasikan `429` hanya pada rute login/verify. Poll yang tertolak `503` dengan `Retry-After` kini dihormati FE (follow-up 11c). Tidak diketahui: batas pada gateway/reverse proxy produksi (`TRUST_PROXY` dikonfigurasi, tetapi aturan gateway tidak ada di repo). Penghitungan FE: halaman Order aktif = 12 request/menit (satu jenis request per layar; daftar membaca `GET /orders` saja, ukuran lot dibaca sekali) ditambah 1 pembacaan awal; dua tab terlihat = 24/menit; tab tersembunyi tidak membaca. Jika gateway produksi membatasi ≤ 12/menit/pengguna, 5 dtk akan melampauinya: butuh konfirmasi, lalu ubah `ORDER_POLLING.intervalMs` (satu tempat). |
+
+Backlog lama (Account Selector yang ditunda dari Batch 9, DASH-01..22, MKT-01..25) tetap berlaku; integrasi backend tetap DEFERRED.
+
+## 5d. Portofolio Dependencies (Batch 12b)
+
+Batch 12b membaca Portofolio lewat `services/portfolioApi.js` (GET-only di atas `readTransport`) dan dijawab MSW pada mode mock; **integrasi backend tetap DEFERRED** (backend nyata NOT EXECUTED). Bukti dari OpenAPI (read-only, kontrak) dan kode backend (read-only, hanya bukti).
+
+| ID | Kebutuhan UI | Endpoint (OpenAPI) | Status | Catatan |
+|---|---|---|---|---|
+| PRT-01 | Total ekuitas, laba/rugi, valuasi tiap saham | `GET /accounts/{accountId}/performance?paperRunId` | CONNECTED (12b, MSW) | Satu snapshot. Identitas: `totalEquity = settledCash + unsettledSellReceivables − unsettledBuyPayables + marketValue`; `netProfitLoss = totalEquity − netContributions`. Harga kosong → `valuationComplete` false dan field nilai null (bukan nol). FE menyalin tiap angka dari field-nya, memeriksa identitas dengan aritmetika bilangan bulat, dan menolak jawaban yang menyebut akun/run lain. |
+| PRT-02 | Kas, daya beli, bisa ditarik | `GET /accounts/{accountId}/cash?paperRunId` | CONNECTED (12b, MSW) | Satu snapshot. Bukti kode: `withdrawableCash = buyingPower` (`ledger.rules.js`); OpenAPI tidak memberi rumus `withdrawableCash`. |
+| PRT-03 | Posisi saham | `GET /accounts/{accountId}/positions?paperRunId` | CONNECTED (12b, MSW) | `totalQuantity` termasuk yang belum settle; `sellableQuantity = settledQuantity − reservedForSell`; `averageCost` bisa null. Bukti kode: SQL tidak menyaring kuantitas 0 (PORT-14). Nama lot dari `GET /instruments` (ORD-06). |
+| PRT-04 | Run aktif dan run sebelumnya | `GET /accounts/{accountId}` (dengan `runs`) | CONNECTED (12b, MSW) | Satu-satunya tempat kontrak mendaftar semua run (tidak ada endpoint daftar run). |
+| PRT-05 | Komposisi aset (persen) | tidak ada | CONTRACT PENDING | Tidak ada endpoint dan tidak ada persentase; FE tidak menurunkannya (PORT-05). |
+| PRT-06 | Mutasi kas | tidak ada buku kas; `GET /accounts/{id}/transfers` hanya top-up/penarikan | CONTRACT PENDING | PORT-11. `transfers` tidak punya mock handler. |
+| PRT-07 | Modal awal run berjalan | tidak ada field baca (`startingCash` hanya pada respons `POST /runs`) | ACCEPTED LIMITATION | Ditampilkan `netContributions` berlabel "Modal bersih run" (PORT-12). |
+| PRT-08 | Imbal hasil (%) | `returnPercent` | CONTRACT PENDING | Kontrak: selalu null sampai metode disetujui (PORT-04). |
+| PRT-09 | Kepemilikan dan isolasi akun/run | `accountId`/`paperRunId` ada pada jawaban cash, performance, positions; `accountId` pada detail akun | PARTIAL | FE membandingkan identitas jawaban dengan permintaan; backend memeriksa kepemilikan run (`findOwnedRun`, bukti kode) dan 404 `ACCOUNT_NOT_FOUND`/`PAPER_RUN_NOT_FOUND`. Mock MSW tidak menegakkan Bearer; keandalan jaminan backend diverifikasi di Batch 22. |
+| PRT-10 | Konsistensi antar kartu | performance, cash, positions, akun adalah empat pembacaan | KETERBATASAN KONTRAK | Masing-masing snapshot sendiri; tidak ada endpoint ringkasan atomik (PORT-13). |
+| PRT-11 | Posisi berkuantitas 0 | `GET /accounts/{id}/positions` | CONTRACT PENDING | OpenAPI tidak menyatakan apakah posisi 0 dikembalikan. Bukti kode: baris tidak pernah dihapus, jual menurunkan jumlah ke 0 (CHECK ≥ 0), `realized_pnl` kumulatif; posisi mengembalikan semua baris, `performance.holdings` hanya `totalQuantity > 0` (PORT-14). |
+| PRT-12 | Cap waktu respons | `asOf` pada performance dan cash; `asOf` pada tiap posisi; `priceAsOf` per holding | KETERBATASAN KONTRAK | Bukti kode: `asOf` performance dan cash = waktu permintaan (`clock.now`); `asOf` posisi = waktu terakhir posisi berubah; `priceAsOf` = waktu pengamatan quote. Tidak ada snapshot id/versi: pembacaan antar endpoint tidak dapat dibuktikan satu snapshot (PORT-13). |
+| PRT-13 | Valuasi tiap holding | `performance.holdings[]` | CONNECTED (12c, MSW) | Harga valuasi = quote terbaru; `isStale` menurut kebijakan simulasi (tanpa kebijakan aktif dianggap basi); `marketValue = totalQuantity × harga`; `unrealizedProfitLoss = marketValue − biaya perolehan holding`. |
+
+## 5e. Tiket Order Dependencies (Batch 13a)
+
+Batch 13a hanya tampilan tiket (tanpa pembacaan atau penulisan tiket). Tabel ini mencatat apa yang kontrak (OpenAPI, read-only) berikan dan belum berikan untuk Batch 13b/13c/14; **integrasi backend tetap DEFERRED**.
+
+| ID | Kebutuhan UI | Kontrak | Status | Catatan |
+|---|---|---|---|---|
+| TKT-BE-01 | Jenis order "Limit, berlaku hari ini" | `PlaceOrderRequest.orderType` const `LIMIT`, `timeInForce` const `DAY` | VERIFIED (OpenAPI) | Satu-satunya order yang diterima; teks 13a didukung kontrak. |
+| TKT-BE-02 | Kelipatan dan rentang harga | `Instrument.priceStepRules`, `priceLimit` (hanya pada rute satu instrumen) | CONTRACT PENDING | Bertipe `object` tanpa skema; error `INVALID_PRICE_STEP`/`PRICE_OUTSIDE_LIMIT` ada pada deskripsi `POST /orders` (TKT-01). **Bukti baru 13b (kode backend, bukan kontrak):** `trading.rules.js` memakai `{bands:[{below,tick}]}` dan `{method,parameters}` dalam rupiah; FE tidak memakainya. Dibutuhkan: skema formal, satuan, harga acuan dan hari berlaku, batas hari ini jadi (batch-13-order-ticket.md §15.2). |
+| TKT-BE-03 | Ukuran lot | `Instrument.lotSize` (bisa null) | VERIFIED (OpenAPI) | Dipakai pada hint "1 lot = N lembar". |
+| TKT-BE-04 | Satuan jumlah | `PlaceOrderRequest.quantity` dalam lembar (kelipatan lot) | VERIFIED; RESOLVED di FE 13b | UI memakai lot; lembar = lot × `lotSize`, BigInt, `lotSize` null menutup kolom (TKT-03). |
+| TKT-BE-05 | Perkiraan nilai dan biaya | respons `POST /orders` memuat `reservedCash`, `estimatedFees` | CONTRACT PENDING (sebelum kirim) | Tidak ada pembacaan perkiraan sebelum order dikirim (TKT-02). |
+| TKT-BE-06 | Daya beli / bisa dijual | `cash.buyingPower`, `positions.sellableQuantity` | SUPPORTED (dipakai Portofolio, PRT-02/03) | Dipasang pada tiket di 13b: Beli = `buyingPower` (satu bacaan kas tambahan), Jual = `sellableQuantity`; kecukupan daya beli butuh biaya (TKT-02), jadi tidak diperiksa lokal. |
+| TKT-BE-07 | Pengiriman order | `POST /orders` dengan `Idempotency-Key`; 409 `INSUFFICIENT_BUYING_POWER`/`INSUFFICIENT_SHARES`/`PAPER_RUN_CLOSED`, 503 `SERVICE_PAUSED`/`SETTLEMENT_CALENDAR_MISSING` | DEFERRED ke Batch 14 | Tidak ada pemanggilan di 13a. |
+| TKT-BE-08 | Idempotency pengiriman order (Batch 14a) | header `Idempotency-Key` (UUID) wajib; lingkup (user, operasi, kunci); sidik badan; replay `Idempotency-Replayed: true`; 409/422 disimpan, 400/5xx/konflik sementara tidak | SUPPORTED (OpenAPI parameter + kode backend) | Retensi tanda terima TIDAK ditetapkan (SUB-02) |
+| TKT-BE-09 | Pemulihan hasil kirim (Batch 14a) | `GET /requests/{idempotencyKey}?operation=PLACE_ORDER` → `outcome`, `httpStatus`, `response`, `resourceKey`; 404 `REQUEST_NOT_FOUND` ambigu | SUPPORTED dengan batas (SUB-03) | `Order` tidak membawa kunci klien; pencocokan daftar bukan bukti |
+| TKT-BE-10 | Penerimaan di luar jam dan aturan harga sisi server (Batch 14a) | PENDING_ACK/QUEUED; `INVALID_LOT_MULTIPLE`/`INVALID_PRICE_STEP`/`PRICE_OUTSIDE_LIMIT` di 400 `VALIDATION_FAILED`; rincian galat dan `ORDER_VALUE_TOO_LARGE`, batas `quantity` 2^53−1, tidak memeriksa HALTED kuotasi: hanya dari kode | PARTIALLY SUPPORTED | Bukan kontrak publik; lihat TKT-01/17/19, SUB-06/07 |
+
+## 6. Backend Environment Dependencies
+
+Pengujian integrasi nyata memerlukan:
+
+- Backend service tersedia.
+- Database PostgreSQL pengujian tersedia.
+- Konfigurasi environment backend yang sesuai.
+- Data uji Customer dan Staff.
+- Data uji verifikasi perangkat.
+- Konfigurasi origin frontend/backend.
+- Pengelolaan cookie yang sesuai lingkungan pengujian.
+
+**Catatan:**
+
+Jangan menjalankan `db:build`, `seed:dev`, atau operasi database yang berpotensi mengubah data tanpa persetujuan dan lingkungan pengujian yang jelas.
+
+---
+
+## 7. Frontend Development Policy
+
+Selama backend integration ditunda:
+
+1. Frontend dikembangkan menggunakan kontrak OpenAPI yang tersedia.
+2. MSW digunakan untuk pengujian perilaku frontend.
+3. Browser mock dipakai untuk validasi interaksi UI.
+4. Web Locks dan marker dapat diuji pada browser nyata dengan keterbatasan mock yang terdokumentasi.
+5. Tidak ada perubahan backend dari task frontend.
+6. Tidak ada workaround yang memanipulasi cookie HttpOnly.
+7. Risiko keamanan yang memerlukan backend tidak dinyatakan selesai.
+8. Perubahan kontrak backend di masa mendatang harus ditinjau dampaknya pada frontend.
+
+---
+
+## 8. Status Keseluruhan
+
+| Area | Status |
+|---|---|
+| Authentication frontend implementation | IMPLEMENTED |
+| Authentication mock integration | TESTED |
+| Browser single-tab mock | TESTED |
+| Browser multi-tab Web Locks | TESTED |
+| Backend integration | DEFERRED |
+| Backend B-4 | OPEN |
+| Backend B-9 | OPEN |
+| Cross-tab security hardening | PARTIAL: FE-BE-01 mitigated in frontend (backend validation pending); FE-BE-02 deferred; FE-BE-03/04/05 backend-dependent |
+| Production readiness | NOT READY |
+
+**Kesimpulan:**
+
+Pengembangan frontend BIONS dapat dilanjutkan tanpa menjalankan backend nyata untuk saat ini.
+
+Namun, penyelesaian backend dependencies dan pengujian integrasi yang relevan merupakan prasyarat sebelum autentikasi dinyatakan siap produksi.

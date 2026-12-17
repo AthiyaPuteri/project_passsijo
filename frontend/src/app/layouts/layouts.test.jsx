@@ -1,0 +1,270 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { resetAuthStoreForTests } from '../../stores/useAuthStore.js';
+import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { CUSTOMER, STAFF } from '../../test/authFixtures.js';
+import { ACCOUNT_MENU, CUSTOMER_NAV, STAFF_NAV_GROUPS } from '../navigation.js';
+
+afterEach(() => {
+  resetAuthStoreForTests();
+  vi.unstubAllEnvs();
+});
+
+describe('PublicLayout', () => {
+  it('has the logo, the sign-up action, the public simulation strip and the disclaimer', () => {
+    renderApp('/login');
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('img', { name: 'BIONS' })).toHaveAttribute('src', expect.stringMatching(/assets\/brand\/logo_bions_teal\.png$/));
+    expect(screen.getByText('Belum punya akun?')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Daftar' })).toHaveAttribute('href', '/register');
+    expect(screen.getByRole('note')).toHaveTextContent('BIONS adalah tempat latihan: semua saldo, harga, dan order memakai uang virtual.');
+    expect(screen.getByRole('contentinfo')).toHaveTextContent('Tidak terhubung ke bursa, broker, atau rekening bank.');
+  });
+
+  it('on the registration page the action is "Masuk"', () => {
+    renderApp('/register');
+    expect(screen.getByText('Sudah punya akun?')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/login');
+    expect(screen.queryByRole('link', { name: 'Daftar' })).not.toBeInTheDocument();
+  });
+
+  it('is Indonesian only: there is no ID | EN switch', () => {
+    renderApp('/login');
+    expect(screen.queryByText('EN')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /bahasa|language|EN\b/i })).not.toBeInTheDocument();
+    expect(document.documentElement.lang || 'id').toBe('id');
+  });
+
+  it('has a skip link to the main content', () => {
+    renderApp('/login');
+    expect(screen.getByRole('link', { name: 'Lewati ke konten' })).toHaveAttribute('href', '#konten-utama');
+    expect(screen.getByRole('main')).toHaveAttribute('id', 'konten-utama');
+  });
+});
+
+describe('CustomerLayout', () => {
+  it('has the prototype header: logo, six navigation links in order, ModeSwitch, notifications, account menu', () => {
+    renderApp('/app', { user: CUSTOMER });
+    const header = screen.getByRole('banner');
+    expect(within(header).getByRole('link', { name: 'BIONS, ke Beranda' })).toHaveAttribute('href', '/app');
+    const nav = within(header).getByRole('navigation', { name: 'Navigasi utama' });
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual(['Beranda', 'Pasar', 'Portofolio', 'Order', 'Riset', 'Komunitas']);
+    expect(CUSTOMER_NAV.map((item) => item.label)).toEqual(['Beranda', 'Pasar', 'Portofolio', 'Order', 'Riset', 'Komunitas']);
+    const mode = within(header).getByRole('group', { name: 'Mode akun' });
+    expect(within(mode).getByText('Simulasi')).toBeInTheDocument();
+    expect(within(mode).getByRole('button', { name: 'Akun asli (segera hadir)' })).toBeDisabled();
+    expect(within(header).getByRole('link', { name: 'Notifikasi' })).toHaveAttribute('href', '/app/notifications');
+    expect(within(header).getByRole('button', { name: 'Menu akun' })).toBeInTheDocument();
+  });
+
+  it('shows the simulation strip (variant app) with an action that goes to the explainer page', async () => {
+    renderApp('/app/market', { user: CUSTOMER });
+    expect(screen.getByRole('note')).toHaveTextContent('Mode simulasi: semua saldo, harga, dan order memakai uang virtual.');
+    await userEvent.click(screen.getByRole('button', { name: 'Apa bedanya dengan akun asli?' }));
+    expect(currentLocation()).toBe('/app/simulasi-dan-akun-asli');
+    expect(screen.getByRole('heading', { level: 1, name: 'Simulasi dan akun asli' })).toBeInTheDocument();
+  });
+
+  it('keeps the simulation strip and the disclaimer on every customer page', () => {
+    for (const path of ['/app', '/app/orders', '/app/portfolio/', '/app/tidak-ada']) {
+      const { unmount } = renderApp(path.replace(/\/$/, ''), { user: CUSTOMER });
+      expect(screen.getByRole('note'), path).toHaveTextContent('uang virtual');
+      expect(screen.getByRole('contentinfo'), path).toHaveTextContent('simulasi dan tidak terhubung ke bursa, broker, atau rekening bank');
+      unmount();
+    }
+  });
+
+  it('has a "Pantauan" strip with its own region and the link to manage it; before any answer it says it is loading and shows no price, percentage or instrument (the data is tested in features/market/pantauan.integration.test.jsx)', () => {
+    renderApp('/app', { user: CUSTOMER });
+    const strip = screen.getByRole('region', { name: 'Pantauan' });
+    expect(strip).toHaveTextContent('Memuat pantauan');
+    expect(strip.textContent).not.toMatch(/DEMO-|\d|%|▲|▼/);
+    expect(within(strip).getByRole('link', { name: 'Kelola pantauan' })).toHaveAttribute('href', '/app/watchlists');
+  });
+
+  it('the Menu button opens and closes the navigation panel (narrow screens)', async () => {
+    renderApp('/app', { user: CUSTOMER });
+    const button = screen.getByRole('button', { name: 'Menu' });
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(panel).toHaveClass('hidden', 'xl:flex'); // collapsed below 1280px, always shown from 1280px
+    expect(button).toHaveClass('xl:hidden'); // only exists below 1280px
+    expect(panel).toContainElement(screen.getByRole('navigation', { name: 'Navigasi utama' }));
+    expect(panel).toContainElement(screen.getByRole('group', { name: 'Mode akun' }));
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).toHaveClass('flex');
+    expect(panel).not.toHaveClass('hidden');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('choosing a navigation link closes the panel', async () => {
+    renderApp('/app', { user: CUSTOMER });
+    const button = screen.getByRole('button', { name: 'Menu' });
+    await userEvent.click(button);
+    await userEvent.click(screen.getByRole('link', { name: 'Order' }));
+    expect(currentLocation()).toBe('/app/orders');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('the header can wrap instead of overflowing, and the content frame is bounded', () => {
+    renderApp('/app', { user: CUSTOMER });
+    const frame = screen.getByRole('banner').firstElementChild;
+    expect(frame).toHaveClass('flex-wrap', 'max-w-[1440px]', 'px-4', 'md:px-6', 'xl:px-20');
+    expect(screen.getByRole('main')).toHaveClass('max-w-[1440px]', 'px-4', 'md:px-6', 'xl:px-20');
+  });
+
+  it('shows the data-source badge only while the mock API is in use, and it is not the simulation strip', () => {
+    renderApp('/app', { user: CUSTOMER }); // development without VITE_API_MODE: mock
+    expect(screen.getByText('Data contoh')).toBeInTheDocument();
+    expect(screen.getByRole('note')).not.toHaveTextContent('Data contoh');
+    expect(screen.getByRole('note')).toHaveTextContent('uang virtual');
+  });
+
+  it('shows no data-source badge with the real API', () => {
+    vi.stubEnv('VITE_API_MODE', 'real');
+    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+    renderApp('/app', { user: CUSTOMER });
+    expect(screen.queryByText('Data contoh')).not.toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent('uang virtual');
+  });
+
+  it('moves focus to the main content after navigating', async () => {
+    renderApp('/app', { user: CUSTOMER });
+    await userEvent.click(screen.getByRole('link', { name: 'Pasar' }));
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+});
+
+describe('AccountMenu', () => {
+  it('opens a list of the routes the header does not show, and closes on Escape', async () => {
+    renderApp('/app', { user: CUSTOMER });
+    const button = screen.getByRole('button', { name: 'Menu akun' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('link', { name: 'Dana virtual' })).not.toBeInTheDocument();
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('raka_demo')).toBeInTheDocument();
+    for (const item of ACCOUNT_MENU) expect(screen.getByRole('link', { name: item.label })).toHaveAttribute('href', item.to);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('link', { name: 'Dana virtual' })).not.toBeInTheDocument();
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('closes on a click outside, and after choosing a link', async () => {
+    renderApp('/app', { user: CUSTOMER });
+    await userEvent.click(screen.getByRole('button', { name: 'Menu akun' }));
+    await userEvent.click(document.body);
+    expect(screen.queryByRole('link', { name: 'Dokumen' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Menu akun' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Dokumen' }));
+    expect(currentLocation()).toBe('/app/documents');
+    expect(screen.queryByRole('link', { name: 'Bantuan' })).not.toBeInTheDocument();
+  });
+
+  it('has "Keluar" as the last item of the menu, after a divider (prototype s15): a button, not a route', async () => {
+    renderApp('/app', { user: CUSTOMER });
+    expect(screen.queryByRole('button', { name: 'Keluar' })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Menu akun' }));
+    const exit = screen.getByRole('button', { name: 'Keluar' });
+    expect(exit).toBeEnabled();
+    expect(screen.queryByRole('link', { name: 'Keluar' })).not.toBeInTheDocument();
+    const menu = exit.closest('[id]');
+    expect([...menu.querySelectorAll('a, button')].at(-1)).toBe(exit);
+  });
+
+  it('removes its document listeners when it closes', async () => {
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    renderApp('/app', { user: CUSTOMER });
+    await userEvent.click(screen.getByRole('button', { name: 'Menu akun' }));
+    await userEvent.keyboard('{Escape}');
+    const added = add.mock.calls.filter((call) => call[0] === 'pointerdown' || call[0] === 'keydown').map((call) => call[1]);
+    const removed = remove.mock.calls.map((call) => call[1]);
+    expect(added.length).toBeGreaterThan(0);
+    for (const listener of added) expect(removed).toContain(listener);
+  });
+});
+
+describe('StaffLayout', () => {
+  it('has the prototype sidebar: three groups, the footer items, BNI Sekuritas', () => {
+    renderApp('/staff', { user: STAFF });
+    const nav = screen.getByRole('navigation', { name: 'Navigasi staf' });
+    expect(STAFF_NAV_GROUPS.map((group) => group.title)).toEqual(['Operasional', 'Kepatuhan', 'Keamanan']);
+    for (const group of STAFF_NAV_GROUPS) {
+      expect(within(nav).getByText(group.title)).toBeInTheDocument();
+      for (const item of group.items) expect(within(nav).getByRole('link', { name: item.label })).toHaveAttribute('href', item.to);
+    }
+    expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Ringkasan', 'Moderasi', 'Dukungan', 'Penerbitan riset', 'Kontrol simulasi', 'Status layanan', 'Log audit', 'Peran dan akses',
+    ]);
+    expect(screen.getByRole('link', { name: 'Panduan staf' })).toHaveAttribute('href', '/staff/panduan');
+    expect(screen.getByRole('link', { name: 'Pengaturan' })).toHaveAttribute('href', '/staff/pengaturan');
+    expect(screen.getByText('Produk simulasi dari')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'BNI Sekuritas' })).toHaveAttribute('src', expect.stringMatching(/logo_bnisek_white\.png$/));
+    expect(screen.getByRole('img', { name: 'BIONS' })).toHaveAttribute('src', expect.stringMatching(/logo_bions_white\.png$/));
+  });
+
+  it('"Keluar" is an enabled button in the sidebar footer (no "segera tersedia")', () => {
+    renderApp('/staff', { user: STAFF });
+    expect(screen.getByRole('button', { name: 'Keluar' })).toBeEnabled();
+    expect(screen.queryByText(/segera tersedia/)).not.toBeInTheDocument();
+  });
+
+  it('always shows the simulation chip in the header', () => {
+    for (const path of ['/staff', '/staff/log-audit', '/staff/tidak-ada']) {
+      const { unmount } = renderApp(path, { user: STAFF });
+      expect(within(screen.getByRole('banner')).getByRole('note')).toHaveTextContent('Simulasi — uang virtual');
+      unmount();
+    }
+  });
+
+  it('marks the current page in the sidebar', () => {
+    renderApp('/staff/log-audit', { user: STAFF });
+    expect(screen.getByRole('link', { name: 'Log audit' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Ringkasan' })).not.toHaveAttribute('aria-current');
+  });
+
+  it('keeps the navigation reachable on a small screen: the Menu button controls the sidebar panel', async () => {
+    renderApp('/staff', { user: STAFF });
+    const button = screen.getByRole('button', { name: 'Menu' });
+    expect(button).toHaveClass('lg:hidden');
+    const panel = document.getElementById(button.getAttribute('aria-controls'));
+    expect(panel).toHaveClass('hidden', 'lg:flex');
+    expect(panel).toContainElement(screen.getByRole('navigation', { name: 'Navigasi staf' }));
+    expect(panel).toContainElement(screen.getByRole('link', { name: 'Pengaturan' }));
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(panel).toHaveClass('flex');
+    await userEvent.click(screen.getByRole('link', { name: 'Moderasi' }));
+    expect(currentLocation()).toBe('/staff/moderasi');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('has no content that can only be reached by hovering and its page area can shrink (min-w-0)', () => {
+    renderApp('/staff', { user: STAFF });
+    expect(screen.getByRole('main')).toHaveClass('min-w-0');
+  });
+});
+
+describe('Coming soon', () => {
+  it('the AI research assistant is announced as "Segera hadir" with no action', () => {
+    renderApp('/app/research', { user: CUSTOMER });
+    const card = screen.getByRole('region', { name: 'Asisten riset AI, segera hadir' });
+    expect(within(card).getByText('Segera hadir')).toBeInTheDocument();
+    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+    expect(within(card).queryAllByRole('link')).toHaveLength(0);
+    expect(within(card).queryAllByRole('textbox')).toHaveLength(0);
+  });
+
+  it('the real account is announced as "Segera hadir" and never offered', () => {
+    renderApp('/app/simulasi-dan-akun-asli', { user: CUSTOMER });
+    const card = screen.getByRole('region', { name: 'Akun asli, segera hadir' });
+    expect(within(card).getByText('Segera hadir')).toBeInTheDocument();
+    expect(card.textContent).toMatch(/belum tersedia/);
+    expect(within(card).queryAllByRole('button')).toHaveLength(0);
+    expect(within(card).queryAllByRole('link')).toHaveLength(0);
+  });
+});
