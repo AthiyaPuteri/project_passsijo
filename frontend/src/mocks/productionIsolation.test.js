@@ -8,6 +8,9 @@ import { WORKER_FILE_NAME, assertDemoBuild, assertNoMockInBuild, readMswWorker }
 
 const root = join(import.meta.dirname, '..', '..');
 const outDirs = [];
+// Batch 15d (RUN-15): this test builds and starts a Vite server IN-PROCESS under vitest (NODE_ENV=test). Sharing the project's default `node_modules/.vite` with a developer's running `npm run dev`, its dependency optimizer saw another config hash,
+// removed the dev server's `node_modules/.vite/deps` and left a `deps_temp_*` folder behind (reproduced: deps present -> missing after only this test; the dev server then answered 504 "Outdated Optimize Dep"). A cache directory of its own keeps the two apart.
+const cacheDir = mkdtempSync(join(tmpdir(), 'bions-vite-cache-'));
 
 function files(dir) {
   return readdirSync(dir).flatMap((name) => {
@@ -32,7 +35,7 @@ async function runBuild(env, mode = 'production') {
   }
 }
 
-afterAll(() => outDirs.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+afterAll(() => [...outDirs, cacheDir].forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 
 describe('production build with VITE_API_MODE=real', () => {
   it('builds, and holds no MSW, worker file, mock data or developer controls', async () => {
@@ -81,7 +84,7 @@ describe('the demo build (npm run build:demo)', () => {
 
 describe('the development server', () => {
   it('serves MSW\'s unmodified worker file from node_modules, and it is in no public folder', async () => {
-    const server = await createServer({ root, logLevel: 'silent', server: { port: 5188, strictPort: false } });
+    const server = await createServer({ root, cacheDir, logLevel: 'silent', server: { port: 5188, strictPort: false } });
     try {
       await server.listen();
       const address = server.httpServer.address();

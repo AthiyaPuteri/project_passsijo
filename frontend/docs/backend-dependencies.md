@@ -408,6 +408,21 @@ Batch 13a hanya tampilan tiket (tanpa pembacaan atau penulisan tiket). Tabel ini
 | TKT-BE-09 | Pemulihan hasil kirim (Batch 14a) | `GET /requests/{idempotencyKey}?operation=PLACE_ORDER` → `outcome`, `httpStatus`, `response`, `resourceKey`; 404 `REQUEST_NOT_FOUND` ambigu | SUPPORTED dengan batas (SUB-03) | `Order` tidak membawa kunci klien; pencocokan daftar bukan bukti |
 | TKT-BE-10 | Penerimaan di luar jam dan aturan harga sisi server (Batch 14a) | PENDING_ACK/QUEUED; `INVALID_LOT_MULTIPLE`/`INVALID_PRICE_STEP`/`PRICE_OUTSIDE_LIMIT` di 400 `VALIDATION_FAILED`; rincian galat dan `ORDER_VALUE_TOO_LARGE`, batas `quantity` 2^53−1, tidak memeriksa HALTED kuotasi: hanya dari kode | PARTIALLY SUPPORTED | Bukan kontrak publik; lihat TKT-01/17/19, SUB-06/07 |
 
+## 5f. Pembatalan Order & Run Paper Baru (Batch 15a)
+
+Bukti baru (backend NOT EXECUTED; "[kode]" = bacaan kode, bukan uji). Rincian dan matriks: `batches/batch-15-cancellation-reset.md`.
+
+| ID | Kebutuhan | Sumber | Status | Catatan |
+|---|---|---|---|---|
+| CAN-C1 | Endpoint batal | `POST /api/v1/orders/{orderId}/cancel`, `Idempotency-Key` wajib, badan opsional `{expectedVersion}` strict | VERIFIED (OpenAPI) | 200 = Order; hanya 404/409 didaftar (CAN-02) |
+| CAN-C2 | Status layak batal | [kode] `OPEN_ORDER_STATES` / `FINAL_ORDER_STATES`; UNKNOWN = 409 sementara | CONTRACT PENDING | CAN-01 |
+| CAN-C3 | `VERSION_CONFLICT` | [kode] tersimpan atau sementara dengan kode sama | CONTRACT PENDING | CAN-03 |
+| CAN-C4 | Receipt batal | `GET /requests/{key}?operation=CANCEL_ORDER` (enum OpenAPI); `resourceKey` = id order [kode] | PARTIALLY SUPPORTED | skema `response` dan retensi tak ada (CAN-06) |
+| RUN-C1 | Run baru = reset | `POST /api/v1/accounts/{accountId}/runs`, badan wajib `{currentPaperRunId}`, 201 `{accountId, previousPaperRunId, paperRunId, startedAt, rulesVersion, startingCash}` | VERIFIED (OpenAPI) | satu operasi; tidak ada tutup/ganti/reset di tempat (RUN-01) |
+| RUN-C2 | Pemblokir reset | [kode] OPEN_ORDERS (termasuk UNKNOWN), ACTIVE_RESERVATIONS, UNSETTLED_FILLS, PENDING_TRANSFERS; `details` = `[{blocker,count}]` | CONTRACT PENDING | RUN-02, RUN-04 |
+| RUN-C3 | Perlindungan run ganda | `PAPER_RUN_CLOSED` bila `currentPaperRunId` bukan run aktif | VERIFIED (OpenAPI + kode) | RUN-07 |
+| RUN-C4 | Receipt run | `operation=RESET_RUN` | PARTIALLY SUPPORTED | RUN-10 |
+
 ## 6. Backend Environment Dependencies
 
 Pengujian integrasi nyata memerlukan:

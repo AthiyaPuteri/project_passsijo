@@ -17,6 +17,9 @@ const all = walk(join(root, 'src')).filter((p) => /\.jsx?$/.test(p)).map(rel);
 const app = all.filter((p) => !/\.test\./.test(p) && !p.startsWith('src/test/'));
 
 const SUBMISSION_FILES = ['src/services/orderSubmissionApi.js', 'src/services/orderRecoveryApi.js', 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionModel.js', 'src/features/ticket/submissionContext.js', 'src/utils/idempotencyKey.js', 'src/utils/placeOrderContract.js'];
+const CANCELLATION_KEY_USERS = ['src/services/orderCancelApi.js', 'src/services/orderCancelRecoveryApi.js', 'src/features/cancellation/cancelModel.js', 'src/features/cancellation/cancelController.js'];
+// Batch 15c: the same shared key generator is used, by name, by the isolated RUN CREATION files (checked in src/features/runCreation/runCreation.architecture.test.js).
+const RUN_CREATION_KEY_USERS = ['src/services/runCreationApi.js', 'src/services/runCreationRecoveryApi.js', 'src/features/runCreation/newRunModel.js', 'src/features/runCreation/newRunController.js'];
 const SUBMISSION_SERVICES = ['src/services/orderSubmissionApi.js', 'src/services/orderRecoveryApi.js'];
 const resolve = (from, spec) => (spec.startsWith('.') ? rel(join(root, from, '..', spec)) : spec);
 const importersOf = (file) => app.filter((p) => importsOf(p).some((spec) => resolve(p, spec).replace(/\.jsx?$/, '') === file.replace(/\.jsx?$/, '')));
