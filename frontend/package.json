@@ -10,7 +10,9 @@
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "audit": "node scripts/mvp-audit.mjs",
+    "smoke": "node scripts/smoke-gate.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

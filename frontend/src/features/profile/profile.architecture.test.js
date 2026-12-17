@@ -43,16 +43,24 @@ describe('who does what', () => {
     }
   });
 
-  it('only the two hooks reach the data, and only the page hook can change something', () => {
-    expect(folder.filter((p) => importsOf(p).some((i) => /services\/|stores\//.test(i))).sort()).toEqual(['src/features/profile/useOwnProfile.js', 'src/features/profile/useProfilePage.js']);
-    expect(app.filter((p) => importsOf(p).some((i) => /communityTransport/.test(i)))).toEqual(['src/features/profile/useProfilePage.js']);
+  it('only the four hooks reach the data; only the page hook and the posts hook can change something, and useWrites sends nothing by itself', () => {
+    expect(folder.filter((p) => importsOf(p).some((i) => /services\/|stores\//.test(i))).sort()).toEqual(['src/features/profile/useOwnProfile.js', 'src/features/profile/usePosts.js', 'src/features/profile/useProfilePage.js', 'src/features/profile/useWrites.js']);
+    expect(folder.filter((p) => importsOf(p).some((i) => /communityTransport/.test(i))).sort()).toEqual(['src/features/profile/usePosts.js', 'src/features/profile/useProfilePage.js']); // the community pages: features/community/community.architecture.test.js
+    expect(importsOf('src/features/profile/useWrites.js').filter((i) => /services\//.test(i))).toEqual([]); // it runs the call it is given and reads only which sign-in it belongs to
     expect(app.filter((p) => importsOf(p).some((i) => /communityWriteApi/.test(i)))).toEqual(['src/services/communityTransport.js']);
     expect(read('src/services/profileApi.js')).not.toMatch(/\.(post|put|patch|delete|request)\(/);
   });
 
-  it('the write service names exactly the routes of the contract these screens need', () => {
+  it('the write service names exactly the community changes of the contract', () => {
     const text = read('src/services/communityWriteApi.js');
-    expect(text.match(/transport\.(put|post|delete)\(/g)).toHaveLength(6);
+    const calls = [...text.matchAll(/transport\.(put|post|delete)\((?:['`]([^'`]+)['`]|(\w+))/g)].map((match) => `${match[1]} ${match[2] ?? match[3]}`);
+    expect(calls.sort()).toEqual([
+      'delete /posts/${postId}/reaction', 'delete path', // `path` is the follow or the block of one profile (below)
+      'post /posts', 'post /posts/${postId}/replies', 'post /posts/${postId}/reports',
+      'put /me/profile', 'put /posts/${postId}', 'put /posts/${postId}/reaction', 'put path',
+    ]);
+    expect(text.match(/transport\.(put|post|delete)\(/g)).toHaveLength(calls.length); // none is written in a way the list above misses
+    expect([...text.matchAll(/relation\('(\w+)'\)/g)].map((match) => match[1]).sort()).toEqual(['block', 'follow']);
     expect(text).not.toMatch(/transport\.patch|idempotency|\/orders|\/staff/i);
   });
 });

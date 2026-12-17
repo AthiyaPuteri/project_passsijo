@@ -10,9 +10,11 @@ import { describe, expect, it } from 'vitest';
 const root = join(import.meta.dirname, '..', '..', '..');
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 const rel = (p) => relative(root, p).split(sep).join('/');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+/** Each file is read and searched once: these rules look at every source file many times. */
+const once = (work, known = new Map()) => (p) => known.get(p) ?? known.set(p, work(p)).get(p);
+const read = once((p) => readFileSync(join(root, p), 'utf8'));
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-const importsOf = (p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
+const importsOf = once((p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]));
 const all = walk(join(root, 'src')).filter((p) => /\.jsx?$/.test(p)).map(rel);
 const app = all.filter((p) => !/\.test\./.test(p) && !p.startsWith('src/test/'));
 const resolve = (from, spec) => (spec.startsWith('.') ? rel(join(root, from, '..', spec)) : spec);

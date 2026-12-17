@@ -10,9 +10,11 @@ import { describe, expect, it } from 'vitest';
 const root = join(import.meta.dirname, '..', '..', '..');
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 const rel = (p) => relative(root, p).split(sep).join('/');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+/** Each file is read and searched once: these rules look at every source file many times. */
+const once = (work, known = new Map()) => (p) => known.get(p) ?? known.set(p, work(p)).get(p);
+const read = once((p) => readFileSync(join(root, p), 'utf8'));
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-const importsOf = (p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
+const importsOf = once((p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]));
 const all = walk(join(root, 'src')).filter((p) => /\.jsx?$/.test(p)).map(rel);
 const app = all.filter((p) => !/\.test\./.test(p) && !p.startsWith('src/test/'));
 
@@ -31,10 +33,15 @@ describe('one way to send an order', () => {
     expect(importersOf('src/features/ticket/useOrderSubmission.js')).toEqual(['src/features/ticket/useOrderTicket.js']);
     expect(importersOf('src/features/ticket/submissionModel.js').sort()).toEqual(['src/features/ticket/submissionController.js', 'src/features/ticket/useOrderSubmission.js']);
   });
-  it('the key is made by the controller only; the request is built by the ticket hook', () => {
+  it('the key of an order is made by its controller only; the request is built by the ticket hook', () => {
+    // The controllers of cancelling and of a new run make the key of their own request. Neither is reachable from the application (cancel.architecture.test.js, runCreation.architecture.test.js).
     const makers = app.filter((p) => p !== 'src/utils/idempotencyKey.js' && /newIdempotencyKey/.test(strip(read(p))));
-    expect(makers).toEqual(['src/features/ticket/submissionController.js']);
+    expect(makers.sort()).toEqual(['src/features/cancellation/cancelController.js', 'src/features/runCreation/newRunController.js', 'src/features/ticket/submissionController.js']);
     expect(app.filter((p) => p !== 'src/utils/placeOrderContract.js' && /buildPlaceOrderRequest/.test(strip(read(p))))).toEqual(['src/features/ticket/useOrderTicket.js']);
+  });
+  it('the key utility is used by the files that send, recover or remember a request with a key, and by nothing else', () => {
+    const submission = ['src/services/orderSubmissionApi.js', 'src/services/orderRecoveryApi.js', 'src/services/unresolvedOrderStore.js', 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionModel.js'];
+    expect(importersOf('src/utils/idempotencyKey.js').sort()).toEqual([...submission, ...CANCELLATION_KEY_USERS, ...RUN_CREATION_KEY_USERS].sort());
   });
   it('orderTransport.js hands out a POST for the submission service and reads for the recovery, and nothing more', () => {
     const text = strip(read('src/services/orderTransport.js'));

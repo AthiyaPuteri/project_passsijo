@@ -61,8 +61,8 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | FE-FUND-01 | DF | DEFERRED | — | Keputusan user: ditunda; `/app/funding` hanya placeholder. Bukan gagal |
 | FE-VALUE-01 | BC | BLOCKED BY CONTRACT | — | Fixture akuntansi dari server belum ada |
 | FE-VALUE-02 | CM | VERIFIED BY TEST | `portfolioModel.test.js`, `portfolio.integration.test.jsx` (flaky F-26) | — |
-| FE-CONTENT-01 | DF | DEFERRED | — | Komunitas/riset belum dibangun (Batch 20) |
-| FE-CONTENT-02 | DF | DEFERRED | — | idem |
+| FE-CONTENT-01 | CM | VERIFIED BY TEST | `app/pages/communityRoutes.test.jsx` (konflik edit: dua isi tampil, tidak ada yang ditimpa tanpa pilihan pelanggan; laporan menyebut revisi yang dilihat), `app/pages/profileRoutes.test.jsx` | Dicoba manual dengan backend nyata (PASSSIJO_TEST, 2026-12-17): konflik, laporan, edit |
+| FE-CONTENT-02 | CM | VERIFIED BY TEST | `app/pages/communityRoutes.test.jsx` (ditahan, diturunkan saat terbuka, teks berisi markup), `features/community/communityModel.test.js` | Lampiran dan riset belum dibangun; dicoba manual dengan backend nyata (PASSSIJO_TEST, 2026-12-17): tulisan ditahan dan diturunkan |
 | FE-FILE-01 | DF | DEFERRED | — | Upload belum dibangun |
 | FE-FILE-02 | DF | DEFERRED | — | Dokumen PDF Batch 17 |
 | FE-CSV-01 | DF | DEFERRED | — | Ekspor belum dibangun |
@@ -70,7 +70,7 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | FE-NOTICE-01 | DF | DEFERRED | — | Notifikasi/pengaturan Batch 17 |
 | FE-RELEASE-01 | CU | PARTIALLY VERIFIED | `vite build` sukses; `productionIsolation.test.js` membangun in-process | Preview + refresh rute bersarang + SPA fallback vs `/api/*` **belum diuji** |
 
-**Hitungan** (40 ID, dihitung dari tabel di atas): VERIFIED BY TEST 15 · PARTIALLY VERIFIED 14 · NOT COVERED 1 · BLOCKED BY CONTRACT 1 · BLOCKED BY REAL BACKEND 1 · DEFERRED 8 · MANUAL VERIFICATION REQUIRED 0 (butuh audit 16b). Ini klasifikasi awal, bukan skor kelulusan; "VERIFIED BY TEST" hanya berarti bukti mock/komponen.
+**Hitungan** (40 ID, dihitung dari tabel di atas): VERIFIED BY TEST 17 · PARTIALLY VERIFIED 14 · NOT COVERED 1 · BLOCKED BY CONTRACT 1 · BLOCKED BY REAL BACKEND 1 · DEFERRED 6 · MANUAL VERIFICATION REQUIRED 0 (butuh audit 16b). Ini klasifikasi awal, bukan skor kelulusan; "VERIFIED BY TEST" hanya berarti bukti mock/komponen.
 
 ## 4. Empat tes kursus (Developer Guide §23.2)
 
@@ -99,9 +99,12 @@ diterapkan di 16a. Detail rencana: laporan 16a bagian H/N.
 
 ## 6. Isolasi produksi
 
-Kontrol dinonaktifkan dan diverifikasi oleh `features/activationGuard.test.jsx`: "Batalkan sisa", "Mulai run baru",
-"Tarik dana", "Tinjau order", "Kirim order". Rute `/app/funding` dan rute lain hanyalah placeholder. Implementasi
-terisolasi (submission, recovery, cancellation, new run) **bukan** active user journey.
+Kontrol yang dinonaktifkan: "Batalkan sisa" dan "Mulai run baru" (diverifikasi oleh `features/activationGuard.test.jsx`)
+dan "Tarik dana". Rute `/app/funding` hanyalah placeholder. Implementasi terisolasi cancellation dan new run **bukan**
+active user journey.
+
+Sejak Batch 14e "Tinjau order" dan "Kirim order" aktif. Tes yang sama membuktikan keduanya tetap nonaktif selama tiket
+belum terisi atau server belum memberi perkiraan biaya.
 
 ## 7. Yang belum diuji (jujur)
 

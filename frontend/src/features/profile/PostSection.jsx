@@ -14,9 +14,10 @@ import { describeReadError } from './profileModel.js';
  * @param {{ title: string, description?: string, action?: React.ReactNode }} props.empty what is said when there is nothing to show
  * @param {(post: object) => React.ReactNode} props.renderPost
  * @param {(page: number) => void} props.onPageChange
+ * @param {React.ReactNode} [props.toolbar] between the heading and the list: what chooses the posts
  * @param {React.ReactNode} [props.children] below the list
  */
-export function PostSection({ id, title, noun = 'postingan', section, empty, renderPost, onPageChange, children }) {
+export function PostSection({ id, title, noun = 'postingan', section, empty, renderPost, onPageChange, toolbar, children }) {
   const heading = useRef(null);
   const { data } = section;
   const go = (page) => {
@@ -27,6 +28,7 @@ export function PostSection({ id, title, noun = 'postingan', section, empty, ren
   return (
     <section aria-labelledby={id} className="min-w-0 rounded-card bg-panel p-5 shadow-card sm:p-8">
       <h2 id={id} ref={heading} tabIndex={-1} className="text-section text-ink outline-none">{title}</h2>
+      {toolbar}
       <Reveal status={section.status}>
         {section.status === 'loading' ? <LoadingState embedded label={`Memuat ${noun}…`} shape="text" rows={4} className="mt-4" /> : null}
         {section.status === 'error' ? (

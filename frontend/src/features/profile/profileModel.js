@@ -17,6 +17,15 @@ export const BADGE_WORDS = Object.freeze({ OFFICIAL: 'Akun resmi', APPROVED_ANAL
 /** What became of my own post when it is not published. Other people never get these states. */
 export const STATUS_WORDS = Object.freeze({ HELD_FOR_REVIEW: 'Menunggu pemeriksaan', HIDDEN: 'Disembunyikan moderator', REMOVED: 'Diturunkan moderator' });
 
+/** What the writer of a post has to know about its state; null for a post that everybody can read. The moderator's own words are there only when a person wrote them (utils/profileContract.js). */
+export function describeStatus(post) {
+  const noun = post.parentPostId === null ? 'postingan' : 'balasan';
+  const reason = post.moderation?.reason ? ` Alasan moderator: ${post.moderation.reason}` : '';
+  if (post.status === 'HELD_FOR_REVIEW') return `Hanya Anda yang bisa melihat ${noun} ini sampai moderator selesai memeriksanya.${reason}`;
+  if (post.status !== 'PUBLISHED') return `Hanya Anda yang masih bisa melihat ${noun} ini. Isinya tidak dapat diubah lagi.${reason}`;
+  return post.moderation?.action === 'WARN' && reason ? `Moderator memberi peringatan untuk ${noun} ini.${reason}` : null;
+}
+
 /** My post or reply that can still be changed (backend: authorCanEdit). */
 export const canEdit = (post) => post.isMine && (post.status === 'PUBLISHED' || post.status === 'HELD_FOR_REVIEW');
 

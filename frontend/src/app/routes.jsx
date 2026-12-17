@@ -4,12 +4,14 @@ import { CustomerLayout } from './layouts/CustomerLayout.jsx';
 import { PublicLayout } from './layouts/PublicLayout.jsx';
 import { StaffLayout } from './layouts/StaffLayout.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
+import { CommunityRoute } from './pages/CommunityRoute.jsx';
 import { DashboardRoute } from './pages/DashboardRoute.jsx';
 import { MarketRoute } from './pages/MarketRoute.jsx';
 import { MyProfileRoute } from './pages/MyProfileRoute.jsx';
 import { OrderDetailRoute } from './pages/OrderDetailRoute.jsx';
 import { OrdersRoute } from './pages/OrdersRoute.jsx';
 import { PortfolioRoute } from './pages/PortfolioRoute.jsx';
+import { PostDetailRoute } from './pages/PostDetailRoute.jsx';
 import { PublicProfileRoute } from './pages/PublicProfileRoute.jsx';
 import { StockDetailRoute } from './pages/StockDetailRoute.jsx';
 import { LoginRoute } from './pages/LoginRoute.jsx';
@@ -24,7 +26,7 @@ const resource = (param, title) => <ResourcePlaceholderPage param={param} title=
 
 /**
  * The route tree (FE guide §6). Layouts are parents that render their page through <Outlet />.
- * Every page here is a placeholder: the screens are built in the batches that follow.
+ * A page drawn by `page(...)` or `resource(...)` is a placeholder: its screen is built in a later batch.
  *
  *   PublicLayout    /  /login  /register  /verify-device         anyone
  *   PublicLayout    /onboarding                                  signed-in customer (guard)
@@ -68,8 +70,8 @@ export function AppRoutes() {
           <Route path="documents" element={page('Dokumen')} />
           <Route path="research" element={<ResearchPlaceholderPage />} />
           <Route path="research/:researchId" element={resource('researchId', 'Detail riset')} />
-          <Route path="community" element={page('Komunitas')} />
-          <Route path="community/posts/:postId" element={resource('postId', 'Detail postingan')} />
+          <Route path="community" element={<CommunityRoute />} />
+          <Route path="community/posts/:postId" element={<PostDetailRoute />} />
           <Route path="community/profiles/:handle" element={<PublicProfileRoute />} />
           <Route path="profile" element={<MyProfileRoute />} />
           <Route path="notifications" element={page('Notifikasi')} />

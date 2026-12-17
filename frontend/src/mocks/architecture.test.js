@@ -61,8 +61,8 @@ describe('the mock layer stays separate from the app', () => {
 
   it('every mock handler is a GET, except the sign-in steps, placing an order and the customer\'s own community changes: nothing here pretends to cancel or change an order', () => {
     // handlers/auth.js (Batch 8b) and handlers/orders.js (Batch 14e) may answer POST, and only the paths listed here.
-    // handlers/community.js also answers PUT and DELETE for the profile screens (profile, follow, block, reaction). They stay forbidden everywhere else, and PATCH everywhere.
-    const COMMUNITY_WRITES = ['delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts/:postId/reports', 'put /me/profile', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
+    // handlers/community.js also answers PUT and DELETE for the community screens (profile, follow, block, reaction, writing and editing a post or a reply). The contract has no route that deletes a post. They stay forbidden everywhere else, and PATCH everywhere.
+    const COMMUNITY_WRITES = ['delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts', 'post /posts/:postId/replies', 'post /posts/:postId/reports', 'put /me/profile', 'put /posts/:postId', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
     const SIGN_IN_POST_PATHS = ['/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout'];
     for (const path of files.filter((p) => rel(p).startsWith('src/mocks/handlers/') && !isTest(p))) {
       const text = readFileSync(path, 'utf8');

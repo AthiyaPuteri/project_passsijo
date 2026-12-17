@@ -63,6 +63,7 @@ Rencana lengkap 22 batch ada di `BIONS-Frontend-Batch-Plan.md` (di luar repo ini
 | 14d | Hardening akhir pengiriman dan pemulihan: audit kontrak/idempotency, matriks kehilangan kunci, opsi desain SUB-04/SUB-12 (A/B), aksesibilitas panel hasil (keyboard Chromium), validasi responsif, penghalang aktivasi produksi; tanpa fungsi transaksi baru | READY FOR REVIEW | [batch-14-order-submission.md](batch-14-order-submission.md) |
 | 14e | Review dan Kirim aktif untuk pelanggan: estimasi biaya dari server, kelipatan harga, dialog Review dan hasil, kirim ulang dengan kunci yang sama, catatan order tanpa jawaban di `sessionStorage`, mock POST `/orders` | READY FOR REVIEW | [batch-14-order-submission.md](batch-14-order-submission.md) |
 | 14 | **Batch 14 — IN PROGRESS** (14a, 14b, 14c APPROVED; 14d, 14e READY FOR REVIEW). Pengiriman order aktif sejak 14e; pembatalan order = Batch 15 | IN PROGRESS | [batch-14-order-submission.md](batch-14-order-submission.md) |
+| 20 (sebagian) | Komunitas: feed (`/app/community`: Terbaru/Diikuti, topik, halaman) dan detail postingan (`/app/community/posts/:postId`); menulis, membalas, mengedit, reaksi, laporan. Kode di `src/features/community`. Belum: lampiran, riwayat revisi, tautan riset saat menulis, halaman riset | READY FOR REVIEW | Tes: `src/app/pages/communityRoutes.test.jsx`; dicoba manual dengan backend nyata 2026-12-17 |
 | 8b-5–8b-6, 15–22 | Lihat batch plan | Belum dimulai | — |
 
 Audit temuan Batch 8–11 (kategori, bukti, next action): [findings-audit.md](findings-audit.md).

@@ -12,7 +12,7 @@ describe('component folders follow Atomic Design', () => {
   });
 
   it('molecules', () => {
-    expect(Object.keys(molecules).sort()).toEqual(['FormField', 'ModeSwitch', 'QuoteSummary', 'Reveal', 'SearchBar', 'Skeleton']);
+    expect(Object.keys(molecules).sort()).toEqual(['DetailRow', 'FormField', 'ModeSwitch', 'QuoteSummary', 'Reveal', 'SearchBar', 'Skeleton']);
   });
 
   it('organisms', () => {

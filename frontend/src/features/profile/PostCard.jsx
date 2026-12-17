@@ -4,7 +4,7 @@ import { REACTIONS } from '../../utils/profileContract.js';
 import { ProfileAvatar } from './ProfileAvatar.jsx';
 import { ProfileLink, TEXT_LINK } from './ProfileLink.jsx';
 import { editPostPath, postPath, profilePath } from './profileLinks.js';
-import { BADGE_WORDS, canEdit, formatCount, REACTION_WORDS, RESEARCH_WORDS, STATUS_WORDS } from './profileModel.js';
+import { BADGE_WORDS, canEdit, describeStatus, formatCount, REACTION_WORDS, RESEARCH_WORDS, STATUS_WORDS } from './profileModel.js';
 
 /** The parts of a post that stand apart from its text, so a claim, its evidence and the interest of the writer are never mixed up (FE guide §16). */
 const SECTIONS = [['thesis', 'Tesis'], ['evidenceText', 'Bukti'], ['riskStatement', 'Risiko'], ['investmentHorizon', 'Jangka waktu'], ['conflictDisclosure', 'Kepentingan penulis']];
@@ -68,6 +68,7 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
   const sections = isReply ? [] : SECTIONS.filter(([key]) => post[key]);
   const Heading = variant === 'detail' ? 'h2' : 'h3';
   const react = post.status === 'PUBLISHED' ? onReact : null;
+  const statusNote = describeStatus(post);
   return (
     <article aria-labelledby={titleId} className={cx('min-w-0', variant !== 'detail' && 'border-b border-line py-6 first:pt-4 last:border-b-0 last:pb-0')}>
       {variant === 'profile' ? null : <Author post={post} />}
@@ -80,6 +81,7 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
       <Heading id={titleId} className={post.title ? 'mt-2 break-words text-sub font-bold text-ink' : 'sr-only'}>{post.title ?? name}</Heading>
       <p className={cx('mt-2 max-w-col-major whitespace-pre-line break-words text-body text-ink', cut && 'line-clamp-8')}>{post.body}</p>
       {cut ? <ProfileLink to={postPath(post.postId)} className={TEXT_LINK}>Baca selengkapnya</ProfileLink> : null}
+      {statusNote ? <p className="mt-3 max-w-col-major whitespace-pre-line break-words rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{statusNote}</p> : null}
       {isReply && post.conflictDisclosure ? <p className="mt-2 max-w-col-major whitespace-pre-line break-words text-label text-ink-2">Kepentingan penulis: {post.conflictDisclosure}</p> : null}
 
       {sections.length > 0 ? (

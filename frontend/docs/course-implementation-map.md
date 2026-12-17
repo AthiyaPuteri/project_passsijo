@@ -85,7 +85,7 @@ Pengecekan ini berdasarkan kode, bukan penilaian mutu. Bukti terhadap backend ny
 | `useNavigate` | ADA | 3 file |
 | Fallback 404 | ADA | `path="*"` → `NotFoundPage` (2 tempat) |
 | Routing aman (beyond kelas) | ADA | Hanya `src/app` yang mengimpor router; `?next=` hanya allowlist (`routePolicy.js`) |
-| Rute yang masih placeholder | SEBAGIAN | register, onboarding, watchlists, funding, documents, research, community, notifications, support, settings, dan rute staf selain layout |
+| Rute yang masih placeholder | SEBAGIAN | register, onboarding, watchlists, funding, documents, research, notifications, support, settings, dan rute staf selain layout |
 
 ## Sesi 8 — State global (Zustand + Immer) dan SSR
 
