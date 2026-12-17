@@ -12,6 +12,8 @@
 import { AppError, ERROR_CODES, emptyDetails } from './appError.js';
 import { parseRetryAfter } from './retryAfter.js';
 
+const FIELD_ERROR_KEYS = new Set(['location', 'field', 'issue', 'message']);
+const FIGURE = /^-?\d{1,18}(\.\d{1,6})?$/;
 const MAX_ENTRIES = 50;
 const MAX_TEXT = 300;
 const MAX_KEY = 60;
@@ -81,7 +83,10 @@ function toFieldError(entry) {
     message: textOrNull(entry.message),
   };
   const hasContent = fieldError.field || fieldError.issue || fieldError.message;
-  return hasContent ? fieldError : null;
+  if (!hasContent) return null;
+  // The figures that explain the issue (GET /orders/estimate and POST /orders: `lowerLimit`, `upperLimit`, `priceStep`, ...): FIGURES only (a number, or text that is a number), never other text, and only when the server sent any.
+  const values = pickPrimitiveValues(Object.fromEntries(Object.entries(entry).filter(([key, value]) => !FIELD_ERROR_KEYS.has(key) && (typeof value === 'number' || (typeof value === 'string' && FIGURE.test(value))))));
+  return Object.keys(values).length > 0 ? { ...fieldError, values } : fieldError;
 }
 
 function pickPrimitiveValues(source) {

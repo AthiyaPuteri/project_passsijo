@@ -1,4 +1,4 @@
-import { EmptyState, MoneyText, Timestamp } from '../../components/index.js';
+import { EmptyState, MoneyText, Reveal, Timestamp } from '../../components/index.js';
 import { CardState } from './CardState.jsx';
 import { DeferredAction } from './DeferredAction.jsx';
 import { PortfolioCard } from './PortfolioCard.jsx';
@@ -20,26 +20,28 @@ export function LedgerCard({ section }) {
         <h2 id="mutasi-title" className="text-section text-ink">Mutasi kas</h2>
         {ledger?.runLabel ? <p className="text-label text-ink-2">{ledger.runLabel}</p> : null}
       </div>
-      {section.status !== 'ready' ? (
-        <CardState section={section} loadingLabel="Memuat mutasi kas…" unavailableText="Mutasi kas belum tersedia: layanan belum menyediakan daftar mutasi kas." title="Mutasi kas tidak dapat dimuat" />
-      ) : ledger.entries.length === 0 ? (
-        <EmptyState embedded className="mt-6 justify-center" title="Belum ada mutasi kas." description="Perubahan kas pada run ini akan tampil di sini." />
-      ) : (
-        <ul aria-label="Mutasi kas terbaru" className="mt-6 flex flex-col">
-          {ledger.entries.map((entry) => (
-            <li key={entry.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 border-b border-line py-4 first:pt-0 last:border-b-0">
-              <div className="min-w-0">
-                <p className="text-body text-ink">{entry.title}</p>
-                <p className="mt-0.5 text-label text-ink-2">
-                  {entry.occurredAt ? <Timestamp value={entry.occurredAt} /> : 'Waktu belum tersedia'}
-                  {entry.detail ? `. ${entry.detail}` : ''}
-                </p>
-              </div>
-              <MoneyText value={entry.amount} signed className="shrink-0 font-bold" />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Reveal status={section.status}>
+        {section.status !== 'ready' ? (
+          <CardState section={section} loadingLabel="Memuat mutasi kas…" skeleton={{ shape: 'text', rows: 3 }} unavailableText="Mutasi kas belum tersedia: layanan belum menyediakan daftar mutasi kas." title="Mutasi kas tidak dapat dimuat" />
+        ) : ledger.entries.length === 0 ? (
+          <EmptyState embedded className="mt-6 justify-center" title="Belum ada mutasi kas." description="Perubahan kas pada run ini akan tampil di sini." />
+        ) : (
+          <ul aria-label="Mutasi kas terbaru" className="mt-6 flex flex-col">
+            {ledger.entries.map((entry) => (
+              <li key={entry.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-1 border-b border-line py-4 first:pt-0 last:border-b-0">
+                <div className="min-w-0">
+                  <p className="text-body text-ink">{entry.title}</p>
+                  <p className="mt-0.5 text-label text-ink-2">
+                    {entry.occurredAt ? <Timestamp value={entry.occurredAt} /> : 'Waktu belum tersedia'}
+                    {entry.detail ? `. ${entry.detail}` : ''}
+                  </p>
+                </div>
+                <MoneyText value={entry.amount} signed className="shrink-0 font-bold" />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Reveal>
       <div className="mt-auto flex justify-end pt-6">
         <DeferredAction variant="link" reason="Daftar lengkap mutasi kas belum tersedia.">Lihat semua mutasi</DeferredAction>
       </div>

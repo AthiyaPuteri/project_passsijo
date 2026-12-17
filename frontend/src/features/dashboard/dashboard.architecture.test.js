@@ -63,7 +63,7 @@ describe('Batch 9a/9b: the Beranda is presentation on top of a data layer', () =
   });
 
   it('the contract helpers are pure: no React, store, network, storage or timer', () => {
-    expect(importsOf('src/utils/dashboardContract.js').sort()).toEqual(['./dates.js', './identifiers.js', './money.js']);
+    expect(importsOf('src/utils/dashboardContract.js').sort()).toEqual(['./dates.js', './identifiers.js', './money.js', './profileContract.js']);
     expect(read('src/utils/dashboardContract.js')).not.toMatch(/localStorage|sessionStorage|fetch\(|useAuthStore|setTimeout|\bwindow\b|\bdocument\b/);
   });
 
@@ -98,7 +98,7 @@ describe('Batch 9a/9b: the Beranda is presentation on top of a data layer', () =
     for (const file of ['src/mocks/handlers/research.js', 'src/mocks/handlers/community.js']) {
       const text = read(file);
       expect(text).toMatch(/http\.get\(/);
-      expect(text).not.toMatch(/http\.(post|put|patch|delete)\(/);
+      if (!file.endsWith('community.js')) expect(text).not.toMatch(/http\.(post|put|patch|delete)\(/); // community.js also has the profile screens' changes (src/mocks/architecture.test.js lists them)
     }
     expect(read('src/mocks/handlers/market.js')).toMatch(/apiPath\('\/market\/indices'\)/);
     // the three files that hold the Beranda's presentation figures must not be reachable from the application

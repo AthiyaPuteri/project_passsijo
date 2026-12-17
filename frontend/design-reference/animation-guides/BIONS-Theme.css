@@ -1,0 +1,171 @@
+/* BIONS web • visual companion 1.2
+   Light values follow the supplied FigCraft notes. Dark values are proposed.
+   Set data-theme="light" or "dark" on <html>. Omit it to follow the system.
+   Components opt in with the bions- prefix. No framework is required. */
+:root {
+  color-scheme: light;
+  --bions-font: Verdana, Geneva, sans-serif;
+  --bions-deep: #004B4C;
+  --bions-brand: #00A9AC;
+  --bions-orange: #F26522;
+  --bions-orange-strong: #C94E15;
+  --bions-orange-ink: #B3420E;
+  --bions-action: #71DBD3;
+  --bions-action-hover: #5CCFC5;
+  --bions-action-disabled: #A7ECE8;
+  --bions-on-action: #18222E;
+  --bions-focus: #0B7A70;
+  --bions-primary-ink: #0A6B62;
+  --bions-active: #E3F4F1;
+  --bions-nav-ink: #C7D7D8;
+  --bions-nav-active: #1A5D5E;
+  --bions-ink: #18222E;
+  --bions-secondary: #4A5563;
+  --bions-muted: #5F6873;
+  --bions-bg: #F3F5F7;
+  --bions-panel: #FFFFFF;
+  --bions-line: #D9DEE3;
+  --bions-disabled: #E6E9EC;
+  --bions-gain: #1E7B4A;
+  --bions-gain-on-connect: #16683E;
+  --bions-gain-soft: #E4F4EA;
+  --bions-loss: #B42318;
+  --bions-loss-soft: #FCE8E8;
+  --bions-warning: #8A5A00;
+  --bions-warning-soft: #FFF3D6;
+  --bions-sim: #D6EC6A;
+  --bions-proposal: #7A4FD1;
+  --bions-proposal-soft: #F0EAFB;
+  --bions-invest: #D9F4F1;
+  --bions-learn: #FDEBDD;
+  --bions-connect: #E7E3FF;
+  /* Stronger ink for small purple labels on a tinted surface. */
+  --bions-purple-ink: #613CAB;
+  --bions-glint: rgb(255 255 255 / 65%);
+  --bions-shadow: 0 1px 3px rgb(24 34 46 / 6%), 0 8px 24px rgb(24 34 46 / 8%);
+  --bions-modal-shadow: 0 0 24px rgb(24 34 46 / 16%);
+  --bions-radius-card: 24px;
+  --bions-radius-notice: 16px;
+  --bions-radius-input: 12px;
+  --bions-radius-pill: 999px;
+  --bions-max: 1280px;
+  --bions-gap: 24px;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bions-orange-strong: #FF995F;
+  --bions-orange-ink: #FFB58F;
+  --bions-action-disabled: #84B5B2;
+  --bions-focus: #71DBD3;
+  --bions-primary-ink: #87E8DF;
+  --bions-active: #153E40;
+  --bions-ink: #F0F6F7;
+  --bions-secondary: #BCD0D3;
+  --bions-muted: #9EB4BB;
+  --bions-bg: #0C151D;
+  --bions-panel: #15232E;
+  --bions-line: #344956;
+  --bions-disabled: #253945;
+  --bions-gain: #88E3AE;
+  --bions-gain-on-connect: #88E3AE;
+  --bions-gain-soft: #143C30;
+  --bions-loss: #FFABA3;
+  --bions-loss-soft: #4B292D;
+  --bions-warning: #FFD687;
+  --bions-warning-soft: #42351F;
+  --bions-proposal: #C8AAFF;
+  --bions-proposal-soft: #352C4C;
+  --bions-invest: #133B3D;
+  --bions-learn: #432D24;
+  --bions-connect: #322B4F;
+  --bions-purple-ink: #D5BDFF;
+  --bions-glint: rgb(177 221 227 / 18%);
+  --bions-shadow: 0 1px 3px rgb(0 0 0 / 18%), 0 8px 24px rgb(0 0 0 / 24%);
+  --bions-modal-shadow: 0 0 24px rgb(0 0 0 / 45%);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]):not([data-theme="dark"]) {
+    color-scheme: dark;
+    --bions-orange-strong: #FF995F;
+    --bions-orange-ink: #FFB58F;
+    --bions-action-disabled: #84B5B2;
+    --bions-focus: #71DBD3;
+    --bions-primary-ink: #87E8DF;
+    --bions-active: #153E40;
+    --bions-ink: #F0F6F7;
+    --bions-secondary: #BCD0D3;
+    --bions-muted: #9EB4BB;
+    --bions-bg: #0C151D;
+    --bions-panel: #15232E;
+    --bions-line: #344956;
+    --bions-disabled: #253945;
+    --bions-gain: #88E3AE;
+  --bions-gain-on-connect: #88E3AE;
+    --bions-gain-soft: #143C30;
+    --bions-loss: #FFABA3;
+    --bions-loss-soft: #4B292D;
+    --bions-warning: #FFD687;
+    --bions-warning-soft: #42351F;
+    --bions-proposal: #C8AAFF;
+    --bions-proposal-soft: #352C4C;
+    --bions-invest: #133B3D;
+    --bions-learn: #432D24;
+    --bions-connect: #322B4F;
+    --bions-purple-ink: #D5BDFF;
+    --bions-glint: rgb(177 221 227 / 18%);
+    --bions-shadow: 0 1px 3px rgb(0 0 0 / 18%), 0 8px 24px rgb(0 0 0 / 24%);
+    --bions-modal-shadow: 0 0 24px rgb(0 0 0 / 45%);
+  }
+}
+:root {
+  --bions-equity: var(--bions-focus);
+  --bions-contributions: var(--bions-orange-strong);
+  --bions-selection: var(--bions-proposal);
+}
+.bions-page {
+  background: var(--bions-bg);
+  color: var(--bions-ink);
+  font: .875rem/1.57143 var(--bions-font);
+  font-variant-numeric: tabular-nums;
+}
+.bions-layout {
+  width: min(92%, var(--bions-max));
+  margin-inline: auto;
+  display: grid;
+  gap: var(--bions-gap);
+  grid-template-columns: minmax(0,776fr) minmax(0,480fr);
+}
+.bions-card {
+  background: var(--bions-panel);
+  color: var(--bions-ink);
+  border-radius: var(--bions-radius-card);
+  box-shadow: var(--bions-shadow);
+  padding: 24px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.bions-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 20px;
+  border: none;
+  border-radius: var(--bions-radius-pill);
+  background: var(--bions-action);
+  color: var(--bions-on-action);
+  font: 700 .875rem/1.57 var(--bions-font);
+  cursor: pointer;
+}
+.bions-button:disabled { background: var(--bions-action-disabled); cursor: not-allowed; }
+.bions-button:focus-visible { outline: 3px solid var(--bions-focus); outline-offset: 3px; }
+@media (hover: hover) and (pointer: fine) {
+  .bions-button:enabled:hover { background: var(--bions-action-hover); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  :root:not([data-motion="reduce"]) .bions-button { transition: background-color 140ms ease-out; }
+}
+@media (pointer: coarse) { .bions-button { min-height: 48px; min-width: 48px; } }
+@media (max-width: 60rem) { .bions-layout { grid-template-columns: minmax(0,1fr); } }
+@media (max-width: 32rem) { .bions-card { padding: 16px; } }

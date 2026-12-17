@@ -94,7 +94,7 @@ describe('the fields are the shape of a form, not a working one', () => {
       expect(input).toHaveAttribute('aria-required', 'true');
       expect(input).toHaveValue('');
       expect(input).toHaveAttribute('placeholder', 'Belum diisi');
-      expect(input).toHaveAccessibleDescription(/belum dapat diisi dan belum mengirim order/);
+      expect(input).toHaveAccessibleDescription(/belum dapat diisi/);
       for (const label of [minus, plus]) {
         expect(within(panel).getByRole('button', { name: label })).toBeDisabled();
         expect(within(panel).getByRole('button', { name: label })).toHaveAccessibleDescription(/belum dapat diisi/);
@@ -158,7 +158,7 @@ describe('the review button is the place of a later step, and it is honest about
     const button = within(card()).getByRole('button', { name: 'Tinjau order beli' });
     expect(button).toBeDisabled();
     expect(button).toHaveAttribute('type', 'button');
-    expect(button).toHaveAccessibleDescription(/Tiket order belum dapat diisi dan belum mengirim order/);
+    expect(button).toHaveAccessibleDescription(/Tiket order belum dapat diisi/);
     await user.click(button);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(card().textContent).not.toMatch(/diterima|berhasil|terkirim|sukses/i);

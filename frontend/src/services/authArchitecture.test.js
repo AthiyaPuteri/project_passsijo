@@ -156,7 +156,9 @@ describe('Batch 8c-4 boundaries (automatic refresh and safe replay)', () => {
     const files = walk(src).map(rel).filter((file) => /\.jsx?$/.test(file) && !/\.test\./.test(file) && !file.startsWith('src/mocks/'));
     // Batch 8e-3: the sign-in screens reach the services through ONE file; no service imports the root.
     // Batch 9b: the screens READ business data through one more file, services/readTransport.js (GET only; see Batch 9b below).
-    expect(files.filter((file) => importsOf(file).some((i) => /authServices/.test(i))).sort()).toEqual(['src/features/auth/authActions.js', 'src/services/readTransport.js']);
+    // Batch 14e: an order is SENT through a third one, services/orderTransport.js (see features/ticket/submission.architecture.test.js).
+    // The profile screens CHANGE community data through a fourth one, services/communityTransport.js (see features/profile/profile.architecture.test.js).
+    expect(files.filter((file) => importsOf(file).some((i) => /authServices/.test(i))).sort()).toEqual(['src/features/auth/authActions.js', 'src/services/communityTransport.js', 'src/services/orderTransport.js', 'src/services/readTransport.js']);
     expect(importsOf('src/services/authServices.js').sort()).toEqual([
       '../utils/authContract.js', './appError.js', './authApi.js', './authRefreshSetup.js', './authTransport.js', './authTransportSetup.js',
       './signInFlow.js', './signInSetup.js', './signOutMarker.js', './signOutService.js',
@@ -231,7 +233,8 @@ describe('Batch 8c-5e (sign-out marker storage)', () => {
   const sources = walk(src).map(rel).filter((file) => /\.jsx?$/.test(file) && !/\.test\./.test(file));
 
   it('does not allow alternate persistence or JavaScript cookie access', () => {
-    for (const file of sources) {
+    // The one exception (Batch 14e): the note of orders without an answer. It holds no token, see unresolvedOrderStore.test.js.
+    for (const file of sources.filter((name) => name !== 'src/services/unresolvedOrderStore.js')) {
       expect(read(file), file).not.toMatch(/\b(?:sessionStorage|indexedDB)\b|document\s*(?:\.\s*cookie\b|\[\s*['"]cookie['"]\s*\])/);
     }
   });

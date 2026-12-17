@@ -17,7 +17,7 @@ export function PositionsCard({ section }) {
   return (
     <Panel labelledBy="posisi-title" className="flex flex-col" busy={section.status === 'loading'}>
       <PanelHeader id="posisi-title" title="Posisi saham" pillar="invest" pillarLabel="INVEST" action={<DashboardLink to="/app/portfolio">Lihat portofolio</DashboardLink>} />
-      <SectionView section={section} loadingLabel="Memuat posisi…" emptyTitle="Belum ada saham di portofolio." emptyDescription="Saham yang Anda beli akan tampil di sini." placeholderClass="min-h-[260px]">
+      <SectionView section={section} loadingLabel="Memuat posisi…" emptyTitle="Belum ada saham di portofolio." emptyDescription="Saham yang Anda beli akan tampil di sini." placeholderClass="min-h-[260px]" skeleton={{ shape: 'table', rows: 4, columns: 6 }}>
         {(positions) => (
           <>
             <div role="region" aria-label="Tabel posisi saham, dapat digeser ke samping" tabIndex={0} className="focus-ring relative mt-6 overflow-x-auto rounded-sm">
@@ -35,7 +35,7 @@ export function PositionsCard({ section }) {
                 </thead>
                 <tbody>
                   {positions.map((position) => (
-                    <tr key={position.id} className="border-b border-line">
+                    <tr key={position.id} className="mo-tint border-b border-line hover:bg-primary-soft">
                       <th scope="row" className="py-4 pr-3 text-left font-normal">
                         <span className="block text-ink">{position.ticker}</span>
                         <span className="block text-label text-ink-2">{position.shares.toLocaleString('id-ID')} lembar</span>

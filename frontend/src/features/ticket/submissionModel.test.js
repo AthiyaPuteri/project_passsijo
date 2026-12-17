@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { AppError, ERROR_CODES } from '../../services/appError.js';
 import { buildPlaceOrderRequest } from '../../utils/placeOrderContract.js';
-import { classifyLookupFailure, classifyRecoveryFailure, classifySubmissionFailure, createAttempt, decideRecovery, INITIAL_SUBMISSION, RETRYABLE_REJECTIONS, SUBMISSION_STATUS as S, transition } from './submissionModel.js';
+import { canAbandon, canResend, canRetry, classifyLookupFailure, classifyRecoveryFailure, classifySubmissionFailure, createAttempt, decideRecovery, INITIAL_SUBMISSION, restoredSubmission, RETRYABLE_REJECTIONS, SUBMISSION_STATUS as S, transition } from './submissionModel.js';
 
 const K1 = '11111111-1111-4111-8111-111111111111';
 const K2 = '22222222-2222-4222-8222-222222222222';
@@ -290,5 +290,51 @@ describe('decideRecovery: the only places a receipt becomes a result', () => {
   });
   it('nothing that is not a verified receipt becomes a result', () => {
     for (const receipt of [null, undefined, {}, { outcome: 'COMPLETED' }, { outcome: 'MAYBE' }]) expect(decideRecovery({ receipt }).kind).toBe('OUTCOME_UNCERTAIN');
+  });
+});
+
+describe('Batch 14e: sending an uncertain attempt again, letting go of it, and restoring it', () => {
+  const failed = (state, error) => transition(state, { type: 'FAILED', error });
+  const uncertainState = () => failed(submitting(), new AppError('x', { code: ERROR_CODES.NETWORK_ERROR })).state;
+  const checked = (reason) => {
+    const recovering = transition(uncertainState(), { type: 'RECOVER' }).state;
+    return { ...recovering, status: S.OUTCOME_UNCERTAIN, outcome: { kind: 'OUTCOME_UNCERTAIN', reason } };
+  };
+  it('only "no finished request with this key" allows a resend; any other uncertainty does not', () => {
+    expect(canRetry(uncertainState())).toBe(false);
+    const uncertain = uncertainState();
+    expect(transition(uncertain, { type: 'RETRY', attempt: uncertain.attempt }).ok).toBe(false);
+    for (const reason of ['IN_PROGRESS', 'RECEIPT_UNREADABLE', 'RECEIPT_ORDER_MISSING', 'SERVER_UNAVAILABLE', 'PAGE_RELOADED']) expect(canRetry(checked(reason)), reason).toBe(false);
+    expect(canResend(checked('RECEIPT_NOT_FOUND'))).toBe(true);
+  });
+  it('the resend is the same attempt, and its success or its definite refusal counts as usual', () => {
+    const before = checked('RECEIPT_NOT_FOUND');
+    const again = transition(before, { type: 'RETRY', attempt: before.attempt });
+    expect(again).toMatchObject({ ok: true, state: { status: S.SUBMITTING, resend: true } });
+    expect(again.state.attempt).toBe(before.attempt);
+    const refused = failed(again.state, api(409, 'INSUFFICIENT_BUYING_POWER')).state; // the server looks the key up first: a refusal means the first send made nothing
+    expect(refused).toMatchObject({ status: S.REJECTED, outcome: { category: 'FUNDS' } });
+    expect(refused).not.toHaveProperty('resend');
+  });
+  it.each([[api(401, 'TOKEN_EXPIRED'), 'RECOVERY_AUTH_REQUIRED'], [api(503, 'SERVICE_PAUSED'), 'SERVER_UNAVAILABLE'], [api(503, 'DATABASE_BUSY'), 'SERVER_UNAVAILABLE']])('an answer that speaks of the resend only (%#) never turns the attempt into "nothing was made"', (error, reason) => {
+    const before = checked('RECEIPT_NOT_FOUND');
+    const state = failed(transition(before, { type: 'RETRY', attempt: before.attempt }).state, error).state;
+    expect(state).toMatchObject({ status: S.OUTCOME_UNCERTAIN, outcome: { kind: 'OUTCOME_UNCERTAIN', reason } });
+    expect(state.outcome).not.toHaveProperty('category');
+    expect(canRetry(state)).toBe(false); // a new check first
+  });
+  it('letting go needs a check first, and is never possible for an attempt that is not uncertain', () => {
+    expect(transition(uncertainState(), { type: 'ABANDON' }).ok).toBe(false);
+    expect(canAbandon(checked('RECEIPT_NOT_FOUND'))).toBe(true);
+    expect(transition(checked('RECEIPT_NOT_FOUND'), { type: 'ABANDON' }).state).toEqual(INITIAL_SUBMISSION);
+    expect(transition(submitting(), { type: 'ABANDON' }).ok).toBe(false);
+    expect(transition(INITIAL_SUBMISSION, { type: 'ABANDON' }).ok).toBe(false);
+  });
+  it('a restored attempt is uncertain, can only be checked, and keeps its key', () => {
+    const state = restoredSubmission(attemptOf());
+    expect(state).toMatchObject({ status: S.OUTCOME_UNCERTAIN, attempt: { key: K1 }, outcome: { reason: 'PAGE_RELOADED' }, recoveries: 0 });
+    expect(canRetry(state) || canAbandon(state)).toBe(false);
+    expect(transition(state, { type: 'RECOVER' }).ok).toBe(true);
+    expect(transition(state, { type: 'BEGIN', attempt: attemptOf(K2) }).ok).toBe(false);
   });
 });

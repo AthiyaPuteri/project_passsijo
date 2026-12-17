@@ -1,6 +1,8 @@
 # Batch 14 — Pengiriman Order (Order Submission)
 
-**Status keseluruhan Batch 14: APPROVED FOR ISOLATED MOCK SCOPE.** 14a **APPROVED** (arsitektur dan audit kontrak) · 14b **APPROVED** · 14c **APPROVED** · 14d **APPROVED** (semua lingkup mock terisolasi). Ini bukan izin aktivasi pengiriman order nyata; penghalang di §20.12 tetap berlaku.
+> **Sejak 14e** order dapat dikirim dari aplikasi. §1–§20 adalah catatan keadaan 14a–14d; keadaan sekarang ada di §21.
+
+**Status keseluruhan Batch 14: IN PROGRESS.** 14a **APPROVED** (arsitektur dan audit kontrak) · 14b **APPROVED** (lingkup mock terisolasi) · 14c **APPROVED** (lingkup mock terisolasi) · 14d **READY FOR REVIEW** · 14c NOT STARTED · 14d NOT STARTED.
 **Tanggal:** 2026-12-17 | **Acuan:** `backend/docs/openapi.yaml` (read-only), kode backend `modules/trading`, `modules/requests`, `middleware/requireIdempotencyKey.js`, `db/oracle.js`, `middleware/errorHandler.js` (read-only), FE guide §9.3/§12, `batch-13-order-ticket.md`, `batch-11-orders.md`.
 
 ## 1. Ruang lingkup 14a
@@ -360,3 +362,37 @@ Penilaian kesiapan: fondasi terisolasi lengkap dan teruji; **belum siap aktivasi
 
 ### 20.13 Hasil
 Baseline aktual 168 file / 4.925 test. Akhir: 170 file / 4.962 test; tiga run penuh akhir lulus (57,0/54,7/54,8 dtk); ESLint bersih; build produksi bersih. **Catatan jujur:** pada iterasi tengah, tiga run penuh berturut-turut gagal pada satu tes arsitektur (`hooks/architecture.test.js`, timer di pratinjau); tes terarah yang saya jalankan sebelumnya tidak mencakup berkas itu dan hanya suite penuh yang menangkapnya. Diperbaiki dengan menghapus timer, bukan melonggarkan aturan. F-17/F-25/F-26 tidak muncul di run mana pun, tetapi **tetap OPEN** (tidak ditutup dari run yang lulus); tidak ada timeout dinaikkan.
+
+## 21. 14e: Review dan Kirim aktif
+**Status: READY FOR REVIEW** | **Tanggal:** 2026-12-17
+
+### 21.1 Alur
+1. Pelanggan mengisi harga dan lot. Tiket memeriksa bentuk isian dan kelipatan harga (`ticketModel.js`, `utils/priceSteps.js`).
+2. "Tinjau order" memanggil `GET /orders/estimate` untuk order itu persis. Server menjalankan pemeriksaan yang sama dengan `POST /orders`. Penolakan tampil di dialog dan di kolomnya sampai nilainya diubah (`estimateModel.js`).
+3. "Kirim order" aktif hanya bila perkiraan ada, dan mengirim permintaan yang ditinjau. Mengubah isian mengakhiri peninjauan.
+4. Hasil tampil di dialog. Order yang diterima memuat ulang kas dan posisi.
+
+### 21.2 Berkas
+| Berkas | Tugas |
+|---|---|
+| `features/ticket/useOrderSubmission.js` | satu pengendali untuk seluruh aplikasi, dibaca sebagai state React |
+| `services/orderTransport.js` | satu-satunya jalan ke `POST /orders` |
+| `services/unresolvedOrderStore.js` | catatan order tanpa jawaban (`sessionStorage`) |
+| `features/ticket/OrderDialogs.jsx`, `ModalFrame.jsx` | dialog Review dan hasil |
+| `mocks/orderPlacement.js` | order di mode mock dan situs demo |
+
+### 21.3 Order tanpa jawaban
+- Catatan (kunci, isi order, simbol, id pengguna) ditulis sebelum order dikirim dan dihapus setelah hasilnya pasti. Tidak ada token di dalamnya.
+- Selama hasilnya belum pasti, tiket akun dan run itu tidak dapat mengirim order lain. Langkah pertama adalah "Periksa status".
+- Bila server belum punya hasil untuk kunci itu, "Kirim ulang order ini" memakai kunci yang sama. Server membuat paling banyak satu order per kunci dan tidak menghapus catatannya.
+- Bila kirim ulang dijawab 401 atau 503, hasilnya tetap belum pasti: jawaban itu hanya tentang kiriman kedua.
+- "Lepaskan catatan" muncul setelah satu pemeriksaan. Itu keputusan pelanggan setelah melihat Daftar order.
+- **Tidak tercakup:** tab yang ditutup, tab lain, dan perangkat lain. Di sana Daftar order adalah tempat memeriksa.
+
+### 21.4 Bukti
+- Tes: `orderSend.integration.test.jsx` (alur penuh), `unresolvedOrderStore.test.js`, `estimateModel.test.js`, `priceSteps.test.js`, `orderPlacement.test.js`; backend `orderEstimate.test.js` dan `trading.test.js`.
+- Chrome terhadap backend lokal dan Oracle (2026-12-17): beli, jual, order terisi, penolakan batas harga dan nilai maksimum, jawaban hilang lalu halaman dimuat ulang (satu order), dan kirim ulang dengan kunci yang sama.
+- Pembaca layar nyata: NOT TESTED.
+
+### 21.5 Belum ada
+Pembatalan order (Batch 15), tombol −/+ (TKT-16), stepper hasil FigCraft (SUB-17).

@@ -2,8 +2,7 @@ import { Button, FormField, TextInput } from '../../components/index.js';
 
 /**
  * A number field with a minus and a plus beside it (molecule; FigCraft "Harga limit per lembar" and "Jumlah (lot)"): the shared FormField (label, hint, "(wajib)"), the shared TextInput and two shared
- * Buttons. In Batch 13a it is the SHAPE only: stepping needs the price step and the lot rules, which no read gives yet, and typing is checked by rules that come with the form (Batch 13b), so the input
- * and both buttons are disabled, say why (`reason`, read out with the field) and do nothing. The value is a STRING shown as given (money and lots stay strings); an empty one shows the placeholder.
+ * Buttons. The field takes text; the two buttons stay disabled (stepping is a later batch, TKT-16) and are described by the same sentence as the field (`reasonId`). The value is a STRING shown as given (money and lots stay strings); an empty one shows the placeholder.
  *
  * @param {object} props
  * @param {string} props.label
@@ -16,7 +15,7 @@ import { Button, FormField, TextInput } from '../../components/index.js';
  * @param {'decimal' | 'numeric'} [props.inputMode='decimal']
  * @param {string} [props.error] why the text is not accepted (replaces the hint)
  * @param {(text: string) => void} [props.onChange] Batch 13b: the text as typed; without it the field is the 13a shape
- * @param {boolean} [props.disabled=true] the input only; the minus and plus stay disabled until the step rules are in the contract (TKT-01)
+ * @param {boolean} [props.disabled=true] the input only; the minus and plus stay disabled (TKT-16)
  */
 export function StepperField({ label, hint, error, value, onChange, placeholder, decrementLabel, incrementLabel, reasonId, inputMode = 'decimal', disabled = true }) {
   return (

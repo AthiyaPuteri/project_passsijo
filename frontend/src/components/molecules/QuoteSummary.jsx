@@ -2,9 +2,10 @@ import { useState } from 'react';
 import { cx } from '../../utils/cx.js';
 import { isSameJakartaDay } from '../../utils/dates.js';
 import { directionToneClass } from '../atoms/direction.js';
+import { ChangeMark } from '../atoms/ChangeMark.jsx';
 import { MoneyText } from '../atoms/MoneyText.jsx';
-import { Spinner } from '../atoms/Spinner.jsx';
 import { Timestamp } from '../atoms/Timestamp.jsx';
+import { Skeleton } from './Skeleton.jsx';
 
 /** Avatar letter: the last part of a synthetic code ("DEMO-A" → "A"), else the first letter. */
 function avatarLetter(symbol) {
@@ -25,6 +26,7 @@ function asOfKind(asOf, now) {
  * It only displays what it is given: prices are canonical money strings, the percentage is
  * pre-formatted text from the caller (the percentage source is NOT DOCUMENTED yet), and
  * nothing is computed here. A missing price shows "Belum tersedia", never zero.
+ * A new fresh price of the same instrument replaces the old one at once; a mark beside it fades once.
  *
  * @param {object} props
  * @param {string} props.symbol e.g. "DEMO-A"
@@ -64,8 +66,9 @@ export function QuoteSummary({
 
   if (loading) {
     return (
-      <section aria-label={`Kutipan ${symbol}`} aria-busy="true" className={cardClass}>
-        <Spinner label="Memuat harga…" />
+      <section aria-label={`Kutipan ${symbol}`} aria-busy="true" className={cx(cardClass, 'flex min-h-28 flex-col justify-center gap-3')}>
+        <p role="status" className="text-label text-ink-2">Memuat harga…</p>
+        <Skeleton shape="text" rows={1} className="max-w-sm" />
       </section>
     );
   }
@@ -89,7 +92,10 @@ export function QuoteSummary({
         <div aria-hidden="true" className="hidden w-px self-stretch bg-line lg:block" />
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <MoneyText value={price} symbol={false} size="display" />
+          <div className="relative w-fit max-w-full">
+            <MoneyText value={price} symbol={false} size="display" />
+            <ChangeMark key={symbol} value={price} paused={stale} className="inset-y-1.5 -right-3" />
+          </div>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {change ? (
               <span className={cx('flex flex-wrap items-baseline gap-x-2 text-label font-bold', directionToneClass(change.amount))}>

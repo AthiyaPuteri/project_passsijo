@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Button, EmptyState, ErrorState, LoadingState, MoneyText, StatusBadge } from '../../components/index.js';
+import { Button, EmptyState, ErrorState, LoadingState, MoneyText, Reveal, StatusBadge } from '../../components/index.js';
 import { cx } from '../../utils/cx.js';
 import { formatInstant } from '../../utils/dates.js';
 import { formatFilledOf, formatOrderNumber, formatQuantity } from './orderFormat.js';
@@ -44,7 +44,7 @@ const EMPTY = {
  *
  * @param {object} props
  * @param {{ status: 'loading' | 'error' | 'empty' | 'ready', polling?: boolean, reason?: 'none' | 'filtered' | 'range' | 'noAccount' | 'noRun', error?: any, retry?: () => void, retrying?: boolean, stale?: boolean,
- *   data: null | { rows: object[], page: number, pageCount: number, total: number, from: number, to: number, runId?: number | string | null } }} props.section
+ *   data: null | { rows: object[], page: number, pageCount: number, total: number, from: number, to: number, runNumber?: number | null } }} props.section
  * @param {number} props.page the page being shown or loading (1-based)
  * @param {string | null} props.status the status filter (null = all)
  * @param {(page: number) => void} props.onPageChange
@@ -81,70 +81,72 @@ export function OrderListCard({ section, page, status = null, onPageChange, onSt
       </div>
       {section.status === 'ready' && section.polling === true ? <p className="mt-4 text-label text-ink-2">Status diperbarui otomatis selama ada order terbuka.</p> : null}
 
-      {section.status === 'loading' ? <LoadingState embedded label="Memuat order…" className="mt-6 min-h-[320px]" /> : null}
-      {section.status === 'error' ? (
-        <ErrorState embedded className="mt-6 justify-center" title="Daftar order tidak dapat dimuat" message={describeSectionError(section.error)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
-      ) : null}
-      {section.status === 'empty' && section.reason !== 'range' ? (
-        <EmptyState embedded className="mt-6 justify-center" title={EMPTY[section.reason].title} description={EMPTY[section.reason].description}
-          action={section.reason === 'filtered' ? <Button variant="secondary" onClick={() => onStatusChange(null)}>Tampilkan semua order</Button> : null} />
-      ) : null}
-      {section.status === 'empty' && section.reason === 'range' ? (
-        <EmptyState embedded className="mt-6 justify-center" title="Halaman ini tidak berisi order." description={`Daftar hanya sampai halaman ${pageCount}.`} action={<Button variant="secondary" onClick={() => go(1)}>Ke halaman pertama</Button>} />
-      ) : null}
+      <Reveal status={section.status}>
+        {section.status === 'loading' ? <LoadingState embedded label="Memuat order…" shape="table" rows={5} columns={7} className="mt-6 min-h-[320px]" /> : null}
+        {section.status === 'error' ? (
+          <ErrorState embedded className="mt-6 justify-center" title="Daftar order tidak dapat dimuat" message={describeSectionError(section.error)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
+        ) : null}
+        {section.status === 'empty' && section.reason !== 'range' ? (
+          <EmptyState embedded className="mt-6 justify-center" title={EMPTY[section.reason].title} description={EMPTY[section.reason].description}
+            action={section.reason === 'filtered' ? <Button variant="secondary" onClick={() => onStatusChange(null)}>Tampilkan semua order</Button> : null} />
+        ) : null}
+        {section.status === 'empty' && section.reason === 'range' ? (
+          <EmptyState embedded className="mt-6 justify-center" title="Halaman ini tidak berisi order." description={`Daftar hanya sampai halaman ${pageCount}.`} action={<Button variant="secondary" onClick={() => go(1)}>Ke halaman pertama</Button>} />
+        ) : null}
 
-      {section.status === 'ready' ? (
-        <>
-          {section.stale ? <p role="status" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">Pembaruan terakhir gagal. Daftar di bawah mungkin sudah tidak terbaru.</p> : null}
-          <div role="region" aria-label="Tabel daftar order, dapat digeser ke samping" tabIndex={0} className="focus-ring relative mt-6 overflow-x-auto rounded-sm">
-            <table className="w-full min-w-[880px] border-collapse text-body">
-              <caption className="sr-only">Daftar order dengan waktu, nomor order, saham, jumlah, harga limit, jumlah terisi, status, dan tautan ke detail</caption>
-              <thead>
-                <tr className="bg-bg text-label text-ink-2">
-                  <th scope="col" className="rounded-l-md px-4 py-3 text-left font-normal">Waktu</th>
-                  <th scope="col" className="px-4 py-3 text-left font-normal">Order</th>
-                  <th scope="col" className="px-4 py-3 text-left font-normal">Saham</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Jumlah</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Harga limit</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Terisi</th>
-                  <th scope="col" className="px-4 py-3 text-left font-normal">Status</th>
-                  <th scope="col" className="rounded-r-md px-4 py-3 text-right font-normal">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row) => {
-                  const side = SIDES[row.side] ?? { word: String(row.side), color: 'text-ink' };
-                  const state = describeOrderStatus(row.status);
-                  const number = formatOrderNumber(row.id);
-                  return (
-                    <tr key={row.id} className="border-b border-line align-middle last:border-b-0 hover:bg-primary-soft focus-within:bg-primary-soft">
-                      <td className="rounded-l-md px-4 py-4 text-ink"><When value={row.placedAt} /></td>
-                      <th scope="row" className="px-4 py-4 text-left font-normal text-ink-2">{number}</th>
-                      <td className="px-4 py-4">
-                        <span className={cx('block whitespace-nowrap', side.color)}>{side.word} {row.symbol}</span>
-                        {row.note ? <span className="mt-0.5 block text-label text-ink-2">{row.note}</span> : null}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-4 text-right font-bold text-ink">{formatQuantity(row.quantity, row.lotSize) ?? 'Belum tersedia'}</td>
-                      <td className="whitespace-nowrap px-4 py-4 text-right text-ink"><MoneyText value={row.limitPrice} symbol={false} /></td>
-                      <td className="whitespace-nowrap px-4 py-4 text-right text-ink-2">{formatFilledOf(row.filledQuantity, row.quantity, row.lotSize) ?? 'Belum tersedia'}</td>
-                      <td className="px-4 py-4"><StatusBadge tone={state.tone} className="whitespace-nowrap text-label">{state.label}</StatusBadge></td>
-                      <td className="rounded-r-md px-4 py-3 text-right">
-                        <OrderLink to={`/app/orders/${row.id}`} className="focus-ring inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-1 text-label font-bold text-ink underline">
-                          Lihat detail{' '}<span className="sr-only">order {number}</span>
-                        </OrderLink>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </>
-      ) : null}
+        {section.status === 'ready' ? (
+          <>
+            {section.stale ? <p role="status" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">Pembaruan terakhir gagal. Daftar di bawah mungkin sudah tidak terbaru.</p> : null}
+            <div role="region" aria-label="Tabel daftar order, dapat digeser ke samping" tabIndex={0} className="focus-ring relative mt-6 overflow-x-auto rounded-sm">
+              <table className="w-full min-w-[880px] border-collapse text-body">
+                <caption className="sr-only">Daftar order dengan waktu, nomor order, saham, jumlah, harga limit, jumlah terisi, status, dan tautan ke detail</caption>
+                <thead>
+                  <tr className="bg-bg text-label text-ink-2">
+                    <th scope="col" className="rounded-l-md px-4 py-3 text-left font-normal">Waktu</th>
+                    <th scope="col" className="px-4 py-3 text-left font-normal">Order</th>
+                    <th scope="col" className="px-4 py-3 text-left font-normal">Saham</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Jumlah</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Harga limit</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Terisi</th>
+                    <th scope="col" className="px-4 py-3 text-left font-normal">Status</th>
+                    <th scope="col" className="rounded-r-md px-4 py-3 text-right font-normal">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.rows.map((row) => {
+                    const side = SIDES[row.side] ?? { word: String(row.side), color: 'text-ink' };
+                    const state = describeOrderStatus(row.status);
+                    const number = formatOrderNumber(row.id);
+                    return (
+                      <tr key={row.id} className="mo-tint border-b border-line align-middle last:border-b-0 hover:bg-primary-soft focus-within:bg-primary-soft">
+                        <td className="rounded-l-md px-4 py-4 text-ink"><When value={row.placedAt} /></td>
+                        <th scope="row" className="px-4 py-4 text-left font-normal text-ink-2">{number}</th>
+                        <td className="px-4 py-4">
+                          <span className={cx('block whitespace-nowrap', side.color)}>{side.word} {row.symbol}</span>
+                          {row.note ? <span className="mt-0.5 block text-label text-ink-2">{row.note}</span> : null}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-4 text-right font-bold text-ink">{formatQuantity(row.quantity, row.lotSize) ?? 'Belum tersedia'}</td>
+                        <td className="whitespace-nowrap px-4 py-4 text-right text-ink"><MoneyText value={row.limitPrice} symbol={false} /></td>
+                        <td className="whitespace-nowrap px-4 py-4 text-right text-ink-2">{formatFilledOf(row.filledQuantity, row.quantity, row.lotSize) ?? 'Belum tersedia'}</td>
+                        <td className="px-4 py-4"><StatusBadge tone={state.tone} changeValue={row.status} className="whitespace-nowrap text-label">{state.label}</StatusBadge></td>
+                        <td className="rounded-r-md px-4 py-3 text-right">
+                          <OrderLink to={`/app/orders/${row.id}`} className="focus-ring inline-flex min-h-11 items-center whitespace-nowrap rounded-sm px-1 text-label font-bold text-ink underline">
+                            Lihat detail{' '}<span className="sr-only">order {number}</span>
+                          </OrderLink>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : null}
+      </Reveal>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <p role="status" className="text-label text-ink-2">
-          {section.status === 'ready' ? `Menampilkan ${data.from}–${data.to} dari ${data.total} order${data.runId === null || data.runId === undefined ? '' : ` di run ${data.runId}`}, halaman ${data.page} dari ${data.pageCount}` : busy ? `Memuat halaman ${page}…` : ''}
+          {section.status === 'ready' ? `Menampilkan ${data.from}–${data.to} dari ${data.total} order${data.runNumber ? ` di run ${data.runNumber}` : ''}, halaman ${data.page} dari ${data.pageCount}` : busy ? `Memuat halaman ${page}…` : ''}
         </p>
         <div className="flex flex-wrap gap-3" role="group" aria-label="Halaman daftar">
           <Button variant="secondary" aria-describedby="halaman-sebelumnya" disabled={section.status !== 'ready' || data.page <= 1} onClick={() => go(data.page - 1)}>Sebelumnya</Button>

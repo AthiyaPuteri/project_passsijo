@@ -10,7 +10,7 @@ export const performance = {
   netContributions: '10000000.00', netProfitLoss: '492500.00', realizedProfitLoss: '0.00', unrealizedProfitLoss: '492500.00',
   holdings: [{ instrumentId: 1, symbol: 'AAA-1', totalQuantity: 1000, price: '5500.00', priceAsOf: '2026-12-10T07:05:00Z', isStale: false, marketValue: '5500000.00', unrealizedProfitLoss: '492500.00' }],
 };
-export const account = { accountId: 1, label: 'Akun simulasi utama', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z' } };
+export const account = { accountId: 1, label: 'Akun simulasi utama', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, runNumber: 2, startedAt: '2026-12-01T02:00:00Z' } };
 export const instruments = [{ instrumentId: 1, symbol: 'AAA-1', lotSize: 100 }, { instrumentId: 3, symbol: 'CCC-3', lotSize: 100 }];
 const positions = [{ positionId: 5, instrumentId: 1, symbol: 'AAA-1', totalQuantity: 1000, averageCost: '5007.50', asOf: '2026-12-10T07:06:00Z' }];
 const orders = [

@@ -13,11 +13,10 @@ export const instruments = deepFreeze([
   { instrumentId: 4, symbol: 'DEMO-D', name: 'Saham sintetis D', status: 'ACTIVE', assetType: 'EQUITY', currency: 'IDR', venueCode: 'SIMX', lotSize: 100, settlementDays: 2 },
 ]);
 
-/**
- * ASUMSI: price step per instrument, following the usual tick ladder of the Indonesian market
- * (25 from 5000, 10 from 2000, 5 from 500). The "Kelipatan 25" shown for DEMO-A in the FigCraft
- * prototype agrees. The rule itself (priceStepRules) is NOT DOCUMENTED in the contract.
- */
+/** The price steps in force for every instrument: the example of the contract (schema PriceStepRules). */
+export const PRICE_STEP_RULES = deepFreeze({ bands: [{ below: 200, tick: 1 }, { below: 500, tick: 2 }, { below: 2000, tick: 5 }, { below: 5000, tick: 10 }, { tick: 25 }] });
+
+/** The step of each instrument at its price level, for the generated prices. The tests check it against the rules above. */
 export const TICK_SIZES = deepFreeze({ 1: '25.00', 2: '5.00', 3: '5.00', 4: '10.00' });
 
 export function findInstrument(instrumentId) {

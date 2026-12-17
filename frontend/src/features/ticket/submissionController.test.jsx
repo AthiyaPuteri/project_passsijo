@@ -307,8 +307,8 @@ describe('the attempt is not the screen: account, run and session', () => {
     expect(mock.created).toHaveLength(1);
     expect(controller.getState().status).toBe(S.ACCEPTED); // the controller still knows when the screen comes back
   });
-  it('the controller never aborts or cancels: there is no cancel, abort or reset in its surface', () => {
+  it('the controller never aborts or cancels: there is no cancel, abort or reset in its surface ("abandon" only lets go of the note)', () => {
     const { controller } = world();
-    expect(Object.keys(controller).sort()).toEqual(['dismiss', 'getState', 'lostOnSessionChange', 'recover', 'retry', 'submit', 'subscribe']);
+    expect(Object.keys(controller).sort()).toEqual(['abandon', 'dismiss', 'getState', 'lostOnSessionChange', 'recover', 'retry', 'submit', 'subscribe']);
   });
 });

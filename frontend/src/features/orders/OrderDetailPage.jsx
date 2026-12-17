@@ -25,7 +25,7 @@ export function OrderDetailPage({ order, summary = null, funds = null, fills = n
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-page font-bold text-ink">
-        <OrderLink to="/app/orders" className="focus-ring inline-flex min-h-11 items-center rounded-sm hover:underline">Order</OrderLink> / {formatOrderNumber(order.id)}
+        <OrderLink to="/app/orders" className="mo-link focus-ring inline-flex min-h-11 items-center rounded-sm"><span className="mo-link-text">Order</span></OrderLink> / {formatOrderNumber(order.id)}
       </h1>
       <OrderHeaderCard order={order} />
       {canceledRest ? (
@@ -35,7 +35,7 @@ export function OrderDetailPage({ order, summary = null, funds = null, fills = n
       ) : null}
       <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
         <OrderSummaryCard order={order} summary={summary} />
-        <OrderFundsCard funds={funds} />
+        <OrderFundsCard funds={funds} lotSize={order.lotSize} />
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
         <OrderFillsCard fills={fills} lotSize={order.lotSize} />

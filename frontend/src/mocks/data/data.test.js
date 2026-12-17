@@ -24,6 +24,7 @@ import {
   runs,
   user,
 } from './index.js';
+import { normalizePriceSteps, priceStepAt } from '../../utils/priceSteps.js';
 import { TICK_SIZES } from './instruments.js';
 import { priceLimitsFor } from './priceRules.js';
 
@@ -327,7 +328,7 @@ describe('market data', () => {
   });
 
   it('the price limits of DEMO-A match the range of the FigCraft prototype (5,075.00 to 5,625.00)', () => {
-    expect(instrumentDetail(1).priceLimit).toEqual({ lowerLimit: '5075.00', upperLimit: '5625.00' });
+    expect(barsByInstrument[1].at(-1)).toMatchObject({ lowerLimit: '5075.00', upperLimit: '5625.00' });
     expect(priceLimitsFor('5350.00', '25.00')).toEqual({ lowerLimit: '5075.00', upperLimit: '5625.00' });
   });
 
@@ -335,9 +336,15 @@ describe('market data', () => {
     const detail = instrumentDetail(2);
     const { priceStepRules, priceLimit, ...rest } = detail;
     expect(rest).toEqual(instruments[1]);
-    expect(priceStepRules).toEqual({ tickSize: '5.00' });
-    expect(Object.keys(priceLimit)).toEqual(['lowerLimit', 'upperLimit']);
+    expect(Object.keys(priceStepRules)).toEqual(['bands']);
+    expect(Object.keys(priceLimit)).toEqual(['method', 'parameters']);
     expect(instrumentDetail(99)).toBeNull();
+  });
+
+  it('the step each generated price uses is the step of the rules at that price', () => {
+    for (const { instrumentId } of instruments) {
+      expect(priceStepAt(barsByInstrument[instrumentId].at(-1).previousClose, normalizePriceSteps(instrumentDetail(instrumentId).priceStepRules)), String(instrumentId)).toBe(TICK_SIZES[instrumentId]);
+    }
   });
 });
 

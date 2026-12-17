@@ -11,7 +11,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const ready = (rows = ORDERS_PREVIEW.rows, { page = 1, pageCount = 3, total = 25 } = {}) => ({
   status: 'ready', stale: false, error: null, retry: vi.fn(),
-  data: { rows, page, pageCount, total, from: rows.length ? (page - 1) * 10 + 1 : 0, to: (page - 1) * 10 + rows.length, runId: 2 },
+  data: { rows, page, pageCount, total, from: rows.length ? (page - 1) * 10 + 1 : 0, to: (page - 1) * 10 + rows.length, runNumber: 2 },
 });
 const show = (over = {}) => render(<OrdersPage hero={ORDERS_PREVIEW.account} list={ready()} page={1} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} {...over} />);
 const list = () => screen.getByRole('region', { name: 'Daftar order' });
@@ -59,7 +59,7 @@ describe('the order list by the state of its read', () => {
 
   it('a page beyond the last is told apart and offers the first page', async () => {
     const onPageChange = vi.fn();
-    show({ list: { status: 'empty', reason: 'range', retry: vi.fn(), data: { rows: [], page: 9, pageCount: 3, total: 25, from: 0, to: 0, runId: 2 } }, page: 9, onPageChange });
+    show({ list: { status: 'empty', reason: 'range', retry: vi.fn(), data: { rows: [], page: 9, pageCount: 3, total: 25, from: 0, to: 0, runNumber: 2 } }, page: 9, onPageChange });
     expect(within(list()).getByText('Halaman ini tidak berisi order.')).toBeInTheDocument();
     expect(within(list()).getByText('Daftar hanya sampai halaman 3.')).toBeInTheDocument();
     await userEvent.setup().click(within(list()).getByRole('button', { name: 'Ke halaman pertama' }));

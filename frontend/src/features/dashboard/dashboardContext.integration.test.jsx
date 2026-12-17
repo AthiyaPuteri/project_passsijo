@@ -24,12 +24,12 @@ setupMockServer();
 
 const NOW = '2026-12-10T07:06:00Z';
 const ACCOUNTS = [
-  { accountId: 1, label: 'Akun A', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z' } },
-  { accountId: 2, label: 'Akun B', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 5, startedAt: '2026-12-05T02:00:00Z' } },
+  { accountId: 1, label: 'Akun A', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, runNumber: 2, startedAt: '2026-12-01T02:00:00Z' } },
+  { accountId: 2, label: 'Akun B', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 5, runNumber: 1, startedAt: '2026-12-05T02:00:00Z' } },
 ];
 const RUNS_OF_A = [
-  { paperRunId: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' },
-  { paperRunId: 3, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' },
+  { paperRunId: 2, runNumber: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' },
+  { paperRunId: 3, runNumber: 3, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' },
 ];
 /** Equity of an account and run: a number only that pair can give (cash = account*1000 + run), consistent with the contract's identities. */
 const cashOf = (account, run) => account * 1000 + run;
@@ -128,7 +128,7 @@ describe('B1: the account changes while the first account\'s answers are still o
 
     await shown(card('Total ekuitas'), rupiah(cashOf(2, 5)));
     expect(screen.getByText('Akun B')).toBeInTheDocument();
-    expect(screen.getByText(/Run 5/)).toBeInTheDocument();
+    expect(screen.getByText(/Run 1, aktif/)).toBeInTheDocument(); // its first run: the account's own number, not the id (5)
     expect(screen.queryByText(rupiah(cashOf(1, 2)))).not.toBeInTheDocument(); // right after the switch
 
     await sleep(450); // the answers of A arrive now

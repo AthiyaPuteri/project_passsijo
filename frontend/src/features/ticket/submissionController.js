@@ -1,19 +1,21 @@
 import { newIdempotencyKey } from '../../utils/idempotencyKey.js';
 import { isPlaceOrderRequest } from '../../utils/placeOrderContract.js';
-import { classifyLookupFailure, createAttempt, decideRecovery, INITIAL_SUBMISSION, SUBMISSION_STATUS, transition } from './submissionModel.js';
+import { classifyLookupFailure, createAttempt, decideRecovery, INITIAL_SUBMISSION, restoredSubmission, SUBMISSION_STATUS, transition } from './submissionModel.js';
 
 /**
  * Who owns an attempt, and what the screen may show (Batch 14b). Plain JavaScript: no React, no store, no router, no storage. What it needs it is GIVEN:
  *  - `api.placeOrder` (services/orderSubmissionApi.js), the only thing that sends;
- *  - `readContext()` that reads the context NOW: `{ key, authGeneration, accountId, runId }` (the app will build it from the stores; tests build it by hand). `key` says which place the screen is in.
+ *  - `readContext()` that reads the context NOW: `{ key, authGeneration, accountId, runId, userId }` (useOrderSubmission.js builds it from the stores; tests build it by hand). `key` says which place the screen is in.
+ *  - `unresolved` (services/unresolvedOrderStore.js), which remembers across a reload what was sent and has no answer.
  *
- * The attempts live in a Map in memory, one per context key. Nothing is persisted (SUB-04 stays open: a reload loses every attempt, and so the key of an uncertain one).
+ * The attempts live in a Map in memory, one per context key. An attempt is also noted in `unresolved` BEFORE it is sent and removed when its outcome is known, so after a reload (or a new sign-in of the same user in the same
+ * tab) it comes back as OUTCOME_UNCERTAIN with the same key (SUB-04).
  *
  * Rules:
  *  - one request at a time per context: `submit`, `retry` and `recover` while one is running do nothing (the state is set before anything is awaited, so two clicks in the same tick send once);
  *  - `submit(request)` is ALWAYS a new intent with a new key, whatever the payload (the same instrument, side, quantity and price can be two orders on purpose); `retry()` is the SAME intent: it takes no payload, reuses the attempt it
- *    holds, and exists only after a request that never left, a 503 that made nothing, or a 401 (the model says which); after ACCEPTED the screen must DISMISS first;
- *  - an OUTCOME_UNCERTAIN attempt blocks every new submit in its context: no automatic retry and no new key (the old key is the only handle on the order that may exist). `recover()` is the ONLY way forward: an explicit,
+ *    holds, and exists only after a request that never left, a 503 that made nothing, or a 401 (the model says which), or when a check found no receipt of an uncertain attempt (a resend: the server makes at most one order per key); after ACCEPTED the screen must DISMISS first;
+ *  - an OUTCOME_UNCERTAIN attempt blocks every new submit in its context: no automatic retry and no new key (the old key is the only handle on the order that may exist). `recover()` is the first way forward: an explicit,
  *    user-asked GET of the receipt of that key (and, when the receipt says an order was made, of that order). It never sends a POST, never makes a key, and never turns an unclear answer into a result;
  *  - a key is made only by the secure generator (utils/idempotencyKey.js); if there is none, nothing is sent (SECURE_KEY_UNAVAILABLE);
  *  - an answer is applied to the attempt's own context, never to the context the screen is in now. `getState()` reads the CURRENT context only, so an answer for account A can never appear on account B;
@@ -26,32 +28,47 @@ import { classifyLookupFailure, createAttempt, decideRecovery, INITIAL_SUBMISSIO
  * @param {{ getReceipt: (input: object) => Promise<object>, getOrder: (input: object) => Promise<object> }} [options.recovery] services/orderRecoveryApi.js; without it `recover()` does nothing (RECOVERY_NOT_CONFIGURED)
  * @param {() => { key: string, authGeneration: number, accountId: number | null, runId: number | null }} options.readContext
  * @param {() => string} [options.newKey] the key maker (tests give a fake one)
+ * @param {{ save: (record: object) => boolean, remove: (key: string) => void, find: (context: object) => object | null } | null} [options.unresolved]
  */
-export function createSubmissionController({ api, recovery, readContext, newKey = newIdempotencyKey }) {
+export function createSubmissionController({ api, recovery, readContext, newKey = newIdempotencyKey, unresolved = null }) {
   if (!api || typeof api.placeOrder !== 'function') throw new TypeError('createSubmissionController needs an api with placeOrder.');
   if (typeof readContext !== 'function') throw new TypeError('createSubmissionController needs readContext.');
 
   const entries = new Map(); // contextKey -> state
   const listeners = new Set();
+  const restored = new Set(); // the context keys whose noted order was already looked up
   let lost = 0;
 
   const notify = () => { for (const listener of [...listeners]) listener(); };
 
-  /** Drops every attempt of another authentication generation. */
+  /** Drops every attempt of another authentication generation. Silent: it only runs as part of a read or an action, and the change of session that caused it is announced by the session itself. */
   function prune() {
     const { authGeneration } = readContext();
-    let changed = false;
     for (const [key, state] of entries) {
       if (state.attempt !== null && state.attempt.authGeneration !== authGeneration) {
         if ([SUBMISSION_STATUS.SUBMITTING, SUBMISSION_STATUS.OUTCOME_UNCERTAIN, SUBMISSION_STATUS.RECOVERING].includes(state.status)) lost += 1;
         entries.delete(key);
-        changed = true;
       }
     }
-    if (changed) notify();
   }
 
-  const currentState = (context) => entries.get(context.key) ?? INITIAL_SUBMISSION;
+  const currentState = (context) => entries.get(context.key) ?? restore(context);
+
+  /** The order this user sent from this account and run before the page was loaded again, if its outcome is still not known. Looked up once per context. */
+  function restore(context) {
+    if (unresolved === null || !context.userId || context.accountId === null || context.runId === null || restored.has(context.key)) return INITIAL_SUBMISSION;
+    restored.add(context.key);
+    const record = unresolved.find(context);
+    if (record === null) return INITIAL_SUBMISSION;
+    const state = restoredSubmission(createAttempt({ key: record.key, request: record.request, context, label: record.label }));
+    entries.set(context.key, state);
+    return state;
+  }
+
+  /** The note of an attempt is kept only while its outcome is not known. */
+  function forgetIfKnown(state) {
+    if (![SUBMISSION_STATUS.SUBMITTING, SUBMISSION_STATUS.OUTCOME_UNCERTAIN, SUBMISSION_STATUS.RECOVERING].includes(state.status)) unresolved?.remove(state.attempt.key);
+  }
 
   /** An answer for an attempt: it is applied to that attempt's own entry, if the entry is still the attempt's and the session is the same. */
   function settle(attempt, event) {
@@ -64,7 +81,10 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
       return;
     }
     const next = transition(entry, event);
-    if (next.ok) entries.set(attempt.contextKey, next.state);
+    if (next.ok) {
+      entries.set(attempt.contextKey, next.state);
+      forgetIfKnown(next.state);
+    }
     notify();
   }
 
@@ -95,12 +115,26 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
       return { done: true };
     },
 
+    /** Lets go of an OUTCOME_UNCERTAIN attempt that was checked at least once: the customer's decision, after looking in the order list. Nothing is sent; the order, if there is one, stays on the server. */
+    abandon() {
+      prune();
+      const context = readContext();
+      const state = currentState(context);
+      const next = transition(state, { type: 'ABANDON' });
+      if (!next.ok) return { done: false, reason: next.reason };
+      unresolved?.remove(state.attempt.key);
+      entries.delete(context.key);
+      notify();
+      return { done: true };
+    },
+
     /**
      * A NEW intent: a new key, whatever the payload. Allowed from IDLE, REJECTED and AUTH_REQUIRED.
      * @param {object} request a PlaceOrderRequest (utils/placeOrderContract.js)
+     * @param {{ label?: string }} [options] the symbol, for the screen
      * @returns {Promise<{ started: boolean, reason?: string }>} resolves when the attempt has an answer (the state is in `getState()` of its context)
      */
-    async submit(request) {
+    async submit(request, { label = '' } = {}) {
       prune();
       const context = readContext();
       const state = currentState(context);
@@ -116,14 +150,14 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
       }
       let attempt;
       try {
-        attempt = createAttempt({ key, request, context });
+        attempt = createAttempt({ key, request, context, label });
       } catch {
         return { started: false, reason: 'INVALID_ATTEMPT' };
       }
       return send(context, state, { type: 'BEGIN', attempt }, attempt);
     },
 
-    /** The SAME intent again, with the same key and the same request (no payload is taken). Only where the model allows it: AUTH_REQUIRED, or a rejection that made nothing (NOT_SENT, UNAVAILABLE_NOW). */
+    /** The SAME intent again, with the same key and the same request (no payload is taken). Only where the model allows it: AUTH_REQUIRED, a rejection that made nothing (NOT_SENT, UNAVAILABLE_NOW), or an uncertain attempt the server has no receipt for. */
     async retry() {
       prune();
       const context = readContext();
@@ -185,6 +219,7 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
     const begun = transition(state, event);
     if (!begun.ok) return { started: false, reason: begun.reason };
     entries.set(context.key, begun.state);
+    unresolved?.save({ key: attempt.key, request: attempt.request, label: attempt.label, userId: context.userId }); // before it is sent: after this line the order may exist
     notify();
     let answer;
     try {

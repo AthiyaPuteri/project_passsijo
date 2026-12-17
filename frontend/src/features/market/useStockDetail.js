@@ -121,6 +121,7 @@ export function useStockDetail(instrumentId) {
       reference,
       watched: watchedIds ? watchedIds.has(instrumentId) : null,
       range: { id: rangeId, long: range.long, options: CHART_RANGES, onChange: setRangeId },
+      refreshHoldings: () => { positions.refresh(); performance.refresh(); }, // after an order was accepted: the shares that can be sold changed
     };
   }, [instrument, quote, base, ranged, longer, range, rangeId, watchedIds, positions, performance, instrumentId, ready, workspace.accountsStatus, workspace.accountId]);
 }

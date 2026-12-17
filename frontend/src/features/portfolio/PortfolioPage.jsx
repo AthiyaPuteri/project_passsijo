@@ -26,7 +26,7 @@ export function PortfolioPage({ view }) {
     return (
       <div className="flex flex-col gap-8">
         <PortfolioHero account={view.account ?? null} />
-        {view.status === 'loading' ? <LoadingState label="Memuat portofolio…" className="min-h-[320px]" /> : null}
+        {view.status === 'loading' ? <LoadingState label="Memuat portofolio…" shape="figure" rows={6} className="min-h-[320px]" /> : null}
         {view.status === 'error' ? <ErrorState title="Portofolio tidak dapat dimuat" message="Akun simulasi belum dapat dimuat. Coba lagi sebentar lagi." onRetry={view.retry} /> : null}
         {view.status === 'empty' ? <EmptyState title={EMPTY[view.reason].title} description={EMPTY[view.reason].description} /> : null}
       </div>

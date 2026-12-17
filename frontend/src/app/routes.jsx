@@ -6,9 +6,11 @@ import { StaffLayout } from './layouts/StaffLayout.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { DashboardRoute } from './pages/DashboardRoute.jsx';
 import { MarketRoute } from './pages/MarketRoute.jsx';
+import { MyProfileRoute } from './pages/MyProfileRoute.jsx';
 import { OrderDetailRoute } from './pages/OrderDetailRoute.jsx';
 import { OrdersRoute } from './pages/OrdersRoute.jsx';
 import { PortfolioRoute } from './pages/PortfolioRoute.jsx';
+import { PublicProfileRoute } from './pages/PublicProfileRoute.jsx';
 import { StockDetailRoute } from './pages/StockDetailRoute.jsx';
 import { LoginRoute } from './pages/LoginRoute.jsx';
 import { VerifyDeviceRoute } from './pages/VerifyDeviceRoute.jsx';
@@ -68,6 +70,8 @@ export function AppRoutes() {
           <Route path="research/:researchId" element={resource('researchId', 'Detail riset')} />
           <Route path="community" element={page('Komunitas')} />
           <Route path="community/posts/:postId" element={resource('postId', 'Detail postingan')} />
+          <Route path="community/profiles/:handle" element={<PublicProfileRoute />} />
+          <Route path="profile" element={<MyProfileRoute />} />
           <Route path="notifications" element={page('Notifikasi')} />
           <Route path="support" element={page('Bantuan')} />
           <Route path="support/:caseId" element={resource('caseId', 'Detail kasus bantuan')} />

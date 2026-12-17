@@ -1,4 +1,4 @@
-import { EmptyState, ErrorState, LoadingState } from '../../components/index.js';
+import { EmptyState, ErrorState, LoadingState, Reveal } from '../../components/index.js';
 import { formatBusinessDate } from '../../utils/dates.js';
 import { computeLevelChange } from '../../utils/priceChange.js';
 import { cx } from '../../utils/cx.js';
@@ -28,10 +28,14 @@ function signed(number) {
  * @param {{ section: { status: 'loading' | 'error' | 'empty' | 'ready', data: { indices: { code: string, name: string, close: string | null, previousClose: string | null, sessionDate: string | null, isStale: boolean }[] } | null, error?: any, retry?: () => void, retrying?: boolean } }} props
  */
 export function IndexSummaryCards({ section }) {
+  return <Reveal status={section.status}><Cards section={section} /></Reveal>;
+}
+
+function Cards({ section }) {
   if (section.status !== 'ready') {
     return (
       <section aria-label="Indeks pasar simulasi" className="rounded-card bg-panel p-5 sm:px-8 sm:py-6">
-        {section.status === 'loading' ? <LoadingState embedded label="Memuat indeks…" className="min-h-24" /> : null}
+        {section.status === 'loading' ? <LoadingState embedded label="Memuat indeks…" shape="text" rows={1} className="min-h-24" /> : null}
         {section.status === 'error' ? (
           <ErrorState embedded title="Indeks tidak dapat dimuat" message={describeSectionError(section.error)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
         ) : null}

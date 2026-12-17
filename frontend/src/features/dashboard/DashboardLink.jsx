@@ -4,8 +4,8 @@ import { DashboardLinkContext } from './dashboardLinks.js';
 
 /** Text link of a dashboard card (FigCraft "Button" link style: bold, underlined, 44px touch height). */
 export const LINK_CLASS = 'focus-ring inline-flex min-h-11 items-center rounded-sm px-1 text-label font-bold text-ink underline';
-/** Primary pill that is a link (same look as Button variant "primary"). */
-export const PILL_LINK_CLASS = 'focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-pill bg-action px-5 text-body font-bold text-ink transition-colors hover:bg-action-hover';
+/** Primary pill that is a link (same look as Button variant "primary"). Its words go in a `mo-face`, which answers a press. */
+export const PILL_LINK_CLASS = 'mo-control mo-tint focus-ring inline-flex min-h-11 w-full items-center justify-center rounded-pill bg-action px-5 text-body font-bold text-ink hover:bg-action-hover';
 
 /**
  * @param {object} props

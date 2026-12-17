@@ -14,7 +14,7 @@ const read = (p) => strip(readFileSync(join(root, p), 'utf8'));
 const importsOf = (p) => [...read(p).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
 const name = (p) => p.split(sep).pop();
 
-const PRESENTATION = ['Card.jsx', 'Missing.jsx', 'OrderDetailPage.jsx', 'OrderDetailScreen.jsx', 'OrderEventsCard.jsx', 'OrderFillsCard.jsx', 'OrderFilter.jsx', 'OrderFundsCard.jsx', 'OrderHeaderCard.jsx', 'OrderLink.jsx', 'OrderListCard.jsx', 'OrderSummaryCard.jsx', 'OrdersHero.jsx', 'OrdersPage.jsx', 'orderFormat.js', 'orderPolling.js', 'orderStatus.js', 'ordersLinks.js'];
+const PRESENTATION = ['Card.jsx', 'Missing.jsx', 'OrderDetailPage.jsx', 'OrderDetailScreen.jsx', 'OrderEventsCard.jsx', 'OrderFillsCard.jsx', 'OrderFilter.jsx', 'OrderFundsCard.jsx', 'OrderHeaderCard.jsx', 'OrderLink.jsx', 'OrderListCard.jsx', 'OrderSummaryCard.jsx', 'OrdersHero.jsx', 'OrdersPage.jsx', 'orderDetailModel.js', 'orderFormat.js', 'orderPolling.js', 'orderStatus.js', 'ordersLinks.js'];
 const DATA = ['useOrderDetail.js', 'useOrdersPage.js', 'usePolledValue.js'];
 
 describe('Batch 11b: the order screens draw state; the data layer is separate', () => {

@@ -4,7 +4,7 @@ import { parseRouteId } from '../utils/identifiers.js';
 import { PLACE_ORDER_FIELDS } from '../utils/placeOrderContract.js';
 
 /**
- * A MOCK of POST /orders for the isolated tests of Batch 14b (tests only; nothing in the application imports this file, and the normal mock API has NO POST /orders: src/mocks/handlers/orders.js is read only).
+ * A MOCK of POST /orders for the isolated tests of Batch 14b (tests only; nothing in the application imports this file). The mock API of the demo has its own, simpler placement (src/mocks/orderPlacement.js); this one can also lose, delay and spoil answers.
  *
  * What it follows is the contract, backend/docs/openapi.yaml (read only): the Idempotency-Key header (a UUID), a Bearer token, the exact PlaceOrderRequest body, `201` with an Order plus reservedCash,
  * reservedQuantity, estimatedFees and createdAt, the same key with the same request giving the stored first answer with `Idempotency-Replayed: true`, the same key with another request giving 409 IDEMPOTENCY_KEY_REUSED,
@@ -143,6 +143,7 @@ export function createSubmissionMock({ directive, readDirective, expiredTokens =
 
   /** GET /orders/{orderId} for the orders THIS mock made (the isolated tests do not use the dataset of the app mock). */
   const orderHandler = http.get(apiPath('/orders/:orderId'), async ({ request, params }) => {
+    if (params.orderId === 'estimate') return undefined; // GET /orders/estimate is answered by the normal mock API
     const token = tokenOf(request);
     if (!token) return errorResponse({ status: 401, code: 'AUTH_REQUIRED', message: 'Please sign in.' });
     if (expiredTokens.has(token)) return errorResponse({ status: 401, code: 'TOKEN_EXPIRED', message: 'Your sign-in has expired.' });

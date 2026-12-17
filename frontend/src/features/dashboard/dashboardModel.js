@@ -1,4 +1,5 @@
 import { formatInstant } from '../../utils/dates.js';
+import { runName } from '../../utils/runs.js';
 import { formatIndexChange, sharePercent } from './dashboardFormat.js';
 
 /**
@@ -14,7 +15,7 @@ export function formatDateOnly(instant) {
 
 /**
  * The hero's account box: the account's label and the RUN THE CARDS SHOW (the selected run of the workspace, which is the active run unless
- * another one was chosen). Run numbers are the run ids of the contract.
+ * another one was chosen).
  */
 export function buildHero(account, run = account?.activeRun ?? null) {
   if (!account) return null;
@@ -22,7 +23,7 @@ export function buildHero(account, run = account?.activeRun ?? null) {
   const date = run.startedAt ? formatDateOnly(run.startedAt) : null;
   const archived = run.status === 'ARCHIVED';
   const since = date ? `${archived ? ', dimulai' : ', aktif sejak'} ${date}` : '';
-  return { name: account.label, detail: `Run ${run.paperRunId}${archived ? ', diarsipkan' : ''}${since}` };
+  return { name: account.label, detail: `${runName(run)}${archived ? ', diarsipkan' : ''}${since}` };
 }
 
 const minorOf = (value) => BigInt(value.replace('.', ''));
@@ -142,12 +143,15 @@ function divideRounded(a, b) {
   return sign * ((2n * x + y) / (2n * y));
 }
 
+/** The composite index: the simulation's counterpart of IHSG. */
+export const COMPOSITE_INDEX = 'SIMCOMP';
+
 /**
- * The first index of the answer (the contract does not name a primary one). The change and the percent come from the two closes with exact integer
+ * The composite index, or the first index of the answer when it is not there (the contract does not name a primary one; `isComposite` keeps the card from calling another index the counterpart of IHSG). The change and the percent come from the two closes with exact integer
  * arithmetic (to 2 decimals), and only when both are positive levels; otherwise they are null, never computed from nothing.
  */
 export function buildIndex({ indices }) {
-  const index = indices.indices[0] ?? null;
+  const index = indices.indices.find((item) => item.code === COMPOSITE_INDEX) ?? indices.indices[0] ?? null;
   if (index === null) return null;
   const close = levelNumber(index.close);
   let change = null;
@@ -160,7 +164,7 @@ export function buildIndex({ indices }) {
       percent = Number(divideRounded((now - before) * 10_000n, before)) / 100; // percent in hundredths
     }
   }
-  return { code: index.code, title: index.name, close, sessionDate: index.sessionDate, isStale: index.isStale, change, percent };
+  return { code: index.code, isComposite: index.code === COMPOSITE_INDEX, title: index.name, close, sessionDate: index.sessionDate, isStale: index.isStale, change, percent };
 }
 
 export function buildResearch(items) {
@@ -177,6 +181,7 @@ export function buildCommunity(items) {
   return items.map((item, index) => ({
     id: String(item.postId),
     author: item.authorName,
+    handle: item.authorHandle ?? null,
     initials: initialsOf(item.authorName),
     when: item.publishedAt ? formatInstant(item.publishedAt) : null,
     tone: index % 2 === 0 ? 'orange' : 'teal',

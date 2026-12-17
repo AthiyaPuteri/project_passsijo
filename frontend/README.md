@@ -41,6 +41,7 @@ npm ci
 | `npm test` | Vitest (watch) |
 | `npm run test:run` | Vitest sekali jalan |
 | `npm run build` | Build produksi ke `dist/` |
+| `npm run build:demo` | Build mockup publik dengan data fiktif (tanpa backend), untuk Netlify; lihat ADR 0002 |
 | `npm run preview` | Menjalankan hasil build secara lokal |
 
 ## Konfigurasi environment
@@ -99,6 +100,9 @@ bionsMock.setScenario('slow')                                        // success 
 bionsMock.setScenario({ name: 'error', status: 503, domains: ['orders'] })
 bionsMock.resetScenario()
 bionsMock.resetOrderSimulation()
+bionsMock.resetOrderPlacement()                                      // lupakan order yang dikirim di mode mock
+bionsMock.resetCommunity()                                           // kembalikan profil, ikuti, blokir, dan reaksi ke data awal
+bionsMock.resetCommunity({ ownProfile: false })                      // pengguna yang belum punya profil (alur 'Buat profil')
 ```
 
 Atau lewat alamat: `?mockScenario=slow`. Asumsi mock ada di [docs/mock-assumptions.md](docs/mock-assumptions.md). Di test, panggil `setupMockServer()` dari `src/test/mockServer.js`.
@@ -115,7 +119,7 @@ src/
   stores/       # useAuthStore, useWorkspaceStore, usePreferencesStore (Batch 6)
   hooks/        # useReadResource, usePolling, requestContext (Batch 6)
   utils/        # fungsi murni (Batch 2)
-  styles/       # index.css (Tailwind)
+  styles/       # index.css (Tailwind), motion.css (semua animasi; kelas mo-*)
   mocks/        # MSW, dataset dummy, skenario, simulasi order (Batch 5; hanya dimuat di dev mode mock)
   tools/        # plugin Vite untuk worker MSW (dev) dan penolakan build mode mock
   test/         # setup.js, setupMockServer, dan tes tooling

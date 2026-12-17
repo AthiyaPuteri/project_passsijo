@@ -39,7 +39,7 @@ export function TextInput({
   else if (readOnly) state = STATES.readOnly;
 
   return (
-    <div className={cx('flex h-12 w-full items-center rounded-md border', state, className)}>
+    <div className={cx('mo-tint flex h-12 w-full items-center rounded-md border', state, className)}>
       <input
         type={type}
         readOnly={readOnly}

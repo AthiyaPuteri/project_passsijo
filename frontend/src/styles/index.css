@@ -97,9 +97,9 @@
   --container-col-major: 776px;
   --container-col-minor: 480px;
 
-  /* Transition */
-  --default-transition-duration: 160ms;
-  --default-transition-timing-function: ease-out;
+  /* Transition: the same time and curve as --mo-fast and --mo-out of motion.css, where every movement of the app is defined */
+  --default-transition-duration: 140ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 @layer base {

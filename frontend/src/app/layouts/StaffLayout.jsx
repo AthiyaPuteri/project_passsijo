@@ -8,7 +8,7 @@ import { UserAvatar } from './UserAvatar.jsx';
 import { useExit } from './useExit.js';
 
 const BASE = import.meta.env.BASE_URL;
-const ITEM = 'focus-ring-light flex min-h-11 items-center gap-3 rounded-sm border-l-4 px-3 text-body';
+const ITEM = 'mo-tint focus-ring-light flex min-h-11 items-center gap-3 rounded-sm border-l-4 px-3 text-body';
 
 function StaffNavLink({ item, onNavigate }) {
   return (
@@ -54,14 +54,14 @@ export function StaffLayout() {
             aria-expanded={menuOpen}
             aria-controls={panelId}
             onClick={() => setMenuOpen((value) => !value)}
-            className="focus-ring-light inline-flex min-h-11 items-center gap-2 rounded-pill border border-nav-ink px-4 font-bold text-panel lg:hidden"
+            className="mo-tint focus-ring-light inline-flex min-h-11 items-center gap-2 rounded-pill border border-nav-ink px-4 font-bold text-panel hover:bg-nav-active lg:hidden"
           >
             Menu
-            <Icon name="chevron-down" size={16} className={menuOpen ? 'rotate-180' : ''} />
+            <span className="mo-chevron"><Icon name="chevron-down" size={16} /></span>
           </button>
         </div>
 
-        <div id={panelId} className={`${menuOpen ? 'flex' : 'hidden'} flex-col gap-4 px-3 pb-4 lg:flex lg:flex-1`}>
+        <div id={panelId} className={`${menuOpen ? 'mo-sheet flex' : 'hidden'} flex-col gap-4 px-3 pb-4 lg:flex lg:flex-1`}>
           <nav aria-label="Navigasi staf" className="flex flex-col gap-4">
             {STAFF_NAV_GROUPS.map((group) => (
               <div key={group.title}>

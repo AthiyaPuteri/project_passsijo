@@ -20,12 +20,12 @@ setupMockServer();
 
 const NOW = '2026-12-10T07:06:00Z';
 const ACCOUNTS = [
-  { accountId: 1, label: 'Akun A', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z' } },
-  { accountId: 2, label: 'Akun B', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 5, startedAt: '2026-12-05T02:00:00Z' } },
+  { accountId: 1, label: 'Akun A', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, runNumber: 2, startedAt: '2026-12-01T02:00:00Z' } },
+  { accountId: 2, label: 'Akun B', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 5, runNumber: 1, startedAt: '2026-12-05T02:00:00Z' } },
 ];
 const RUNS_OF_A = [
-  { paperRunId: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' },
-  { paperRunId: 3, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' },
+  { paperRunId: 2, runNumber: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' },
+  { paperRunId: 3, runNumber: 3, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' },
 ];
 /** The equity of an account and run: a number only that pair can give (cash = account * 1000 + run). */
 const cashOf = (account, run) => account * 1000 + run;
@@ -46,7 +46,7 @@ const late = async (request) => { if (slow.has(pairOf(new URL(request.url)))) aw
 function installMock() {
   server.use(
     http.get('*/api/v1/accounts', () => HttpResponse.json({ data: ACCOUNTS })),
-    http.get('*/api/v1/accounts/:accountId', ({ params }) => HttpResponse.json({ ...ACCOUNTS.find((a) => a.accountId === Number(params.accountId)), runs: Number(params.accountId) === 1 ? [...RUNS_OF_A].reverse() : [{ paperRunId: 5, status: 'ACTIVE', startedAt: '2026-12-05T02:00:00Z', endedAt: null }] })),
+    http.get('*/api/v1/accounts/:accountId', ({ params }) => HttpResponse.json({ ...ACCOUNTS.find((a) => a.accountId === Number(params.accountId)), runs: Number(params.accountId) === 1 ? [...RUNS_OF_A].reverse() : [{ paperRunId: 5, runNumber: 1, status: 'ACTIVE', startedAt: '2026-12-05T02:00:00Z', endedAt: null }] })),
     http.get('*/api/v1/accounts/:accountId/performance', async ({ request, params }) => {
       await late(request);
       if (failing.has('performance')) return HttpResponse.json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'raw server text', details: [], requestId: 'r-1' } }, { status: 503 });

@@ -13,9 +13,9 @@ export default function SubmissionResultPreview({ variant, onClose }) {
   const props = resultPreviewOf(current);
   if (!props) return null;
   return (
-    <div className="fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4">
+    <div className="mo-backdrop fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4">
       <div className="pointer-events-none grid min-h-full place-items-center">
-        <div className="pointer-events-auto w-full max-w-col-minor min-w-0 rounded-lg bg-panel p-5 shadow-overlay sm:p-8">
+        <div className="mo-sheet pointer-events-auto w-full max-w-col-minor min-w-0 rounded-lg bg-panel p-5 shadow-overlay sm:p-8">
           <SubmissionResultPanel {...props} onClose={onClose} onRecover={() => setCurrent('recovering')} onRetry={onClose} onOpenOrder={onClose} onOpenOrders={onClose} />
         </div>
       </div>

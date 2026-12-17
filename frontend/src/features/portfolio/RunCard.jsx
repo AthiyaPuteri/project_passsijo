@@ -1,4 +1,4 @@
-import { MoneyText } from '../../components/index.js';
+import { MoneyText, Reveal } from '../../components/index.js';
 import { CardState } from './CardState.jsx';
 import { DeferredAction } from './DeferredAction.jsx';
 import { PortfolioCard } from './PortfolioCard.jsx';
@@ -27,15 +27,17 @@ export function RunCard({ section }) {
   return (
     <PortfolioCard labelledBy="run-title" className="flex flex-col">
       <h2 id="run-title" className="text-section text-ink">Run simulasi</h2>
-      {section.status !== 'ready' ? (
-        <CardState section={section} loadingLabel="Memuat run simulasi…" unavailableText="Run simulasi belum tersedia." title="Run simulasi tidak dapat dimuat" />
-      ) : (
-        <dl className="mt-6 flex flex-col gap-3 text-body">
-          <Row label="Run aktif">{run.active ?? <Missing />}</Row>
-          <Row label={run.capitalLabel ?? 'Modal bersih run'}><MoneyText value={run.netContributions} className="font-bold" /></Row>
-          <Row label="Run sebelumnya">{run.previous === undefined ? <Missing /> : run.previous === null ? <span className="text-ink-2">Tidak ada</span> : <span className="text-orange-ink">{run.previous}</span>}</Row>
-        </dl>
-      )}
+      <Reveal status={section.status}>
+        {section.status !== 'ready' ? (
+          <CardState section={section} loadingLabel="Memuat run simulasi…" skeleton={{ shape: 'facts', rows: 3 }} unavailableText="Run simulasi belum tersedia." title="Run simulasi tidak dapat dimuat" />
+        ) : (
+          <dl className="mt-6 flex flex-col gap-3 text-body">
+            <Row label="Run aktif">{run.active ?? <Missing />}</Row>
+            <Row label={run.capitalLabel ?? 'Modal bersih run'}><MoneyText value={run.netContributions} className="font-bold" /></Row>
+            <Row label="Run sebelumnya">{run.previous === undefined ? <Missing /> : run.previous === null ? <span className="text-ink-2">Tidak ada</span> : <span className="text-orange-ink">{run.previous}</span>}</Row>
+          </dl>
+        )}
+      </Reveal>
       <div className="mt-auto pt-8">
         <DeferredAction reason="Memulai run baru belum tersedia." className="w-full">Mulai run baru</DeferredAction>
       </div>

@@ -24,7 +24,7 @@ export function SessionEndedScreen({ notice, remembersPage, onConfirm }) {
     <StandaloneScreen>
       <div
         data-testid="session-ended-backdrop"
-        className="fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4"
+        className="mo-backdrop fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4"
         onMouseDown={(event) => {
           if (event.target === event.currentTarget) event.preventDefault();
         }}
@@ -36,7 +36,7 @@ export function SessionEndedScreen({ notice, remembersPage, onConfirm }) {
             aria-labelledby={id + '-title'}
             aria-describedby={id + '-description'}
             onKeyDown={handleKey}
-            className="pointer-events-auto flex w-full max-w-col-minor flex-col gap-5 rounded-lg bg-panel p-6 shadow-overlay sm:p-8"
+            className="mo-sheet pointer-events-auto flex w-full max-w-col-minor flex-col gap-5 rounded-lg bg-panel p-6 shadow-overlay sm:p-8"
           >
             <h1 id={id + '-title'} className="text-section text-ink">Sesi Anda berakhir</h1>
             <p id={id + '-description'} className="text-body text-ink-2">

@@ -59,21 +59,29 @@ describe('the mock layer stays separate from the app', () => {
     }
   });
 
-  it('every mock handler is a GET, except the sign-in steps: nothing here pretends to submit or cancel an order', () => {
-    // Batch 8b: handlers/auth.js may answer POST, and only the paths listed here. PUT, PATCH and DELETE stay forbidden everywhere.
+  it('every mock handler is a GET, except the sign-in steps, placing an order and the customer\'s own community changes: nothing here pretends to cancel or change an order', () => {
+    // handlers/auth.js (Batch 8b) and handlers/orders.js (Batch 14e) may answer POST, and only the paths listed here.
+    // handlers/community.js also answers PUT and DELETE for the profile screens (profile, follow, block, reaction). They stay forbidden everywhere else, and PATCH everywhere.
+    const COMMUNITY_WRITES = ['delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts/:postId/reports', 'put /me/profile', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
     const SIGN_IN_POST_PATHS = ['/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout'];
     for (const path of files.filter((p) => rel(p).startsWith('src/mocks/handlers/') && !isTest(p))) {
       const text = readFileSync(path, 'utf8');
+      if (rel(path) === 'src/mocks/handlers/community.js') {
+        expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort()).toEqual(COMMUNITY_WRITES);
+        expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(COMMUNITY_WRITES.length);
+        continue;
+      }
       expect(text, rel(path)).not.toMatch(/http\.(put|patch|delete)\(/);
       const posts = [...text.matchAll(/http\.post\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
       expect(text.match(/http\.post\(/g)?.length ?? 0, `${rel(path)}: every POST must use apiPath('...') with a literal path`).toBe(posts.length);
       if (rel(path) === 'src/mocks/handlers/auth.js') expect(posts.sort()).toEqual([...SIGN_IN_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/orders.js') expect(posts).toEqual(['/orders']);
       else expect(posts, rel(path)).toEqual([]);
     }
   });
 
-  it('no handler answers a business POST: nothing at /orders, /accounts or /instruments can be submitted', () => {
+  it('no handler answers another business POST: nothing at /orders/{id}, /accounts or /instruments can be submitted', () => {
     const all = files.filter((p) => rel(p).startsWith('src/mocks/handlers/') && !isTest(p)).map((p) => readFileSync(p, 'utf8')).join('\n');
-    expect(all).not.toMatch(/http\.post\(\s*apiPath\('\/(orders|accounts|instruments)/);
+    expect(all).not.toMatch(/http\.post\(\s*apiPath\('\/(orders\/|accounts|instruments)/);
   });
 });

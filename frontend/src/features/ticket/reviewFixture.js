@@ -1,26 +1,24 @@
 import { buildReview } from './reviewModel.js';
-import { evaluateTicket } from './ticketModel.js';
 
 /**
- * ILLUSTRATIVE data for the development preview of the review dialog (REVIEW_PREVIEW; dev server in mock mode only, see StockDetailRoute). Not customer data, not a quote and not a verified estimate: the amounts of
- * the "full" variants exist only to compare the layout with FigCraft s18/s36. Nothing in the application imports this file except the preview.
+ * ILLUSTRATIVE data for the development preview of the review dialog (REVIEW_PREVIEW; dev server in mock mode only, see StockDetailRoute). Not customer data, not a quote and not an estimate of anyone: the amounts exist
+ * only to compare the layout with FigCraft s18/s36. Nothing in the application imports this file except the preview.
  */
-const INSTRUMENT = Object.freeze({ instrumentId: 1, symbol: 'DEMO-A', name: 'Saham sintetis A', status: 'ACTIVE', lotSize: 100 });
-const ILLUSTRATIVE_ESTIMATES = Object.freeze({ value: '2750000.00', fees: '4125.00', total: '2754125.00' });
+const INSTRUMENT = Object.freeze({ symbol: 'DEMO-A', name: 'Saham sintetis A' });
+const requestOf = (side) => ({ accountId: 1, paperRunId: 2, instrumentId: 1, side, orderType: 'LIMIT', quantity: 500, limitPrice: '5500.00', timeInForce: 'DAY' });
+const estimateOf = (side, extra = {}) => ({ status: 'ready', data: { grossValue: '2750000.00', estimatedFees: '4125.00', estimatedTotal: side === 'BUY' ? '2754125.00' : '2745875.00', firstStatus: 'PENDING_ACK', sessionDate: '2026-12-10', expiresAt: '2026-12-10T09:00:00Z', ...extra } });
+const reviewOf = (side, estimate) => buildReview({ instrument: INSTRUMENT, request: requestOf(side), lots: '5', funds: side === 'BUY' ? { kind: 'money', value: '4992500.00' } : { kind: 'text', value: '1.000 lembar' }, lastPrice: '5500.00', estimate });
 
-const live = (side, extra = {}) => evaluateTicket({ side, priceText: '5.500', lotsText: '5', instrument: INSTRUMENT, quote: { tradingStatus: 'TRADING' }, sellable: { kind: 'known', value: 1000 }, fundsKnown: true, workspaceKnown: true, ...extra });
-// What a review would look like once every constraint is verified (the evaluation is stated, not computed: the real model cannot say it today).
-const allVerified = (side) => ({ ...live(side), reviewEligible: true, checks: { inputSyntax: 'verified', quantityUnit: 'verified', instrumentIdentity: 'verified', tradability: 'verified', accountRun: 'verified', priceRule: 'verified', priceLimit: 'verified', funding: 'verified', estimates: 'verified' } });
-
-export const REVIEW_PREVIEW_VARIANTS = Object.freeze(['buy', 'sell', 'buy-pending', 'sell-pending', 'missing']);
+const VARIANTS = {
+  buy: () => reviewOf('BUY', estimateOf('BUY')),
+  sell: () => reviewOf('SELL', estimateOf('SELL')),
+  queued: () => reviewOf('BUY', estimateOf('BUY', { firstStatus: 'QUEUED', sessionDate: '2026-12-11' })),
+  loading: () => reviewOf('BUY', { status: 'loading' }),
+  refused: () => reviewOf('BUY', { status: 'refused', field: 'price', message: 'Harga di luar batas harian. Isi antara Rp5.075,00 dan Rp5.625,00.' }),
+  failed: () => reviewOf('BUY', { status: 'failed', message: 'Perkiraan biaya belum dapat dimuat. Tidak ada order yang dikirim.' }),
+};
+export const REVIEW_PREVIEW_VARIANTS = Object.freeze(Object.keys(VARIANTS));
 
 export function reviewPreviewOf(variant) {
-  switch (variant) {
-    case 'buy': return buildReview({ instrument: INSTRUMENT, side: 'BUY', evaluation: allVerified('BUY'), funds: { kind: 'money', value: '4992500.00' }, lastPrice: '5500.00', estimates: ILLUSTRATIVE_ESTIMATES });
-    case 'sell': return buildReview({ instrument: INSTRUMENT, side: 'SELL', evaluation: allVerified('SELL'), funds: { kind: 'text', value: '1.000 lembar' }, lastPrice: '5500.00', estimates: ILLUSTRATIVE_ESTIMATES });
-    case 'buy-pending': return buildReview({ instrument: INSTRUMENT, side: 'BUY', evaluation: live('BUY'), funds: { kind: 'money', value: '4992500.00' }, lastPrice: '5500.00' }); // what the application builds today
-    case 'sell-pending': return buildReview({ instrument: INSTRUMENT, side: 'SELL', evaluation: live('SELL'), funds: { kind: 'text', value: '1.000 lembar' }, lastPrice: '5500.00' });
-    case 'missing': return buildReview({ instrument: null, side: 'BUY', evaluation: live('BUY', { instrument: null, fundsKnown: false, workspaceKnown: false }), funds: null });
-    default: return null;
-  }
+  return Object.hasOwn(VARIANTS, variant) ? VARIANTS[variant]() : null;
 }

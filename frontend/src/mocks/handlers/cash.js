@@ -1,6 +1,7 @@
 import { http } from 'msw';
-import { cashByRun, freshCash } from '../data/index.js';
+import { freshCash } from '../data/index.js';
 import { apiPath, clone, jsonResponse } from '../http.js';
+import { cashWithPlaced } from '../orderPlacement.js';
 import { withScenario } from '../scenarios.js';
 import { resolveScope } from './scope.js';
 
@@ -12,7 +13,7 @@ export const cashHandlers = [
       const scope = resolveScope(params.accountId, 'params', new URL(request.url).searchParams);
       if (scope.response) return scope.response;
       const { paperRunId, status } = scope.run;
-      return jsonResponse(clone(empty ? freshCash(paperRunId, status) : cashByRun[paperRunId]));
+      return jsonResponse(clone(empty ? freshCash(paperRunId, status) : cashWithPlaced(paperRunId)));
     }),
   ),
 ];

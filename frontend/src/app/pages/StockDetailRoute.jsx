@@ -1,19 +1,20 @@
 import { lazy, Suspense } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { MarketLinkContext } from '../../features/market/marketLinks.js';
 import { StockDetailPage } from '../../features/market/StockDetailPage.jsx';
 import { useStockDetail } from '../../features/market/useStockDetail.js';
+import { OrderDialogs } from '../../features/ticket/OrderDialogs.jsx';
 import { useOrderTicket } from '../../features/ticket/useOrderTicket.js';
 import { parseRouteId } from '../../utils/identifiers.js';
 import { NotFoundPage } from './NotFoundPage.jsx';
 
 const renderLink = (props) => <Link {...props} />;
 
-// The development preview of the order REVIEW dialog (Batch 13c) with illustrative data, at /app/market/1?reviewPreview=buy|sell|buy-pending|sell-pending|missing. It exists ONLY in a development server in mock mode: both
-// conditions are build-time constants in a build (DEV is false, the mode is "real"), so the bundler removes the preview and its fixture; `inMockMode()` is read again at render. The customer ticket never opens a review.
+// The development preview of the order REVIEW dialog (Batch 13c) with illustrative data, at /app/market/1?reviewPreview=buy|sell|queued|loading|refused|failed. It exists ONLY in a development server in mock mode: both
+// conditions are build-time constants in a build (DEV is false, the mode is "real"), so the bundler removes the preview and its fixture; `inMockMode()` is read again at render. The customer's own review is OrderDialogs.jsx.
 const inMockMode = () => import.meta.env.VITE_API_MODE === 'mock' || !import.meta.env.VITE_API_MODE;
 const Preview = import.meta.env.DEV && (import.meta.env.VITE_API_MODE === 'mock' || !import.meta.env.VITE_API_MODE)
-  ? { Component: lazy(() => import('../../features/ticket/OrderReviewPreview.jsx')), param: 'reviewPreview', variants: ['buy', 'sell', 'buy-pending', 'sell-pending', 'missing'] }
+  ? { Component: lazy(() => import('../../features/ticket/OrderReviewPreview.jsx')), param: 'reviewPreview', variants: ['buy', 'sell', 'queued', 'loading', 'refused', 'failed'] }
   : null;
 
 // The development preview of the order RESULT panel (Batch 14c), at ?resultPreview=accepted|accepted-sell|accepted-recovered|uncertain|uncertain-notfound|recovering|rejected|rejected-retry|auth|unavailable. Same rules as above: a development server in
@@ -46,9 +47,11 @@ function Detail({ instrumentId }) {
   const showRun = runVariant !== null && RunPreview.variants.includes(runVariant);
   const data = useStockDetail(instrumentId);
   const ticket = useOrderTicket({ instrumentId, detail: data });
+  const navigate = useNavigate();
   return (
     <MarketLinkContext.Provider value={renderLink}>
       <StockDetailPage instrument={data.instrument} quote={data.quote} position={data.position} chart={data.chart} range={data.range} reference={data.reference} watched={data.watched} ticket={ticket} />
+      <OrderDialogs ticket={ticket} symbol={data.instrument.status === 'ready' ? data.instrument.data.symbol : ''} onOpenOrder={(orderId) => navigate(`/app/orders/${orderId}`)} onOpenOrders={() => navigate('/app/orders')} />
       {showPreview ? <Suspense fallback={null}><Preview.Component variant={variant} onClose={() => setParams({})} /></Suspense> : null}
       {showCancel ? <Suspense fallback={null}><CancelPreview.Component key={cancelVariant} variant={cancelVariant} onClose={() => setParams({})} /></Suspense> : null}
       {showRun ? <Suspense fallback={null}><RunPreview.Component key={runVariant} variant={runVariant} onClose={() => setParams({})} /></Suspense> : null}
@@ -59,7 +62,7 @@ function Detail({ instrumentId }) {
 
 /**
  * Route element of /app/market/:instrumentId (Batch 10b): Detail saham with its data. The id is validated before anything is read (a malformed, zero, negative or unsafe
- * id is the 404 page and no request is sent). The detail is keyed by the id, so going from one instrument to another starts clean. It never sends an order (the ticket of Batch 13b checks what is typed and sends nothing).
+ * id is the 404 page and no request is sent). The detail is keyed by the id, so going from one instrument to another starts clean. An order is sent only from the review dialog of the ticket (OrderDialogs.jsx).
  */
 export function StockDetailRoute() {
   const { instrumentId } = useParams();

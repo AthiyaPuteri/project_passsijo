@@ -70,6 +70,9 @@ const exitCustomer = async (user) => {
 };
 const exitStaff = (user) => user.click(screen.getByRole('button', { name: 'Keluar' }));
 
+/** What was sent besides the profile card, which reads the profile each time the account panel opens. Signing out must add nothing to it. */
+const sentForTheExit = () => requests.filter((request) => !/\/(me\/profile|profiles\/[a-z0-9_]+)$/.test(request.path));
+
 /** The message of the exit. The Beranda's cards may show alerts of their own (a failed read), so it is found by its words. */
 const exitAlert = () => waitFor(() => {
   const found = screen.getAllByRole('alert').find((element) => /Anda masih masuk/.test(element.textContent));
@@ -245,7 +248,7 @@ describe('an exit that could not start: the user stays signed in on the same pag
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('denied', 'SecurityError'); });
     await exitCustomer(user);
     expect(await exitAlert()).toHaveTextContent(/tidak mengizinkan penyimpanan.*Anda masih masuk/);
-    expect(requests).toEqual([]);
+    expect(sentForTheExit()).toEqual([]);
     stillThere('/app');
   });
 
@@ -255,7 +258,7 @@ describe('an exit that could not start: the user stays signed in on the same pag
     localStorage.setItem(SIGN_OUT_MARKER_KEY, JSON.stringify({ v: 1, at: new Date().toISOString() }));
     await exitCustomer(user);
     expect(await exitAlert()).toHaveTextContent(/proses keluar sebelumnya belum selesai.*Muat ulang/);
-    expect(requests).toEqual([]);
+    expect(sentForTheExit()).toEqual([]);
     expect(localStorage.getItem(SIGN_OUT_MARKER_KEY)).not.toBeNull(); // the screen does not remove it
     stillThere('/app');
   });
@@ -277,7 +280,7 @@ describe('an exit that could not start: the user stays signed in on the same pag
     restoreLocks = installLocks(undefined);
     await exitCustomer(user);
     expect(await exitAlert()).toHaveTextContent(/tidak dapat dijalankan dengan aman.*Anda masih masuk/);
-    expect(requests).toEqual([]);
+    expect(sentForTheExit()).toEqual([]);
     stillThere('/app');
   });
 
@@ -374,7 +377,7 @@ describe('concurrency', () => {
     act(() => { store().clearSession(); });
     holder.resolve();
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
-    expect(requests).toEqual([]);
+    expect(sentForTheExit()).toEqual([]);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(store().status).toBe('anonymous');
   });

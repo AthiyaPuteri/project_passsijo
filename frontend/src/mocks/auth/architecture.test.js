@@ -46,7 +46,7 @@ describe('the mock authentication stays inside the mock layer (Batch 8b-1)', () 
       .map(rel)
       .filter((p) => !isTest(join(root, p)))
       .sort();
-    expect(importers).toEqual(['src/mocks/browser.js', 'src/mocks/handlers/auth.js', 'src/mocks/handlers/bearer.js', 'src/mocks/handlers/user.js', 'src/test/mockServer.js', 'src/test/mockSignIn.js']);
+    expect(importers).toEqual(['src/mocks/browser.js', 'src/mocks/demoBanner.js', 'src/mocks/handlers/auth.js', 'src/mocks/handlers/bearer.js', 'src/mocks/handlers/user.js', 'src/test/mockServer.js', 'src/test/mockSignIn.js']);
   });
 });
 

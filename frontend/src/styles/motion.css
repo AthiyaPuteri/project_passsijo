@@ -1,0 +1,151 @@
+/*
+ * BIONS motion (design-reference/animation-guides/BIONS-Web-Motion-Guide.md; pattern ids such as A02 or O03 are that guide's).
+ * Loaded once by src/main.jsx, after index.css. Colours come from the tokens of index.css.
+ *
+ * Rules that every pattern here keeps:
+ *  - Reduced motion is the baseline: without the media query below nothing moves, and every label, state, value and focus ring is still there.
+ *    `data-motion="reduce"` on <html> does the same for an in-app switch (none exists yet).
+ *  - Motion only decorates a state that React has already drawn. Nothing waits for it, and nothing listens to `animationend`.
+ *  - Values, money, errors, focus rings, the simulation label and everything that LEAVES the screen change instantly.
+ *  - Every animation ends: no endless spin or shimmer.
+ */
+:root {
+  --mo-press: 90ms;
+  --mo-fast: 140ms;
+  --mo-enter: 180ms;
+  --mo-panel: 240ms;
+  --mo-accent: 360ms;
+  --mo-out: cubic-bezier(0.2, 0, 0, 1);
+  --mo-both: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* ---------- Final states: what is drawn with or without motion ---------- */
+
+/* A02: the label and icon of a button; the button itself (the target) never changes size. */
+.mo-face { display: inline-flex; min-width: 0; max-width: 100%; align-items: center; justify-content: center; gap: 0.5rem; }
+
+/* A12: driven by aria-expanded of the button it sits in. */
+.mo-chevron { display: inline-flex; }
+[aria-expanded='true'] > .mo-chevron { transform: rotate(180deg); }
+
+/* A05, M03, M05, P05: an empty mark beside a value that changed. Invisible unless it is fading. */
+.mo-accent { pointer-events: none; opacity: 0; }
+
+/* A14: a line that grows under the words of a link. */
+.mo-link-text { position: relative; display: inline-block; }
+.mo-link-text::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 100%;
+  height: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: left;
+}
+:is(.mo-link:focus-visible, .mo-tile:has(:focus-visible)) .mo-link-text::after { transform: scaleX(1); }
+
+/* L02: the line under the current page in the main navigation. The links have different widths, so each has its own line (M07). */
+.mo-nav-link { position: relative; }
+.mo-nav-link::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 2px;
+  background: var(--color-orange);
+  transform: scaleX(0);
+  transform-origin: left;
+}
+.mo-nav-link[aria-current='page']::after { transform: scaleX(1); }
+
+/* M11, M12: a card with one link. The card (the target) stays still; its face is what lifts. */
+.mo-tile { position: relative; }
+.mo-tile-face { display: block; }
+.mo-tile-edge { border: 1px solid transparent; }
+.mo-arrow { display: inline-flex; }
+.mo-tile:has(:focus-visible) .mo-tile-edge { border-color: var(--color-primary); }
+
+@media (hover: hover) and (pointer: fine) {
+  :is(.mo-link, .mo-tile):hover .mo-link-text::after { transform: scaleX(1); }
+  .mo-tile:hover .mo-tile-edge { border-color: var(--color-primary); }
+}
+
+/* A16, M13, O03: a placeholder bar. The bar is there at once; the light over it comes later, twice. */
+.mo-bone { display: block; position: relative; overflow: hidden; border-radius: 6px; background: var(--color-disabled); }
+.mo-bone::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 20%, rgb(255 255 255 / 0.65), transparent 80%);
+  transform: translateX(-100%);
+}
+
+/* M14: three dots beside a verb such as "Mengirim order…". */
+.mo-dot { display: inline-block; width: 5px; height: 5px; border-radius: 999px; background: currentColor; opacity: 0.6; }
+
+/* System colours remove backgrounds: keep the two lines that carry a meaning. */
+@media (forced-colors: active) {
+  .mo-nav-link::after,
+  .mo-link-text::after { background: LinkText; }
+}
+
+/* ---------- Movement ---------- */
+
+@keyframes mo-surface { from { opacity: 0.78; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes mo-sheet { from { transform: translateY(12px); } to { transform: translateY(0); } }
+@keyframes mo-backdrop { from { background-color: transparent; } }
+@keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mo-mark { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mo-spin { to { transform: rotate(360deg); } }
+@keyframes mo-sweep { to { transform: translateX(100%); } }
+@keyframes mo-piece { from { opacity: 0; transform: translate(-4px, 8px); } to { opacity: 1; transform: translate(0, 0); } }
+@keyframes mo-orbit { from { opacity: 0.15; transform: rotate(-38deg); } to { opacity: 1; transform: rotate(0); } }
+@keyframes mo-think { 0%, 70%, 100% { opacity: 0.6; transform: translateY(0); } 35% { opacity: 1; transform: translateY(-3px); } }
+
+@media (prefers-reduced-motion: no-preference) {
+  /* A01, A04, M01, O15: colour only. A control that becomes disabled does so at once. */
+  :root:not([data-motion='reduce']) .mo-tint:not(:disabled) {
+    transition: color var(--mo-fast) var(--mo-out), background-color var(--mo-fast) var(--mo-out), border-color var(--mo-fast) var(--mo-out);
+  }
+
+  /* A02 */
+  :root:not([data-motion='reduce']) .mo-face { transition: transform var(--mo-press) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-control:active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) > .mo-face { transform: scale(0.98); }
+
+  /* A10, A12, A14, L02: changes that can be reversed halfway */
+  :root:not([data-motion='reduce']) .mo-chevron { transition: transform var(--mo-enter) var(--mo-both); }
+  :root:not([data-motion='reduce']) .mo-thumb { transition: transform var(--mo-enter) var(--mo-both); }
+  :root:not([data-motion='reduce']) :is(.mo-link-text, .mo-nav-link)::after { transition: transform var(--mo-enter) var(--mo-out); }
+
+  /* One entrance for a whole group or surface: never on its children too. */
+  :root:not([data-motion='reduce']) .mo-enter { animation: mo-surface var(--mo-enter) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-reveal[data-revealed] { animation: mo-surface var(--mo-enter) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-sheet { animation: mo-sheet var(--mo-panel) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-backdrop { animation: mo-backdrop var(--mo-panel) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-fade { animation: mo-fade var(--mo-fast) var(--mo-out); }
+
+  :root:not([data-motion='reduce']) .mo-accent { animation: mo-mark var(--mo-accent) var(--mo-out); }
+
+  /* Waiting: each stops by itself, the words beside it stay. */
+  :root:not([data-motion='reduce']) .mo-spin { animation: mo-spin 800ms linear 3; }
+  :root:not([data-motion='reduce']) .mo-bone::after { animation: mo-sweep 1100ms var(--mo-both) 160ms 2; }
+  :root:not([data-motion='reduce']) .mo-dot { animation: mo-think 800ms ease-in-out var(--mo-offset, 0ms) 3; }
+
+  /* A15, L07: the first session check */
+  :root:not([data-motion='reduce']) .mo-piece { animation: mo-piece 320ms var(--mo-out) var(--mo-offset, 0ms) backwards; }
+  :root:not([data-motion='reduce']) .mo-orbit { animation: mo-orbit 720ms var(--mo-out) backwards; transform-origin: center; }
+
+  /* M11, M12, A13 */
+  :root:not([data-motion='reduce']) :is(.mo-tile-face, .mo-arrow) { transition: transform var(--mo-enter) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-tile-edge { transition: border-color var(--mo-fast) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-tile:has(:focus-visible) .mo-tile-face { transform: translateY(-3px); }
+  :root:not([data-motion='reduce']) .mo-tile:has(:focus-visible) .mo-arrow { transform: translateX(3px); }
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  :root:not([data-motion='reduce']) .mo-tile:hover .mo-tile-face { transform: translateY(-3px); }
+  :root:not([data-motion='reduce']) .mo-tile:hover .mo-arrow { transform: translateX(3px); }
+}
