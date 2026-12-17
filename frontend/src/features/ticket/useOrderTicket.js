@@ -10,7 +10,7 @@ import { buildReview } from './reviewModel.js';
 import { evaluateTicket, groupDigits } from './ticketModel.js';
 import { useOrderSubmission } from './useOrderSubmission.js';
 
-const initialForm = (key) => ({ key, side: 'BUY', priceText: '', lotsText: '' });
+const initialForm = (key, side) => ({ key, side, priceText: '', lotsText: '' });
 const NO_REVIEW = Object.freeze({ round: 0, mark: null, open: false, problem: null });
 const NOT_SENT = 'Order tidak dapat dikirim dari halaman ini, dan tidak ada yang terkirim. Buka aplikasi lewat alamat https, lalu coba lagi.';
 
@@ -36,8 +36,9 @@ function pendingText(state) {
  * @param {object} args
  * @param {number} args.instrumentId
  * @param {object} args.detail what useStockDetail returned
+ * @param {'BUY' | 'SELL'} [args.initialSide] the side an empty form starts with ("Jual" of the Portofolio opens the page with SELL)
  */
-export function useOrderTicket({ instrumentId, detail }) {
+export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
   const portfolio = getPortfolioApi();
   const orders = getOrderApi();
   const requestContext = useRequestContext();
@@ -47,17 +48,17 @@ export function useOrderTicket({ instrumentId, detail }) {
   const workspaceKnown = accountId !== null && runId !== null;
 
   const key = `${authGeneration}:${accountId}:${runId}:${instrumentId}`;
-  const [stored, setStored] = useState(() => initialForm(key));
+  const [stored, setStored] = useState(() => initialForm(key, initialSide));
   const [asked, setAsked] = useState(NO_REVIEW); // the review the customer opened: `mark` is the exact request, `round` makes every opening a new question
   const [resultOpen, setResultOpen] = useState(false);
   // A form of another context is not only hidden but DISCARDED (the documented way to reset state when an input changes: set it while rendering, so no frame ever shows the old one). Hiding it alone
   // would bring A's amounts back on A → B → A.
   if (stored.key !== key) {
-    setStored(initialForm(key));
+    setStored(initialForm(key, initialSide));
     setAsked((previous) => ({ ...NO_REVIEW, round: previous.round }));
     setResultOpen(false);
   }
-  const form = stored.key === key ? stored : initialForm(key);
+  const form = stored.key === key ? stored : initialForm(key, initialSide);
   const change = (next) => {
     setStored(next);
     setAsked((previous) => ({ ...NO_REVIEW, round: previous.round }));
@@ -129,7 +130,7 @@ export function useOrderTicket({ instrumentId, detail }) {
   return {
     side: form.side,
     contextKey: key,
-    onSideChange: (side) => change({ ...initialForm(key), side }),
+    onSideChange: (side) => change(initialForm(key, side)),
     price: { text: form.priceText, onChange: (text) => change({ ...form, priceText: text }), error: evaluation.fieldErrors.price ?? (refusal?.field === 'price' ? refusal.message : null), hint: evaluation.priceHint, disabled: !fieldsOpen },
     lots: { text: form.lotsText, onChange: (text) => change({ ...form, lotsText: text }), error: evaluation.fieldErrors.lots ?? (refusal?.field === 'lots' ? refusal.message : null), reading: evaluation.sharesReading, disabled: !fieldsOpen || lotSize === null },
     funds,
@@ -180,7 +181,7 @@ export function useOrderTicket({ instrumentId, detail }) {
       onClose: () => {
         const accepted = submission.state.status === 'ACCEPTED';
         setResultOpen(false);
-        if (submission.dismiss() && accepted) change({ ...initialForm(key), side: form.side });
+        if (submission.dismiss() && accepted) change(initialForm(key, form.side));
       },
     },
   };

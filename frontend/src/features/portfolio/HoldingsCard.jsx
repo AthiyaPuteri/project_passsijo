@@ -10,7 +10,7 @@ const Missing = () => <span className="text-ink-2">Belum tersedia</span>;
 /**
  * "Posisi saham" (FigCraft "Portofolio"): one row per holding as a real table (caption, column headers, the instrument as the row header). Everything in a row is GIVEN: quantities as shares
  * with the lot size, prices and values as canonical money, profit or loss with its own sign. A figure that is not given says "Belum tersedia", never zero. Nothing is multiplied or summed here.
- * "Jual" belongs to the order ticket (a later batch): it is drawn disabled with its reason, and no row links anywhere in this batch (PORT-08). A table wider than its card scrolls inside it.
+ * "Jual" is a link to the order ticket on the Stock Detail, opened for selling (`?side=sell`); with nothing to sell it is drawn disabled with its reason. A table wider than its card scrolls inside it.
  * No holdings is told apart from holdings that could not be read (the card's own failure and retry) and from a valuation that is missing (the quantities stay, the values say "Belum tersedia").
  * Each instrument is a real link to its Stock Detail (`/app/market/{instrumentId}`, the contract's id, never the symbol) when it has a valid id; the row itself is not clickable. A position of zero shares is
  * shown as given and says so; nothing is inferred about why. When the reads of the quantity and of the valuation disagree, the row's valuation is not shown and a note offers a reload (`section.reload`).
@@ -55,10 +55,12 @@ export function HoldingsCard({ section }) {
                   {holdings.map((holding) => {
                     const owned = formatHolding(holding.ownedShares, holding.lotSize);
                     const sellable = formatHolding(holding.sellableShares, holding.lotSize);
+                    const hasPage = Number.isSafeInteger(holding.instrumentId) && holding.instrumentId > 0;
+                    const canSell = hasPage && holding.ownedShares !== 0 && holding.sellableShares !== 0; // not known (null) is not "nothing": the ticket and the server check it
                     return (
                       <tr key={holding.id} className="mo-tint border-b border-line align-middle last:border-b-0 hover:bg-primary-soft focus-within:bg-primary-soft">
                         <th scope="row" className="px-4 py-4 text-left font-normal">
-                          {Number.isSafeInteger(holding.instrumentId) && holding.instrumentId > 0 ? (
+                          {hasPage ? (
                             <PortfolioLink to={`/app/market/${holding.instrumentId}`}>
                               {holding.symbol}<span className="sr-only">, lihat detail saham</span>
                             </PortfolioLink>
@@ -77,9 +79,15 @@ export function HoldingsCard({ section }) {
                         <td className="whitespace-nowrap px-4 py-4 text-right font-bold text-ink"><MoneyText value={holding.marketValue} symbol={false} className="font-bold" /></td>
                         <td className="whitespace-nowrap px-4 py-4 text-right"><MoneyText value={holding.unrealizedProfitLoss} symbol={false} tone="auto" signed className="font-bold" /></td>
                         <td className="px-4 py-3 text-right">
-                          <DeferredAction variant="link" reason={`Menjual ${holding.symbol} dari sini belum tersedia; tiket order dibuat di batch berikutnya.`}>
-                            Jual{' '}<span className="sr-only">{holding.symbol}</span>
-                          </DeferredAction>
+                          {canSell ? (
+                            <PortfolioLink to={`/app/market/${holding.instrumentId}?side=sell`}>
+                              Jual{' '}<span className="sr-only">{holding.symbol}</span>
+                            </PortfolioLink>
+                          ) : (
+                            <DeferredAction variant="link" reason={hasPage ? `Saat ini tidak ada ${holding.symbol} yang bisa dijual.` : `Halaman ${holding.symbol} belum tersedia.`}>
+                              Jual{' '}<span className="sr-only">{holding.symbol}</span>
+                            </DeferredAction>
+                          )}
                         </td>
                       </tr>
                     );

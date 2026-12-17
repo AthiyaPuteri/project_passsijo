@@ -117,7 +117,7 @@ describe('success: every figure is the contract field it is mapped to (docs/batc
     const user = userEvent.setup();
     renderApp('/app/portfolio', { user: CUSTOMER });
     await within(await screen.findByRole('region', { name: 'Posisi saham' })).findByRole('table');
-    for (const name of ['Tarik dana', 'Jual DEMO-A', 'Mulai run baru', 'Lihat semua mutasi']) expect(screen.getByRole('button', { name })).toBeDisabled();
+    for (const name of ['Tarik dana', 'Mulai run baru', 'Lihat semua mutasi']) expect(screen.getByRole('button', { name })).toBeDisabled();
     await user.click(screen.getByRole('link', { name: 'Tambah dana virtual' }));
     expect(currentLocation()).toBe('/app/funding');
   });
@@ -278,6 +278,15 @@ describe('Batch 12c: holdings link to their Stock Detail, zero-share positions, 
     http.get('*/api/v1/accounts/1/positions', () => HttpResponse.json({ accountId: 1, paperRunId: 2, data: typeof positions === 'function' ? positions() : positions })),
     http.get('*/api/v1/accounts/1/cash', () => HttpResponse.json(typeof cash === 'function' ? cash() : cash)),
   );
+
+  it('"Jual" opens the order ticket of the holding with Jual chosen; nothing is written', async () => {
+    const user = userEvent.setup();
+    renderApp('/app/portfolio', { user: CUSTOMER });
+    await user.click(await within(await screen.findByRole('region', { name: 'Posisi saham' })).findByRole('link', { name: 'Jual DEMO-A' }));
+    const ticket = await screen.findByRole('region', { name: 'Order DEMO-A' });
+    expect(within(ticket).getByRole('radio', { name: 'Jual' })).toBeChecked();
+    expect(requests.filter((r) => r.method !== 'GET' && !/^\/auth\//.test(r.path))).toEqual([]);
+  });
 
   it('the instrument opens its Stock Detail by id through the router (no page load), with the account and run unchanged and nothing written', async () => {
     const user = userEvent.setup();

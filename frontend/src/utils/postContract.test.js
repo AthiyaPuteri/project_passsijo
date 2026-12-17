@@ -1,11 +1,13 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { feed, replies, topics } from '../mocks/data/community.js';
 import { checkPostInput, checkReplyInput, isTopicSlug, normalizeFeedPage, normalizeOnePost, normalizeReplies, normalizeTopics, normalizeWritten, parseSymbols, saysTheSame, toPostInput, toReplyInput } from './postContract.js';
 
 const page = (data) => ({ data: structuredClone(data), page: 1, pageSize: 10, total: data.length });
 const raw = (changes = {}) => ({ ...structuredClone(feed[2]), ...changes });
 const typed = (changes = {}) => ({ ...toPostInput(), body: 'Isi', conflictDisclosure: 'Tidak ada', ...changes });
+
+afterEach(() => vi.unstubAllEnvs());
 
 describe('the answers of the post routes', () => {
   it('the feed holds published posts only: a reply or a held post in it is refused', () => {
@@ -56,6 +58,14 @@ describe('the form of a post', () => {
     expect(checkPostInput(typed({ symbols: 'a b c d e f' })).errors.symbols).toMatch(/paling banyak 5/);
     expect(checkPostInput(typed({ symbols: 'saham!' })).errors.symbols).toMatch(/huruf dan angka/);
     expect(checkPostInput(typed({ topics: ['a', 'b', 'c', 'd'] })).errors.topics).toMatch(/paling banyak 3/);
+  });
+
+  it('a hyphen is part of a stock code of the mock API only: the server takes letters and digits', () => {
+    vi.stubEnv('VITE_API_MODE', 'mock');
+    expect(checkPostInput(typed({ symbols: 'DEMO-A' })).errors).toEqual({});
+    vi.stubEnv('VITE_API_MODE', 'real');
+    expect(checkPostInput(typed({ symbols: 'DEMO-A' })).errors.symbols).toMatch(/huruf dan angka/);
+    expect(checkPostInput(typed({ symbols: 'bnsa, SURY' }))).toMatchObject({ errors: {}, body: { symbols: ['BNSA', 'SURY'] } });
   });
 
   it('an edit starts from the post and names topics and stocks only when they changed, also when they were taken away', () => {

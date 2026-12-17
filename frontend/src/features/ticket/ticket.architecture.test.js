@@ -159,7 +159,7 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
   it('the form belongs to one context: the key holds the session, the account, the run and the instrument, and a form of another key is discarded, not only hidden', () => {
     const hook = strip(read('src/features/ticket/useOrderTicket.js'));
     expect(hook).toMatch(/const key = `\$\{authGeneration\}:\$\{accountId\}:\$\{runId\}:\$\{instrumentId\}`/);
-    expect(hook).toMatch(/if \(stored\.key !== key\) \{\s*setStored\(initialForm\(key\)\);\s*setAsked\([^;]*NO_REVIEW[^;]*;\s*setResultOpen\(false\);/);
+    expect(hook).toMatch(/if \(stored\.key !== key\) \{\s*setStored\(initialForm\(key, initialSide\)\);\s*setAsked\([^;]*NO_REVIEW[^;]*;\s*setResultOpen\(false\);/);
   });
 
   it('the hook reads only what it needs: the cash of the account and run, and the estimate of one reviewed order; the instrument, quote and position are not read again', () => {

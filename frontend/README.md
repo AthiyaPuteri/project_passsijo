@@ -2,7 +2,7 @@
 
 Web frontend untuk **BIONS**, aplikasi latihan investasi (paper trading) dengan uang virtual. Semua saldo, harga, dan order bersifat simulasi.
 
-> Status: **Batch 1 — setup project dan tooling** (React + JavaScript). Belum ada fitur bisnis. Pengerjaan dilakukan per batch sesuai `BIONS-Frontend-Batch-Plan.md`.
+> Status (2026-12-17): masuk dengan kode email, Beranda, Pasar, Detail saham, order beli/jual, daftar dan detail order, Portofolio, Profil, dan Komunitas sudah berfungsi, dengan data mock maupun backend nyata. Pembatalan order dan run baru sudah dibuat tetapi belum diaktifkan. Pendaftaran, penyiapan akun, pantauan, dana virtual, riset, dokumen, notifikasi, bantuan, pengaturan, dan area staf masih halaman sementara. Pengerjaan dilakukan per batch: lihat [indeks batch](docs/batches/README.md).
 
 ## Pendekatan pengembangan
 

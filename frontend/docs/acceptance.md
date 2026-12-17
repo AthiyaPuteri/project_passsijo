@@ -2,7 +2,7 @@
 
 > **Ini BUKAN klaim bahwa acceptance penuh tercapai.** Dokumen ini memetakan 40 ID acceptance
 > (Developer Guide §23.3) ke bukti yang benar-benar ada. Semua bukti otomatis memakai **mock**
-> (MSW / fixture). **Tidak ada backend nyata yang dijalankan.** Tidak ada screen reader nyata yang diuji.
+> (MSW / fixture). **Backend nyata hanya dicoba manual (PASSSIJO_TEST, 2026-12-17; lihat §7), tidak dalam tes otomatis.** Tidak ada screen reader nyata yang diuji.
 > Status "VERIFIED BY TEST" berarti ada tes otomatis yang menegaskan perilaku itu pada mock/komponen,
 > bukan bahwa perilaku itu benar di production.
 
@@ -11,15 +11,15 @@
 | Sumber | Peran |
 |---|---|
 | `docs/BIONS-Frontend-Developer-Guide.md` §23.3 (40 ID unik), §23.1–23.2, §24, §25.3, §26.3 | Daftar acceptance (DOCUMENTED REQUIREMENT) |
-| `C:\Users\Athiya PH\Documents\ArtCraft\BIONS-Frontend-Batch-Plan.md` §5 Batch 16 | Lingkup Batch 16 (DOCUMENTED REQUIREMENT) |
+| `BIONS-Frontend-Batch-Plan.md` §5 Batch 16 (tidak ada di repo) | Lingkup Batch 16 (DOCUMENTED REQUIREMENT) |
 | Keputusan user untuk Batch 16 | Funding = DEFERRED; lebar 375/768/1280 wajib + 320/390/1440 regresi + teks 150%; flaky F-17/25/26 prioritas QA (APPROVED SCOPE DECISION) |
 
 ## 2. Kelas bukti
 
 PURE UNIT · COMPONENT · MOCK INTEGRATION (MSW + app penuh di jsdom) · BROWSER MOCK (preview manual di batch lama) ·
-PRODUCTION BUILD · REAL BACKEND (**tidak ada**) · MANUAL USER ACCEPTANCE (**belum ada**).
+PRODUCTION BUILD · REAL BACKEND (**hanya manual**, lihat §7) · MANUAL USER ACCEPTANCE (**belum ada**).
 
-Baseline otomatis: 194 file / 5.640 tes, lint 0 error. Stabilitas: lihat §5 (tidak stabil di bawah beban).
+Baseline otomatis (2026-12-17): 214 file / 5.924 tes, lint 0 error. Stabilitas: lihat §5 (tidak stabil di bawah beban).
 
 ## 3. Matriks 40 ID
 
@@ -49,10 +49,10 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | FE-DATA-04 | CM | VERIFIED BY TEST | `hooks/createPoller.test.js`, `hooks/usePolling.test.jsx`, `ordersPolling.integration` (fake timers) | Tab tersembunyi di browser nyata: manual |
 | FE-MONEY-01 | CM | VERIFIED BY TEST (unit) | `features/dashboard/dashboardFormat.test.js`, `features/ticket/reviewModel.test.js`, `components/atoms/MoneyText.test.jsx` | Angka desimal sangat besar: dicek sebagian |
 | FE-MONEY-02 | CM | VERIFIED BY TEST | `portfolioModel.test.js`, `PortfolioPage.test.jsx`, `DashboardPage.test.jsx` (null ≠ nol) | — |
-| FE-TEXT-01 | CU | VERIFIED BY TEST (unit) | `utils/textLimits.test.js` | Belum terhubung ke form aktif mana pun (tidak ada input teks panjang di rute aktif) |
-| FE-ORDER-01 | BC | PARTIALLY VERIFIED (terisolasi) | `features/ticket/submissionModel.test.js`, `submissionRecovery.test.jsx` | Submit **dinonaktifkan** di runtime; bukan journey aktif |
-| FE-ORDER-02 | BC | PARTIALLY VERIFIED (terisolasi) | `features/ticket/submissionRecovery.test.jsx` | Butuh kontrak receipt backend |
-| FE-ORDER-03 | BC | PARTIALLY VERIFIED (terisolasi) | `features/ticket/*` (review/submission) | idem |
+| FE-TEXT-01 | CU | VERIFIED BY TEST (unit) | `utils/textLimits.test.js` | Dipakai form postingan, balasan, dan profil (`utils/postContract.js`, `utils/profileContract.js`) |
+| FE-ORDER-01 | BC | PARTIALLY VERIFIED (mock) | `features/ticket/submissionModel.test.js`, `submissionRecovery.test.jsx` | Submit aktif sejak Batch 14e (`features/ticket/orderSend.integration.test.jsx`); dicoba dengan backend nyata (PASSSIJO_TEST, 2026-12-17): order beli diterima, klik ganda mengirim satu kali |
+| FE-ORDER-02 | BC | PARTIALLY VERIFIED (mock) | `features/ticket/submissionRecovery.test.jsx` | Butuh kontrak receipt backend |
+| FE-ORDER-03 | BC | PARTIALLY VERIFIED (mock) | `features/ticket/*` (review/submission) | idem |
 | FE-ORDER-04 | CM | NOT COVERED | — | Partial fill + DAY expiry: belum ada tes eksplisit (belum diaudit) |
 | FE-ORDER-05 | BC | PARTIALLY VERIFIED (terisolasi) | `features/cancellation/cancelController.test.jsx` | Cancel dinonaktifkan; CAN-03 OPEN |
 | FE-ORDER-06 | CM | VERIFIED BY TEST | `features/orders/orderDetail.integration.test.jsx`, `OrderDetailPage.test.jsx`, `cancelModel.test.js` (UNKNOWN jujur) | — |
@@ -111,5 +111,5 @@ belum terisi atau server belum memberi perkiraan biaya.
 - REAL SCREEN READER — NOT TESTED. Tidak ada axe/otomasi a11y; tidak ada klaim WCAG.
 - Lebar 375 px dan teks 150%: belum diuji. (Zoom ≠ font scaling.)
 - Preview production, refresh rute bersarang, SPA fallback vs `/api/*`: belum diuji.
-- Backend nyata: tidak dijalankan sama sekali.
+- Backend nyata: hanya dicoba manual (2026-12-17): masuk dengan kode email, keluar, order beli, tinjauan order jual, dan komunitas. Tidak ada tes otomatis terhadap backend nyata; order yang terisi dan area staf belum dicoba.
 - Console: 21 file tes memakai `spyOn(console)`; tidak ada guard global (sengaja tidak diubah di 16a).

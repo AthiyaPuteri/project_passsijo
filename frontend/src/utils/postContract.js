@@ -30,7 +30,10 @@ const TEXT_FIELDS = Object.keys(POST_LIMITS);
 const REPLY_FIELDS = ['body', 'conflictDisclosure'];
 const REQUIRED = { body: 'Tulis isinya dulu.', conflictDisclosure: 'Tulis kepentingan Anda. Jika tidak ada, tulis "Tidak ada".' };
 const TOPIC_SLUG = /^[a-z0-9-]{1,60}$/;
-const SYMBOL = /^[A-Z0-9-]{1,12}$/; // whether such a stock exists is the server's answer
+/** The stock codes the server takes; whether such a stock exists is the server's answer. The stocks of the mock API ("DEMO-A") have a hyphen, so only there it is allowed. */
+const SYMBOL = /^[A-Z0-9]{1,12}$/;
+const MOCK_SYMBOL = /^[A-Z0-9-]{1,12}$/;
+const symbolRule = () => (import.meta.env.VITE_API_MODE === 'mock' || !import.meta.env.VITE_API_MODE ? MOCK_SYMBOL : SYMBOL);
 
 /** True for a topic that may stand in an address (and so may be asked for). */
 export const isTopicSlug = (value) => typeof value === 'string' && TOPIC_SLUG.test(value);
@@ -110,7 +113,7 @@ export function checkPostInput(input, original = null) {
   const symbols = parseSymbols(input.symbols);
   if (input.topics.length > MAX_TOPICS) errors.topics = `Pilih paling banyak ${MAX_TOPICS} topik.`;
   if (symbols.length > MAX_SYMBOLS) errors.symbols = `Tulis paling banyak ${MAX_SYMBOLS} kode saham.`;
-  else if (!symbols.every((symbol) => SYMBOL.test(symbol))) errors.symbols = 'Kode saham hanya berisi huruf dan angka, paling banyak 12 karakter. Pisahkan dengan koma.';
+  else if (!symbols.every((symbol) => symbolRule().test(symbol))) errors.symbols = 'Kode saham hanya berisi huruf dan angka, paling banyak 12 karakter. Pisahkan dengan koma.';
   const before = toPostInput(original);
   if (!sameList(input.topics, before.topics)) body.topics = [...input.topics];
   if (!sameList(symbols, original ? original.symbols : [])) body.symbols = symbols;

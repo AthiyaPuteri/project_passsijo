@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Button, EmptyState, ErrorState, LoadingState, QuoteSummary, Reveal, StatusBadge } from '../../components/index.js';
 import { formatIDR } from '../../utils/money.js';
 import { priceStepAt } from '../../utils/priceSteps.js';
@@ -75,6 +76,12 @@ export function StockDetailPage(props) {
 }
 
 function DetailBody({ instrument, quote, position, chart, range, reference, watched = null, renderTicket = null, ticket = null }) {
+  const ticketRow = useRef(null);
+  /** "Jual" of the position: the ticket turns to Jual (what was typed for a sale stays) and gets the focus, which also brings it into view on a small screen. */
+  const sell = () => {
+    if (ticket.side !== 'SELL') ticket.onSideChange('SELL');
+    ticketRow.current?.querySelector('input[type="radio"][value="SELL"]')?.focus();
+  };
   if (instrument.status === 'loading') {
     return (
       <div className="flex flex-col gap-4">
@@ -141,13 +148,13 @@ function DetailBody({ instrument, quote, position, chart, range, reference, watc
         {quote.status === 'missing' ? <p role="status" className="rounded-md bg-bg px-4 py-3 text-label text-ink-2">Belum ada harga untuk saham ini.</p> : null}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
+      <div ref={ticketRow} className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
         <StockChartPanel symbol={stock.symbol} section={chart} lastPrice={price ? price.lastPrice : null} range={range} />
         {renderTicket ? renderTicket({ symbol: stock.symbol, lotSize: stock.lotSize }) : <OrderTicket symbol={stock.symbol} lotSize={stock.lotSize} ticket={ticket} />}
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
         <TradingInfoCard today={reference.today ?? { open: null, high: null, low: null, previousClose: null, volume: null }} rules={rulesOf(stock, price, reference.today)} />
-        <PositionCard section={position} lotSize={stock.lotSize} />
+        <PositionCard section={position} lotSize={stock.lotSize} onSell={ticket ? sell : null} />
       </div>
       <LearnDiscussCard items={LEARN_ITEMS} />
     </div>

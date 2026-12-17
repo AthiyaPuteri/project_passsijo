@@ -174,14 +174,14 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
     expect(info).toHaveTextContent('Rp5.075,00 sampai Rp5.625,00');
   });
 
-  it('the position: shares in lots when they divide, the average cost, the exact profit with its direction; "Jual" is disabled', () => {
+  it('the position: shares in lots when they divide, the average cost, the exact profit with its direction; without a ticket there is no "Jual"', () => {
     show();
     const mine = card('Posisi Anda');
     expect(within(mine).getByText('10 lot (1.000 lembar)')).toBeInTheDocument();
     expect(within(mine).getByText('5.007,50')).toBeInTheDocument();
     expect(within(mine).getByText('+492.500,00')).toBeInTheDocument();
     expect(within(mine).getByText('Bisa dijual sekarang').nextSibling).toHaveTextContent('7 lot (700 lembar)');
-    expect(within(mine).getByRole('button', { name: 'Jual' })).toBeDisabled();
+    expect(within(mine).queryByRole('button', { name: 'Jual' })).not.toBeInTheDocument();
   });
 
   it('a quantity that is not a whole number of lots is shown in shares, never rounded; a missing cost or profit is "Belum tersedia"', () => {

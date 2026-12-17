@@ -46,7 +46,7 @@ function Detail({ instrumentId }) {
   const runVariant = RunPreview !== null && inMockMode() ? params.get(RunPreview.param) : null;
   const showRun = runVariant !== null && RunPreview.variants.includes(runVariant);
   const data = useStockDetail(instrumentId);
-  const ticket = useOrderTicket({ instrumentId, detail: data });
+  const ticket = useOrderTicket({ instrumentId, detail: data, initialSide: params.get('side') === 'sell' ? 'SELL' : 'BUY' }); // ?side=sell is the "Jual" link of the Portofolio
   const navigate = useNavigate();
   return (
     <MarketLinkContext.Provider value={renderLink}>

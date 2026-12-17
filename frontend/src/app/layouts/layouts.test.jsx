@@ -22,6 +22,13 @@ describe('PublicLayout', () => {
     expect(screen.getByRole('contentinfo')).toHaveTextContent('Tidak terhubung ke bursa, broker, atau rekening bank.');
   });
 
+  it('the landing page leads to both the sign-in and the registration page', () => {
+    renderApp('/');
+    const access = screen.getByRole('navigation', { name: 'Akses akun' });
+    expect(within(access).getByRole('link', { name: 'Masuk' })).toHaveAttribute('href', '/login');
+    expect(within(access).getByRole('link', { name: 'Daftar' })).toHaveAttribute('href', '/register');
+  });
+
   it('on the registration page the action is "Masuk"', () => {
     renderApp('/register');
     expect(screen.getByText('Sudah punya akun?')).toBeInTheDocument();

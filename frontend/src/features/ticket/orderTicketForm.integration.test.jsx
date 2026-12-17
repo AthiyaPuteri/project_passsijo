@@ -97,6 +97,35 @@ describe('the data of the ticket comes from the contract reads, not from anythin
   });
 });
 
+describe('"Jual" outside the ticket', () => {
+  it('"Posisi Anda": turns the ticket to Jual and moves the focus there; pressed again it keeps what was typed', async () => {
+    const user = userEvent.setup();
+    const p = await open();
+    await user.type(lots(p), '3');
+    const sell = await within(await screen.findByRole('region', { name: 'Posisi Anda' })).findByRole('button', { name: 'Jual' });
+    await user.click(sell);
+    expect(within(p).getByRole('radio', { name: 'Jual' })).toBeChecked();
+    expect(within(p).getByRole('radio', { name: 'Jual' })).toHaveFocus();
+    expect(lots(p)).toHaveValue(''); // the amount was for buying
+    await user.type(lots(p), '2');
+    await user.click(sell);
+    expect(lots(p)).toHaveValue('2');
+    expect(writes()).toEqual([]);
+  });
+
+  it('the address of the Portofolio link (?side=sell) opens the ticket for selling; any other value is Beli', async () => {
+    const { unmount } = renderApp('/app/market/1?side=sell', { user: CUSTOMER });
+    let p = await panel();
+    await waitFor(() => expect(lots(p)).toBeEnabled());
+    expect(await within(p).findByText('700 lembar')).toBeInTheDocument();
+    expect(within(p).getByRole('radio', { name: 'Jual' })).toBeChecked();
+    unmount();
+    renderApp('/app/market/1?side=x', { user: CUSTOMER });
+    p = await panel();
+    expect(within(p).getByRole('radio', { name: 'Beli' })).toBeChecked();
+  });
+});
+
 describe('typing: local, strict, never rounded, never sent', () => {
   it('reads a price and lots as typed and says how it read them (price in rupiah, lots in shares); the review button opens only when both are valid, and typing asks the server nothing', async () => {
     const user = userEvent.setup();
