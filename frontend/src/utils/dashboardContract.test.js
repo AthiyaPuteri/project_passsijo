@@ -97,7 +97,7 @@ describe('indices, research, feed', () => {
 
   it('feed keeps plain text as text and drops everything else', () => {
     const [post] = normalizeFeed({ data: [{ postId: 7, author: { displayName: 'Nadia', handle: 'n', badge: 'B' }, publishedAt: '2026-12-10T05:06:00Z', content: { title: null, body: '<b>halo</b>', conflictDisclosure: '' }, replyCount: 8, isMine: true, myReaction: 'LIKE' }] });
-    expect(post).toEqual({ postId: 7, authorName: 'Nadia', publishedAt: '2026-12-10T05:06:00Z', title: null, body: '<b>halo</b>', replyCount: 8 });
+    expect(post).toEqual({ postId: 7, authorName: 'Nadia', authorHandle: 'n', publishedAt: '2026-12-10T05:06:00Z', title: null, body: '<b>halo</b>', replyCount: 8 });
     expect(() => normalizeFeed({ data: [{ postId: 7, author: null, content: { body: 'x' }, replyCount: 0 }] })).toThrow(TypeError);
   });
 });

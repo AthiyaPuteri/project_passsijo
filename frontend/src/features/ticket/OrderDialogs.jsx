@@ -1,5 +1,5 @@
 import { useId, useState } from 'react';
-import { ModalFrame } from './ModalFrame.jsx';
+import { ModalFrame } from '../../components/index.js';
 import { OrderReviewDialog } from './OrderReviewDialog.jsx';
 import { SubmissionResultPanel } from './SubmissionResultPanel.jsx';
 

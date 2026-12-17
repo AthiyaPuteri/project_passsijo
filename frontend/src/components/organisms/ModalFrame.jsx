@@ -5,7 +5,7 @@ import { cx } from '../../utils/cx.js';
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * The frame of the order dialogs (molecule): a modal named by the heading its content draws. It owns the dialog behaviour and nothing else; it knows no order.
+ * The frame of every dialog: a modal named by the heading its content draws. It owns the dialog behaviour and nothing else; it knows nothing of what it shows (an order, a report, a block).
  *
  * `role="dialog"`, `aria-modal`; focus goes to the HEADING on opening (an `h2` with `tabIndex={-1}`: it keeps the title in view on a small screen and a screen reader starts there), and back to it when the focused control
  * disappears with a change of content; Tab and Shift+Tab stay inside; Escape calls `onClose`; the rest of the page is inert and does not scroll while open. When it closes, focus returns to the control that was focused

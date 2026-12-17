@@ -1,0 +1,58 @@
+// @vitest-environment node
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, relative, sep } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { COVERS, coverOf } from './profileCover.js';
+
+const root = join(import.meta.dirname, '..', '..', '..');
+const src = join(root, 'src');
+const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
+const rel = (p) => relative(root, p).split(sep).join('/');
+const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
+const read = (p) => strip(readFileSync(join(root, p), 'utf8'));
+const importsOf = (p) => [...read(p).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
+const app = walk(src).map(rel).filter((p) => /\.jsx?$/.test(p) && !/\.test\./.test(p) && !p.startsWith('src/test/') && !p.startsWith('src/mocks/'));
+const folder = app.filter((p) => p.startsWith('src/features/profile/'));
+
+describe('the cover picture', () => {
+  it('is drawn by ONE component, which the card and the page header both use: they can not differ', () => {
+    expect(app.filter((p) => importsOf(p).some((i) => i.endsWith('/ProfileCover.jsx'))).sort()).toEqual(['src/features/profile/ProfileCard.jsx', 'src/features/profile/ProfileHeader.jsx']);
+    expect(app.filter((p) => importsOf(p).some((i) => i.endsWith('/profileCover.js')))).toEqual(['src/features/profile/ProfileCover.jsx']);
+  });
+
+  it('depends on the handle only, always gives one of the covers, and every cover is used', () => {
+    expect(coverOf('raka_demo')).toBe(coverOf('raka_demo'));
+    const seen = new Set(Array.from({ length: 200 }, (_, index) => coverOf(`orang_${index}`).name));
+    expect([...seen].sort()).toEqual(COVERS.map((cover) => cover.name).sort());
+  });
+
+  it('every cover is a picture of the app and a colour of the design tokens', () => {
+    const css = readFileSync(join(src, 'styles', 'index.css'), 'utf8');
+    for (const cover of COVERS) {
+      expect(existsSync(join(root, 'public', 'assets', 'illustrations', cover.file)), cover.file).toBe(true);
+      expect(css).toContain(`--color-${cover.surface.replace('bg-', '')}:`);
+    }
+  });
+});
+
+describe('who does what', () => {
+  it('what is drawn knows no service, store, hook of the data layer, router, storage or timer, and never draws HTML of a person', () => {
+    for (const file of folder.filter((p) => p.endsWith('.jsx'))) {
+      expect(importsOf(file).filter((i) => /services\/|stores\/|hooks\/|react-router|mocks\//.test(i)), file).toEqual([]);
+      expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|innerHTML|\bfetch\s*\(|localStorage|sessionStorage|\bset(Timeout|Interval)\s*\(/);
+    }
+  });
+
+  it('only the two hooks reach the data, and only the page hook can change something', () => {
+    expect(folder.filter((p) => importsOf(p).some((i) => /services\/|stores\//.test(i))).sort()).toEqual(['src/features/profile/useOwnProfile.js', 'src/features/profile/useProfilePage.js']);
+    expect(app.filter((p) => importsOf(p).some((i) => /communityTransport/.test(i)))).toEqual(['src/features/profile/useProfilePage.js']);
+    expect(app.filter((p) => importsOf(p).some((i) => /communityWriteApi/.test(i)))).toEqual(['src/services/communityTransport.js']);
+    expect(read('src/services/profileApi.js')).not.toMatch(/\.(post|put|patch|delete|request)\(/);
+  });
+
+  it('the write service names exactly the routes of the contract these screens need', () => {
+    const text = read('src/services/communityWriteApi.js');
+    expect(text.match(/transport\.(put|post|delete)\(/g)).toHaveLength(6);
+    expect(text).not.toMatch(/transport\.patch|idempotency|\/orders|\/staff/i);
+  });
+});

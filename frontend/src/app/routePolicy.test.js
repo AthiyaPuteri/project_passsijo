@@ -20,6 +20,8 @@ describe('safeRedirectTarget: what is accepted', () => {
     ['/app/market', '/app/market'],
     ['/app/orders/42', '/app/orders/42'],
     ['/app/community/posts/7', '/app/community/posts/7'],
+    ['/app/community/profiles/nadia_p?page=2', '/app/community/profiles/nadia_p?page=2'],
+    ['/app/profile', '/app/profile'],
     ['/staff/moderasi', '/staff/moderasi'],
     ['/app/orders?status=WORKING&page=2', '/app/orders?status=WORKING&page=2'],
     ['/app/orders#fragment', '/app/orders'],
@@ -103,7 +105,7 @@ describe('the allowlist', () => {
   it('every pattern accepts a valid ID and rejects an invalid one', () => {
     for (const pattern of REDIRECT_ALLOWLIST) {
       expect(isAllowedPath(pattern.replace(/:[A-Za-z]+/g, '1')), pattern).toBe(true);
-      if (pattern.includes(':')) expect(isAllowedPath(pattern.replace(/:[A-Za-z]+/g, 'abc')), pattern).toBe(false);
+      if (pattern.includes(':')) expect(isAllowedPath(pattern.replace(/:[A-Za-z]+/g, pattern.includes(':handle') ? 'Bukan-Handle' : 'abc')), pattern).toBe(false);
     }
   });
 

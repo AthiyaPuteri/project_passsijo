@@ -157,7 +157,8 @@ describe('Batch 8c-4 boundaries (automatic refresh and safe replay)', () => {
     // Batch 8e-3: the sign-in screens reach the services through ONE file; no service imports the root.
     // Batch 9b: the screens READ business data through one more file, services/readTransport.js (GET only; see Batch 9b below).
     // Batch 14e: an order is SENT through a third one, services/orderTransport.js (see features/ticket/submission.architecture.test.js).
-    expect(files.filter((file) => importsOf(file).some((i) => /authServices/.test(i))).sort()).toEqual(['src/features/auth/authActions.js', 'src/services/orderTransport.js', 'src/services/readTransport.js']);
+    // The profile screens CHANGE community data through a fourth one, services/communityTransport.js (see features/profile/profile.architecture.test.js).
+    expect(files.filter((file) => importsOf(file).some((i) => /authServices/.test(i))).sort()).toEqual(['src/features/auth/authActions.js', 'src/services/communityTransport.js', 'src/services/orderTransport.js', 'src/services/readTransport.js']);
     expect(importsOf('src/services/authServices.js').sort()).toEqual([
       '../utils/authContract.js', './appError.js', './authApi.js', './authRefreshSetup.js', './authTransport.js', './authTransportSetup.js',
       './signInFlow.js', './signInSetup.js', './signOutMarker.js', './signOutService.js',

@@ -1,6 +1,5 @@
 import { useId } from 'react';
-import { Button } from '../../components/index.js';
-import { ModalFrame } from './ModalFrame.jsx';
+import { Button, ModalFrame } from '../../components/index.js';
 import { ReviewSummary } from './ReviewSummary.jsx';
 
 const HEADLINE = Object.freeze({

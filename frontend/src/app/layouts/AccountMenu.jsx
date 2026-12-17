@@ -1,13 +1,18 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { NavLink } from 'react-router';
+import { Link, NavLink } from 'react-router';
 import { Icon } from '../../components/index.js';
+import { ProfileCard } from '../../features/profile/ProfileCard.jsx';
+import { ProfileLinkContext } from '../../features/profile/profileLinks.js';
+import { useOwnProfile } from '../../features/profile/useOwnProfile.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { ACCOUNT_MENU } from '../navigation.js';
 import { UserAvatar } from './UserAvatar.jsx';
 import { useExit } from './useExit.js';
 
+const renderLink = (props) => <Link {...props} />;
+
 /**
- * The avatar button of the customer header and the menu it opens: the routes of FE guide §6 that the prototype
+ * The avatar button of the customer header and the panel it opens: the profile card (features/profile: cover, name, numbers, sign-in data; read each time the panel opens), then the routes of FE guide §6 that the prototype
  * does not show in the main navigation (Pantauan, Dana virtual, Dokumen, Bantuan, Pengaturan).
  * Disclosure pattern: a button with aria-expanded; Escape and a click outside close it. "Keluar" (prototype s15, no confirmation step)
  * asks the sign-out service (useExit.js); while it runs the menu stays open, and a failure before anything was sent is shown in the menu.
@@ -16,7 +21,8 @@ export function AccountMenu() {
   const [open, setOpen] = useState(false);
   const containerRef = useRef(null);
   const menuId = useId();
-  const username = useAuthStore((state) => state.user?.username);
+  const user = useAuthStore((state) => state.user);
+  const profile = useOwnProfile({ enabled: open });
   const { pending, message, exit, clear } = useExit();
 
   useEffect(() => {
@@ -39,7 +45,7 @@ export function AccountMenu() {
   }, [open, pending, clear]);
 
   return (
-    <div ref={containerRef} className="relative">
+    <div ref={containerRef} className="sm:relative">
       <button
         type="button"
         aria-expanded={open}
@@ -55,9 +61,11 @@ export function AccountMenu() {
         <UserAvatar />
       </button>
       {open ? (
-        <div id={menuId} className="mo-fade absolute right-0 top-full z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-panel p-2 shadow-overlay">
-          {username ? <p className="truncate px-3 py-2 text-label text-ink-3">{username}</p> : null}
-          <ul>
+        <div id={menuId} className="mo-fade absolute inset-x-4 top-16 z-30 mt-2 overflow-hidden rounded-card border border-line bg-panel shadow-overlay sm:inset-x-auto sm:right-0 sm:top-full sm:w-88">
+          <ProfileLinkContext.Provider value={renderLink}>
+            <ProfileCard section={profile} user={user} onNavigate={() => setOpen(false)} />
+          </ProfileLinkContext.Provider>
+          <ul className="border-t border-line p-2">
             {ACCOUNT_MENU.map((item) => (
               <li key={item.to}>
                 <NavLink
@@ -73,7 +81,7 @@ export function AccountMenu() {
               </li>
             ))}
           </ul>
-          <div className="mt-1 border-t border-line pt-1">
+          <div className="border-t border-line p-2">
             <button
               type="button"
               aria-busy={pending ? 'true' : undefined}

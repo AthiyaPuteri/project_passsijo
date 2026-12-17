@@ -39,7 +39,7 @@ export function CustomerLayout() {
       <a href="#konten-utama" className="focus-ring sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
         Lewati ke konten
       </a>
-      <header className="bg-panel">
+      <header className="relative bg-panel">
         <div className={`${FRAME} flex flex-wrap items-center gap-x-4 gap-y-2 py-3 xl:flex-nowrap`}>
           <Link to="/app" aria-label="BIONS, ke Beranda" className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-sm">
             <BrandLogo />

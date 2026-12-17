@@ -181,6 +181,7 @@ export function buildCommunity(items) {
   return items.map((item, index) => ({
     id: String(item.postId),
     author: item.authorName,
+    handle: item.authorHandle ?? null,
     initials: initialsOf(item.authorName),
     when: item.publishedAt ? formatInstant(item.publishedAt) : null,
     tone: index % 2 === 0 ? 'orange' : 'teal',

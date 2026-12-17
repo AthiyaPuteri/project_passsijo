@@ -1,6 +1,7 @@
 import { parseUtcInstant } from './dates.js';
 import { isValidId } from './identifiers.js';
 import { isCanonicalMoney } from './money.js';
+import { isProfileHandle } from './profileContract.js';
 
 /**
  * Pure helpers that turn the untrusted answers the customer Beranda reads into small, checked shapes (Batch 9b).
@@ -225,6 +226,7 @@ export function normalizeFeed(body) {
     return {
       postId: id(post.postId, 'postId'),
       authorName: text(author.displayName, 'displayName', { max: 200 }),
+      authorHandle: isProfileHandle(author.handle) ? author.handle : null, // only a link: a card without it still says who wrote
       publishedAt: instant(post.publishedAt, 'publishedAt', { nullable: true }),
       title: text(content.title ?? null, 'title', { max: 400, optional: true }),
       body: text(content.body, 'body', { max: 20_000 }),

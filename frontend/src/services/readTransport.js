@@ -3,6 +3,7 @@ import { createDashboardApi } from './dashboardApi.js';
 import { createMarketApi } from './marketApi.js';
 import { createOrderApi } from './orderApi.js';
 import { createPortfolioApi } from './portfolioApi.js';
+import { createProfileApi } from './profileApi.js';
 
 /**
  * The way the screens READ business data (Batch 9b): the app transport of authServices.js (Bearer token, one refresh on
@@ -16,6 +17,7 @@ let dashboardApi = null;
 let marketApi = null;
 let orderApi = null;
 let portfolioApi = null;
+let profileApi = null;
 
 export function getReadTransport() {
   if (readTransport === null) {
@@ -47,4 +49,10 @@ export function getOrderApi() {
 export function getPortfolioApi() {
   if (portfolioApi === null) portfolioApi = createPortfolioApi(getReadTransport());
   return portfolioApi;
+}
+
+/** The data service of the profile card and the profile pages, built once on the read transport. */
+export function getProfileApi() {
+  if (profileApi === null) profileApi = createProfileApi(getReadTransport());
+  return profileApi;
 }

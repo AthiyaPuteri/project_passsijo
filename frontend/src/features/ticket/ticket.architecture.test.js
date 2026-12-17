@@ -21,14 +21,14 @@ const app = all.filter((p) => !/\.test\./.test(p) && !p.startsWith('src/test/'))
 const folder = app.filter((p) => p.startsWith('src/features/ticket/'));
 
 const MOLECULES = ['SideSelector.jsx', 'StepperField.jsx', 'TicketRow.jsx', 'ReviewSummary.jsx'];
-const FRAME = ['ModalFrame.jsx']; // Batch 14e: the one place with dialog behaviour (focus, keyboard, inert background)
+const FRAME = 'src/components/organisms/ModalFrame.jsx'; // the one place with dialog behaviour (focus, keyboard, inert background); shared with the profile pages
 const ORGANISMS = ['OrderTicket.jsx', 'OrderReviewDialog.jsx', 'OrderDialogs.jsx'];
 const RESULT = ['SubmissionResultPanel.jsx']; // Batch 14c: the result panel (organism). It MAY say received/uncertain: it is not the ticket or the review, shown by OrderDialogs.jsx and by the development preview (submission.architecture.test.js)
 const PREVIEW = ['OrderReviewPreview.jsx', 'reviewFixture.js', 'SubmissionResultPreview.jsx', 'resultFixture.js']; // Batch 13c: the development preview of the review dialog (illustrative data)
 const MODELS = ['ticketModel.js', 'estimateModel.js', 'reviewModel.js']; // the pure rules
 const LOGIC = [...MODELS, 'useOrderTicket.js']; // and the hook that reads and holds the form
 const SUBMISSION = ['submissionModel.js', 'submissionController.js', 'submissionContext.js', 'useOrderSubmission.js']; // Batch 14b and 14e: the pure model, the controller of ONE submission attempt and the hook that gives it to the ticket
-const PRESENTATION = [...MOLECULES, ...FRAME, ...ORGANISMS];
+const PRESENTATION = [...MOLECULES, ...ORGANISMS];
 /** Batch 14b: the ONLY service allowed to name a write to /orders. Who reaches it: submission.architecture.test.js. */
 const SUBMISSION_SERVICE = 'src/services/orderSubmissionApi.js';
 const localImports = (file) => importsOf(file).filter((i) => i.startsWith('./')).map((i) => i.replace(/^\.\//, ''));
@@ -58,9 +58,9 @@ describe('Atomic Design: dependencies point one way (page → organism → molec
     for (const file of ['SideSelector.jsx', 'StepperField.jsx', 'TicketRow.jsx']) expect(localImports(`src/features/ticket/${file}`), file).toEqual([]);
     expect(localImports('src/features/ticket/ReviewSummary.jsx')).toEqual(['TicketRow.jsx']);
     expect(localImports('src/features/ticket/OrderTicket.jsx').sort()).toEqual(['SideSelector.jsx', 'StepperField.jsx', 'TicketRow.jsx']);
-    expect(localImports('src/features/ticket/ModalFrame.jsx')).toEqual([]);
-    expect(localImports('src/features/ticket/OrderReviewDialog.jsx').sort()).toEqual(['ModalFrame.jsx', 'ReviewSummary.jsx']);
-    expect(localImports('src/features/ticket/OrderDialogs.jsx').sort()).toEqual(['ModalFrame.jsx', 'OrderReviewDialog.jsx', 'SubmissionResultPanel.jsx']);
+    expect(localImports(FRAME)).toEqual([]);
+    expect(localImports('src/features/ticket/OrderReviewDialog.jsx').sort()).toEqual(['ReviewSummary.jsx']);
+    expect(localImports('src/features/ticket/OrderDialogs.jsx').sort()).toEqual(['OrderReviewDialog.jsx', 'SubmissionResultPanel.jsx']);
     expect(localImports('src/features/ticket/ticketModel.js')).toEqual([]);
     expect(localImports('src/features/ticket/reviewModel.js')).toEqual(['ticketModel.js']);
     expect(localImports('src/features/ticket/estimateModel.js')).toEqual(['ticketModel.js']);
@@ -181,7 +181,7 @@ describe('an order is sent from one button only, and the ticket itself never say
     const writeWords = /<form|type="submit"|onSubmit|\bPOST\b|\bPUT\b|\bPATCH\b|\bDELETE\b|window\.open|createOrder|submitOrder|placeOrder|reviewOrder|confirmOrder/;
     const handlers = (file) => [...strip(read(`src/features/ticket/${file}`)).matchAll(/onClick=\{([^}]*)\}/g)].map((m) => m[1]);
     for (const file of PRESENTATION) expect(strip(read(`src/features/ticket/${file}`)), file).not.toMatch(writeWords);
-    for (const file of [...MOLECULES, ...FRAME, 'OrderDialogs.jsx']) expect(handlers(file), file).toEqual([]);
+    for (const file of [...MOLECULES, 'OrderDialogs.jsx']) expect(handlers(file), file).toEqual([]);
     expect(handlers('OrderReviewDialog.jsx')).toEqual(['onClose', 'onClose', 'onRetry', 'onSend']);
     expect(read('src/features/ticket/OrderReviewDialog.jsx')).toMatch(/<Button disabled=\{!review\.confirmable\}[^>]*onClick=\{onSend\}/); // sending needs the server's estimate
     expect(handlers('OrderTicket.jsx').sort()).toEqual(['funds.retry', 'ticket?.pending ? ticket.pending.onOpen : ticket?.review.onOpen']);
@@ -204,8 +204,8 @@ describe('an order is sent from one button only, and the ticket itself never say
 
 describe('the review dialog and its model decide and store nothing', () => {
   it('the dialogs share one frame for focus and keyboard, and hold nothing of a data layer: no request, no session, no router, no store, no timer, no storage; its model has no estimate arithmetic', () => {
-    expect(strip(read('src/features/ticket/ModalFrame.jsx'))).toMatch(/useLayoutEffect/);
-    const dialog = ['OrderReviewDialog.jsx', 'ModalFrame.jsx', 'OrderDialogs.jsx'].map((file) => strip(read(`src/features/ticket/${file}`))).join('\n');
+    expect(strip(read(FRAME))).toMatch(/useLayoutEffect/);
+    const dialog = ['src/features/ticket/OrderReviewDialog.jsx', FRAME, 'src/features/ticket/OrderDialogs.jsx'].map((file) => strip(read(file))).join('\n');
     expect(dialog).not.toMatch(/\bfetch\s*\(|useAuthStore|useWorkspaceStore|useReadResource|localStorage|sessionStorage|document\.cookie|\bset(?:Timeout|Interval)\b|useEffect\b|react-router|navigate/);
     expect(dialog).not.toMatch(/parseFloat|parseInt|Number\(|BigInt|Math\.|\.reduce\(/);
     for (const file of ['reviewModel.js', 'estimateModel.js', 'reviewFixture.js']) {

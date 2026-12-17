@@ -101,6 +101,8 @@ bionsMock.setScenario({ name: 'error', status: 503, domains: ['orders'] })
 bionsMock.resetScenario()
 bionsMock.resetOrderSimulation()
 bionsMock.resetOrderPlacement()                                      // lupakan order yang dikirim di mode mock
+bionsMock.resetCommunity()                                           // kembalikan profil, ikuti, blokir, dan reaksi ke data awal
+bionsMock.resetCommunity({ ownProfile: false })                      // pengguna yang belum punya profil (alur 'Buat profil')
 ```
 
 Atau lewat alamat: `?mockScenario=slow`. Asumsi mock ada di [docs/mock-assumptions.md](docs/mock-assumptions.md). Di test, panggil `setupMockServer()` dari `src/test/mockServer.js`.

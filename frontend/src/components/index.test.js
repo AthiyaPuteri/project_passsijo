@@ -16,9 +16,9 @@ describe('component folders follow Atomic Design', () => {
   });
 
   it('organisms', () => {
-    // Batch 3: SimulationBanner. Batch 7 added the state views, ComingSoon and ErrorBoundary.
+    // Batch 3: SimulationBanner. Batch 7 added the state views, ComingSoon and ErrorBoundary. ModalFrame came from the order ticket when the profile pages needed a dialog too.
     expect(Object.keys(organisms).sort()).toEqual(
-      ['ComingSoon', 'EmptyState', 'ErrorBoundary', 'ErrorState', 'LoadingState', 'SimulationBanner', 'StaleNotice', 'UnavailableState'],
+      ['ComingSoon', 'EmptyState', 'ErrorBoundary', 'ErrorState', 'LoadingState', 'ModalFrame', 'SimulationBanner', 'StaleNotice', 'UnavailableState'],
     );
   });
 
