@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Button, EmptyState, ErrorState, LoadingState, MoneyText, SearchBar, StatusBadge, Timestamp } from '../../components/index.js';
+import { Button, EmptyState, ErrorState, LoadingState, MoneyText, Reveal, SearchBar, StatusBadge, Timestamp } from '../../components/index.js';
 import { cx } from '../../utils/cx.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
 import { Card } from './Card.jsx';
@@ -89,61 +89,63 @@ export function StockListCard({ section, page, onPageChange }) {
         />
       </div>
 
-      {section.status === 'loading' ? <LoadingState embedded label="Memuat daftar saham…" className="mt-6 min-h-[360px]" /> : null}
-      {section.status === 'error' ? (
-        <ErrorState embedded className="mt-6 justify-center" title="Daftar saham tidak dapat dimuat" message={describeSectionError(section.error)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
-      ) : null}
-      {section.status === 'empty' && section.reason === 'catalog' ? <EmptyState embedded className="mt-6 justify-center" title="Belum ada saham yang dapat ditampilkan." description="Daftar saham simulasi masih kosong." /> : null}
-      {section.status === 'empty' && section.reason === 'range' ? (
-        <EmptyState embedded className="mt-6 justify-center" title="Halaman ini tidak berisi saham." description={`Daftar hanya sampai halaman ${pageCount}.`} action={<Button variant="secondary" onClick={() => go(1)}>Ke halaman pertama</Button>} />
-      ) : null}
+      <Reveal status={section.status}>
+        {section.status === 'loading' ? <LoadingState embedded label="Memuat daftar saham…" shape="table" rows={5} columns={6} className="mt-6 min-h-[360px]" /> : null}
+        {section.status === 'error' ? (
+          <ErrorState embedded className="mt-6 justify-center" title="Daftar saham tidak dapat dimuat" message={describeSectionError(section.error)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
+        ) : null}
+        {section.status === 'empty' && section.reason === 'catalog' ? <EmptyState embedded className="mt-6 justify-center" title="Belum ada saham yang dapat ditampilkan." description="Daftar saham simulasi masih kosong." /> : null}
+        {section.status === 'empty' && section.reason === 'range' ? (
+          <EmptyState embedded className="mt-6 justify-center" title="Halaman ini tidak berisi saham." description={`Daftar hanya sampai halaman ${pageCount}.`} action={<Button variant="secondary" onClick={() => go(1)}>Ke halaman pertama</Button>} />
+        ) : null}
 
-      {section.status === 'ready' ? (
-        <>
-          {section.stale ? <p role="status" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">Pembaruan terakhir gagal. Daftar di bawah mungkin sudah tidak terbaru.</p> : null}
-          <div role="region" aria-label="Tabel daftar saham, dapat digeser ke samping" tabIndex={0} className="focus-ring relative mt-6 overflow-x-auto rounded-sm">
-            <table className="w-full min-w-[880px] border-collapse whitespace-nowrap text-body">
-              <caption className="sr-only">Daftar saham simulasi dengan harga terakhir, perubahan, harga tertinggi dan terendah, dan volume</caption>
-              <thead>
-                <tr className="bg-bg text-label text-ink-2">
-                  <th scope="col" className="rounded-l-md px-4 py-3 text-left font-normal">Saham</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Harga terakhir</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Perubahan</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Tertinggi</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Terendah</th>
-                  <th scope="col" className="px-4 py-3 text-right font-normal">Volume (lot)</th>
-                  <th scope="col" className="rounded-r-md px-4 py-3 text-center font-normal">Pantau</th>
-                </tr>
-              </thead>
-              <tbody>
-                {data.rows.map((row) => (
-                  <tr key={row.id} className="border-b border-line last:border-b-0 hover:bg-primary-soft focus-within:bg-primary-soft">
-                    <th scope="row" className="rounded-l-md px-4 py-3 text-left font-normal">
-                      <MarketLink to={`/app/market/${row.id}`} className="focus-ring group/link -mx-1 flex min-h-11 flex-col justify-center rounded-sm px-1 text-ink no-underline">
-                        <span className="block group-hover/link:underline group-focus-visible/link:underline">{row.symbol}</span>
-                        <span className="block text-label text-ink-2">{row.name}</span>
-                      </MarketLink>
-                      {row.suspended ? <StatusBadge tone="menunggu" className="mt-1 text-label">{row.suspended}</StatusBadge> : null}
-                    </th>
-                    <td className="px-4 py-3 text-right font-bold text-ink"><PriceCell row={row} loading={data.quotes.loading} /></td>
-                    <td className="px-4 py-3 text-right"><PriceChange last={row.last} previous={row.previous} /></td>
-                    <td className="px-4 py-3 text-right text-ink-2">{dash(row.high, (value) => <MoneyText value={value} symbol={false} />)}</td>
-                    <td className="px-4 py-3 text-right text-ink-2">{dash(row.low, (value) => <MoneyText value={value} symbol={false} />)}</td>
-                    <td className="px-4 py-3 text-right text-ink-2">{dash(row.volumeLots, (value) => NUMBER.format(value))}</td>
-                    <td className="rounded-r-md px-4 py-3 text-center">{row.watched === null ? <Missing /> : <Star watched={row.watched} />}</td>
+        {section.status === 'ready' ? (
+          <>
+            {section.stale ? <p role="status" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">Pembaruan terakhir gagal. Daftar di bawah mungkin sudah tidak terbaru.</p> : null}
+            <div role="region" aria-label="Tabel daftar saham, dapat digeser ke samping" tabIndex={0} className="focus-ring relative mt-6 overflow-x-auto rounded-sm">
+              <table className="w-full min-w-[880px] border-collapse whitespace-nowrap text-body">
+                <caption className="sr-only">Daftar saham simulasi dengan harga terakhir, perubahan, harga tertinggi dan terendah, dan volume</caption>
+                <thead>
+                  <tr className="bg-bg text-label text-ink-2">
+                    <th scope="col" className="rounded-l-md px-4 py-3 text-left font-normal">Saham</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Harga terakhir</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Perubahan</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Tertinggi</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Terendah</th>
+                    <th scope="col" className="px-4 py-3 text-right font-normal">Volume (lot)</th>
+                    <th scope="col" className="rounded-r-md px-4 py-3 text-center font-normal">Pantau</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {!data.quotes.loading && data.quotes.failed > 0 ? (
-            <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">
-              <span>Harga {data.quotes.failed === data.rows.length ? 'semua saham' : `${data.quotes.failed} saham`} di halaman ini belum dapat dimuat.</span>
-              <Button variant="secondary" onClick={data.quotes.retry}>Coba lagi</Button>
+                </thead>
+                <tbody>
+                  {data.rows.map((row) => (
+                    <tr key={row.id} className="mo-tint border-b border-line last:border-b-0 hover:bg-primary-soft focus-within:bg-primary-soft">
+                      <th scope="row" className="rounded-l-md px-4 py-3 text-left font-normal">
+                        <MarketLink to={`/app/market/${row.id}`} className="mo-link focus-ring -mx-1 flex min-h-11 flex-col justify-center rounded-sm px-1 text-ink no-underline">
+                          <span className="block"><span className="mo-link-text">{row.symbol}</span></span>
+                          <span className="block text-label text-ink-2">{row.name}</span>
+                        </MarketLink>
+                        {row.suspended ? <StatusBadge tone="menunggu" className="mt-1 text-label">{row.suspended}</StatusBadge> : null}
+                      </th>
+                      <td className="px-4 py-3 text-right font-bold text-ink"><PriceCell row={row} loading={data.quotes.loading} /></td>
+                      <td className="px-4 py-3 text-right"><PriceChange last={row.last} previous={row.previous} /></td>
+                      <td className="px-4 py-3 text-right text-ink-2">{dash(row.high, (value) => <MoneyText value={value} symbol={false} />)}</td>
+                      <td className="px-4 py-3 text-right text-ink-2">{dash(row.low, (value) => <MoneyText value={value} symbol={false} />)}</td>
+                      <td className="px-4 py-3 text-right text-ink-2">{dash(row.volumeLots, (value) => NUMBER.format(value))}</td>
+                      <td className="rounded-r-md px-4 py-3 text-center">{row.watched === null ? <Missing /> : <Star watched={row.watched} />}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ) : null}
-        </>
-      ) : null}
+            {!data.quotes.loading && data.quotes.failed > 0 ? (
+              <div role="status" className="mt-4 flex flex-wrap items-center gap-3 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">
+                <span>Harga {data.quotes.failed === data.rows.length ? 'semua saham' : `${data.quotes.failed} saham`} di halaman ini belum dapat dimuat.</span>
+                <Button variant="secondary" onClick={data.quotes.retry}>Coba lagi</Button>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </Reveal>
 
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
         <p role="status" className="text-label text-ink-2">

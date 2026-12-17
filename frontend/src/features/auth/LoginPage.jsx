@@ -141,7 +141,7 @@ export function LoginPage({ onSubmit, notice = null }) {
         <img src={`${BASE}assets/illustrations/masuk-panel.webp`} width={1200} height={1161} alt={HERO_ALT} loading="lazy" className="block h-full w-full rounded-[40px] object-cover" />
       </div>
 
-      <section aria-labelledby="judul-masuk" className="mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-6 sm:p-10 lg:mx-0 lg:flex lg:flex-col lg:justify-center">
+      <section aria-labelledby="judul-masuk" className="mo-enter mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-6 sm:p-10 lg:mx-0 lg:flex lg:flex-col lg:justify-center">
         <span className="flex size-[52px] items-center justify-center rounded-md bg-pillar-invest">
           <img src={`${BASE}assets/illustrations/candlestick-kecil.webp`} width={160} height={114} alt="" className="h-auto w-8" />
         </span>

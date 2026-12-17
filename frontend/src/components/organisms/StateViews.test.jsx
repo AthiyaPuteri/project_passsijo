@@ -5,9 +5,13 @@ import { ComingSoon } from './ComingSoon.jsx';
 import { EmptyState, ErrorState, LoadingState, StaleNotice, UnavailableState } from './StateViews.jsx';
 
 describe('LoadingState', () => {
-  it('shows a spinner announced with a readable label', () => {
-    render(<LoadingState />);
+  it('announces a readable label once; the placeholder bars are decorative', () => {
+    const { container } = render(<LoadingState shape="table" rows={4} columns={2} />);
+    expect(screen.getAllByRole('status')).toHaveLength(1);
     expect(screen.getByRole('status')).toHaveTextContent('Memuat…');
+    expect(screen.getByText('Memuat…')).not.toHaveClass('sr-only'); // the words outlive the light over the bars
+    expect(container.querySelector('[data-skeleton="table"]')).toHaveAttribute('aria-hidden', 'true');
+    expect(container.querySelectorAll('.mo-bone')).toHaveLength(8);
   });
 
   it('uses a custom label', () => {

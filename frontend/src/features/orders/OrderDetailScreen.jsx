@@ -1,4 +1,4 @@
-import { EmptyState, ErrorState, LoadingState, StaleNotice } from '../../components/index.js';
+import { EmptyState, ErrorState, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
 import { OrderDetailPage } from './OrderDetailPage.jsx';
 import { OrderLink } from './OrderLink.jsx';
@@ -13,6 +13,10 @@ const UNAVAILABLE = { noAccount: 'Belum ada akun simulasi, jadi order belum dapa
  * @param {{ section: { status: 'loading' | 'error' | 'notFound' | 'unavailable' | 'ready', reason?: string, error?: any, retry?: () => void, retrying?: boolean, stale?: boolean, refresh?: () => void, data?: { order: object, funds?: object | null, fills?: object[] | null, events?: object[] | null } } }} props
  */
 export function OrderDetailScreen({ section }) {
+  return <Reveal status={section.status}><ScreenBody section={section} /></Reveal>;
+}
+
+function ScreenBody({ section }) {
   if (section.status === 'ready') {
     return (
       <div className="flex flex-col gap-6">
@@ -25,7 +29,7 @@ export function OrderDetailScreen({ section }) {
   return (
     <div className="flex flex-col gap-4">
       <h1 className="text-page font-bold text-ink">{section.status === 'notFound' ? 'Order tidak ditemukan' : 'Detail order'}</h1>
-      {section.status === 'loading' ? <LoadingState label="Memuat detail order…" /> : null}
+      {section.status === 'loading' ? <LoadingState label="Memuat detail order…" shape="figure" rows={6} /> : null}
       {section.status === 'error' ? (
         <>
           <ErrorState title="Detail order tidak dapat dimuat" message={describeSectionError(section.error)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />

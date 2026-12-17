@@ -7,12 +7,12 @@ import * as all from './index.js';
 describe('component folders follow Atomic Design', () => {
   it('atoms', () => {
     expect(Object.keys(atoms).sort()).toEqual(
-      ['Button', 'Icon', 'MockDataBadge', 'MoneyText', 'Spinner', 'StatusBadge', 'TextInput', 'Timestamp'],
+      ['Button', 'ChangeMark', 'Icon', 'MockDataBadge', 'MoneyText', 'PendingDots', 'Spinner', 'StatusBadge', 'TextInput', 'Timestamp'],
     );
   });
 
   it('molecules', () => {
-    expect(Object.keys(molecules).sort()).toEqual(['FormField', 'ModeSwitch', 'QuoteSummary', 'SearchBar']);
+    expect(Object.keys(molecules).sort()).toEqual(['FormField', 'ModeSwitch', 'QuoteSummary', 'Reveal', 'SearchBar', 'Skeleton']);
   });
 
   it('organisms', () => {

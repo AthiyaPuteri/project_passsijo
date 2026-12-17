@@ -8,9 +8,20 @@ const STEPS = [
   { id: 'evaluasi', surface: 'bg-surface-butter', image: 'beranda-evaluasi.webp', title: 'Evaluasi hasilnya', text: 'Lihat laba/rugi dan komposisi aset di Portofolio.', to: '/app/portfolio', action: 'Buka Portofolio' },
 ];
 
+function Arrow() {
+  return (
+    <svg width="16" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="mo-arrow shrink-0">
+      <path d="M1 6h13M9 1l5 5-5 5" />
+    </svg>
+  );
+}
+
+/** The link of a card: `after` stretches its target over the card. The arrow says that it opens something before anybody hovers; the line under the words grows on hover and focus. */
+const STEP_LINK_CLASS = 'focus-ring inline-flex min-h-11 items-center gap-2 rounded-sm px-1 text-label font-bold text-ink after:absolute after:inset-0';
+
 /**
  * Three "next step" cards (FigCraft Beranda): an illustration on a tinted surface, a title, one sentence and a link. The pictures are
- * decorative (alt ""): the title and the sentence carry the meaning.
+ * decorative (alt ""): the title and the sentence carry the meaning. The link covers its whole card, so the card that lifts under the pointer is also the card that opens; the list item (the target) stays still.
  */
 export function NextStepCards() {
   return (
@@ -18,13 +29,20 @@ export function NextStepCards() {
       <h2 id="langkah-title" className="sr-only">Langkah berikutnya</h2>
       <ul className="grid gap-6 md:grid-cols-3">
         {STEPS.map((step) => (
-          <li key={step.id} className="min-w-0">
-            <div className={`aspect-[410/200] overflow-hidden rounded-card ${step.surface}`}>
-              <img src={`${BASE}assets/illustrations/${step.image}`} alt="" width={820} height={399} className="size-full object-cover" />
+          <li key={step.id} className="mo-tile min-w-0">
+            <div className="mo-tile-face">
+              <div className={`mo-tile-edge aspect-[410/200] overflow-hidden rounded-card ${step.surface}`}>
+                <img src={`${BASE}assets/illustrations/${step.image}`} alt="" width={820} height={399} className="size-full object-cover" />
+              </div>
+              <h3 className="mt-4 text-section text-ink">{step.title}</h3>
+              <p className="mt-3 text-sub text-ink-2">{step.text}</p>
+              <p className="mt-3">
+                <DashboardLink to={step.to} className={STEP_LINK_CLASS}>
+                  <span className="mo-link-text">{step.action}</span>
+                  <Arrow />
+                </DashboardLink>
+              </p>
             </div>
-            <h3 className="mt-4 text-section text-ink">{step.title}</h3>
-            <p className="mt-3 text-sub text-ink-2">{step.text}</p>
-            <p className="mt-3"><DashboardLink to={step.to}>{step.action}</DashboardLink></p>
           </li>
         ))}
       </ul>

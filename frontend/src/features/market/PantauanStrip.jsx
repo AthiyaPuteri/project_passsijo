@@ -42,7 +42,7 @@ export function PantauanStrip({ section, frameClass }) {
           <ul aria-label="Saham pantauan" className="relative flex min-w-0 basis-full items-center overflow-x-auto md:flex-1 md:basis-0">
             {section.data.items.map((item) => (
               <li key={item.id} className="shrink-0 border-l border-line first:border-l-0 md:first:border-l">
-                <MarketLink to={`/app/market/${item.id}`} className="focus-ring flex min-h-11 items-center gap-2 whitespace-nowrap rounded-sm px-3 text-ink no-underline hover:bg-primary-soft">
+                <MarketLink to={`/app/market/${item.id}`} className="mo-tint focus-ring flex min-h-11 items-center gap-2 whitespace-nowrap rounded-sm px-3 text-ink no-underline hover:bg-primary-soft">
                   <span>{item.symbol}</span>
                   <span className="text-ink-2">{item.last === null ? <Missing /> : <MoneyText value={item.last} symbol={false} />}</span>
                   {item.observedAt && item.last !== null ? <span className="sr-only">per <Timestamp value={item.observedAt} /></span> : null}

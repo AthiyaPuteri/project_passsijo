@@ -5,7 +5,7 @@ import { DISCLAIMER_PUBLIC } from '../navigation.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { BrandLogo } from './BrandLogo.jsx';
 
-const PILL = 'focus-ring inline-flex min-h-11 items-center rounded-pill border border-ink px-5 font-bold text-ink';
+const PILL = 'mo-tint focus-ring inline-flex min-h-11 items-center rounded-pill border border-ink px-5 font-bold text-ink hover:bg-bg';
 
 /**
  * Layout of the pages a visitor sees before signing in (landing, sign in, register, verify device).

@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { ModalFrame } from './ModalFrame.jsx';
 import { OrderReviewDialog } from './OrderReviewDialog.jsx';
 import { SubmissionResultPanel } from './SubmissionResultPanel.jsx';
@@ -7,10 +7,10 @@ import { SubmissionResultPanel } from './SubmissionResultPanel.jsx';
 const TICKET_HEADING = 'order-panel-title';
 
 /** The dialog with what became of an order: the result panel inside the dialog frame. */
-function OrderResultDialog({ result, symbol, onOpenOrder, onOpenOrders }) {
+function OrderResultDialog({ result, symbol, entrance, onOpenOrder, onOpenOrders }) {
   const titleId = useId();
   return (
-    <ModalFrame labelledBy={titleId} returnFocusId={TICKET_HEADING} onClose={result.onClose}>
+    <ModalFrame labelledBy={titleId} returnFocusId={TICKET_HEADING} entrance={entrance} onClose={result.onClose}>
       <SubmissionResultPanel
         titleId={titleId}
         submission={result.state}
@@ -29,13 +29,16 @@ function OrderResultDialog({ result, symbol, onOpenOrder, onOpenOrders }) {
 }
 
 /**
- * The dialogs of the order ticket (organism): the review before sending and the result after it, never both. It draws what useOrderTicket gives it; where "Lihat detail order" and "Buka Daftar order" go is the route's.
+ * The dialogs of the order ticket (organism): the review before sending and the result after it, never both. Opening one brings its sheet in once; the result that follows a review takes its place without a second entrance. It draws what useOrderTicket gives it; where "Lihat detail order" and "Buka Daftar order" go is the route's.
  *
  * @param {{ ticket: object, symbol: string, onOpenOrder: (orderId: number) => void, onOpenOrders: () => void }} props
  */
 export function OrderDialogs({ ticket, symbol, onOpenOrder, onOpenOrders }) {
   const { review, result } = ticket;
-  if (result.open) return <OrderResultDialog result={result} symbol={symbol} onOpenOrder={onOpenOrder} onOpenOrders={onOpenOrders} />;
+  const now = result.open ? 'result' : review.open ? 'review' : null;
+  const [shown, setShown] = useState({ now: null, before: null });
+  if (shown.now !== now) setShown({ now, before: shown.now });
+  if (result.open) return <OrderResultDialog result={result} entrance={shown.before !== 'review'} symbol={symbol} onOpenOrder={onOpenOrder} onOpenOrders={onOpenOrders} />;
   if (review.open) return <OrderReviewDialog review={review.model} onClose={review.onClose} onSend={review.onSend} onRetry={review.onRetry} problem={review.problem} returnFocusId={TICKET_HEADING} />;
   return null;
 }

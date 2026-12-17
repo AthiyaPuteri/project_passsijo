@@ -3,7 +3,7 @@ import { warnUnknownOption } from '../warn.js';
 import { Spinner } from './Spinner.jsx';
 
 const BASE =
-  'focus-ring inline-flex min-h-11 min-w-11 items-center justify-center gap-2 transition-colors disabled:cursor-not-allowed';
+  'mo-control mo-tint focus-ring inline-flex min-h-11 min-w-11 items-center justify-center disabled:cursor-not-allowed';
 
 const VARIANTS = {
   primary:
@@ -16,6 +16,7 @@ const VARIANTS = {
 /**
  * Button with the FigCraft variants. Always has an explicit `type` (default "button").
  * While `loading` the click is ignored but the button stays focusable (aria-busy).
+ * A press moves only the face (label and icon) inside the button, so the target keeps its size (styles/motion.css).
  *
  * @param {object} props
  * @param {'primary' | 'secondary' | 'link'} [props.variant='primary']
@@ -63,14 +64,16 @@ export function Button({
       className={cx(BASE, variantClass, fullWidth && 'w-full', className)}
       {...rest}
     >
-      {loading ? (
-        <>
-          <Spinner size="sm" decorative />
-          {loadingLabel}
-        </>
-      ) : (
-        children
-      )}
+      <span className="mo-face">
+        {loading ? (
+          <>
+            <Spinner size="sm" decorative />
+            {loadingLabel}
+          </>
+        ) : (
+          children
+        )}
+      </span>
     </button>
   );
 }

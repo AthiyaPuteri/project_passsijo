@@ -55,7 +55,7 @@ export function AccountMenu() {
         <UserAvatar />
       </button>
       {open ? (
-        <div id={menuId} className="absolute right-0 top-full z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-panel p-2 shadow-overlay">
+        <div id={menuId} className="mo-fade absolute right-0 top-full z-30 mt-2 w-64 max-w-[calc(100vw-2rem)] rounded-md border border-line bg-panel p-2 shadow-overlay">
           {username ? <p className="truncate px-3 py-2 text-label text-ink-3">{username}</p> : null}
           <ul>
             {ACCOUNT_MENU.map((item) => (
@@ -64,7 +64,7 @@ export function AccountMenu() {
                   to={item.to}
                   onClick={() => setOpen(false)}
                   className={({ isActive }) =>
-                    `focus-ring flex min-h-11 items-center gap-3 rounded-sm px-3 text-body text-ink hover:bg-bg ${isActive ? 'font-bold' : ''}`
+                    `mo-tint focus-ring flex min-h-11 items-center gap-3 rounded-sm px-3 text-body text-ink hover:bg-bg ${isActive ? 'font-bold' : ''}`
                   }
                 >
                   <Icon name={item.icon} size={20} />
@@ -79,7 +79,7 @@ export function AccountMenu() {
               aria-busy={pending ? 'true' : undefined}
               aria-disabled={pending ? 'true' : undefined}
               onClick={exit}
-              className="focus-ring flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-left text-body text-ink hover:bg-bg aria-disabled:cursor-wait aria-disabled:text-ink-3"
+              className="mo-tint focus-ring flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-left text-body text-ink hover:bg-bg aria-disabled:cursor-wait aria-disabled:text-ink-3"
             >
               <Icon name="logout" size={20} />
               {pending ? 'Sedang keluar…' : 'Keluar'}

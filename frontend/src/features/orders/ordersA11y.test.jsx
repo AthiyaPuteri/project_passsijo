@@ -149,7 +149,7 @@ describe('the detail is structured for a reader', () => {
 
 describe('the main navigation links are 44 px wide as well as high from the desktop breakpoint (F-12)', () => {
   it('the shared nav link keeps its minimum height and now has a minimum width of 44 px at xl (layout is not measured in jsdom; the width is measured in the browser)', () => {
-    const line = layoutSource.split('\n').find((l) => l.includes('focus-ring flex min-h-11 items-center border-b-2'));
+    const line = layoutSource.split('\n').find((l) => l.includes('mo-nav-link mo-tint focus-ring flex min-h-11 items-center'));
     expect(line).toBeTruthy();
     expect(line).toContain('min-h-11');
     expect(line).toContain('xl:min-w-11');

@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { cx } from '../../utils/cx.js';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -13,11 +14,12 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * @param {object} props
  * @param {string} props.labelledBy id of the heading
  * @param {string} [props.describedBy]
+ * @param {boolean} [props.entrance=true] the backdrop and the sheet come in together, once, on opening; false when the dialog replaces another one that was already open. Closing is always immediate
  * @param {string} [props.returnFocusId] id of an element that can always take focus (tabIndex -1)
  * @param {() => void} props.onClose
  * @param {React.ReactNode} props.children
  */
-export function ModalFrame({ labelledBy, describedBy, returnFocusId, onClose, children }) {
+export function ModalFrame({ labelledBy, describedBy, returnFocusId, entrance = true, onClose, children }) {
   const root = useRef(null);
   const focusHeading = () => root.current?.querySelector('h2')?.focus();
 
@@ -63,9 +65,9 @@ export function ModalFrame({ labelledBy, describedBy, returnFocusId, onClose, ch
   };
 
   return createPortal(
-    <div ref={root} className="fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4" onKeyDown={handleKey}>
+    <div ref={root} className={cx(entrance && 'mo-backdrop', 'fixed inset-0 z-50 overflow-y-auto bg-ink/50 p-4')} onKeyDown={handleKey}>
       <div className="pointer-events-none grid min-h-full place-items-center">
-        <section role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy} className="pointer-events-auto flex w-full max-w-col-minor min-w-0 flex-col gap-5 rounded-lg bg-panel p-5 shadow-overlay sm:p-8">
+        <section role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy} className={cx(entrance && 'mo-sheet', 'pointer-events-auto flex w-full max-w-col-minor min-w-0 flex-col gap-5 rounded-lg bg-panel p-5 shadow-overlay sm:p-8')}>
           {children}
         </section>
       </div>

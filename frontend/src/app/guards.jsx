@@ -3,6 +3,7 @@ import { Link, Navigate, Outlet, useLocation, useNavigate } from 'react-router';
 import { LoadingState, UnavailableState } from '../components/index.js';
 import { useAuthStore } from '../stores/useAuthStore.js';
 import { SessionEndedScreen } from './SessionEndedScreen.jsx';
+import { SessionIntro } from './SessionIntro.jsx';
 import { StandaloneScreen } from './StandaloneScreen.jsx';
 import { canAccess, loginPathFor, staffRolesLoaded } from './routePolicy.js';
 
@@ -46,12 +47,13 @@ export function RequireSession({ area, staffRoles }) {
   ));
   const location = useLocation();
 
-  const checking = (
-    <StandaloneScreen>
-      <LoadingState label="Memeriksa sesi…" />
-    </StandaloneScreen>
-  );
-  if (status === 'checking') return checking;
+  if (status === 'checking') {
+    return (
+      <StandaloneScreen>
+        <SessionIntro />
+      </StandaloneScreen>
+    );
+  }
   if (status === 'temporarilyUnavailable') {
     return (
       <StandaloneScreen>
@@ -78,7 +80,13 @@ export function RequireSession({ area, staffRoles }) {
     }
     return <LoginRedirect to={loginPath} />;
   }
-  if (area === 'staff' && user?.role === 'STAFF' && !staffRolesLoaded(user)) return checking;
+  if (area === 'staff' && user?.role === 'STAFF' && !staffRolesLoaded(user)) {
+    return (
+      <StandaloneScreen>
+        <LoadingState label="Memeriksa sesi…" />
+      </StandaloneScreen>
+    );
+  }
   if (!canAccess(area, user, staffRoles ?? [])) {
     return (
       <StandaloneScreen>

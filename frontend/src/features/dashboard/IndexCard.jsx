@@ -114,7 +114,7 @@ export function IndexCard({ section }) {
         </div>
         <RangeSwitch />
       </div>
-      <SectionView section={section} loadingLabel="Memuat indeks…" emptyTitle="Indeks belum tersedia." placeholderClass="min-h-[560px]">
+      <SectionView section={section} loadingLabel="Memuat indeks…" emptyTitle="Indeks belum tersedia." placeholderClass="min-h-[560px]" skeleton={{ shape: 'chart' }}>
         {(index) => <Content index={index} />}
       </SectionView>
     </Panel>

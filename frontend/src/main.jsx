@@ -5,6 +5,7 @@ import { ConfigErrorScreen } from './app/ConfigErrorScreen.jsx'
 import { ConfigError, getConfig } from './config.js'
 import { bootstrapSession } from './services/authRefreshSetup.js'
 import './styles/index.css'
+import './styles/motion.css'
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Root element #root not found')

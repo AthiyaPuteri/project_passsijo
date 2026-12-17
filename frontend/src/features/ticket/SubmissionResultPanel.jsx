@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Button, MoneyText, StatusBadge, Timestamp } from '../../components/index.js';
+import { Button, ChangeMark, MoneyText, PendingDots, StatusBadge, Timestamp } from '../../components/index.js';
 import { describeOrderStatus } from '../orders/orderStatus.js';
 import { TicketRow } from './TicketRow.jsx';
 
@@ -72,6 +72,8 @@ function AcceptedRows({ order, label }) {
  *    When a check found no receipt, the SAME order may be sent again ("Kirim ulang order ini": same key, so at most one order). After a check the customer may also let go of it ("Lepaskan catatan").
  *  - REJECTED says no order was made, only for a rejection the contract establishes. AUTH_REQUIRED says the sign-in ended before anything was made.
  *  - `unavailable` (the attempt is gone, for example after the session changed) says the status can not be checked from here and sends the user to the order list: no key is made, no order is re-sent.
+ *
+ * Movement (motion guide M14, §4): three dots beside "Mengirim…" and "Memeriksa…" that stop by themselves, and one mark that fades when the server's receipt arrives while the panel is open. An unsure result moves nothing.
  *
  * Accessibility (Batch 14d): ONE live region (`role=status`, atomic) holds the message and what changes when a check ends (the reason, the wait the server asked for, the number of checks), so each new result is announced once and nothing else repeats. While
  * RECOVERING the check button is `aria-disabled` and `aria-busy`, NOT `disabled`: a disabled button drops keyboard focus, and the user would lose their place when the check starts. Its click does nothing then.
@@ -194,9 +196,14 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
     return null; // IDLE, or an ACCEPTED state without an order: nothing to say
   }
 
+  const busy = status === 'SUBMITTING' || status === 'RECOVERING';
   return (
-    <section aria-labelledby={headingId} aria-busy={status === 'RECOVERING' || status === 'SUBMITTING' ? 'true' : undefined} className="flex w-full min-w-0 flex-col gap-4">
-      <h2 id={headingId} tabIndex={-1} className="text-section text-ink outline-none">{title}</h2>
+    <section aria-labelledby={headingId} aria-busy={busy ? 'true' : undefined} className="flex w-full min-w-0 flex-col gap-4">
+      <h2 id={headingId} tabIndex={-1} className="relative flex flex-wrap items-center gap-x-3 text-section text-ink outline-none">
+        {title}
+        {busy ? <PendingDots key={status} /> : null}
+        <ChangeMark value={status === 'ACCEPTED' ? 'accepted' : 'waiting'} className="inset-y-1 -left-3" />
+      </h2>
       <div role="status" aria-atomic="true" className="flex flex-col gap-1 text-body text-ink-2">
         <span className="block">{message}</span>
         {detail}

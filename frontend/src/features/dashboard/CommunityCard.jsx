@@ -19,7 +19,7 @@ export function CommunityCard({ section }) {
   return (
     <Panel labelledBy="komunitas-title" busy={section.status === 'loading'}>
       <PanelHeader id="komunitas-title" title="Diskusi komunitas" pillar="connect" pillarLabel="CONNECT" action={<DashboardLink to="/app/community">Buka komunitas</DashboardLink>} />
-      <SectionView section={section} loadingLabel="Memuat diskusi…" emptyTitle="Belum ada diskusi." placeholderClass="min-h-[180px]">
+      <SectionView section={section} loadingLabel="Memuat diskusi…" emptyTitle="Belum ada diskusi." placeholderClass="min-h-[180px]" skeleton={{ shape: 'text', rows: 3 }}>
         {(posts) => (
           <ul className="mt-4">
             {posts.map((post) => (

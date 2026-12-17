@@ -117,7 +117,7 @@ src/
   stores/       # useAuthStore, useWorkspaceStore, usePreferencesStore (Batch 6)
   hooks/        # useReadResource, usePolling, requestContext (Batch 6)
   utils/        # fungsi murni (Batch 2)
-  styles/       # index.css (Tailwind)
+  styles/       # index.css (Tailwind), motion.css (semua animasi; kelas mo-*)
   mocks/        # MSW, dataset dummy, skenario, simulasi order (Batch 5; hanya dimuat di dev mode mock)
   tools/        # plugin Vite untuk worker MSW (dev) dan penolakan build mode mock
   test/         # setup.js, setupMockServer, dan tes tooling

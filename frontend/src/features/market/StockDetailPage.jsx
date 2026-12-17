@@ -1,4 +1,4 @@
-import { Button, EmptyState, ErrorState, LoadingState, QuoteSummary, StatusBadge } from '../../components/index.js';
+import { Button, EmptyState, ErrorState, LoadingState, QuoteSummary, Reveal, StatusBadge } from '../../components/index.js';
 import { formatIDR } from '../../utils/money.js';
 import { priceStepAt } from '../../utils/priceSteps.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
@@ -70,12 +70,16 @@ function rulesOf(instrument, price, today) {
  * @param {object | null} [props.ticket] the data and form of the order ticket (Batch 13b, from useOrderTicket); null = the static ticket
  * @param {((args: { symbol: string, lotSize: number | null }) => React.ReactNode) | null} [props.renderTicket] draws the order ticket in its place (the development preview only; by default the ticket without figures)
  */
-export function StockDetailPage({ instrument, quote, position, chart, range, reference, watched = null, renderTicket = null, ticket = null }) {
+export function StockDetailPage(props) {
+  return <Reveal status={props.instrument.status}><DetailBody {...props} /></Reveal>;
+}
+
+function DetailBody({ instrument, quote, position, chart, range, reference, watched = null, renderTicket = null, ticket = null }) {
   if (instrument.status === 'loading') {
     return (
       <div className="flex flex-col gap-4">
         <h1 className="text-page font-bold text-ink">Detail saham</h1>
-        <LoadingState label="Memuat detail saham…" />
+        <LoadingState label="Memuat detail saham…" shape="figure" rows={6} />
       </div>
     );
   }

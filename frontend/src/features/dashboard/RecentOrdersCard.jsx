@@ -16,7 +16,7 @@ export function RecentOrdersCard({ section }) {
   return (
     <Panel labelledBy="order-title" busy={section.status === 'loading'}>
       <PanelHeader id="order-title" title="Order terbaru" action={<DashboardLink to="/app/orders">Semua order</DashboardLink>} />
-      <SectionView section={section} loadingLabel="Memuat order…" emptyTitle="Belum ada order pada simulasi ini." placeholderClass="min-h-[260px]">
+      <SectionView section={section} loadingLabel="Memuat order…" emptyTitle="Belum ada order pada simulasi ini." placeholderClass="min-h-[260px]" skeleton={{ shape: 'text', rows: 4 }}>
         {(orders) => (
           <ul className="mt-4">
             {orders.map((order) => {
@@ -29,7 +29,7 @@ export function RecentOrdersCard({ section }) {
                     <p className="mt-0.5 text-label text-ink-2">{size}, limit {formatIDR(order.limitPrice, { symbol: false })}</p>
                     <p className="mt-0.5 text-label text-ink-2"><Timestamp value={order.placedAt} /></p>
                   </div>
-                  <StatusBadge tone={status.tone} className="shrink-0 text-label">{status.label}</StatusBadge>
+                  <StatusBadge tone={status.tone} changeValue={order.status} className="shrink-0 text-label">{status.label}</StatusBadge>
                 </li>
               );
             })}
