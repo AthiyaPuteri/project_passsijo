@@ -2,7 +2,8 @@
 # The rule that sends every address to index.html is in frontend/public/_redirects.
 [build]
   base = "frontend"
-  command = "npm run build:demo"
+  # The values are set here so that variables saved in the Netlify site settings cannot change the demo build.
+  command = "VITE_API_MODE=mock VITE_API_BASE_URL=/api/v1 VITE_APP_ENV=staging npm run build:demo"
   publish = "dist"
 
 [build.environment]
