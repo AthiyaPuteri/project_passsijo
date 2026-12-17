@@ -59,11 +59,14 @@ describe('the mock layer stays separate from the app', () => {
     }
   });
 
-  it('every mock handler is a GET, except the sign-in steps, placing an order and the customer\'s own community changes: nothing here pretends to cancel or change an order', () => {
-    // handlers/auth.js (Batch 8b) and handlers/orders.js (Batch 14e) may answer POST, and only the paths listed here.
+  it('every mock handler is a GET, except the sign-in steps, placing an order, the customer\'s own community changes and the three non-trading watchlist writes: nothing here pretends to cancel or change an order', () => {
+    // handlers/auth.js (Batch 8b) and handlers/orders.js (Batch 14e) may answer POST, and only the paths listed here. Batch 17b: handlers/watchlists.js may answer the watchlist writes (two POST and one DELETE, named
+    // below; none is trading, none takes an Idempotency-Key).
     // handlers/community.js also answers PUT and DELETE for the community screens (profile, follow, block, reaction, writing and editing a post or a reply). The contract has no route that deletes a post. They stay forbidden everywhere else, and PATCH everywhere.
     const COMMUNITY_WRITES = ['delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts', 'post /posts/:postId/replies', 'post /posts/:postId/reports', 'put /me/profile', 'put /posts/:postId', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
     const SIGN_IN_POST_PATHS = ['/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout'];
+    const WATCHLIST_POST_PATHS = ['/watchlists', '/watchlists/:watchlistId/items'];
+    const WATCHLIST_DELETE_PATHS = ['/watchlists/:watchlistId/items/:instrumentId'];
     for (const path of files.filter((p) => rel(p).startsWith('src/mocks/handlers/') && !isTest(p))) {
       const text = readFileSync(path, 'utf8');
       if (rel(path) === 'src/mocks/handlers/community.js') {
@@ -71,11 +74,16 @@ describe('the mock layer stays separate from the app', () => {
         expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(COMMUNITY_WRITES.length);
         continue;
       }
-      expect(text, rel(path)).not.toMatch(/http\.(put|patch|delete)\(/);
+      expect(text, rel(path)).not.toMatch(/http\.(put|patch)\(/);
+      const deletes = [...text.matchAll(/http\.delete\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
+      expect(text.match(/http\.delete\(/g)?.length ?? 0, `${rel(path)}: every DELETE must use apiPath('...') with a literal path`).toBe(deletes.length);
+      if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(deletes.sort()).toEqual([...WATCHLIST_DELETE_PATHS].sort());
+      else expect(deletes, rel(path)).toEqual([]);
       const posts = [...text.matchAll(/http\.post\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
       expect(text.match(/http\.post\(/g)?.length ?? 0, `${rel(path)}: every POST must use apiPath('...') with a literal path`).toBe(posts.length);
       if (rel(path) === 'src/mocks/handlers/auth.js') expect(posts.sort()).toEqual([...SIGN_IN_POST_PATHS].sort());
       else if (rel(path) === 'src/mocks/handlers/orders.js') expect(posts).toEqual(['/orders']);
+      else if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(posts.sort()).toEqual([...WATCHLIST_POST_PATHS].sort());
       else expect(posts, rel(path)).toEqual([]);
     }
   });

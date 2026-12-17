@@ -14,6 +14,8 @@ import { PortfolioRoute } from './pages/PortfolioRoute.jsx';
 import { PostDetailRoute } from './pages/PostDetailRoute.jsx';
 import { PublicProfileRoute } from './pages/PublicProfileRoute.jsx';
 import { StockDetailRoute } from './pages/StockDetailRoute.jsx';
+import { DocumentsRoute } from './pages/DocumentsRoute.jsx';
+import { WatchlistsRoute } from './pages/WatchlistsRoute.jsx';
 import { LoginRoute } from './pages/LoginRoute.jsx';
 import { VerifyDeviceRoute } from './pages/VerifyDeviceRoute.jsx';
 import { PlaceholderPage } from './pages/PlaceholderPage.jsx';
@@ -62,12 +64,12 @@ export function AppRoutes() {
           <Route index element={<DashboardRoute />} />
           <Route path="market" element={<MarketRoute />} />
           <Route path="market/:instrumentId" element={<StockDetailRoute />} />
-          <Route path="watchlists" element={page('Pantauan')} />
+          <Route path="watchlists" element={<WatchlistsRoute />} />
           <Route path="orders" element={<OrdersRoute />} />
           <Route path="orders/:orderId" element={<OrderDetailRoute />} />
           <Route path="portfolio" element={<PortfolioRoute />} />
           <Route path="funding" element={page('Dana virtual')} />
-          <Route path="documents" element={page('Dokumen')} />
+          <Route path="documents" element={<DocumentsRoute />} />
           <Route path="research" element={<ResearchPlaceholderPage />} />
           <Route path="research/:researchId" element={resource('researchId', 'Detail riset')} />
           <Route path="community" element={<CommunityRoute />} />

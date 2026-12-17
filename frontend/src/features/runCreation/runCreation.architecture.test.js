@@ -29,10 +29,10 @@ const PREVIEW = [`${FEATURE}/NewRunPreview.jsx`, `${FEATURE}/newRunFixture.js`];
 const RUN_FILES = [...SERVICES, CONTRACT, ...LOGIC, ...PRESENTATION, ...PREVIEW];
 
 describe('Batch 15c: the run-creation files are exactly these, and nothing else was added to the application', () => {
-  it('the feature folder holds the logic, the two organisms and the preview, and nothing else; the one shared addition is the DetailRow molecule', () => {
+  it('the feature folder holds the logic, the two organisms and the preview, and nothing else; the shared additions are the DetailRow molecule (15c), the InlineNotice molecule (17b) and the motion molecules Reveal and Skeleton', () => {
     // Reveal and Skeleton belong to the motion work (6bf5f09), not to the run creation.
     expect(app.filter((p) => p.startsWith(`${FEATURE}/`)).sort()).toEqual([...LOGIC, ...PRESENTATION, ...PREVIEW].sort());
-    expect(app.filter((p) => p.startsWith('src/components/molecules/')).map((p) => p.split('/').pop()).sort()).toEqual(['DetailRow.jsx', 'FormField.jsx', 'ModeSwitch.jsx', 'QuoteSummary.jsx', 'Reveal.jsx', 'SearchBar.jsx', 'Skeleton.jsx', 'index.js']);
+    expect(app.filter((p) => p.startsWith('src/components/molecules/')).map((p) => p.split('/').pop()).sort()).toEqual(['DetailRow.jsx', 'FormField.jsx', 'InlineNotice.jsx', 'ModeSwitch.jsx', 'QuoteSummary.jsx', 'Reveal.jsx', 'SearchBar.jsx', 'Skeleton.jsx', 'index.js']);
   });
 
   it('no application file outside the run-creation files names the services, the controller, the context, the model or the synchronization', () => {

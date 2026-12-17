@@ -1,6 +1,7 @@
 import { getAuthTransport } from './authServices.js';
 import { createCommunityApi } from './communityApi.js';
 import { createDashboardApi } from './dashboardApi.js';
+import { createDocumentApi } from './documentApi.js';
 import { createMarketApi } from './marketApi.js';
 import { createOrderApi } from './orderApi.js';
 import { createPortfolioApi } from './portfolioApi.js';
@@ -20,6 +21,7 @@ let marketApi = null;
 let orderApi = null;
 let portfolioApi = null;
 let profileApi = null;
+let documentApi = null;
 
 export function getReadTransport() {
   if (readTransport === null) {
@@ -57,6 +59,12 @@ export function getOrderApi() {
 export function getPortfolioApi() {
   if (portfolioApi === null) portfolioApi = createPortfolioApi(getReadTransport());
   return portfolioApi;
+}
+
+/** The data service of the documents (Batch 17b): the list and the PDF download, built once on the read transport (GET only). */
+export function getDocumentApi() {
+  if (documentApi === null) documentApi = createDocumentApi(getReadTransport());
+  return documentApi;
 }
 
 /** The data service of the profile card and the profile pages, built once on the read transport. */

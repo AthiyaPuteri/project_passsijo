@@ -247,23 +247,21 @@ describe('Pasar and Detail saham know what is on the Pantauan, from the layout\'
     expect(within(row).queryByText('Ada di pantauan')).not.toBeInTheDocument();
   });
 
-  it('Detail saham: the button says "Hapus dari pantauan" for an instrument on it and "Tambah ke pantauan" for one that is not; both are disabled (managing is a later batch) and nothing is sent', async () => {
+  it('Detail saham: the button says "Hapus dari pantauan" for an instrument on exactly one list and is enabled (Batch 17b: the writes themselves are in watchlistJourney.integration.test.jsx); opening the page writes nothing', async () => {
     renderApp('/app/market/1', { user: CUSTOMER });
     const onIt = await screen.findByRole('region', { name: 'Kutipan DEMO-A' });
     const remove = await within(onIt).findByRole('button', { name: 'Hapus dari pantauan' });
-    expect(remove).toBeDisabled();
-    const before = requests.length;
-    await userEvent.setup().click(remove).catch(() => {}); // a disabled button: nothing happens
-    expect(requests.slice(before).filter((request) => request.method !== 'GET' || /watchlists/.test(request.path))).toEqual([]); // (reads of the page itself may still be arriving: they are GETs of other paths)
+    await waitFor(() => expect(remove).toBeEnabled());
     expect(requests.filter((request) => request.method !== 'GET' && !/^\/(auth\/)/.test(request.path))).toEqual([]);
   });
 
-  it('Detail saham of an instrument that is not on the Pantauan says "Tambah ke pantauan" (disabled)', async () => {
+  it('Detail saham of an instrument that is not on the Pantauan says "Tambah ke pantauan" (enabled), and opening the page creates no list', async () => {
     serve([{ watchlistId: 1, name: 'A', items: [witem({ instrumentId: 2, symbol: 'DEMO-B' })] }]);
     renderApp('/app/market/1', { user: CUSTOMER });
     const summary = await screen.findByRole('region', { name: 'Kutipan DEMO-A' });
     const add = await within(summary).findByRole('button', { name: 'Tambah ke pantauan' });
-    expect(add).toBeDisabled();
+    await waitFor(() => expect(add).toBeEnabled());
+    expect(requests.filter((request) => request.method !== 'GET' && !/^\/(auth\/)/.test(request.path))).toEqual([]);
   });
 });
 

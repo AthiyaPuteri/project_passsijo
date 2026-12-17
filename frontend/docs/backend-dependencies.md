@@ -475,3 +475,17 @@ Selama backend integration ditunda:
 Pengembangan frontend BIONS dapat dilanjutkan tanpa menjalankan backend nyata untuk saat ini.
 
 Namun, penyelesaian backend dependencies dan pengujian integrasi yang relevan merupakan prasyarat sebelum autentikasi dinyatakan siap produksi.
+
+## Batch 17b — Pantauan dan Dokumen (CONNECTED pada MSW saja; bukan integrasi backend nyata)
+
+| ID | Fitur | Endpoint (OpenAPI) | Status | Catatan |
+|---|---|---|---|---|
+| WL-01 | Kelola pantauan: lihat | `GET /watchlists` | CONNECTED (17b, MSW) | Setiap daftar = satu kartu (tidak digabung). Strip Pantauan tetap meratakan semua daftar (MKT-12); halaman menyatakannya. |
+| WL-02 | Buat daftar "Pantauan Utama" | `POST /watchlists` `{name}` | CONNECTED (17b, MSW) | Hanya atas aksi pengguna; baca dulu; tidak ada POST ulang otomatis; 409 saja bukan bukti sukses (W17-02). Tanpa `Idempotency-Key` (kontrak tidak punya). |
+| WL-03 | Tambah saham | `POST /watchlists/{id}/items` `{instrumentId}` | CONNECTED (17b, MSW) | 201 baru / 200 sudah ada / 404 / 409 `WATCHLIST_FULL`. Pemilih saham memakai `GET /instruments` berhalaman: **tidak ada parameter pencarian di kontrak (W17-03, CONTRACT PENDING)**. |
+| WL-04 | Hapus saham | `DELETE /watchlists/{id}/items/{instrumentId}` | CONNECTED (17b, MSW) | 204 juga bila tidak ada. |
+| WL-05 | Detail saham: tambah/hapus | (WL-02..04) | CONNECTED (17b, MSW) | Target daftar: "Pantauan Utama" bila ada, selain itu daftar TERTUA; instrumen di beberapa daftar: tombol menuju halaman Pantauan (tanpa multi-write tersembunyi). Tidak ada atomisitas antara membuat daftar dan menambah saham. |
+| DOC-01 | Daftar dokumen | `GET /accounts/{id}/documents` | CONNECTED (17b, MSW) | Semua run (default kontrak); filter `documentType`; paging server. Jawaban yang memuat dokumen akun lain ditolak seluruhnya. |
+| DOC-02 | Unduh PDF | `GET /documents/{id}/download` | CONNECTED (17b, MSW) | URL hanya dari ID; tipe `application/pdf`, tidak kosong, awalan `%PDF-`, hash `X-Document-SHA256` = hash daftar bila keduanya ada. Perilaku nyata (hash berkas, 503) belum terbukti. |
+| DOC-03 | Minta laporan bulanan | `POST /accounts/{id}/statements` | DEFERRED (K7) | Tidak diimplementasikan; baris "Tersedia 1 Jan 2027" pada FigCraft tidak ada padanan di kontrak dan tidak digambar. |
+

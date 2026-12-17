@@ -105,6 +105,25 @@ Setiap sub-batch: tes unit + integrasi (MSW), `eslint`, `vitest run` penuh, `vit
 | K8 | Daftar pantauan: s43 hanya satu daftar. Jika pengguna belum punya daftar, buat otomatis (nama?) atau tampilkan kosong? Kontrak mengizinkan banyak daftar; tidak ada UI buat/hapus daftar | Satu daftar default; nama dari Anda (contoh "Pantauan utama") karena nama tidak boleh dikarang |
 | K9 | Unread count notifikasi: ambil saat layout mount dan saat dropdown dibuka (tanpa polling)? | Ya (timer dibatasi arsitektur; kontrak tidak menyebut push/SSE) |
 
+### Keputusan K1–K9 (DISETUJUI user)
+
+| # | Keputusan yang disetujui |
+|---|---|
+| K1 | Halaman Notifikasi sederhana, diturunkan dari pola FigCraft yang ada (tanpa screen sendiri) |
+| K2 | Transport tulis non-trading yang sempit (allowlist metode + path) |
+| K3 | Informasi profil read-only (nama tampilan: CONTRACT PENDING) |
+| K4 | Cabut perangkat hanya untuk perangkat non-current yang terverifikasi |
+| K5 | Preferensi server (`/me/preferences`) ditunda |
+| K6 | Preferensi notifikasi read-only |
+| K7 | `POST /accounts/{id}/statements` ditunda |
+| K8 | Nama daftar default: **"Pantauan Utama"** (hanya saat user memulai aksi pantauan pertama) |
+| K9 | Unread count diperbarui saat layout mount, dropdown dibuka, dan mutasi baca berhasil; tanpa polling |
+
+Ditunda juga: ganti nama perangkat (`PATCH /me/devices/{id}`), Funding. QA 16b–16d tetap ditunda oleh prioritas user.
+
+### Urutan implementasi yang disetujui (menggantikan usulan 17a–17f di §6; bukan perubahan rencana 22 batch)
+17a Fondasi kontrak & arsitektur · 17b Watchlist & Dokumen · 17c Notifikasi · 17d Pengaturan & hardening integrasi.
+
 ## 8. Di luar lingkup Batch 17
 
 Funding (DEFERRED), registrasi/onboarding (18), support (19), riset/komunitas/profil komunitas (20), konsol staf (21), push notification, `PUT /me/push-registration`, Asisten AI, Akun asli, mengaktifkan Review/Submit/Cancel/New Run, backend nyata (22), QA komprehensif (16b–16d).
@@ -112,3 +131,34 @@ Funding (DEFERRED), registrasi/onboarding (18), support (19), riset/komunitas/pr
 ## 9. Acceptance yang disentuh (status awal dari `docs/acceptance.md`)
 
 FE-FILE-02 (PDF + file hilang), FE-NOTICE-01 (tanpa switch menyesatkan/tanpa prompt browser), FE-AUTH-05 (tanpa sisa data pengguna lain), FE-DATA-01/02/03, FE-ROUTE-02 (ID tak valid), FE-UI-01/02/03, FE-API-01/02. FE-FILE-01 (upload), FE-CSV-01 tetap DEFERRED.
+
+## 10. Batch 17a — hasil (fondasi kontrak dan arsitektur; READY FOR REVIEW)
+
+Tidak ada halaman fitur. Yang dibangun: transport tulis non-trading, allowlist, kebijakan auth, penanganan hasil tulis yang tidak pasti, service perangkat (baca), dan infrastruktur mock khusus tes.
+
+**Kontrak terverifikasi (OpenAPI, read-only)** — semua tanpa `Idempotency-Key`: `POST /watchlists` (201; 409 `WATCHLIST_NAME_TAKEN`/`WATCHLIST_LIMIT_REACHED`), `POST /watchlists/{id}/items` (201 baru / 200 sudah ada; 404; 409 `WATCHLIST_FULL`), `DELETE /watchlists/{id}/items/{instrumentId}` (204, juga bila tidak ada), `POST /notifications/{id}/read` (200 Notification), `POST /notifications/read-all` (200 `{updated}`), `POST /me/devices/{id}/revoke` (200 `{deviceId,status:REVOKED,sessionsEnded,currentSessionEnded}`), `GET /me/devices` (schema `Device`, termasuk `current: boolean`). Pembacaan (`GET /watchlists`, `/notifications`, `/accounts/{id}/documents`, `/documents/{id}/download`, `/me`, `/me/notification-preferences`, `/me/consents`) dipetakan untuk 17b–17d.
+
+**Dijamin OpenAPI vs pengamatan backend:** OpenAPI menjamin field `current` (boolean) dan bahwa mencabut perangkat saat ini juga mengakhiri sesi. Pengamatan di kode backend (`devices.service.js`, bukan kontrak): `current` dihitung dari perangkat milik sesi; sesi lama tanpa perangkat membuat TIDAK ADA perangkat `current`. Maka identitas perangkat saat ini hanya dianggap diketahui bila tepat SATU perangkat pada daftar yang baru dibaca berkata `current: true`; selain itu pencabutan tetap tidak tersedia. Tidak ada tebakan dari user agent, label, atau clientType.
+
+**File baru (semua di `frontend/src`):** `services/accountWritePolicy.js` (allowlist), `accountWriteTransport.js`, `accountWriteApi.js`, `accountWriteSetup.js` (akar komposisi; file ketiga yang boleh mengimpor `authServices.js`), `deviceApi.js`, `utils/deviceContract.js`, `test/accountWriteMock.js` (MSW khusus tes), plus tes. Diubah: `services/authArchitecture.test.js` (satu entri allowlist importir `authServices`, K2). `readTransport.js` TIDAK diubah.
+
+**Keterbatasan yang tetap:** belum ada UI; belum ada getter yang dipakai aplikasi (tidak ada kode tulis di bundle produksi); picker saham tanpa parameter pencarian di kontrak (CONTRACT PENDING); `deepLink` notifikasi tanpa awalan `/app` (ditangani di 17c); kebijakan 401 untuk POST (SUB-14) tidak diubah: tulis tidak di-refresh/diulang, 401 `TOKEN_EXPIRED` dikembalikan apa adanya.
+
+## 11. Batch 17b — hasil (Pantauan dan Dokumen; READY FOR REVIEW)
+
+**Status:** 17a APPROVED FOR FRONTEND MOCK SCOPE · 17b READY FOR REVIEW · 17c NOT STARTED · 17d NOT STARTED.
+
+**Dibangun:** `/app/watchlists` (FigCraft s43), tombol Pantauan di Detail saham (aktif), `/app/documents` (FigCraft s24), unduh PDF, mock Pantauan stateful + mock dokumen, molekul `InlineNotice`. Memakai `accountWriteSetup` 17a tanpa melebarkan allowlist (enam operasi, hanya tiga dipakai 17b: buat daftar, tambah item, hapus item).
+
+**Keputusan yang diterapkan:** K8 "Pantauan Utama" hanya dibuat saat user menekan tombol (halaman Pantauan kosong menawarkan tombol; Detail saham membuatnya pada "Tambah ke pantauan" pertama bila user tak punya daftar). K7 tidak ada tombol/endpoint statement. K9 tidak disentuh.
+
+**Daftar ganda (jawaban atas "Critical" brief):** `usePantauan` meratakan semua daftar menjadi satu strip, tiap instrumen sekali, dan tidak berubah. Halaman Pantauan TIDAK menggabungkan: satu kartu per daftar dengan namanya sendiri, plus kalimat bahwa strip menampilkan semua daftar. Detail saham: tambah ke "Pantauan Utama" atau daftar tertua (disebut namanya di pesan); hapus hanya bila instrumen ada di tepat satu daftar; bila di beberapa daftar, tombol menjadi tautan "Kelola di Pantauan". Setelah tulis, daftar halaman dan strip layout dibaca ulang (tidak ada tanda basi).
+
+**Hasil tulis tidak pasti:** timeout/koneksi putus/502/504/jawaban tak terbaca -> baca ulang `GET /watchlists`: terverifikasi (pesan sukses menyebut itu) atau tetap "Belum pasti" dengan tombol "Periksa lagi" (hanya membaca). Tidak ada POST ulang otomatis. Sesi berganti saat menulis: jawaban tidak dipakai dan tanpa pesan. Meninggalkan halaman tidak membatalkan request (hanya membuat hasilnya tak digambar). 401 `TOKEN_EXPIRED` pada tulis: tidak diulang; pesan "belum disimpan" dan pembacaan ulang (GET memperbarui sesi).
+
+**Dokumen:** semua run (default kontrak), filter jenis di alamat (`?type=`), paging server 10/halaman, kolom Dokumen/Run/Dibuat/Status/Aksi; PENDING "Sedang dibuat", GENERATED "Siap" + "Unduh PDF", FAILED "Gagal dibuat". Baris "Tersedia 1 Jan 2027" dari FigCraft tidak digambar (tak ada di kontrak). Unduhan: lihat `backend-dependencies.md` DOC-02.
+
+**Deviasi dari FigCraft (disengaja, tercatat):** judul kartu Pantauan = nama daftar dari server (bukan "Daftar pantauan" generik); tidak ada kotak akun di s43 (daftar milik user, bukan akun); pemilih saham (panel di bawah "Tambah saham") tanpa referensi FigCraft; kolom "Perubahan" berisi "belum tersedia" (item tak punya penutupan sebelumnya).
+
+**Keterbatasan:** bukan integrasi backend nyata; pemilih tanpa pencarian (W17-03); `getAccountWriteApi()` masih memuat fungsi notifikasi dan perangkat di bundle (non-trading, tanpa pemanggil; dipakai 17c/17d); teks 150% dan pembaca layar nyata tidak diuji; suite penuh kini lebih lama (~70-107 s) dan flaky kelas F-26 lebih sering muncul (lihat findings-audit; dua lari bersih terakhir lulus 212/212, bukan bukti stabil).
+

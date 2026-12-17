@@ -117,7 +117,7 @@ describe('route IDs are validated before anything would be fetched', () => {
 
 describe('placeholders', () => {
   it('say the page is being prepared and offer nothing to do', () => {
-    renderApp('/app/documents', { user: CUSTOMER }); // /app/portfolio left this list in Batch 12a (it has its own route and test)
+    renderApp('/app/support', { user: CUSTOMER }); // /app/portfolio left this list in Batch 12a, /app/watchlists and /app/documents in Batch 17b (each has its own route and test)
     expect(screen.getByText('Halaman ini sedang disiapkan.')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
     expect(within(screen.getByRole('main')).queryAllByRole('link')).toHaveLength(0);
