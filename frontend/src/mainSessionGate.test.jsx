@@ -22,7 +22,7 @@ it('starts one marker gate from the real StrictMode entry point without blocking
   resetAuthStoreForTests();
   localStorage.clear();
   const previous = window.location.href;
-  window.history.replaceState(null, '', '/app/documents');
+  window.history.replaceState(null, '', '/app/support');
   document.body.innerHTML = '<div id="root"></div>';
   const manager = createFakeLockManager();
   const restoreLocks = installLocks(manager);
@@ -57,7 +57,7 @@ it('starts one marker gate from the real StrictMode entry point without blocking
     await act(async () => { await import('./main.jsx'); });
     expect(manager.waiting(REFRESH_LOCK_NAME)).toBe(1);
     expect(screen.getByText('Memeriksa sesi\u2026')).toBeInTheDocument();
-    expect(screen.queryByText('Dokumen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bantuan')).not.toBeInTheDocument();
     expect(storage.mock.calls.filter(([key]) => key === SIGN_OUT_MARKER_KEY)).toHaveLength(0);
 
     const flight = bootstrapSession();
@@ -67,7 +67,7 @@ it('starts one marker gate from the real StrictMode entry point without blocking
       await vi.waitFor(() => expect(network).toHaveBeenCalledTimes(2));
     });
     expect(useAuthStore.getState()).toMatchObject({ status: 'checking', accessToken: null, user: null });
-    expect(screen.queryByText('Dokumen')).not.toBeInTheDocument();
+    expect(screen.queryByText('Bantuan')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Masuk' })).not.toBeInTheDocument();
 
     await act(async () => {
@@ -75,7 +75,7 @@ it('starts one marker gate from the real StrictMode entry point without blocking
       expect(await flight).toEqual({ kind: 'restored' });
     });
     expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', user: CUSTOMER, accessToken: newToken });
-    expect(screen.getByRole('heading', { name: 'Dokumen' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Bantuan' })).toBeInTheDocument();
     expect(storage.mock.calls.filter(([key]) => key === SIGN_OUT_MARKER_KEY)).toHaveLength(1);
     expect(manager.events.filter(({ type }) => type === 'requested')).toHaveLength(2); // holder + app
     // The bootstrap itself still makes exactly two requests (refresh, then the profile); the only other call is the layout's own read of the Pantauan, and only after the restore.

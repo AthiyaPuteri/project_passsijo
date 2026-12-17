@@ -4,6 +4,7 @@ import { MarketLinkContext } from '../../features/market/marketLinks.js';
 import { StockDetailPage } from '../../features/market/StockDetailPage.jsx';
 import { useStockDetail } from '../../features/market/useStockDetail.js';
 import { useOrderTicket } from '../../features/ticket/useOrderTicket.js';
+import { useWatchlistToggle } from '../../features/watchlists/useWatchlistToggle.js';
 import { parseRouteId } from '../../utils/identifiers.js';
 import { NotFoundPage } from './NotFoundPage.jsx';
 
@@ -46,9 +47,10 @@ function Detail({ instrumentId }) {
   const showRun = runVariant !== null && RunPreview.variants.includes(runVariant);
   const data = useStockDetail(instrumentId);
   const ticket = useOrderTicket({ instrumentId, detail: data });
+  const watchlist = useWatchlistToggle({ instrumentId, symbol: data.instrument.status === 'ready' ? data.instrument.data.symbol : null });
   return (
     <MarketLinkContext.Provider value={renderLink}>
-      <StockDetailPage instrument={data.instrument} quote={data.quote} position={data.position} chart={data.chart} range={data.range} reference={data.reference} watched={data.watched} ticket={ticket} />
+      <StockDetailPage instrument={data.instrument} quote={data.quote} position={data.position} chart={data.chart} range={data.range} reference={data.reference} watched={data.watched} watchlist={watchlist} ticket={ticket} />
       {showPreview ? <Suspense fallback={null}><Preview.Component variant={variant} onClose={() => setParams({})} /></Suspense> : null}
       {showCancel ? <Suspense fallback={null}><CancelPreview.Component key={cancelVariant} variant={cancelVariant} onClose={() => setParams({})} /></Suspense> : null}
       {showRun ? <Suspense fallback={null}><RunPreview.Component key={runVariant} variant={runVariant} onClose={() => setParams({})} /></Suspense> : null}

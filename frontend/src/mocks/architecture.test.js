@@ -59,15 +59,23 @@ describe('the mock layer stays separate from the app', () => {
     }
   });
 
-  it('every mock handler is a GET, except the sign-in steps: nothing here pretends to submit or cancel an order', () => {
-    // Batch 8b: handlers/auth.js may answer POST, and only the paths listed here. PUT, PATCH and DELETE stay forbidden everywhere.
+  it('every mock handler is a GET, except the sign-in steps and the three non-trading watchlist writes: nothing here pretends to submit or cancel an order', () => {
+    // Batch 8b: handlers/auth.js may answer POST, and only the paths listed here. Batch 17b: handlers/watchlists.js may answer the watchlist writes (two POST and one DELETE, named
+    // below; none is trading, none takes an Idempotency-Key). PUT and PATCH stay forbidden everywhere, and DELETE everywhere else.
     const SIGN_IN_POST_PATHS = ['/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout'];
+    const WATCHLIST_POST_PATHS = ['/watchlists', '/watchlists/:watchlistId/items'];
+    const WATCHLIST_DELETE_PATHS = ['/watchlists/:watchlistId/items/:instrumentId'];
     for (const path of files.filter((p) => rel(p).startsWith('src/mocks/handlers/') && !isTest(p))) {
       const text = readFileSync(path, 'utf8');
-      expect(text, rel(path)).not.toMatch(/http\.(put|patch|delete)\(/);
+      expect(text, rel(path)).not.toMatch(/http\.(put|patch)\(/);
+      const deletes = [...text.matchAll(/http\.delete\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
+      expect(text.match(/http\.delete\(/g)?.length ?? 0, `${rel(path)}: every DELETE must use apiPath('...') with a literal path`).toBe(deletes.length);
+      if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(deletes.sort()).toEqual([...WATCHLIST_DELETE_PATHS].sort());
+      else expect(deletes, rel(path)).toEqual([]);
       const posts = [...text.matchAll(/http\.post\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
       expect(text.match(/http\.post\(/g)?.length ?? 0, `${rel(path)}: every POST must use apiPath('...') with a literal path`).toBe(posts.length);
       if (rel(path) === 'src/mocks/handlers/auth.js') expect(posts.sort()).toEqual([...SIGN_IN_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(posts.sort()).toEqual([...WATCHLIST_POST_PATHS].sort());
       else expect(posts, rel(path)).toEqual([]);
     }
   });

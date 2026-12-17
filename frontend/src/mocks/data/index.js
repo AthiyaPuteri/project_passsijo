@@ -2,6 +2,7 @@ import { account, accounts, findAccount } from './accounts.js';
 import { ACCOUNT_ID, ACTIVE_RUN_ID, ARCHIVED_RUN_ID, MOCK_NOW, MOCK_TODAY } from './anchor.js';
 import { BARS_AS_OF, TRADING_DAYS, barsByInstrument } from './bars.js';
 import { feed } from './community.js';
+import { UNAVAILABLE_FILE_DOCUMENT_ID, documents, findDocument } from './documents.js';
 import { cashByRun, freshCash } from './cash.js';
 import { INDEX_SESSION_DATE, indices } from './indices.js';
 import { TICK_SIZES, findInstrument, instruments } from './instruments.js';
@@ -24,6 +25,7 @@ export {
   MOCK_NOW,
   MOCK_TODAY,
   ORDER_STATUSES,
+  UNAVAILABLE_FILE_DOCUMENT_ID,
   TRADING_DAYS,
   account,
   accounts,
@@ -37,7 +39,9 @@ export {
   findRun,
   freshCash,
   freshPerformance,
+  documents,
   feed,
+  findDocument,
   INDEX_SESSION_DATE,
   indices,
   research,

@@ -74,3 +74,11 @@ Semua data fiktif 100%: pengguna `raka_demo` (`raka.demo@example.test`), instrum
 - Aturan fee, tick, batas harga, dan kalender bursa resmi.
 - Validasi konfigurasi saat startup (temuan m5 Batch 4, ditangani di Batch 7).
 - Titik integrasi: mock layer dimatikan dengan `VITE_API_MODE=real`. Kode mock tidak pernah ikut build apa pun; build dengan `VITE_API_MODE=mock` ditolak.
+
+## Batch 17b — asumsi mock Pantauan dan Dokumen
+
+- **Pantauan (mocks/watchlistState.js, handlers/watchlists.js):** mutasi di memori (tidak persisten, reset tiap tes dan lewat `bionsMock.resetWatchlists()`). Batas kontrak 10 daftar / 50 item; id mock mulai 100; `sortOrder` ditambah di akhir; `addedAt` = momen snapshot (ASUMSI). Penghapusan seluruh daftar dan penggantian nama TIDAK di-mock. Mock tidak menegakkan Bearer dan hanya satu pengguna, sehingga kepemilikan daftar antar pengguna tidak terbukti (sama seperti MKT-24).
+- **Perubahan tes arsitektur mock (disengaja, terbatas):** "setiap handler mock adalah GET" kini menamai tepat dua POST dan satu DELETE pada `handlers/watchlists.js` (non-trading, tanpa Idempotency-Key). PUT/PATCH tetap dilarang; tidak ada POST bisnis lain; `POST /orders` tetap gagal keras.
+- **Dokumen (mocks/data/documents.js, handlers/documents.js):** enam dokumen fiktif; `sha256` adalah teks tetap, BUKAN hash PDF contoh; dokumen 2 dipilih mock sebagai "file tidak tersedia" (503). PDF contoh hanya fixture. Bukan perilaku server nyata.
+- **Mekanisme tes (bukan jaminan API):** jawaban hilang, lambat, HTML 200, 401 `TOKEN_EXPIRED` pada tulis, dan "daftar dibuat tab lain" dibuat dengan `server.use()` di `watchlistJourney.integration.test.jsx` / `documents.integration.test.jsx`.
+

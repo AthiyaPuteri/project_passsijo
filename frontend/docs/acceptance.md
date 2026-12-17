@@ -30,7 +30,7 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | ID | Cakupan | Status | Bukti (path di `src/`) | Gap / catatan |
 |---|---|---|---|---|
 | FE-SETUP-01 | CU | PARTIALLY VERIFIED | lint 0, `vitest run`, `vite build` dijalankan lokal | Belum ada "fresh clone" (`npm ci`) yang direkam; README root masih basi (16d) |
-| FE-UI-01 | CU | PARTIALLY VERIFIED | Pemeriksaan browser manual batch lama di 1440/1280/768/390/320 | **375 px dan teks 1.5× BELUM diuji.** Tidak ada tes otomatis overflow |
+| FE-UI-01 | CU | PARTIALLY VERIFIED | Pemeriksaan browser manual batch lama di 1440/1280/768/390/320 | **375 px dan teks 1.5× BELUM diuji untuk fitur lama.** (Batch 17b: halaman Pantauan, Dokumen, dan Detail saham diukur di 320/375/768/1280/1440 pada dev server mock: tanpa overflow horizontal; target sentuh ≥44 px setelah satu perbaikan; teks 150% belum diuji.) Tidak ada tes otomatis overflow |
 | FE-UI-02 | CU | PARTIALLY VERIFIED | 27 file tes memakai `toHaveFocus`/`role=alert`/dialog; mis. `features/orders/ordersA11y.test.jsx`, `LoginPage.test.jsx` (tab order, fokus ke field salah) | Hanya keyboard di jsdom + Chromium manual lama. **REAL SCREEN READER — NOT TESTED.** Tidak ada axe |
 | FE-UI-03 | CU | VERIFIED BY TEST (komponen/mock) | `app/guards.test.jsx` ("the simulation notice stays visible"), `app/guardMatrix.test.jsx`, `app/layouts/layouts.test.jsx` | Layar loading/error khusus tiap fitur dicakup sebagian |
 | FE-ROUTE-01 | CU | PARTIALLY VERIFIED | `app/routes.test.jsx`, `app/pages/*Route.test.jsx` (deep link via MemoryRouter) | Refresh nyata pada build/preview **belum diuji** (jsdom ≠ server) |
@@ -64,10 +64,10 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | FE-CONTENT-01 | DF | DEFERRED | — | Komunitas/riset belum dibangun (Batch 20) |
 | FE-CONTENT-02 | DF | DEFERRED | — | idem |
 | FE-FILE-01 | DF | DEFERRED | — | Upload belum dibangun |
-| FE-FILE-02 | DF | DEFERRED | — | Dokumen PDF Batch 17 |
+| FE-FILE-02 | CM | PARTIALLY VERIFIED (mock; Batch 17b) | `services/documentApi.test.js`, `features/documents/documents.integration.test.jsx` (HTML/JSON/kosong/bukan-PDF/hash beda ditolak; nama file aman; 404/409/503; token tidak di halaman; unduhan tidak disimpan setelah sesi berganti atau halaman ditinggal), `services/download.test.js` | Simpan berkas nyata di jsdom diganti perekam (jsdom tak punya object URL); satu pemeriksaan browser manual (dev server mock) berhasil menyimpan `BIONS-SIM-document-4-v1.pdf`. Kontrak backend nyata (hash berkas, 503) **BLOCKED BY REAL BACKEND**; `POST /statements` DEFERRED (K7) |
 | FE-CSV-01 | DF | DEFERRED | — | Ekspor belum dibangun |
 | FE-STAFF-01 | DF | DEFERRED | `app/guardMatrix.test.jsx` hanya menolak customer di area staff | Konsol staf Batch 21 |
-| FE-NOTICE-01 | DF | DEFERRED | — | Notifikasi/pengaturan Batch 17 |
+| FE-NOTICE-01 | DF | DEFERRED | — | Notifikasi/pengaturan: Batch 17c/17d (17b tidak menyentuhnya) |
 | FE-RELEASE-01 | CU | PARTIALLY VERIFIED | `vite build` sukses; `productionIsolation.test.js` membangun in-process | Preview + refresh rute bersarang + SPA fallback vs `/api/*` **belum diuji** |
 
 **Hitungan** (40 ID, dihitung dari tabel di atas): VERIFIED BY TEST 15 · PARTIALLY VERIFIED 14 · NOT COVERED 1 · BLOCKED BY CONTRACT 1 · BLOCKED BY REAL BACKEND 1 · DEFERRED 8 · MANUAL VERIFICATION REQUIRED 0 (butuh audit 16b). Ini klasifikasi awal, bukan skor kelulusan; "VERIFIED BY TEST" hanya berarti bukti mock/komponen.

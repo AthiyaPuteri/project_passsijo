@@ -2,6 +2,7 @@ import { setupWorker } from 'msw/browser';
 import { resetAuthMock } from './auth/index.js';
 import { handlers } from './handlers/index.js';
 import { resetOrderSimulation } from './orderSimulation.js';
+import { resetWatchlistMock } from './watchlistState.js';
 import { SCENARIO_NAMES, getScenario, resetScenario, setScenario } from './scenarios.js';
 import { onUnhandledFrame } from './unhandled.js';
 
@@ -22,13 +23,14 @@ export function getWorker() {
  *   bionsMock.setScenario('slow')
  *   bionsMock.setScenario({ name: 'error', status: 503, domains: ['orders'] })
  *   bionsMock.resetScenario()
+ *   bionsMock.resetWatchlists()    the watchlists back to the seed list (the watchlist writes change them in memory)
  *   bionsMock.resetAuth()          forget all mock sessions, tokens, cookies and lock-outs
  * and the address `?mockScenario=slow|error|empty|success` for a scenario at page load.
  */
 function installDeveloperControls(target, search) {
   if (!target) return;
   // resetAuth forgets every mock session, token, cookie and lock. The auth state itself (tokens, the cookie jar) is not exposed here.
-  target.bionsMock = Object.freeze({ setScenario, getScenario, resetScenario, resetOrderSimulation, resetAuth: () => resetAuthMock(), scenarios: SCENARIO_NAMES });
+  target.bionsMock = Object.freeze({ setScenario, getScenario, resetScenario, resetOrderSimulation, resetWatchlists: () => resetWatchlistMock(), resetAuth: () => resetAuthMock(), scenarios: SCENARIO_NAMES });
 
   const requested = new URLSearchParams(search ?? '').get('mockScenario');
   if (requested === null) return;

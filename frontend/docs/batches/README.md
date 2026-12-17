@@ -70,11 +70,14 @@ Rencana lengkap 22 batch ada di `BIONS-Frontend-Batch-Plan.md` (di luar repo ini
 | 16a | QA: audit acceptance, traceability, dan cakupan tes (40 ID acceptance §23.3; bukti mock saja; tanpa backend nyata; tanpa screen reader nyata). Hasil: [../acceptance.md](../acceptance.md) | APPROVED | [../acceptance.md](../acceptance.md) |
 | 16b–16d | QA komprehensif (flaky F-17/F-25/F-26, responsif 375 px dan teks 150%, preview/refresh rute bersarang, console, README, prototype-mapping, run-and-test) | DEFERRED BY USER PRIORITY (dilanjutkan setelah Batch 21) | — |
 | 16 | **Batch 16 — PAUSED** (16a APPROVED; 16b–16d DEFERRED BY USER PRIORITY). Lingkup asli Batch 16 di rencana 22 batch tidak diubah | PAUSED | — |
-| 17 | Watchlist, dokumen PDF, notifikasi, settings | **NEXT** — perencanaan lingkup: [batch-17-plan.md](batch-17-plan.md) | [batch-17-plan.md](batch-17-plan.md) |
+| 17 | Watchlist, dokumen PDF, notifikasi, settings. Urutan disetujui: 17a fondasi kontrak & arsitektur → 17b Watchlist & Dokumen → 17c Notifikasi → 17d Pengaturan & hardening integrasi (subdivisi implementasi, bukan perubahan rencana). Keputusan K1–K9 disetujui ([batch-17-plan.md](batch-17-plan.md)) | **IN PROGRESS** (17a APPROVED, 17b READY FOR REVIEW) | [batch-17-plan.md](batch-17-plan.md) |
+| 17a | Fondasi non-trading: transport tulis sempit (allowlist, replay never, tanpa Idempotency-Key, terikat generation), penanganan hasil tulis tidak pasti, gerbang pencabutan perangkat, mock MSW khusus tes. Tanpa halaman fitur | APPROVED FOR FRONTEND MOCK SCOPE | [batch-17-plan.md §10](batch-17-plan.md) |
+| 17b | Pantauan (`/app/watchlists`, tombol Detail saham) dan Dokumen (`/app/documents`, unduh PDF): fitur pelanggan di atas mock MSW, memakai transport tulis 17a. Hasil: [batch-17-plan.md §11](batch-17-plan.md) | **READY FOR REVIEW** | [batch-17-plan.md §11](batch-17-plan.md) |
+| 17c–17d | 17c Notifikasi · 17d Pengaturan & hardening integrasi | NOT STARTED | — |
 | 18–21 | Registrasi/onboarding, support, riset + komunitas, konsol staf | Belum dimulai (berurutan setelah 17) | — |
 | 8b-5–8b-6, 22 | Lihat batch plan | Belum dimulai (Batch 22 = integrasi backend nyata; QA 16b–16d dilanjutkan sebelumnya) | — |
 
-Urutan eksekusi (keputusan user): 1–15 selesai → 16a selesai → **17 berikutnya** → 18–21 → lanjutkan 16b–16d (QA komprehensif) → 22 (backend nyata) → regresi dan acceptance end-to-end. Urutan ini mengubah jadwal, bukan lingkup batch. Pengujian pengembangan tetap wajib di setiap batch.
+Urutan eksekusi (keputusan user): 1–15 selesai → 16a selesai → **17 (17a APPROVED; 17b siap review; 17c–17d belum dimulai)** → 18–21 → lanjutkan 16b–16d (QA komprehensif) → 22 (backend nyata) → regresi dan acceptance end-to-end. Urutan ini mengubah jadwal, bukan lingkup batch. Pengujian pengembangan tetap wajib di setiap batch.
 
 Audit temuan Batch 8–11 (kategori, bukti, next action): [findings-audit.md](findings-audit.md).
 

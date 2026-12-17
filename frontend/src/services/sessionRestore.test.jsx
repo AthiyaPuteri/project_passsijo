@@ -81,7 +81,7 @@ function assertNoPrivateState() {
 
 describe('initial session restore through the real auth composition', () => {
   it('rotates the cookie once and waits for a verified customer profile before exposing the page', async () => {
-    renderApp('/app/documents');
+    renderApp('/app/support');
     const initial = await establishCookie();
     const original = mockAuth.readRefreshCookie();
     const meStarted = Promise.withResolvers();
@@ -104,7 +104,7 @@ describe('initial session restore through the real auth composition', () => {
       });
       expect(store().status).toBe('checking');
       assertNoPrivateState();
-      expect(currentLocation()).toBe('/app/documents');
+      expect(currentLocation()).toBe('/app/support');
       expect(requests.map(({ path }) => path)).toEqual([refreshPath, mePath]);
       expect(requests[0].holder).not.toBeNull();
       expect(requests[1].holder).toBe(requests[0].holder);
@@ -119,7 +119,7 @@ describe('initial session restore through the real auth composition', () => {
       expect(store()).toMatchObject({ status: 'authenticated', user: CUSTOMER });
       expect(requests[1].authorization).toBe('Bearer ' + store().accessToken);
       expect(commits).toEqual([requests[0].holder]);
-      expect(screen.getByRole('heading', { name: 'Dokumen' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Bantuan' })).toBeInTheDocument();
       expect(await bootstrapSession()).toEqual({ kind: 'skipped', status: 'authenticated' });
       // refresh and the profile only: the layout's own read of the Pantauan (Batch 10d) is not part of the session restore, and it carries the restored token.
       expect(requests.filter(({ path }) => path !== '/api/v1/watchlists')).toHaveLength(2);
@@ -152,12 +152,12 @@ describe('initial session restore through the real auth composition', () => {
   });
 
   it('redirects to login without a session-ended notice when the backend has no cookie', async () => {
-    renderApp('/app/documents');
+    renderApp('/app/support');
     expect(mockAuth.readRefreshCookie()).toBeNull();
     await act(async () => expect(await bootstrapSession()).toMatchObject({ kind: 'noSession', code: 'REFRESH_TOKEN_INVALID' }));
     expect(store().status).toBe('anonymous');
     assertNoPrivateState();
-    expect(currentLocation()).toBe('/login?next=%2Fapp%2Fdocuments');
+    expect(currentLocation()).toBe('/login?next=%2Fapp%2Fsupport');
     expect(requests.map(({ path }) => path)).toEqual([refreshPath]);
   });
 
@@ -193,7 +193,7 @@ describe('bootstrap failure and verification-only retry', () => {
     ['network failure', () => HttpResponse.error(), 'NETWORK_ERROR'],
     ['malformed refresh data', () => HttpResponse.json({ accessToken: 'missing-expiry' }), 'INVALID_RESPONSE'],
   ])('preserves the refresh hold after %s with no second POST', async (_label, respond, code) => {
-    renderApp('/app/documents');
+    renderApp('/app/support');
     server.use(http.post('*' + refreshPath, respond));
     await act(async () => {
       expect(await bootstrapSession()).toMatchObject({ kind: 'sessionUnavailable', code });

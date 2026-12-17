@@ -156,7 +156,8 @@ describe('Batch 8c-4 boundaries (automatic refresh and safe replay)', () => {
     const files = walk(src).map(rel).filter((file) => /\.jsx?$/.test(file) && !/\.test\./.test(file) && !file.startsWith('src/mocks/'));
     // Batch 8e-3: the sign-in screens reach the services through ONE file; no service imports the root.
     // Batch 9b: the screens READ business data through one more file, services/readTransport.js (GET only; see Batch 9b below).
-    expect(files.filter((file) => importsOf(file).some((i) => /authServices/.test(i))).sort()).toEqual(['src/features/auth/authActions.js', 'src/services/readTransport.js']);
+    // Batch 17a (K2): the non-trading writes are composed in ONE more file, services/accountWriteSetup.js (allowlisted, replay never; see accountWrite.architecture.test.js).
+    expect(files.filter((file) => importsOf(file).some((i) => /authServices/.test(i))).sort()).toEqual(['src/features/auth/authActions.js', 'src/services/accountWriteSetup.js', 'src/services/readTransport.js']);
     expect(importsOf('src/services/authServices.js').sort()).toEqual([
       '../utils/authContract.js', './appError.js', './authApi.js', './authRefreshSetup.js', './authTransport.js', './authTransportSetup.js',
       './signInFlow.js', './signInSetup.js', './signOutMarker.js', './signOutService.js',
