@@ -6,3 +6,6 @@ export const ProfileLinkContext = createContext(null);
 export const MY_PROFILE_PATH = '/app/profile';
 export const EDIT_PROFILE_PATH = '/app/profile?edit=1';
 export const profilePath = (handle) => `/app/community/profiles/${handle}`;
+export const COMMUNITY_PATH = '/app/community';
+export const postPath = (postId) => `/app/community/posts/${postId}`;
+export const editPostPath = (postId) => `${postPath(postId)}?edit=1`;

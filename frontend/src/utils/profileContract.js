@@ -13,6 +13,8 @@ import { utf8ByteLength } from './textLimits.js';
 
 export const BADGES = Object.freeze(['NONE', 'OFFICIAL', 'APPROVED_ANALYST']);
 export const REACTIONS = Object.freeze(['LIKE', 'USEFUL']);
+/** Other people only ever get PUBLISHED; the writer also sees the other states of their own posts. */
+export const POST_STATUSES = Object.freeze(['PUBLISHED', 'HELD_FOR_REVIEW', 'HIDDEN', 'REMOVED']);
 export const REPORT_REASONS = Object.freeze(['MISLEADING', 'SPAM', 'GUARANTEED_PROFIT', 'MANIPULATION', 'SUSPECTED_INSIDER_INFORMATION', 'ABUSE', 'IMPERSONATION', 'OTHER']);
 
 export const HANDLE_MIN = 3;
@@ -128,7 +130,15 @@ function researchLink(value) {
   };
 }
 
-function normalizePost(value) {
+/** The newest decision of moderation on my own post. The reason is kept only when a person wrote it: that text is meant for the writer; the screening's own text is not. */
+function moderationDecision(value) {
+  if (value === null || value === undefined) return null;
+  const decision = object(value, 'moderation');
+  return { action: text(decision.action, 'action', { max: 40 }), reason: decision.decidedBy === 'HUMAN' ? text(decision.reason, 'reason', { max: 2000, nullable: true }) : null };
+}
+
+/** One post or reply (schema CommunityPost). */
+export function normalizePost(value) {
   const post = object(value, 'post');
   const author = object(post.author, 'author');
   const content = object(post.content, 'content');
@@ -136,7 +146,12 @@ function normalizePost(value) {
   const section = (name) => text(content[name], name, { nullable: true });
   return {
     postId: id(post.postId, 'postId'),
+    parentPostId: post.parentPostId === null ? null : id(post.parentPostId, 'parentPostId'), // set on a reply
+    status: POST_STATUSES.includes(post.status) ? post.status : fail('status is not known'),
+    moderation: moderationDecision(post.moderation),
     authorHandle: handle(author.handle),
+    authorName: text(author.displayName, 'displayName', { max: 200 }),
+    authorBadge: badge(author.badge),
     isMine: flag(post.isMine, 'isMine'),
     revisionNo: id(post.revisionNo, 'revisionNo'), // what a report has to name
     edited: flag(post.edited, 'edited'),
@@ -160,12 +175,17 @@ function normalizePost(value) {
   };
 }
 
+/** One page of posts or replies (schema PostPage). */
+export function normalizePostPage(body) {
+  const answer = object(body, 'page');
+  return { posts: array(answer.data, 'data').map(normalizePost), page: id(answer.page, 'page'), pageSize: id(answer.pageSize, 'pageSize'), total: whole(answer.total, 'total') };
+}
+
 /** GET /profiles/{handle}/posts: one page. A post of another author does not belong here. */
 export function normalizeProfilePosts(body, expectedHandle) {
-  const answer = object(body, 'page');
-  const posts = array(answer.data, 'data').map(normalizePost);
-  if (posts.some((post) => post.authorHandle !== expectedHandle)) fail('a post of another profile');
-  return { posts, page: id(answer.page, 'page'), pageSize: id(answer.pageSize, 'pageSize'), total: whole(answer.total, 'total') };
+  const answer = normalizePostPage(body);
+  if (answer.posts.some((post) => post.authorHandle !== expectedHandle)) fail('a post of another profile');
+  return answer;
 }
 
 /** PUT and DELETE /posts/{id}/reaction. */

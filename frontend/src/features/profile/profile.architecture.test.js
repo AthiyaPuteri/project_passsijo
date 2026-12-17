@@ -39,7 +39,7 @@ describe('who does what', () => {
   it('what is drawn knows no service, store, hook of the data layer, router, storage or timer, and never draws HTML of a person', () => {
     for (const file of folder.filter((p) => p.endsWith('.jsx'))) {
       expect(importsOf(file).filter((i) => /services\/|stores\/|hooks\/|react-router|mocks\//.test(i)), file).toEqual([]);
-      expect(read(file), file).not.toMatch(/dangerouslySetInnerHTML|innerHTML|\bfetch\s*\(|localStorage|sessionStorage|\bset(Timeout|Interval)\s*\(/);
+      expect(read(file), file).not.toMatch(/[iI]nnerHTML|\bfetch\s*\(|localStorage|sessionStorage|\bset(Timeout|Interval)\s*\(/);
     }
   });
 

@@ -14,6 +14,12 @@ export const formatCount = (value) => number.format(value);
 /** What a badge says. NONE has no words: most profiles have none. */
 export const BADGE_WORDS = Object.freeze({ OFFICIAL: 'Akun resmi', APPROVED_ANALYST: 'Analis disetujui' });
 
+/** What became of my own post when it is not published. Other people never get these states. */
+export const STATUS_WORDS = Object.freeze({ HELD_FOR_REVIEW: 'Menunggu pemeriksaan', HIDDEN: 'Disembunyikan moderator', REMOVED: 'Diturunkan moderator' });
+
+/** My post or reply that can still be changed (backend: authorCanEdit). */
+export const canEdit = (post) => post.isMine && (post.status === 'PUBLISHED' || post.status === 'HELD_FOR_REVIEW');
+
 export const REACTION_WORDS = Object.freeze({ LIKE: 'Suka', USEFUL: 'Berguna' });
 
 export const RESEARCH_WORDS = Object.freeze({ SUPPORTS: 'Mendukung riset', DISCUSSES: 'Membahas riset', DISPUTES: 'Menyanggah riset' });

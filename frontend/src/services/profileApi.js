@@ -5,6 +5,7 @@ import { isProfileHandle, normalizeMyProfile, normalizeProfilePosts, normalizePu
  * Reads of the community profile, on top of the read transport (GET only):
  *
  *   getProfile        GET /profiles/{handle}                        the public profile of a customer
+ *   getMyProfile      GET /me/profile                               only whether I have one and how it is called; null when there is none yet
  *   getOwnProfile     GET /me/profile, then GET /profiles/{handle}   my profile the way others see it (with its numbers), or null when there is none yet
  *   listProfilePosts  GET /profiles/{handle}/posts?page&pageSize     ONE page of the published posts, newest first
  *
@@ -36,18 +37,22 @@ export function createProfileApi(transport) {
       return profile;
     }, { signal });
 
+  async function getMyProfile({ signal } = {}) {
+    try {
+      return await read('/me/profile', normalizeMyProfile, { signal });
+    } catch (error) {
+      if (error?.status === 404 && error.code === 'PROFILE_NOT_FOUND') return null; // not a failure: this customer has not made one
+      throw error;
+    }
+  }
+
   return Object.freeze({
     getProfile,
+    getMyProfile,
 
     async getOwnProfile({ signal } = {}) {
-      let mine;
-      try {
-        mine = await read('/me/profile', normalizeMyProfile, { signal });
-      } catch (error) {
-        if (error?.status === 404 && error.code === 'PROFILE_NOT_FOUND') return null; // not a failure: this customer has not made one
-        throw error;
-      }
-      return getProfile({ handle: mine.handle, signal });
+      const mine = await getMyProfile({ signal });
+      return mine === null ? null : getProfile({ handle: mine.handle, signal });
     },
 
     listProfilePosts: async ({ handle, page, pageSize, signal }) =>

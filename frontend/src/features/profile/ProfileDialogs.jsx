@@ -4,7 +4,7 @@ import { REPORT_DETAIL_MAX } from '../../utils/profileContract.js';
 import { REASON_WORDS } from './profileModel.js';
 import { TextArea } from './TextArea.jsx';
 
-const PAGE_TITLE = 'profil-title';
+const PAGE_TITLE = 'profil-title'; // of the profile page; another page names its own
 const stay = () => {};
 
 /** Asks before a block: it ends follows both ways, and opening the block again does not bring them back. */
@@ -23,16 +23,18 @@ export function BlockDialog({ name, pending, message, onConfirm, onClose }) {
 }
 
 /**
- * Report one post. The report names the revision that was on the screen when the dialog opened, so a later edit does not change what was reported.
+ * Report one post or reply. The report names the revision that was on the screen when the dialog opened, so a later edit does not change what was reported.
  *
  * @param {object} props
- * @param {{ postId: number, revisionNo: number }} props.post
+ * @param {{ postId: number, revisionNo: number, parentPostId: number | null }} props.post
  * @param {boolean} props.pending
  * @param {string | undefined} props.message why it failed
  * @param {(report: { postId: number, revisionNo: number, reasonCode: string, detail: string | null }) => Promise<{ ok: boolean }>} props.onReport
  * @param {() => void} props.onClose
+ * @param {string} [props.returnFocusId] the heading of the page it is on
  */
-export function ReportDialog({ post, pending, message, onReport, onClose }) {
+export function ReportDialog({ post, pending, message, onReport, onClose, returnFocusId = PAGE_TITLE }) {
+  const noun = post.parentPostId === null ? 'postingan' : 'balasan';
   const [reasonCode, setReasonCode] = useState(null);
   const [detail, setDetail] = useState('');
   const [problems, setProblems] = useState({});
@@ -52,11 +54,11 @@ export function ReportDialog({ post, pending, message, onReport, onClose }) {
   };
 
   return (
-    <ModalFrame labelledBy="lapor-title" returnFocusId={PAGE_TITLE} onClose={pending ? stay : onClose}>
-      <h2 id="lapor-title" tabIndex={-1} className="text-section text-ink outline-none">{sent ? 'Laporan terkirim' : 'Laporkan postingan'}</h2>
+    <ModalFrame labelledBy="lapor-title" returnFocusId={returnFocusId} onClose={pending ? stay : onClose}>
+      <h2 id="lapor-title" tabIndex={-1} className="text-section text-ink outline-none">{sent ? 'Laporan terkirim' : `Laporkan ${noun}`}</h2>
       {sent ? (
         <>
-          <p role="status" className="text-body text-ink-2">Tim moderasi akan memeriksa versi postingan yang Anda lihat. Postingan tetap tampil sampai ada keputusan.</p>
+          <p role="status" className="text-body text-ink-2">Tim moderasi akan memeriksa versi {noun} yang Anda lihat. {noun === 'balasan' ? 'Balasan' : 'Postingan'} tetap tampil sampai ada keputusan.</p>
           <div><Button onClick={onClose}>Tutup</Button></div>
         </>
       ) : (

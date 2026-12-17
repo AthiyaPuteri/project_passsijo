@@ -17,6 +17,12 @@ export function profileSection(read, gone) {
   return { ...base, status: read.error ? 'error' : 'loading' };
 }
 
+/** Whether I have a community profile, and which (GET /me/profile): the server asks for one before anybody writes or reacts. @returns the section; `none` means there is none yet */
+export function useMyProfile() {
+  const who = useAuthContext();
+  return profileSection(useReadResource(({ signal }) => getProfileApi().getMyProfile({ signal }), { key: 'profile:mine', ...who }), 'none');
+}
+
 /**
  * My community profile, the way others see it: GET /me/profile, then GET /profiles/{handle} for the numbers. Read when it is needed (the profile card asks only while it is open) and kept nowhere.
  * @param {{ enabled?: boolean }} [options]

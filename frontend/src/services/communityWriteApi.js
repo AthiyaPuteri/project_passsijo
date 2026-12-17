@@ -1,17 +1,24 @@
 import { AppError, ERROR_CODES } from './appError.js';
+import { normalizeOnePost, normalizeWritten } from '../utils/postContract.js';
 import { normalizeMyProfile, normalizeReactions, normalizeRelation } from '../utils/profileContract.js';
 
 /**
- * What a customer can CHANGE from the profile screens, one function per route of the contract:
+ * What a customer can CHANGE in the community, one function per route of the contract:
  *
  *   saveProfile    PUT /me/profile                                   create or change my profile
  *   setFollow      PUT | DELETE /profiles/{handle}/follow
  *   setBlock       PUT | DELETE /profiles/{handle}/block              a block also ends follows, both ways
  *   setReaction    PUT | DELETE /posts/{id}/reaction                  one reaction per post; null takes it away
  *   reportPost     POST /posts/{id}/reports                           names the revision the customer saw
+ *   createPost     POST /posts
+ *   createReply    POST /posts/{id}/replies
+ *   editPost       PUT /posts/{id}                                    a post or a reply; names the revision the edit started from
  *
- * Each call is sent ONCE: the transport never refreshes or replays a write. All of them can be sent again by the customer without doing anything twice (the server keeps one relation, one reaction
- * and one report per revision). `generation` ties a call to the session it was started in.
+ * The contract has no route that deletes a post or a reply, so there is none here.
+ *
+ * Each call is sent ONCE: the transport never refreshes or replays a write. All but createPost and createReply can be sent again by the customer without doing anything twice (the server keeps one relation,
+ * one reaction and one report per revision, and refuses an edit that started from an older revision). Those two have no idempotency key in the contract: sending one again can write it twice, so a failure
+ * with `outcomeUncertain` has to be explained to the customer. `generation` ties a call to the session it was started in.
  *
  * @param {{ put: Function, post: Function, delete: Function }} transport the app transport narrowed to these three (services/communityTransport.js)
  */
@@ -21,7 +28,7 @@ export function createCommunityWriteApi(transport) {
     try {
       return normalize(data);
     } catch (cause) {
-      throw new AppError('The answer could not be read.', { code: ERROR_CODES.INVALID_RESPONSE, cause });
+      throw new AppError('The answer could not be read.', { code: ERROR_CODES.INVALID_RESPONSE, outcomeUncertain: true, cause }); // a success status: the change was probably made
     }
   }
 
@@ -51,5 +58,9 @@ export function createCommunityWriteApi(transport) {
 
     reportPost: ({ postId, revisionNo, reasonCode, detail = null, generation }) =>
       send(() => transport.post(`/posts/${postId}/reports`, { revisionNo, reasonCode, detail }, options(generation)), () => true),
+
+    createPost: ({ post, generation }) => send(() => transport.post('/posts', post, options(generation)), (body) => normalizeWritten(body, null)),
+    createReply: ({ postId, reply, generation }) => send(() => transport.post(`/posts/${postId}/replies`, reply, options(generation)), (body) => normalizeWritten(body, postId)),
+    editPost: ({ postId, revisionNo, post, generation }) => send(() => transport.put(`/posts/${postId}`, { ...post, expectedRevisionNo: revisionNo }, options(generation)), (body) => normalizeOnePost(body, postId)),
   });
 }
