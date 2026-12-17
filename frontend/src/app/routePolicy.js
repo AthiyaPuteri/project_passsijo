@@ -1,5 +1,6 @@
 import { activeStaffRoleCodes } from '../utils/authContract.js';
 import { parseRouteId } from '../utils/identifiers.js';
+import { isProfileHandle } from '../utils/profileContract.js';
 
 /**
  * Route policy: where a user may be sent back to after signing in, and who may open which area.
@@ -13,7 +14,7 @@ export const DEFAULT_REDIRECT = '/app';
 
 /**
  * The ONLY internal paths a redirect may point to ("allowlisted internal route", FE guide §6).
- * `:name` is a route ID and must be a positive whole number. Public and sign-in pages are not listed (returning
+ * `:handle` is a community handle; any other `:name` is a route ID and must be a positive whole number. Public and sign-in pages are not listed (returning
  * to /login after signing in makes no sense), nor is /onboarding (the server decides when it applies).
  */
 export const REDIRECT_ALLOWLIST = Object.freeze([
@@ -30,6 +31,8 @@ export const REDIRECT_ALLOWLIST = Object.freeze([
   '/app/research/:researchId',
   '/app/community',
   '/app/community/posts/:postId',
+  '/app/community/profiles/:handle',
+  '/app/profile',
   '/app/notifications',
   '/app/support',
   '/app/support/:caseId',
@@ -59,11 +62,14 @@ function hasUnsafeCharacter(text) {
 const SENSITIVE_PARAM = /token|code|otp|pass|secret|key|auth|session|pin/i;
 const SAFE_PARAM_NAME = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/;
 
+/** Is this text a possible value of the `:name` part? */
+const fitsParameter = (part, text) => (part === ':handle' ? isProfileHandle(text) : parseRouteId(text) !== null);
+
 function matchesPattern(pattern, pathname) {
   const wanted = pattern.split('/');
   const actual = pathname.split('/');
   if (wanted.length !== actual.length) return false;
-  return wanted.every((part, index) => (part.startsWith(':') ? parseRouteId(actual[index]) !== null : part === actual[index]));
+  return wanted.every((part, index) => (part.startsWith(':') ? fitsParameter(part, actual[index]) : part === actual[index]));
 }
 
 /** @param {string} pathname normalized path without query */

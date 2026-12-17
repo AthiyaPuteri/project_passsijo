@@ -14,12 +14,12 @@ export function ResearchCard({ section }) {
   return (
     <Panel labelledBy="riset-title" busy={section.status === 'loading'}>
       <PanelHeader id="riset-title" title="Riset terbaru" pillar="learn" pillarLabel="LEARN" action={<DashboardLink to="/app/research">Semua riset</DashboardLink>} />
-      <SectionView section={section} loadingLabel="Memuat riset…" emptyTitle="Belum ada riset yang terbit." placeholderClass="min-h-[140px]">
+      <SectionView section={section} loadingLabel="Memuat riset…" emptyTitle="Belum ada riset yang terbit." placeholderClass="min-h-[140px]" skeleton={{ shape: 'text', rows: 2 }}>
         {(research) => (
           <ul className="mt-4">
             {research.map((item) => (
               <li key={item.id} className="border-b border-line py-3 first:pt-2">
-                <DashboardLink to={`/app/research/${item.id}`} className="focus-ring flex min-h-11 items-center rounded-sm text-body text-ink hover:underline">{item.title}</DashboardLink>
+                <DashboardLink to={`/app/research/${item.id}`} className="mo-link focus-ring flex min-h-11 items-center rounded-sm text-body text-ink"><span className="mo-link-text">{item.title}</span></DashboardLink>
                 <p className="mt-1 text-label text-ink-2">{item.meta}</p>
               </li>
             ))}

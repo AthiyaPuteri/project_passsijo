@@ -109,7 +109,7 @@ describe('startMockWorker', () => {
     const { createSession, issueAccessToken, readRefreshCookie, setRefreshCookie } = await import('./auth/index.js');
     const target = {};
     await startMockWorker({ baseUrl: '/', search: '', target, mockWorker: fakeWorker() });
-    expect(Object.keys(target.bionsMock).sort()).toEqual(['getScenario', 'resetAuth', 'resetOrderSimulation', 'resetScenario', 'resetWatchlists', 'scenarios', 'setScenario']);
+    expect(Object.keys(target.bionsMock).sort()).toEqual(['getScenario', 'resetAuth', 'resetCommunity', 'resetOrderPlacement', 'resetOrderSimulation', 'resetScenario', 'resetWatchlists', 'scenarios', 'setScenario']);
     createSession({ userId: 1 });
     issueAccessToken(1);
     setRefreshCookie('mock-refresh.1.1');

@@ -1,4 +1,4 @@
-import { EmptyState, ErrorState, LoadingState, StaleNotice } from '../../components/index.js';
+import { EmptyState, ErrorState, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
 import { describeSectionError } from './dashboardModel.js';
 
 // Why a card has no data to show although nothing failed: there is no account, or the account has no run to read.
@@ -16,14 +16,23 @@ const EMPTY_REASONS = { noAccount: 'Belum ada akun simulasi.', noRun: 'Belum ada
  * @param {{ status: string, data: any, stale: boolean, error: any, retry: () => void }} props.section
  * @param {string} props.loadingLabel
  * @param {string} [props.placeholderClass] minimum height of the LOADING body, about the height of the finished card
+ * @param {{ shape: string, rows?: number, columns?: number }} [props.skeleton] the placeholder bars of the LOADING body: what the finished card looks like (see Skeleton)
  * @param {string} props.emptyTitle
  * @param {string} [props.emptyDescription]
  * @param {(data: any) => React.ReactNode} props.children
  */
-export function SectionView({ section, loadingLabel, emptyTitle, emptyDescription, placeholderClass = 'min-h-32', children }) {
+export function SectionView(props) {
+  return (
+    <Reveal status={props.section.status} className="flex flex-1 flex-col">
+      <SectionBody {...props} />
+    </Reveal>
+  );
+}
+
+function SectionBody({ section, loadingLabel, emptyTitle, emptyDescription, placeholderClass = 'min-h-32', skeleton, children }) {
   const place = 'mt-6 min-h-32';
   // Only the loading body holds the height of the finished card, so the page does not jump when the data arrives; an error or an empty body is as tall as its words.
-  if (section.status === 'loading') return <LoadingState embedded label={loadingLabel} className={`mt-6 ${placeholderClass}`} />;
+  if (section.status === 'loading') return <LoadingState embedded label={loadingLabel} {...skeleton} className={`mt-6 ${placeholderClass}`} />;
   if (section.status === 'error') {
     return (
       <ErrorState

@@ -39,14 +39,14 @@ export function CustomerLayout() {
       <a href="#konten-utama" className="focus-ring sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
         Lewati ke konten
       </a>
-      <header className="bg-panel">
+      <header className="relative bg-panel">
         <div className={`${FRAME} flex flex-wrap items-center gap-x-4 gap-y-2 py-3 xl:flex-nowrap`}>
           <Link to="/app" aria-label="BIONS, ke Beranda" className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-sm">
             <BrandLogo />
           </Link>
 
           <div className="ml-auto flex items-center gap-3 xl:order-3 xl:ml-0">
-            <Link to="/app/notifications" aria-label="Notifikasi" className="focus-ring inline-flex size-11 items-center justify-center rounded-pill bg-bg text-ink">
+            <Link to="/app/notifications" aria-label="Notifikasi" className="mo-tint focus-ring inline-flex size-11 items-center justify-center rounded-pill bg-bg text-ink hover:bg-primary-soft">
               <Icon name="bell" size={22} />
             </Link>
             <AccountMenu />
@@ -55,14 +55,14 @@ export function CustomerLayout() {
               aria-expanded={menuOpen}
               aria-controls={panelId}
               onClick={() => setMenuOpen((value) => !value)}
-              className="focus-ring inline-flex min-h-11 items-center gap-2 rounded-pill border border-ink px-4 font-bold text-ink xl:hidden"
+              className="mo-tint focus-ring inline-flex min-h-11 items-center gap-2 rounded-pill border border-ink px-4 font-bold text-ink hover:bg-bg xl:hidden"
             >
               Menu
-              <Icon name="chevron-down" size={16} className={menuOpen ? 'rotate-180' : ''} />
+              <span className="mo-chevron"><Icon name="chevron-down" size={16} /></span>
             </button>
           </div>
 
-          <div id={panelId} className={`${menuOpen ? 'flex' : 'hidden'} order-last w-full min-w-0 flex-col gap-4 border-t border-line pt-3 xl:order-2 xl:flex xl:w-auto xl:flex-1 xl:pl-6 xl:flex-row xl:items-center xl:justify-between xl:border-0 xl:pt-0`}>
+          <div id={panelId} className={`${menuOpen ? 'mo-sheet flex' : 'hidden'} order-last w-full min-w-0 flex-col gap-4 border-t border-line pt-3 xl:order-2 xl:flex xl:w-auto xl:flex-1 xl:pl-6 xl:flex-row xl:items-center xl:justify-between xl:border-0 xl:pt-0`}>
             <nav aria-label="Navigasi utama">
               <ul className="flex flex-col gap-1 xl:flex-row xl:gap-6">
                 {CUSTOMER_NAV.map((item) => (
@@ -72,7 +72,7 @@ export function CustomerLayout() {
                       end={item.end}
                       onClick={() => setMenuOpen(false)}
                       className={({ isActive }) =>
-                        `focus-ring flex min-h-11 items-center border-b-2 text-body xl:min-w-11 xl:justify-center xl:px-0 ${isActive ? 'border-orange font-bold text-ink' : 'border-transparent text-ink-2'}`
+                        `mo-nav-link mo-tint focus-ring flex min-h-11 items-center text-body xl:min-w-11 xl:justify-center xl:px-0 ${isActive ? 'font-bold text-ink' : 'text-ink-2 hover:text-ink'}`
                       }
                     >
                       {item.label}

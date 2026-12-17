@@ -1,3 +1,4 @@
+import { Reveal } from '../../components/index.js';
 import { AllocationDonut } from './AllocationDonut.jsx';
 import { CardState } from './CardState.jsx';
 import { AllocationLegendItem } from './AllocationLegendItem.jsx';
@@ -21,22 +22,24 @@ export function AllocationCard({ section }) {
   return (
     <PortfolioCard labelledBy="komposisi-title" className="flex flex-col">
       <h2 id="komposisi-title" className="text-section text-ink">Komposisi aset</h2>
-      {slices === null ? (
-        <CardState section={section.status === 'ready' ? { status: 'unavailable' } : section} loadingLabel="Memuat komposisi aset…" unavailableText="Komposisi aset belum tersedia." title="Komposisi aset tidak dapat dimuat" />
-      ) : (
-        <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-6">
-          <div role="img" aria-label={`Komposisi aset: ${slices.map((slice) => `${slice.label} ${slice.share === null ? 'belum tersedia' : `${slice.share.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}`).join(', ')}`}>
-            <AllocationDonut slices={drawable ? slices.map((slice) => ({ id: slice.id, share: slice.share })) : []} centerLabel={`${slices.length} jenis aset`} />
+      <Reveal status={section.status}>
+        {slices === null ? (
+          <CardState section={section.status === 'ready' ? { status: 'unavailable' } : section} loadingLabel="Memuat komposisi aset…" skeleton={{ shape: 'facts', rows: 4 }} unavailableText="Komposisi aset belum tersedia." title="Komposisi aset tidak dapat dimuat" />
+        ) : (
+          <div className="mt-6 flex flex-wrap items-center gap-x-8 gap-y-6">
+            <div role="img" aria-label={`Komposisi aset: ${slices.map((slice) => `${slice.label} ${slice.share === null ? 'belum tersedia' : `${slice.share.toLocaleString('id-ID', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`}`).join(', ')}`}>
+              <AllocationDonut slices={drawable ? slices.map((slice) => ({ id: slice.id, share: slice.share })) : []} centerLabel={`${slices.length} jenis aset`} />
+            </div>
+            <ul aria-label="Rincian komposisi aset" className="flex min-w-0 flex-col gap-4">
+              {slices.map((slice, index) => (
+                <AllocationLegendItem key={slice.id} label={slice.label} share={slice.share} amount={slice.amount} swatchClass={SWATCHES[index] ?? 'text-ink-3'} />
+              ))}
+            </ul>
           </div>
-          <ul aria-label="Rincian komposisi aset" className="flex min-w-0 flex-col gap-4">
-            {slices.map((slice, index) => (
-              <AllocationLegendItem key={slice.id} label={slice.label} share={slice.share} amount={slice.amount} swatchClass={SWATCHES[index] ?? 'text-ink-3'} />
-            ))}
-          </ul>
-        </div>
-      )}
+        )}
+      </Reveal>
       <div className="mt-auto flex flex-wrap gap-3 pt-8">
-        <div className="min-w-[180px] flex-1"><PortfolioLink to="/app/funding" className={PILL_LINK_CLASS}>Tambah dana virtual</PortfolioLink></div>
+        <div className="min-w-[180px] flex-1"><PortfolioLink to="/app/funding" className={PILL_LINK_CLASS}><span className="mo-face">Tambah dana virtual</span></PortfolioLink></div>
         <DeferredAction reason="Tarik dana belum tersedia.">Tarik dana</DeferredAction>
       </div>
     </PortfolioCard>

@@ -1,30 +1,46 @@
 import { useState } from 'react';
 import { readRequestContext, useRequestContext } from '../../hooks/requestContext.js';
 import { useReadResource } from '../../hooks/useReadResource.js';
-import { getPortfolioApi } from '../../services/readTransport.js';
+import { getOrderApi, getPortfolioApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
+import { buildPlaceOrderRequest, fingerprintOf } from '../../utils/placeOrderContract.js';
+import { describeEstimateFailure } from './estimateModel.js';
 import { buildReview } from './reviewModel.js';
 import { evaluateTicket, groupDigits } from './ticketModel.js';
+import { useOrderSubmission } from './useOrderSubmission.js';
 
-const initialForm = (key) => ({ key, side: 'BUY', priceText: '', lotsText: '' });
+const initialForm = (key, side) => ({ key, side, priceText: '', lotsText: '' });
+const NO_REVIEW = Object.freeze({ round: 0, mark: null, open: false, problem: null });
+const NOT_SENT = 'Order tidak dapat dikirim dari halaman ini, dan tidak ada yang terkirim. Buka aplikasi lewat alamat https, lalu coba lagi.';
+
+/** What the ticket says about an order of this account and run that is not settled or not yet closed by the customer. */
+function pendingText(state) {
+  const order = `order ${state.attempt.label}`.trim();
+  if (state.status === 'SUBMITTING') return `Sedang mengirim ${order}.`;
+  if (state.status === 'OUTCOME_UNCERTAIN' || state.status === 'RECOVERING') return `Hasil ${order} belum pasti. Periksa statusnya dulu sebelum mengirim order lain.`;
+  return `Ada hasil untuk ${order}.`;
+}
 
 /**
- * The data and the form of the order ticket (Batch 13b): the adapter between Detail saham's reads, the pure rules (ticketModel.js) and the ticket that draws.
+ * The data, the form and the steps of the order ticket: the adapter between Detail saham's reads, the pure rules (ticketModel.js, estimateModel.js, reviewModel.js), the submission (useOrderSubmission.js) and what is drawn.
  *
- * Data: the instrument, the quote and the position are the ones Detail saham already read (`detail`, from useStockDetail): this hook asks for none of them again. The only read of its own is
- * GET /accounts/{id}/cash?paperRunId (the buying power of BUY), keyed by the account and run, with its own retry. Nothing is sent: no order, no reservation, no write of any kind.
+ * Data: the instrument, the quote, today's limits and the position are the ones Detail saham already read (`detail`, from useStockDetail): this hook asks for none of them again. Its own reads are the cash of the account and
+ * run (the buying power of BUY), and the server's ESTIMATE of one order, asked for when the customer opens the review and never while typing.
  *
- * Form: local state only (no storage, no autosave, no store). It belongs to ONE context (login session, account, run, instrument): when any of them changes the form is a new empty one, derived in render
- * (so a value typed for another account, run or instrument is never shown, not even for one frame, and is discarded: A → B → A does not bring A's amounts back). Logging out unmounts the page and bumps the session, so a later login starts empty. Switching Beli / Jual
- * clears the fields: an amount typed for one side is not carried to the other.
+ * Form: local state only (no storage, no autosave, no store). It belongs to ONE context (login session, account, run, instrument): when any of them changes the form is a new empty one, derived in render (so a value typed for
+ * another account, run or instrument is never shown, not even for one frame, and is discarded: A → B → A does not bring A's amounts back). Switching Beli / Jual clears the fields.
+ *
+ * Review: it is about ONE exact request. Any change of a field ends it, so what is sent is always what was reviewed, with the server's figures for it. A refusal stays beside its field until that value changes.
  *
  * @param {object} args
  * @param {number} args.instrumentId
  * @param {object} args.detail what useStockDetail returned
+ * @param {'BUY' | 'SELL'} [args.initialSide] the side an empty form starts with ("Jual" of the Portofolio opens the page with SELL)
  */
-export function useOrderTicket({ instrumentId, detail }) {
+export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
   const portfolio = getPortfolioApi();
+  const orders = getOrderApi();
   const requestContext = useRequestContext();
   const authGeneration = useAuthStore((state) => state.generation);
   const accountId = useWorkspaceStore((state) => state.accountId);
@@ -32,13 +48,24 @@ export function useOrderTicket({ instrumentId, detail }) {
   const workspaceKnown = accountId !== null && runId !== null;
 
   const key = `${authGeneration}:${accountId}:${runId}:${instrumentId}`;
-  const [stored, setStored] = useState(() => initialForm(key));
+  const [stored, setStored] = useState(() => initialForm(key, initialSide));
+  const [asked, setAsked] = useState(NO_REVIEW); // the review the customer opened: `mark` is the exact request, `round` makes every opening a new question
+  const [resultOpen, setResultOpen] = useState(false);
   // A form of another context is not only hidden but DISCARDED (the documented way to reset state when an input changes: set it while rendering, so no frame ever shows the old one). Hiding it alone
   // would bring A's amounts back on A → B → A.
-  if (stored.key !== key) setStored(initialForm(key));
-  const form = stored.key === key ? stored : initialForm(key);
+  if (stored.key !== key) {
+    setStored(initialForm(key, initialSide));
+    setAsked((previous) => ({ ...NO_REVIEW, round: previous.round }));
+    setResultOpen(false);
+  }
+  const form = stored.key === key ? stored : initialForm(key, initialSide);
+  const change = (next) => {
+    setStored(next);
+    setAsked((previous) => ({ ...NO_REVIEW, round: previous.round }));
+  };
 
   const cash = useReadResource(({ signal }) => portfolio.getCash({ accountId, paperRunId: runId, signal }), { key: 'ticket:cash', context: requestContext, getContext: readRequestContext, enabled: workspaceKnown });
+  const submission = useOrderSubmission({ onAccepted: () => { cash.refresh(); detail.refreshHoldings(); } });
 
   const instrument = detail.instrument.status === 'ready' ? detail.instrument.data : null;
   const quote = detail.quote.status === 'ready' ? detail.quote.data : null;
@@ -77,35 +104,85 @@ export function useOrderTicket({ instrumentId, detail }) {
     instrument,
     quote,
     sellable,
-    fundsKnown: funds.status === 'ready',
+    fundsKnown: funds.status !== 'error' && funds.status !== 'unavailable', // still loading is not a problem to report
     workspaceKnown,
+    today: detail.reference.today,
   });
+
+  const built = evaluation.reviewEligible ? buildPlaceOrderRequest({ accountId, paperRunId: runId, instrumentId, side: form.side, price: evaluation.price.price, shares: evaluation.shares }) : null;
+  const request = built?.ok ? built.request : null;
+  const reviewed = request !== null && stored.key === key && asked.mark === fingerprintOf(request); // the form still holds exactly what was asked about
+  const answer = useReadResource(({ signal }) => orders.estimateOrder({ request, signal }), { key: `ticket:estimate:${asked.round}`, context: requestContext, getContext: readRequestContext, enabled: reviewed });
+
+  let estimate = { status: 'loading' };
+  if (reviewed && !answer.isLoading) {
+    if (answer.error) {
+      const failure = describeEstimateFailure(answer.error);
+      estimate = { status: failure.kind, message: failure.message, field: failure.field ?? null };
+    } else if (answer.hasLoaded) estimate = { status: 'ready', data: answer.data };
+  }
+  const refusal = reviewed && estimate.status === 'refused' ? estimate : null;
 
   const blocked = evaluation.tradability.state === 'blocked';
   const lotSize = instrument ? instrument.lotSize : null;
   const fieldsOpen = instrument !== null && !blocked;
 
-  // The review is DERIVED on every render from the current form and data, never stored: it cannot outlive its context, side, price, quantity or figures. No dialog is opened from it yet (the ticket's review button is
-  // disabled until the contract facts are verified); estimates stay null because the contract has no source for them (TKT-02).
-  const review = buildReview({
-    instrument,
-    side: form.side,
-    evaluation,
-    funds: funds.status === 'ready' && funds.stale !== true ? { kind: funds.kind, value: funds.value } : null, // an older answer kept after a failed refresh is not a figure a review may rely on
-    lastPrice: quote ? quote.lastPrice : null,
-    estimates: null,
-  });
-
   return {
     side: form.side,
     contextKey: key,
-    review,
-    onSideChange: (side) => setStored({ ...initialForm(key), side }),
-    price: { text: form.priceText, onChange: (text) => setStored({ ...form, priceText: text }), error: evaluation.fieldErrors.price, reading: evaluation.priceReading, disabled: !fieldsOpen },
-    lots: { text: form.lotsText, onChange: (text) => setStored({ ...form, lotsText: text }), error: evaluation.fieldErrors.lots, reading: evaluation.sharesReading, disabled: !fieldsOpen || lotSize === null },
+    onSideChange: (side) => change(initialForm(key, side)),
+    price: { text: form.priceText, onChange: (text) => change({ ...form, priceText: text }), error: evaluation.fieldErrors.price ?? (refusal?.field === 'price' ? refusal.message : null), hint: evaluation.priceHint, disabled: !fieldsOpen },
+    lots: { text: form.lotsText, onChange: (text) => change({ ...form, lotsText: text }), error: evaluation.fieldErrors.lots ?? (refusal?.field === 'lots' ? refusal.message : null), reading: evaluation.sharesReading, disabled: !fieldsOpen || lotSize === null },
     funds,
+    figures: reviewed && estimate.status === 'ready' ? { value: estimate.data.grossValue, fees: estimate.data.estimatedFees } : null,
     requirements: evaluation.requirements,
-    evaluation,
-    notice: blocked ? evaluation.tradability.reason : null,
+    notes: evaluation.notes,
+    notice: blocked ? evaluation.tradability.reason : refusal?.field === null ? refusal.message : null,
+    pending: submission.idle ? null : { message: pendingText(submission.state), onOpen: () => setResultOpen(true) },
+    review: {
+      available: request !== null && submission.idle,
+      open: reviewed && asked.open,
+      onOpen: () => setAsked((previous) => ({ round: previous.round + 1, mark: fingerprintOf(request), open: true, problem: null })),
+      onClose: () => setAsked((previous) => ({ ...previous, open: false, problem: null })),
+      onRetry: answer.refresh,
+      onSend: () => {
+        if (estimate.status !== 'ready') return;
+        if (submission.submit(request, instrument.symbol)) {
+          setAsked((previous) => ({ ...previous, open: false, problem: null }));
+          setResultOpen(true);
+        } else {
+          setAsked((previous) => ({ ...previous, problem: NOT_SENT }));
+        }
+      },
+      problem: asked.problem,
+      model: reviewed
+        ? buildReview({
+          instrument,
+          request,
+          lots: evaluation.lots.lots,
+          funds: funds.status === 'ready' && funds.stale !== true ? { kind: funds.kind, value: funds.value } : null, // an older answer kept after a failed refresh is not a figure a review may show
+          lastPrice: quote ? quote.lastPrice : null,
+          estimate,
+        })
+        : null,
+    },
+    result: {
+      open: resultOpen && !submission.idle,
+      state: submission.state,
+      canRetry: submission.canRetry,
+      canAbandon: submission.canAbandon,
+      onRecover: submission.recover,
+      onRetry: submission.retry,
+      onAbandon: () => {
+        setResultOpen(false);
+        submission.abandon();
+      },
+      // Closing a settled result ends the attempt; closing an unsettled one only hides it (the ticket keeps the way back to it).
+      onClose: () => {
+        const accepted = submission.state.status === 'ACCEPTED';
+        setResultOpen(false);
+        if (submission.dismiss() && accepted) change(initialForm(key, form.side));
+      },
+    },
   };
 }

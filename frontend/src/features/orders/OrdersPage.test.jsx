@@ -8,7 +8,7 @@ import { ORDERS_PREVIEW } from '../../test/ordersFixtures.js';
 afterEach(() => vi.restoreAllMocks());
 const listOf = (rows = ORDERS_PREVIEW.rows, { page = 1, pageCount = 1, total = rows.length, ...rest } = {}) => ({
   status: 'ready', stale: false, error: null, retry: vi.fn(),
-  data: { rows, page, pageCount, total, from: rows.length ? (page - 1) * 10 + 1 : 0, to: (page - 1) * 10 + rows.length, runId: 2 },
+  data: { rows, page, pageCount, total, from: rows.length ? (page - 1) * 10 + 1 : 0, to: (page - 1) * 10 + rows.length, runNumber: 2 },
   ...rest,
 });
 // `data` keeps the 11a shape for the tests of the table itself: { account, runLabel, rows }

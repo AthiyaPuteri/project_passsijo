@@ -1,6 +1,6 @@
 import { isValidBusinessDate, parseUtcInstant } from './dates.js';
 import { isValidId } from './identifiers.js';
-import { isCanonicalMoney } from './money.js';
+import { isCanonicalMoney, moneyToMinor } from './money.js';
 
 /**
  * Pure helpers that turn the untrusted answers of the order endpoints into small, checked shapes (Batch 11b).
@@ -13,8 +13,8 @@ import { isCanonicalMoney } from './money.js';
  *   the PRESENTATION   what to say for a status the contract does not list. The status is kept as the text the server wrote (any non-empty text); features/orders/orderStatus.js
  *                  decides the words, so one new status can never make the whole list unreadable (and an unknown status is never taken for a success or a failure).
  *
- * Not taken on purpose: `client_order_key`-like internals, and the history, reservation and fills a detail answer may carry (the OpenAPI schema of the detail is Order only: their
- * shape is not in the contract, docs/backend-dependencies.md ORD-02). `terminalReasonCode` is kept (a code, never shown as it is).
+ * Not taken on purpose: `client_order_key`-like internals. The history, reservation and fills belong to the detail answer only (schema OrderDetail): normalizeOrderDetail reads them,
+ * normalizeOrder drops them. `terminalReasonCode` is kept (a code, never shown as it is).
  *
  * No React, no store, no network.
  */
@@ -103,6 +103,53 @@ export function normalizeOrder(item) {
   };
 }
 
+function listOf(value, name, read) {
+  if (value === undefined) return null; // not given: "not available", never "none"
+  if (!Array.isArray(value)) fail(`${name} must be a list`);
+  return value.map((item) => read(object(item, name)));
+}
+
+function wholeNumber(value, name, min) {
+  if (!Number.isSafeInteger(value) || value < min) fail(`${name} must be a whole number of at least ${min}`);
+  return value;
+}
+
+function requiredInstant(value, name) {
+  return instant(value, name) ?? fail(`${name} is missing`);
+}
+
+const positiveMoney = (value, name) => (isCanonicalMoney(value) && !value.startsWith('-') ? value : fail(`${name} must be money`));
+
+function reservationOf(value) {
+  if (value === undefined) return undefined; // not given
+  if (value === null) return null; // the server says: this order holds nothing
+  const data = object(value, 'reservation');
+  if (data.status !== 'ACTIVE' && data.status !== 'RELEASED') fail('a reservation is ACTIVE or RELEASED');
+  return { status: data.status, reservedCash: positiveMoney(data.reservedCash, 'reservedCash'), reservedQuantity: wholeNumber(data.reservedQuantity, 'reservedQuantity', 0) };
+}
+
+/**
+ * GET /orders/{orderId} (schema OrderDetail): the Order plus what it holds, its fills and its history. A part the answer does not carry is `undefined` (reservation) or null (lists), so the
+ * screen says "not available" instead of "none". An event type the contract does not list is kept as text; orderDetailModel.js words it neutrally.
+ */
+export function normalizeOrderDetail(body) {
+  const order = normalizeOrder(body);
+  const fills = listOf(body.fills, 'fills', (fill) => ({
+    fillId: id(fill.fillId, 'fillId'),
+    quantity: wholeNumber(fill.quantity, 'fill quantity', 1),
+    price: positiveMoney(fill.price, 'fill price'),
+    executedAt: requiredInstant(fill.executedAt, 'executedAt'),
+  }));
+  const events = listOf(body.events, 'events', (event) => ({
+    sequenceNo: wholeNumber(event.sequenceNo, 'sequenceNo', 1),
+    eventType: text(event.eventType, 'eventType'),
+    occurredAt: requiredInstant(event.occurredAt, 'occurredAt'),
+  }));
+  if (fills && new Set(fills.map((fill) => fill.fillId)).size !== fills.length) fail('a fill is listed twice');
+  if (events && new Set(events.map((event) => event.sequenceNo)).size !== events.length) fail('an event is listed twice');
+  return { ...order, reservation: reservationOf(body.reservation), fills, events };
+}
+
 /**
  * The 201 answer of POST /orders (Batch 14b; OpenAPI: Order plus `reservedCash` (Money), `reservedQuantity` (integer), `estimatedFees` (string or null) and `createdAt`). Everything normalizeOrder demands; the four extra fields are checked when given.
  * `estimatedFees` stays null when it is null (a SELL has none): null is never turned into zero. `reservedCash` "0.00" is a real amount (a SELL reserves shares, not cash), not "unknown". An answer that is not
@@ -122,6 +169,43 @@ export function normalizePlacedOrder(body) {
     reservedQuantity: given(body.reservedQuantity) ? body.reservedQuantity : null,
     estimatedFees: given(body.estimatedFees) ? body.estimatedFees : null,
     createdAt: given(body.createdAt) ? body.createdAt : null,
+  };
+}
+
+const FIRST_STATUSES = ['PENDING_ACK', 'QUEUED'];
+
+/**
+ * GET /orders/estimate (schema OrderEstimate): what an order would cost and the rules it meets now. Every figure is the server's; the only check made here is that they agree with each other
+ * (value plus fees for a BUY, value minus fees for a SELL): an answer that contradicts itself is refused, not corrected.
+ */
+export function normalizeOrderEstimate(body) {
+  const data = object(body, 'estimate');
+  if (!SIDES.includes(data.side)) fail('side must be BUY or SELL');
+  if (!FIRST_STATUSES.includes(data.firstStatus)) fail('firstStatus is not a known value');
+  if (typeof data.sessionDate !== 'string' || !isValidBusinessDate(data.sessionDate)) fail('sessionDate must be a business date');
+  const [grossValue, estimatedFees, estimatedTotal, priceStep, referencePrice, lowerLimit, upperLimit, limitPrice] = ['grossValue', 'estimatedFees', 'estimatedTotal', 'priceStep', 'referencePrice', 'lowerLimit', 'upperLimit', 'limitPrice']
+    .map((name) => positiveMoney(data[name], name));
+  const [gross, fees, total] = [grossValue, estimatedFees, estimatedTotal].map(moneyToMinor);
+  if (total !== (data.side === 'BUY' ? gross + fees : gross - fees)) fail('the total does not agree with the value and the fees');
+  return {
+    accountId: id(data.accountId, 'accountId'),
+    paperRunId: id(data.paperRunId, 'paperRunId'),
+    instrumentId: id(data.instrumentId, 'instrumentId'),
+    symbol: text(data.symbol, 'symbol'),
+    side: data.side,
+    quantity: wholeNumber(data.quantity, 'quantity', 1),
+    limitPrice,
+    grossValue,
+    estimatedFees,
+    estimatedTotal,
+    priceStep,
+    referencePrice,
+    lowerLimit,
+    upperLimit,
+    firstStatus: data.firstStatus,
+    sessionDate: data.sessionDate,
+    expiresAt: requiredInstant(data.expiresAt, 'expiresAt'),
+    asOf: requiredInstant(data.asOf, 'asOf'),
   };
 }
 

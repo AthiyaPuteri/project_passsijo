@@ -55,6 +55,50 @@ const json = (id, over = {}) => ({
 });
 const serveOrder = (id, over = {}) => server.use(http.get(`*/api/v1/orders/${id}`, () => HttpResponse.json(json(id, over))));
 
+const event = (sequenceNo, eventType, occurredAt) => ({ sequenceNo, eventType, occurredAt, reasonCode: null });
+
+describe('what the order holds, its fills and its history (schema OrderDetail)', () => {
+  it('a buy that is partly filled: the money still held, the fill, and the history newest first', async () => {
+    serveOrder(7, {
+      reservation: { status: 'ACTIVE', reservedCash: '1652475.00', reservedQuantity: 0 },
+      fills: [{ fillId: 1, quantity: 200, price: '5490.00', executedAt: '2026-12-10T07:07:00Z' }],
+      events: [event(1, 'SUBMITTED', '2026-12-10T07:06:00Z'), event(2, 'ACK', '2026-12-10T07:06:05Z'), event(3, 'PARTIAL_FILL', '2026-12-10T07:07:00Z'), event(4, 'SOMETHING_NEW', '2026-12-10T07:08:00Z')],
+    });
+    renderApp('/app/orders/7', { user: CUSTOMER });
+    await heading('Order / 0007');
+    const funds = card('Dana untuk order ini');
+    expect(within(funds).getByText('Masih ditahan').nextSibling).toHaveTextContent('Rp1.652.475,00');
+    expect(funds.textContent).not.toMatch(/Ditahan saat dikirim|Terpakai/); // not in the contract: left out, not "Belum tersedia"
+    const fills = card('Isian (fill)');
+    await within(fills).findByText('2 lot');
+    expect(within(fills).getByText('5.490,00')).toBeInTheDocument();
+    expect(within(card('Riwayat kejadian')).getAllByRole('listitem').map((item) => item.lastChild.textContent)).toEqual(['Kejadian lain pada order', 'Terisi sebagian', 'Diterima pasar simulasi', 'Order dikirim']);
+  });
+
+  it('an expired order holds nothing, even though the server still records the amount; a history over several days shows the days', async () => {
+    serveOrder(7, {
+      status: 'EXPIRED', filledQuantity: 0, reservation: { status: 'RELEASED', reservedCash: '535802.50', reservedQuantity: 0 }, fills: [],
+      events: [event(1, 'SUBMITTED', '2026-12-09T07:06:00Z'), event(2, 'EXPIRED', '2026-12-10T09:00:00Z')],
+    });
+    renderApp('/app/orders/7', { user: CUSTOMER });
+    await heading('Order / 0007');
+    const funds = card('Dana untuk order ini');
+    expect(within(funds).getByText('Masih ditahan').nextSibling).toHaveTextContent('Rp0,00');
+    expect(funds).toHaveTextContent('Tidak ada lagi dana yang ditahan untuk order ini.');
+    expect(funds.textContent).not.toMatch(/535/);
+    expect(card('Isian (fill)')).toHaveTextContent('Belum ada isian untuk order ini.');
+    expect(card('Riwayat kejadian')).toHaveTextContent(/10 Des 2026.*Order kedaluwarsa.*9 Des 2026.*Order dikirim/);
+  });
+
+  it('a sell holds shares, not money', async () => {
+    serveOrder(7, { side: 'SELL', reservation: { status: 'ACTIVE', reservedCash: '0.00', reservedQuantity: 300 }, fills: [], events: [] });
+    renderApp('/app/orders/7', { user: CUSTOMER });
+    await heading('Order / 0007');
+    await waitFor(() => expect(within(card('Dana untuk order ini')).getByText('Saham masih ditahan').nextSibling).toHaveTextContent('3 lot'));
+    expect(card('Dana untuk order ini').textContent).not.toMatch(/Rp/);
+  });
+});
+
 describe('the order detail reads what the contract offers, through the authenticated read transport', () => {
   it('shows the order the mock API answered: identity, status, terms, in lots (from the instrument\'s lot size), and the parts the contract does not give as "belum tersedia"', async () => {
     renderApp('/app/orders/7', { user: CUSTOMER });

@@ -1,5 +1,7 @@
 # Batch 13 — Order Ticket Beli/Jual (Order Ticket)
 
+> **Sejak Batch 14e** Review dan Kirim tidak lagi terkunci: TKT-01, TKT-02, TKT-17, dan TKT-20 selesai. Bagian di bawah adalah catatan keadaan saat Batch 13. Lihat §21 di [batch-14-order-submission.md](batch-14-order-submission.md).
+
 **Status keseluruhan Batch 13: IN PROGRESS.** 13a **APPROVED (visual scope)** · 13b **APPROVED (frontend mock scope)** · 13c **APPROVED** · 13d **APPROVED**. **Batch 13: APPROVED FOR FRONTEND MOCK SCOPE (CONTRACT-GATED)** (disetujui pengguna 2026-12-17; Review/Kirim tetap terkunci: TKT-01, TKT-02, TKT-20). Lanjutan: [batch-14-order-submission.md](batch-14-order-submission.md).
 **Tanggal:** 13a dan 13b dikerjakan 2026-12-16 | **Acuan:** BIONS-Frontend-Batch-Plan.md (Batch 13 — Order ticket dan review; Batch 14 — kirim dan pemulihan), FigCraft s17/s35 (dan dialog s18, s19, s36–s38), `backend-dependencies.md` §5e (TKT-BE-01..07), `findings-audit.md` (TKT-01..24)
 

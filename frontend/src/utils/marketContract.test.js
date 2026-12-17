@@ -49,9 +49,14 @@ describe('normalizeInstrumentPage', () => {
 });
 
 describe('normalizeInstrument', () => {
-  it('reads one instrument and ignores the rule objects the contract gives no shape for', () => {
-    const answer = normalizeInstrument(instrument({ priceStepRules: { anything: 1 }, priceLimit: { lower: '1' } }));
-    expect(answer).toEqual({ instrumentId: 1, symbol: 'DEMO-A', name: 'Saham sintetis A', status: 'ACTIVE', lotSize: 100, settlementDays: 2 });
+  it('reads one instrument with its price steps, and leaves out the price limit method (no range is made from it)', () => {
+    const answer = normalizeInstrument(instrument({ priceStepRules: { bands: [{ below: 5000, tick: 10 }, { tick: 25 }] }, priceLimit: { method: 'PERCENT_OF_REFERENCE', parameters: { pct: 5 } } }));
+    expect(answer).toEqual({ instrumentId: 1, symbol: 'DEMO-A', name: 'Saham sintetis A', status: 'ACTIVE', lotSize: 100, settlementDays: 2, priceSteps: [{ below: '5000.00', tick: '10.00' }, { below: null, tick: '25.00' }] });
+  });
+
+  it('no rule in force is null; a rule of another shape is refused, never guessed', () => {
+    expect(normalizeInstrument(instrument({ priceStepRules: null })).priceSteps).toBeNull();
+    expect(() => normalizeInstrument(instrument({ priceStepRules: { tickSize: '5.00' } }))).toThrow(TypeError);
   });
 
   it('refuses a body that is not an instrument', () => {
@@ -101,7 +106,13 @@ const bars = (list, over = {}) => ({ instrumentId: 1, symbol: 'DEMO-A', syntheti
 describe('normalizeBars', () => {
   it('keeps the checked fields of each bar, with the prices as exact money text, and drops what no screen needs', () => {
     const answer = normalizeBars(bars([bar()]));
-    expect(answer).toEqual({ instrumentId: 1, from: '2026-12-01', to: '2026-12-10', bars: [{ sessionDate: '2026-12-10', open: '5350.00', high: '5525.00', low: '5300.00', close: '5500.00', previousClose: '5350.00', volume: 1248000, isFinal: false }] });
+    expect(answer).toEqual({ instrumentId: 1, from: '2026-12-01', to: '2026-12-10', bars: [{ sessionDate: '2026-12-10', open: '5350.00', high: '5525.00', low: '5300.00', close: '5500.00', previousClose: '5350.00', lowerLimit: '4000.00', upperLimit: '6000.00', volume: 1248000, isFinal: false }] });
+  });
+
+  it('price limits may be missing; malformed or contradicting ones are refused', () => {
+    expect(normalizeBars(bars([bar({ lowerLimit: null, upperLimit: undefined })])).bars[0]).toMatchObject({ lowerLimit: null, upperLimit: null });
+    expect(() => normalizeBars(bars([bar({ lowerLimit: 4000 })]))).toThrow(TypeError);
+    expect(() => normalizeBars(bars([bar({ lowerLimit: '7000.00' })]))).toThrow(TypeError);
   });
 
   it('an empty list is valid (no history is not an error)', () => {

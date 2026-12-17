@@ -269,6 +269,7 @@ components:
       type: object
       properties:
         paperRunId: { type: integer }
+        runNumber: { type: integer, minimum: 1, description: "The account's own count of its runs: 1 is its first. Show this, not the id (ids are shared by all accounts)." }
         status: { type: string, enum: [ACTIVE, ARCHIVED] }
         startedAt: { type: string, format: date-time }
         endedAt: { type: [string, 'null'], format: date-time }
@@ -289,6 +290,7 @@ components:
           type: [object, 'null']
           properties:
             paperRunId: { type: integer }
+            runNumber: { type: integer, minimum: 1, description: "The account's own count of its runs: 1 is its first. Show this, not the id (ids are shared by all accounts)." }
             startedAt: { type: string, format: date-time }
             rulesVersion: { type: string }
             cashAvailabilityPolicy: { type: string }
@@ -369,8 +371,41 @@ components:
         venueCode: { type: string }
         lotSize: { type: [integer, 'null'], description: Shares per lot from the rule in force. }
         settlementDays: { type: [integer, 'null'] }
-        priceStepRules: { type: object, description: Only on the single-instrument route. }
-        priceLimit: { type: [object, 'null'], description: Only on the single-instrument route. }
+        priceStepRules:
+          description: Only on the single-instrument route. Null when no rule is in force.
+          anyOf: [{ $ref: '#/components/schemas/PriceStepRules' }, { type: 'null' }]
+        priceLimit:
+          description: Only on the single-instrument route. Null when no rule is in force.
+          anyOf: [{ $ref: '#/components/schemas/PriceLimitRule' }, { type: 'null' }]
+
+    PriceStepRules:
+      type: object
+      description: |
+        The price step (tick) at each price level. The first band whose `below` is ABOVE the price applies; the
+        last band has no `below`. A limit price must be a whole multiple of its tick. Example: 5,400.00 uses tick 25.
+      required: [bands]
+      properties:
+        bands:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [tick]
+            properties:
+              below: { type: number, description: Whole rupiah. Missing on the last band. }
+              tick: { type: number, description: Whole rupiah. }
+      example: { bands: [{ below: 200, tick: 1 }, { below: 500, tick: 2 }, { below: 2000, tick: 5 }, { below: 5000, tick: 10 }, { tick: 25 }] }
+
+    PriceLimitRule:
+      type: object
+      description: |
+        How today's lowest and highest price are found from the reference price. Do not calculate them in a client:
+        `GET /orders/estimate` returns the two limits of the session the order would belong to.
+      required: [method, parameters]
+      properties:
+        method: { type: string, enum: [TABLE_BY_PRICE_BAND, PERCENT_OF_REFERENCE] }
+        parameters: { type: object, description: 'Bands of { below, pct } (rupiah, percent), or { pct }.' }
+      example: { method: TABLE_BY_PRICE_BAND, parameters: { bands: [{ below: 200, pct: 35 }, { below: 5000, pct: 25 }, { pct: 20 }] } }
 
     Quote:
       type: object
@@ -479,6 +514,48 @@ components:
         terminalReasonCode: { type: [string, 'null'] }
         filledQuantity: { type: integer }
 
+    OrderDetail:
+      description: One order with what it holds, its fills and its history. Lists of orders carry only Order.
+      allOf:
+        - $ref: '#/components/schemas/Order'
+        - type: object
+          required: [reservation, fills, events]
+          properties:
+            reservation:
+              type: [object, 'null']
+              description: |
+                What the order holds: cash for a BUY, shares for a SELL. The amounts are still held only while the
+                status is ACTIVE. After RELEASED nothing is held, and the amounts are the last recorded ones.
+              required: [status, reservedCash, reservedQuantity]
+              properties:
+                status: { type: string, enum: [ACTIVE, RELEASED] }
+                reservedCash: { $ref: '#/components/schemas/Money' }
+                reservedQuantity: { type: integer, minimum: 0, description: Shares. }
+            fills:
+              type: array
+              description: Oldest first.
+              items:
+                type: object
+                required: [fillId, quantity, price, executedAt]
+                properties:
+                  fillId: { type: integer }
+                  quantity: { type: integer, minimum: 1, description: Shares. }
+                  price: { $ref: '#/components/schemas/Money' }
+                  executedAt: { type: string, format: date-time }
+            events:
+              type: array
+              description: Oldest first (by sequenceNo).
+              items:
+                type: object
+                required: [sequenceNo, eventType, occurredAt, reasonCode]
+                properties:
+                  sequenceNo: { type: integer, minimum: 1 }
+                  eventType:
+                    type: string
+                    enum: [SUBMITTED, ACK, QUEUED, DISPATCHED, PARTIAL_FILL, FILL, CANCEL_REQUESTED, CANCEL_CONFIRMED, CANCEL_REJECTED, REJECTED, EXPIRED, STATUS_UNCERTAIN, STATUS_RECONCILED]
+                  occurredAt: { type: string, format: date-time }
+                  reasonCode: { type: [string, 'null'] }
+
     PlaceOrderRequest:
       type: object
       additionalProperties: false
@@ -492,6 +569,35 @@ components:
         quantity: { type: integer, minimum: 1 }
         limitPrice: { $ref: '#/components/schemas/Money' }
         timeInForce: { type: string, const: DAY }
+
+    OrderEstimate:
+      type: object
+      description: |
+        What a LIMIT DAY order would cost and which rules it meets at `asOf`. Nothing is held: the order is
+        checked again when it is placed, and can then still be refused.
+      required: [accountId, paperRunId, instrumentId, symbol, side, orderType, quantity, limitPrice, timeInForce, grossValue, estimatedFees, estimatedTotal, lotSize, priceStep, referencePrice, lowerLimit, upperLimit, firstStatus, sessionDate, expiresAt, asOf]
+      properties:
+        accountId: { type: integer }
+        paperRunId: { type: integer }
+        instrumentId: { type: integer }
+        symbol: { type: string }
+        side: { type: string, enum: [BUY, SELL] }
+        orderType: { type: string, const: LIMIT }
+        quantity: { type: integer }
+        limitPrice: { $ref: '#/components/schemas/Money' }
+        timeInForce: { type: string, const: DAY }
+        grossValue: { description: quantity x limitPrice., $ref: '#/components/schemas/Money' }
+        estimatedFees: { description: 'Fees if the whole order fills at once at the limit price.', $ref: '#/components/schemas/Money' }
+        estimatedTotal: { description: 'BUY: the cash that would be held (value + fees). SELL: what would come in (value - fees).', $ref: '#/components/schemas/Money' }
+        lotSize: { type: integer }
+        priceStep: { description: The price step at this limit price., $ref: '#/components/schemas/Money' }
+        referencePrice: { description: The price today's limits are based on., $ref: '#/components/schemas/Money' }
+        lowerLimit: { $ref: '#/components/schemas/Money' }
+        upperLimit: { $ref: '#/components/schemas/Money' }
+        firstStatus: { type: string, enum: [PENDING_ACK, QUEUED], description: 'QUEUED: outside trading hours, the order would wait for `sessionDate`.' }
+        sessionDate: { type: string, format: date, description: The trading day the order would belong to. }
+        expiresAt: { type: string, format: date-time }
+        asOf: { type: string, format: date-time }
 
     Position:
       type: object
@@ -1274,6 +1380,7 @@ paths:
       description: |
         WEB: send no body; the `bions_refresh` cookie is used. MOBILE: send `{ "refreshToken": "..." }`.
         Each refresh token works once. Using an old one again ends the whole session (REFRESH_TOKEN_REUSED).
+        WEB: a 401 also removes the cookie. Any other failure (for example 503) keeps it, so the browser can try again.
       security: []
       requestBody:
         content:
@@ -2137,8 +2244,10 @@ paths:
                       createdAt: { type: string, format: date-time }
         '400': { $ref: '#/components/responses/BadRequest' }
         '404': { description: ACCOUNT_NOT_FOUND, PAPER_RUN_NOT_FOUND or INSTRUMENT_NOT_FOUND }
-        '409': { $ref: '#/components/responses/Conflict' }
-        '503': { $ref: '#/components/responses/ServiceUnavailable', description: SERVICE_PAUSED, CALENDAR_NOT_AVAILABLE, SETTLEMENT_CALENDAR_MISSING, MARKET_DATA_UNAVAILABLE, DATABASE_BUSY or SERVICE_UNAVAILABLE }
+        '409':
+          description: INSUFFICIENT_BUYING_POWER, INSUFFICIENT_SHARES, INSTRUMENT_SUSPENDED, PAPER_RUN_CLOSED, ACCOUNT_NOT_ACTIVE, IDEMPOTENCY_KEY_REUSED or REQUEST_IN_PROGRESS
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503': { $ref: '#/components/responses/ServiceUnavailable', description: SERVICE_PAUSED, TRADING_RULES_MISSING, FEE_SCHEDULE_MISSING, CALENDAR_NOT_AVAILABLE, SETTLEMENT_CALENDAR_MISSING, MARKET_DATA_UNAVAILABLE, DATABASE_BUSY or SERVICE_UNAVAILABLE }
     get:
       tags: [Orders]
       summary: My orders in one run (newest first)
@@ -2162,13 +2271,39 @@ paths:
                   total: { type: integer }
                   paperRunId: { type: integer }
 
+  /api/v1/orders/estimate:
+    get:
+      tags: [Orders]
+      summary: What a LIMIT DAY order would cost
+      description: |
+        Runs the same checks as `POST /orders`, in the same order and with the same error codes, without locking,
+        holding or storing anything (so no Idempotency-Key). The details of a 400 may also carry `lotSize`,
+        `priceStep`, `lowerLimit`, `upperLimit`, `referencePrice` or `maxOrderValue`, whichever explains the issue.
+      parameters:
+        - { name: accountId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: paperRunId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: instrumentId, in: query, required: true, schema: { type: integer, minimum: 1 } }
+        - { name: side, in: query, required: true, schema: { type: string, enum: [BUY, SELL] } }
+        - { name: quantity, in: query, required: true, schema: { type: integer, minimum: 1 }, description: Shares, a multiple of the lot size. }
+        - { name: limitPrice, in: query, required: true, schema: { $ref: '#/components/schemas/Money' } }
+      responses:
+        '200':
+          description: The order could be placed now
+          content: { application/json: { schema: { $ref: '#/components/schemas/OrderEstimate' } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { description: ACCOUNT_NOT_FOUND, PAPER_RUN_NOT_FOUND or INSTRUMENT_NOT_FOUND }
+        '409':
+          description: INSUFFICIENT_BUYING_POWER, INSUFFICIENT_SHARES, INSTRUMENT_SUSPENDED, PAPER_RUN_CLOSED or ACCOUNT_NOT_ACTIVE
+          content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+        '503': { $ref: '#/components/responses/ServiceUnavailable', description: The same codes as POST /orders }
+
   /api/v1/orders/{orderId}:
     get:
       tags: [Orders]
       summary: One order with its history, reservation and fills
       parameters: [{ $ref: '#/components/parameters/OrderId' }]
       responses:
-        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Order' } } } }
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/OrderDetail' } } } }
         '404': { description: ORDER_NOT_FOUND, also for orders of other users }
 
   /api/v1/orders/{orderId}/cancel:

@@ -1,11 +1,12 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { MAX_ORDER_SHARES, ORDER_TYPE, TIME_IN_FORCE, VERIFIED, evaluateTicket, groupDigits, parseLimitPrice, parseLots, sharesOf, tradabilityOf } from './ticketModel.js';
+import { MAX_ORDER_SHARES, ORDER_TYPE, TIME_IN_FORCE, evaluateTicket, groupDigits, parseLimitPrice, parseLots, sharesOf, tradabilityOf } from './ticketModel.js';
 
 /**
  * Batch 13b: the pure rules of the order ticket, tested against what the API contract states (PlaceOrderRequest, Instrument, Quote, CashView, PositionView). node evidence: no DOM, no network.
  */
-const ACTIVE = { status: 'ACTIVE', lotSize: 100 };
+const STEPS = [{ below: '200.00', tick: '1.00' }, { below: '5000.00', tick: '10.00' }, { below: null, tick: '25.00' }];
+const ACTIVE = { status: 'ACTIVE', lotSize: 100, priceSteps: STEPS };
 const TRADING = { tradingStatus: 'TRADING' };
 const base = { side: 'BUY', priceText: '5.500', lotsText: '5', instrument: ACTIVE, quote: TRADING, fundsKnown: true, workspaceKnown: true };
 
@@ -13,10 +14,6 @@ describe('the order the contract admits', () => {
   it('is a LIMIT order for the DAY (PlaceOrderRequest: both are constants)', () => {
     expect(ORDER_TYPE).toBe('LIMIT');
     expect(TIME_IN_FORCE).toBe('DAY');
-  });
-  it('has facts not yet in the contract recorded as NOT verified: price rules (TKT-01), pre-submission estimates (TKT-02), the review stage (13c)', () => {
-    expect(VERIFIED).toEqual({ priceRules: false, estimates: false, reviewStage: false });
-    expect(Object.isFrozen(VERIFIED)).toBe(true);
   });
 });
 
@@ -69,17 +66,29 @@ describe('limit price: Money, exact, above zero; its shape only (TKT-01)', () =>
     expect(parseLimitPrice('10000000000000').state).toBe('invalid');
   });
   it('Batch 13d: formatted input is never silently reinterpreted: "5.500" is 5500 (and the reading says so), "5.5" is refused instead of becoming 5,5', () => {
-    expect(evaluateTicket({ ...base, priceText: '5.500' }).priceReading).toBe('Dibaca sebagai Rp5.500,00 per lembar.');
-    expect(evaluateTicket({ ...base, priceText: '5.5' }).priceReading).toBeNull();
+    expect(evaluateTicket({ ...base, priceText: '5.500' }).priceHint).toBe('Dibaca sebagai Rp5.500,00 per lembar. Kelipatan harga Rp25,00.');
+    expect(evaluateTicket({ ...base, priceText: '5.5' }).priceHint).toBe('Tulis harga dalam rupiah.');
     expect(evaluateTicket({ ...base, priceText: '5.5' }).fieldErrors.price).toMatch(/koma untuk desimal/i);
   });
   it('an empty price is "empty"', () => expect(parseLimitPrice('')).toEqual({ state: 'empty' }));
   it('refuses an absurdly long price', () => expect(parseLimitPrice('9'.repeat(40)).state).toBe('invalid'));
-  it('the model has no price step and no price range: a price on no tick and far from the market is still only a well-formed price', () => {
-    const result = evaluateTicket({ ...base, priceText: '5.501' });
-    expect(result.fieldErrors.price).toBeNull();
-    expect(result.priceReading).toBe('Dibaca sebagai Rp5.501,00 per lembar.');
-    expect(evaluateTicket({ ...base, priceText: '1' }).fieldErrors.price).toBeNull();
+  it('a price off its step is an error that names the step of THAT price level (TKT-01)', () => {
+    expect(evaluateTicket({ ...base, priceText: '5.510' })).toMatchObject({ fieldErrors: { price: 'Di tingkat harga ini, harga harus kelipatan Rp25,00.' }, reviewEligible: false });
+    expect(evaluateTicket({ ...base, priceText: '4.995' }).fieldErrors.price).toMatch(/kelipatan Rp10,00/);
+    expect(evaluateTicket({ ...base, priceText: '4.990' }).fieldErrors.price).toBeNull();
+    expect(evaluateTicket({ ...base, priceText: '150,50' }).fieldErrors.price).toMatch(/kelipatan Rp1,00/);
+  });
+  it('without the step rules the ticket says nothing of a step and lets the server decide', () => {
+    const result = evaluateTicket({ ...base, priceText: '5.501', instrument: { status: 'ACTIVE', lotSize: 100, priceSteps: null } });
+    expect(result).toMatchObject({ fieldErrors: { price: null }, priceHint: 'Dibaca sebagai Rp5.501,00 per lembar.', reviewEligible: true });
+  });
+  it('today\'s limits are a hint, not a verdict, and only while the session runs (an order after the close has another day\'s limits)', () => {
+    const today = { lowerLimit: '5075.00', upperLimit: '5625.00' };
+    const far = evaluateTicket({ ...base, priceText: '9.000', today });
+    expect(far.priceHint).toMatch(/Rentang hari ini Rp5\.075,00 sampai Rp5\.625,00\./);
+    expect(far.fieldErrors.price).toBeNull();
+    expect(evaluateTicket({ ...base, quote: { tradingStatus: 'CLOSED' }, today }).priceHint).not.toMatch(/Rentang/);
+    expect(evaluateTicket({ ...base, today: { lowerLimit: null, upperLimit: null } }).priceHint).not.toMatch(/Rentang/);
   });
 });
 
@@ -89,45 +98,38 @@ describe('tradability: official fields only; unknown is never tradable (TKT-12)'
     expect(tradabilityOf({ status, lotSize: 100 }, TRADING).state).toBe('blocked');
   });
   it.each(['HALTED', 'SUSPENDED'])('quote %s is blocked', (tradingStatus) => expect(tradabilityOf(ACTIVE, { tradingStatus }).state).toBe('blocked'));
-  it('a closed session, no quote, no instrument and an unknown status are unverified, never tradable', () => {
-    expect(tradabilityOf(ACTIVE, { tradingStatus: 'CLOSED' }).state).toBe('unverified');
+  it('a closed session is "closed"; no quote and no instrument are unverified; an unknown instrument status is blocked; none is tradable', () => {
+    expect(tradabilityOf(ACTIVE, { tradingStatus: 'CLOSED' }).state).toBe('closed');
     expect(tradabilityOf(ACTIVE, null).state).toBe('unverified');
     expect(tradabilityOf(ACTIVE, { tradingStatus: null }).state).toBe('unverified');
     expect(tradabilityOf(null, TRADING).state).toBe('unverified');
-    expect(tradabilityOf({ status: 'WEIRD' }, TRADING).state).toBe('unverified');
+    expect(tradabilityOf({ status: 'WEIRD' }, TRADING).state).toBe('blocked');
   });
 });
 
-describe('the evaluation is an explicit object; syntax is not permission', () => {
-  it('everything well formed, tradable, funds known: syntactically valid, but NOT business-valid and NOT eligible for review (rules and estimates are not in the contract)', () => {
-    const result = evaluateTicket(base);
-    expect(result.syntaxValid).toBe(true);
-    expect(result.businessValid).toBe(false);
-    expect(result.reviewEligible).toBe(false);
-    expect(result.shares).toBe('500');
-    expect(result.sharesReading).toBe('5 lot = 500 lembar.');
-    expect(result.requirements.join(' ')).toMatch(/TKT-01/);
-    expect(result.requirements.join(' ')).toMatch(/TKT-02/);
-    expect(result.requirements.join(' ')).toMatch(/13c/);
-    expect(result.checks).toEqual({ inputSyntax: 'verified', quantityUnit: 'verified', instrumentIdentity: 'verified', tradability: 'verified', accountRun: 'verified', priceRule: 'pending', priceLimit: 'pending', funding: 'pending', estimates: 'pending' });
+describe('when a review may be ASKED for (whether the order is possible is the server\'s answer)', () => {
+  it('everything well formed, on its step, tradable, account known: eligible, with nothing missing', () => {
+    expect(evaluateTicket(base)).toMatchObject({ fieldsValid: true, reviewEligible: true, shares: '500', sharesReading: '5 lot = 500 lembar.', requirements: [], notes: [] });
   });
-  it('no combination of inputs makes a ticket eligible while the constraints are unverified', () => {
-    for (const side of ['BUY', 'SELL']) for (const priceText of ['', '5.500', 'x']) for (const lotsText of ['', '1', '1.5', '999']) {
-      expect(evaluateTicket({ ...base, side, priceText, lotsText, sellable: { kind: 'known', value: 100000 } }).reviewEligible).toBe(false);
-    }
+  it.each([
+    ['an empty price', { priceText: '' }], ['a malformed price', { priceText: 'x' }], ['empty lots', { lotsText: '' }], ['a fraction of a lot', { lotsText: '1.5' }],
+    ['no account or run', { workspaceKnown: false }], ['no instrument', { instrument: null }], ['no lot size', { instrument: { ...ACTIVE, lotSize: null } }],
+    ['a suspended instrument', { instrument: { ...ACTIVE, status: 'SUSPENDED' } }], ['a halted session', { quote: { tradingStatus: 'HALTED' } }],
+    ['more than can be sold', { side: 'SELL', sellable: { kind: 'known', value: 400 } }],
+  ])('%s: not eligible', (_name, over) => expect(evaluateTicket({ ...base, ...over }).reviewEligible).toBe(false));
+  it('a closed session, a missing quote and an unknown buying power do not close the review: they are notes, and the server answers', () => {
+    expect(evaluateTicket({ ...base, quote: { tradingStatus: 'CLOSED' } })).toMatchObject({ reviewEligible: true, notes: [expect.stringMatching(/menunggu sampai sesi dibuka/)] });
+    expect(evaluateTicket({ ...base, quote: null })).toMatchObject({ reviewEligible: true, notes: [expect.stringMatching(/sesi perdagangan belum tersedia/)] });
+    expect(evaluateTicket({ ...base, fundsKnown: false })).toMatchObject({ reviewEligible: true, notes: [expect.stringMatching(/Daya beli belum dapat dibaca/)] });
+    expect(evaluateTicket({ ...base, side: 'SELL', fundsKnown: false }).notes.join(' ')).toMatch(/yang bisa dijual belum dapat dibaca/);
   });
-  it('incomplete input is not valid: empty fields have no error yet but the ticket is not syntactically valid', () => {
-    const result = evaluateTicket({ ...base, priceText: '', lotsText: '' });
-    expect(result.fieldErrors).toEqual({ price: null, lots: null });
-    expect(result.syntaxValid).toBe(false);
+  it('empty fields have no error yet', () => {
+    expect(evaluateTicket({ ...base, priceText: '', lotsText: '' })).toMatchObject({ fieldErrors: { price: null, lots: null }, fieldsValid: false });
   });
-  it('lists what is missing: no account/run, no lot size, an unverified session, unknown funds', () => {
-    const text = evaluateTicket({ ...base, workspaceKnown: false, fundsKnown: false, instrument: { status: 'ACTIVE', lotSize: null }, quote: null }).requirements.join(' | ');
+  it('says what keeps the review closed: no account or run, no lot size', () => {
+    const text = evaluateTicket({ ...base, workspaceKnown: false, instrument: { ...ACTIVE, lotSize: null } }).requirements.join(' | ');
     expect(text).toMatch(/Akun dan periode/);
     expect(text).toMatch(/Ukuran lot/);
-    expect(text).toMatch(/sesi perdagangan/);
-    expect(text).toMatch(/Daya beli belum dapat dibaca/);
-    expect(evaluateTicket({ ...base, side: 'SELL', fundsKnown: false }).requirements.join(' ')).toMatch(/yang bisa dijual belum dapat dibaca/);
   });
 });
 
@@ -147,39 +149,15 @@ describe('Beli and Jual use their own rule (never the other\'s)', () => {
     expect(evaluateTicket({ ...base, side: 'BUY', lotsText: '8', sellable: { kind: 'known', value: 700 } }).fieldErrors.lots).toBeNull();
   });
   it('no value, fee or total is computed: the evaluation has no such field', () => {
-    expect(Object.keys(evaluateTicket(base)).sort()).toEqual(['businessValid', 'checks', 'fieldErrors', 'lots', 'price', 'priceReading', 'requirements', 'reviewEligible', 'shares', 'sharesReading', 'syntaxValid', 'tradability']);
+    expect(Object.keys(evaluateTicket(base)).sort()).toEqual(['fieldErrors', 'fieldsValid', 'lots', 'notes', 'price', 'priceHint', 'requirements', 'reviewEligible', 'shares', 'sharesReading', 'tradability']);
   });
 });
 
-describe('the checks of review eligibility, one by one (Batch 13c)', () => {
-  it('SELL funding is verified only when the shares fit the sellable quantity; invalid when they do not; unverified when the figure is unknown', () => {
-    const sell = { ...base, side: 'SELL' };
-    expect(evaluateTicket({ ...sell, sellable: { kind: 'known', value: 700 } }).checks.funding).toBe('verified');
-    expect(evaluateTicket({ ...sell, lotsText: '8', sellable: { kind: 'known', value: 700 } }).checks.funding).toBe('invalid');
-    expect(evaluateTicket({ ...sell, sellable: { kind: 'unknown' } }).checks.funding).toBe('unverified');
-  });
-  it('BUY funding is never "verified" while the fees are unknown, even with a known buying power (no sufficiency can be decided)', () => {
-    expect(evaluateTicket(base).checks.funding).toBe('pending');
-    expect(evaluateTicket({ ...base, fundsKnown: false }).checks.funding).toBe('unverified');
-  });
-  it('an empty form is "incomplete", a malformed one "invalid", a blocked instrument "invalid", a missing one "unverified"', () => {
-    expect(evaluateTicket({ ...base, priceText: '', lotsText: '' }).checks.inputSyntax).toBe('incomplete');
-    expect(evaluateTicket({ ...base, lotsText: '1.5' }).checks.inputSyntax).toBe('invalid');
-    expect(evaluateTicket({ ...base, instrument: { status: 'SUSPENDED', lotSize: 100 } }).checks.tradability).toBe('invalid');
-    expect(evaluateTicket({ ...base, instrument: null }).checks.instrumentIdentity).toBe('unverified');
-    expect(evaluateTicket({ ...base, instrument: { status: 'ACTIVE', lotSize: null } }).checks.quantityUnit).toBe('unverified');
-  });
-  it('a quantity that a JSON number cannot carry exactly is refused (TKT-19): above 2^53-1 shares; at the limit it is allowed', () => {
+describe('what a request can carry (TKT-19)', () => {
+  it('a quantity that a JSON number cannot carry exactly is refused: above 2^53-1 shares; at the limit it is allowed', () => {
     expect(MAX_ORDER_SHARES).toBe(9007199254740991n);
-    const over = evaluateTicket({ ...base, lotsText: '2', instrument: { status: 'ACTIVE', lotSize: 9007199254740991 } });
-    expect(over.fieldErrors.lots).toMatch(/terlalu besar/);
-    expect(over.checks.quantityUnit).toBe('invalid');
-    expect(over.syntaxValid).toBe(false);
-    expect(evaluateTicket({ ...base, lotsText: '1', instrument: { status: 'ACTIVE', lotSize: 9007199254740991 } }).fieldErrors.lots).toBeNull();
-  });
-  it('the review stays ineligible for every verified check as long as the contract facts are false', () => {
-    const result = evaluateTicket({ ...base, side: 'SELL', sellable: { kind: 'known', value: 700 } });
-    expect(Object.entries(result.checks).filter(([, v]) => v !== 'verified').map(([k]) => k).sort()).toEqual(['estimates', 'priceLimit', 'priceRule']);
-    expect(result.reviewEligible).toBe(false);
+    const huge = { ...ACTIVE, lotSize: 9007199254740991 };
+    expect(evaluateTicket({ ...base, lotsText: '2', instrument: huge })).toMatchObject({ fieldErrors: { lots: expect.stringMatching(/terlalu besar/) }, reviewEligible: false });
+    expect(evaluateTicket({ ...base, lotsText: '1', instrument: huge }).fieldErrors.lots).toBeNull();
   });
 });

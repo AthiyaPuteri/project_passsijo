@@ -1,4 +1,7 @@
-import { Button, EmptyState, ErrorState, InlineNotice, LoadingState, QuoteSummary, StatusBadge } from '../../components/index.js';
+import { useRef } from 'react';
+import { Button, EmptyState, ErrorState, InlineNotice, LoadingState, QuoteSummary, Reveal, StatusBadge } from '../../components/index.js';
+import { formatIDR } from '../../utils/money.js';
+import { priceStepAt } from '../../utils/priceSteps.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
 import { formatAge } from './format.js';
 import { LearnDiscussCard } from './LearnDiscussCard.jsx';
@@ -37,20 +40,22 @@ function freshnessOf(quote) {
   return `Umur harga saat dibaca server: ${age}${limit ? `, batas ${limit}` : ''}.`;
 }
 
-function rulesOf(instrument) {
+/** The rules of the instrument as the contract gives them: the price step at the last price (it changes with the price level), and today's lowest and highest price from today's bar. */
+function rulesOf(instrument, price, today) {
+  const step = price ? priceStepAt(price.lastPrice, instrument.priceSteps) : null;
   return {
     lotSize: instrument.lotSize === null ? null : `${instrument.lotSize} lembar`,
-    tick: null,
-    range: null,
-    orderType: null,
+    tick: step === null ? null : `${formatIDR(step)} (di harga terakhir)`,
+    range: today?.lowerLimit && today?.upperLimit ? `${formatIDR(today.lowerLimit)} sampai ${formatIDR(today.upperLimit)}` : null,
+    orderType: 'Limit, berlaku hari ini',
     settlement: instrument.settlementDays === null ? null : `T+${instrument.settlementDays}`,
   };
 }
 
 /**
  * The customer Detail saham (FigCraft "Detail saham"), as presentation: the path back to Pasar, the identity and price (the QuoteSummary of the design system), the
- * chart of the daily history, the order ticket (its look only in Batch 13a: nothing is filled in, estimated or sent), today's figures and rules, the position, and research and
- * discussion. It draws the state of each read it is given and fetches nothing, mutates nothing and sends no order.
+ * chart of the daily history, the order ticket (its dialogs are the route's: OrderDialogs.jsx), today's figures and rules, the position, and research and
+ * discussion. It draws the state of each read it is given; it fetches and sends nothing itself.
  *
  * The identity decides the page: while it loads there is a heading and a loading state, an unknown instrument says so (and is never another instrument), a failure offers a retry.
  * The price is its own read: while it loads the price card says so; when it fails or is not found the identity stays and the price is "Belum tersedia". The price change
@@ -68,12 +73,22 @@ function rulesOf(instrument) {
  * @param {object | null} [props.ticket] the data and form of the order ticket (Batch 13b, from useOrderTicket); null = the static ticket
  * @param {((args: { symbol: string, lotSize: number | null }) => React.ReactNode) | null} [props.renderTicket] draws the order ticket in its place (the development preview only; by default the ticket without figures)
  */
-export function StockDetailPage({ instrument, quote, position, chart, range, reference, watched = null, watchlist = null, renderTicket = null, ticket = null }) {
+export function StockDetailPage(props) {
+  return <Reveal status={props.instrument.status}><DetailBody {...props} /></Reveal>;
+}
+
+function DetailBody({ instrument, quote, position, chart, range, reference, watched = null, watchlist = null, renderTicket = null, ticket = null }) {
+  const ticketRow = useRef(null);
+  /** "Jual" of the position: the ticket turns to Jual (what was typed for a sale stays) and gets the focus, which also brings it into view on a small screen. */
+  const sell = () => {
+    if (ticket.side !== 'SELL') ticket.onSideChange('SELL');
+    ticketRow.current?.querySelector('input[type="radio"][value="SELL"]')?.focus();
+  };
   if (instrument.status === 'loading') {
     return (
       <div className="flex flex-col gap-4">
         <h1 className="text-page font-bold text-ink">Detail saham</h1>
-        <LoadingState label="Memuat detail saham…" />
+        <LoadingState label="Memuat detail saham…" shape="figure" rows={6} />
       </div>
     );
   }
@@ -134,13 +149,13 @@ export function StockDetailPage({ instrument, quote, position, chart, range, ref
         {quote.status === 'missing' ? <p role="status" className="rounded-md bg-bg px-4 py-3 text-label text-ink-2">Belum ada harga untuk saham ini.</p> : null}
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
+      <div ref={ticketRow} className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
         <StockChartPanel symbol={stock.symbol} section={chart} lastPrice={price ? price.lastPrice : null} range={range} />
         {renderTicket ? renderTicket({ symbol: stock.symbol, lotSize: stock.lotSize }) : <OrderTicket symbol={stock.symbol} lotSize={stock.lotSize} ticket={ticket} />}
       </div>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,776fr)_minmax(0,480fr)]">
-        <TradingInfoCard today={reference.today ?? { open: null, high: null, low: null, previousClose: null, volume: null }} rules={rulesOf(stock)} />
-        <PositionCard section={position} lotSize={stock.lotSize} />
+        <TradingInfoCard today={reference.today ?? { open: null, high: null, low: null, previousClose: null, volume: null }} rules={rulesOf(stock, price, reference.today)} />
+        <PositionCard section={position} lotSize={stock.lotSize} onSell={ticket ? sell : null} />
       </div>
       <LearnDiscussCard items={LEARN_ITEMS} />
     </div>

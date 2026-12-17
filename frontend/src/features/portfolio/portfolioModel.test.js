@@ -100,10 +100,10 @@ describe('the holdings are the positions, valued by the performance and sized by
 });
 
 describe('the run card', () => {
-  const run = { paperRunId: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' };
+  const run = { paperRunId: 2, runNumber: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' };
   const runs = [
-    { paperRunId: 1, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z', endedAt: '2026-12-01T01:59:00Z' },
-    { paperRunId: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z', endedAt: null },
+    { paperRunId: 1, runNumber: 1, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z', endedAt: '2026-12-01T01:59:00Z' },
+    { paperRunId: 2, runNumber: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z', endedAt: null },
   ];
   it('names the run, labels the amount for what it is (net contributions), and finds the run before it', () => {
     const view = buildRun({ run, runs, performance: performance() });
@@ -114,7 +114,7 @@ describe('the run card', () => {
     expect(buildRun({ run, runs: [runs[1]], performance: null }).previous).toBeNull();
   });
   it('an archived run on screen says so and does not count itself as the previous one', () => {
-    const view = buildRun({ run: { ...run, paperRunId: 1, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' }, runs, performance: null });
+    const view = buildRun({ run: { ...run, paperRunId: 1, runNumber: 1, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' }, runs, performance: null });
     expect(view.active).toBe('Run 1, diarsipkan, dimulai 1 Nov 2026');
     expect(view.previous).toBeNull();
   });

@@ -1,5 +1,6 @@
 import { formatInstant } from '../../utils/dates.js';
 import { moneyToMinor } from '../../utils/money.js';
+import { runName } from '../../utils/runs.js';
 
 /**
  * What the Portofolio shows, made from what the contract gives (Batch 12b). Pure functions: no request, no store, no React. This is the DATA layer: the cards (presentation) receive its result and
@@ -149,13 +150,13 @@ const dateOf = (instant) => {
 export function buildRun({ run, runs, performance }) {
   const archived = run?.status === 'ARCHIVED';
   const since = run ? dateOf(run.startedAt) : null;
-  const active = run ? `Run ${run.paperRunId}${archived ? ', diarsipkan' : ''}${since ? `, ${archived ? 'dimulai' : 'sejak'} ${since}` : ''}` : null;
+  const active = run ? `${runName(run)}${archived ? ', diarsipkan' : ''}${since ? `, ${archived ? 'dimulai' : 'sejak'} ${since}` : ''}` : null;
   let previous;
   if (runs !== null && run) {
     const earlier = runs.filter((item) => item.paperRunId !== run.paperRunId && item.status === 'ARCHIVED' && item.endedAt !== null);
     earlier.sort((a, b) => Date.parse(b.endedAt) - Date.parse(a.endedAt));
     const last = earlier[0] ?? null;
-    previous = last ? `Run ${last.paperRunId}, ditutup ${dateOf(last.endedAt)}` : null;
+    previous = last ? `${runName(last)}, ditutup ${dateOf(last.endedAt)}` : null;
   }
   return { active, capitalLabel: 'Modal bersih run', netContributions: performance ? performance.netContributions : null, previous };
 }

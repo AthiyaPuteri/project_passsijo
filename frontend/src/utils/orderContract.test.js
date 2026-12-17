@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeOrder, normalizeOrderPage } from './orderContract.js';
+import { normalizeOrder, normalizeOrderDetail, normalizeOrderPage } from './orderContract.js';
 
 const order = (over = {}) => ({
   orderId: 7, accountId: 1, paperRunId: 2, instrumentId: 2, symbol: 'DEMO-B', side: 'BUY', orderType: 'LIMIT', quantity: 500, limitPrice: '1250.00', timeInForce: 'DAY', status: 'PARTIALLY_FILLED',
@@ -70,9 +70,46 @@ describe('normalizeOrder', () => {
     expect(() => normalizeOrder(body)).toThrow(TypeError);
   });
 
-  it('drops what the contract does not give an order (internal keys) and the history, reservation and fills a detail answer may carry (their shape is not in the schema)', () => {
+  it('drops what the contract does not give an order (internal keys) and the history, reservation and fills, which only the detail reads', () => {
     const value = normalizeOrder(order({ client_order_key: 'k', events: [{}], fills: [{}], reservation: { reservedCash: '1.00' } }));
     for (const key of ['client_order_key', 'events', 'fills', 'reservation']) expect(value).not.toHaveProperty(key);
+  });
+});
+
+describe('normalizeOrderDetail', () => {
+  const at = '2026-12-10T03:00:00Z';
+  const detail = (over = {}) => order({
+    reservation: { status: 'ACTIVE', reservedCash: '375562.50', reservedQuantity: 0 },
+    fills: [{ fillId: 1, quantity: 200, price: '1240.00', executedAt: at }],
+    events: [{ sequenceNo: 1, eventType: 'SUBMITTED', occurredAt: at, reasonCode: null }],
+    ...over,
+  });
+
+  it('reads the order with what it holds, its fills and its history', () => {
+    expect(normalizeOrderDetail(detail())).toMatchObject({
+      orderId: order().orderId,
+      reservation: { status: 'ACTIVE', reservedCash: '375562.50', reservedQuantity: 0 },
+      fills: [{ fillId: 1, quantity: 200, price: '1240.00', executedAt: at }],
+      events: [{ sequenceNo: 1, eventType: 'SUBMITTED', occurredAt: at }],
+    });
+  });
+
+  it('keeps "not given" apart from "none"', () => {
+    expect(normalizeOrderDetail(order())).toMatchObject({ reservation: undefined, fills: null, events: null });
+    expect(normalizeOrderDetail(detail({ reservation: null, fills: [], events: [] }))).toMatchObject({ reservation: null, fills: [], events: [] });
+  });
+
+  it.each([
+    ['a reservation status outside the contract', { reservation: { status: 'HELD', reservedCash: '1.00', reservedQuantity: 0 } }],
+    ['a negative reserved amount', { reservation: { status: 'ACTIVE', reservedCash: '-1.00', reservedQuantity: 0 } }],
+    ['fills that are not a list', { fills: {} }],
+    ['a fill of nothing', { fills: [{ fillId: 1, quantity: 0, price: '1.00', executedAt: at }] }],
+    ['a fill without a time', { fills: [{ fillId: 1, quantity: 1, price: '1.00', executedAt: null }] }],
+    ['a fill listed twice', { fills: [1, 1].map((fillId) => ({ fillId, quantity: 1, price: '1.00', executedAt: at })) }],
+    ['an event listed twice', { events: [1, 1].map((sequenceNo) => ({ sequenceNo, eventType: 'ACK', occurredAt: at })) }],
+    ['an event without a type', { events: [{ sequenceNo: 1, occurredAt: at }] }],
+  ])('refuses %s', (_name, over) => {
+    expect(() => normalizeOrderDetail(detail(over))).toThrow(TypeError);
   });
 });
 

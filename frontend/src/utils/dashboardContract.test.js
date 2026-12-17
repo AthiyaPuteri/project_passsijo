@@ -14,8 +14,8 @@ const performance = (over = {}) => ({
 
 describe('accounts', () => {
   it('keeps a UI-safe subset and the active run', () => {
-    const [account] = normalizeAccounts({ data: [{ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', createdAt: '2026-11-01T02:00:00Z', secret: 'x', activeRun: { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY', extra: 1 } }] });
-    expect(account).toEqual({ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY' } });
+    const [account] = normalizeAccounts({ data: [{ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', createdAt: '2026-11-01T02:00:00Z', secret: 'x', activeRun: { paperRunId: 2, runNumber: 1, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY', extra: 1 } }] });
+    expect(account).toEqual({ accountId: 1, label: 'Akun', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 2, runNumber: 1, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'R', cashAvailabilityPolicy: 'SETTLED_ONLY' } });
     expect(JSON.stringify(account)).not.toMatch(/secret|createdAt|extra/);
   });
 
@@ -97,7 +97,7 @@ describe('indices, research, feed', () => {
 
   it('feed keeps plain text as text and drops everything else', () => {
     const [post] = normalizeFeed({ data: [{ postId: 7, author: { displayName: 'Nadia', handle: 'n', badge: 'B' }, publishedAt: '2026-12-10T05:06:00Z', content: { title: null, body: '<b>halo</b>', conflictDisclosure: '' }, replyCount: 8, isMine: true, myReaction: 'LIKE' }] });
-    expect(post).toEqual({ postId: 7, authorName: 'Nadia', publishedAt: '2026-12-10T05:06:00Z', title: null, body: '<b>halo</b>', replyCount: 8 });
+    expect(post).toEqual({ postId: 7, authorName: 'Nadia', authorHandle: 'n', publishedAt: '2026-12-10T05:06:00Z', title: null, body: '<b>halo</b>', replyCount: 8 });
     expect(() => normalizeFeed({ data: [{ postId: 7, author: null, content: { body: 'x' }, replyCount: 0 }] })).toThrow(TypeError);
   });
 });

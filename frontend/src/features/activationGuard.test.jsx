@@ -8,8 +8,8 @@ import { OrderTicket } from './ticket/OrderTicket.jsx';
 import { reviewPreviewOf } from './ticket/reviewFixture.js';
 
 /**
- * Batch 15d: the activation guard. The four customer-facing controls of the transactions (Cancel Order, Start New Run, Order Review and Order Submit) are RENDERED as the application renders them, and each is shown to be disabled, to carry its reason, and to send nothing
- * when it is clicked or pressed. This is behaviour evidence from the real components, next to the source and bundle evidence of the architecture tests (which are not repeated here).
+ * Batch 15d: the activation guard. The customer-facing controls of the transactions are RENDERED as the application renders them. Cancel Order and Start New Run are not available yet: each is shown to be disabled, to carry its reason, and to send nothing
+ * when it is clicked or pressed. Order Review and Order Submit are in use since Batch 14e: they are shown to stay disabled until there is something to review, and until the server has given an estimate for exactly that order. This is behaviour evidence from the real components, next to the source and bundle evidence of the architecture tests (which are not repeated here).
  */
 afterEach(() => { document.body.style.overflow = ''; });
 
@@ -26,7 +26,7 @@ function guarded(button, reasonPattern) {
   }
 }
 
-describe('the activation guard: each customer-facing transaction control is disabled, explained and inert when rendered', () => {
+describe('the activation guard: a transaction control that may not be used is disabled, explained and inert when rendered', () => {
   it('Cancel Order ("Batalkan sisa") on an open order: disabled, says cancelling is not available, and a click or key press sends nothing', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     render(<OrderHeaderCard order={openOrder} />);
@@ -66,7 +66,7 @@ describe('the activation guard: each customer-facing transaction control is disa
     }
   });
 
-  it('Order Review ("Tinjau order") on the ticket: disabled, explained, inert', () => {
+  it('Order Review ("Tinjau order") on a ticket that is not filled in: disabled, explained, inert', () => {
     const fetchSpy = vi.spyOn(globalThis, 'fetch');
     render(<OrderTicket symbol="DEMO-A" lotSize={100} />);
     const button = screen.getByRole('button', { name: /Tinjau order beli/ });
@@ -76,17 +76,31 @@ describe('the activation guard: each customer-facing transaction control is disa
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('Order Submit ("Kirim order") in the review dialog: disabled in EVERY variant, even the one where every requirement is "verified", and inert', () => {
-    for (const variant of ['buy', 'sell', 'buy-pending', 'sell-pending', 'missing']) {
-      const fetchSpy = vi.spyOn(globalThis, 'fetch');
-      const onClose = vi.fn();
-      const { unmount } = render(<OrderReviewDialog review={reviewPreviewOf(variant)} onClose={onClose} />);
-      const send = screen.getAllByRole('button').find((button) => /^Kirim order/.test(button.textContent));
-      expect(send, variant).toBeDefined();
-      guarded(send, /Pengiriman order belum tersedia/);
+  it('Order Submit ("Kirim order") in the review dialog: disabled, explained and inert while the server has given no estimate, and not offered when the check failed', () => {
+    const onSend = vi.fn();
+    for (const variant of ['loading', 'refused']) {
+      const { unmount } = render(<OrderReviewDialog review={reviewPreviewOf(variant)} onClose={() => {}} onSend={onSend} />);
+      const send = screen.getByRole('button', { name: /^Kirim order/ });
+      guarded(send, /server memeriksa lagi saat order dikirim/);
       fireEvent.click(send);
+      fireEvent.keyDown(send, { key: 'Enter' });
+      unmount();
+    }
+    render(<OrderReviewDialog review={reviewPreviewOf('failed')} onClose={() => {}} onSend={onSend} />);
+    expect(screen.queryByRole('button', { name: /^Kirim order/ })).not.toBeInTheDocument();
+    expect(onSend).not.toHaveBeenCalled();
+  });
+
+  it('Order Submit is enabled only for a review with an estimate; the dialog hands the press to its owner and sends nothing itself', () => {
+    for (const variant of ['buy', 'sell', 'queued']) {
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const onSend = vi.fn();
+      const { unmount } = render(<OrderReviewDialog review={reviewPreviewOf(variant)} onClose={() => {}} onSend={onSend} />);
+      const send = screen.getByRole('button', { name: /^Kirim order/ });
+      expect(send, variant).toBeEnabled();
+      fireEvent.click(send);
+      expect(onSend, variant).toHaveBeenCalledTimes(1);
       expect(fetchSpy, variant).not.toHaveBeenCalled();
-      expect(onClose, variant).not.toHaveBeenCalled();
       unmount();
       fetchSpy.mockRestore();
     }

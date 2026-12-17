@@ -171,7 +171,7 @@ export function normalizeAccountRuns(body) {
       if (seen.has(paperRunId)) fail('A run is listed twice.');
       seen.add(paperRunId);
       if (run.status !== 'ACTIVE' && run.status !== 'ARCHIVED') fail('A run is ACTIVE or ARCHIVED.');
-      return { paperRunId, status: run.status, startedAt: instant(run.startedAt, 'startedAt'), endedAt: instant(run.endedAt ?? null, 'endedAt', { nullable: true }) };
+      return { paperRunId, runNumber: run.runNumber === undefined || run.runNumber === null ? null : id(run.runNumber, 'runNumber'), status: run.status, startedAt: instant(run.startedAt, 'startedAt'), endedAt: instant(run.endedAt ?? null, 'endedAt', { nullable: true }) };
     }),
   };
 }

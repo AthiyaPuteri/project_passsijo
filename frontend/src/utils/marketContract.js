@@ -1,6 +1,7 @@
 import { isValidBusinessDate, parseUtcInstant } from './dates.js';
 import { isValidId } from './identifiers.js';
 import { isCanonicalMoney, moneyToMinor } from './money.js';
+import { normalizePriceSteps } from './priceSteps.js';
 
 /**
  * Pure helpers that turn the untrusted answers of the market endpoints into small, checked shapes (Batch 10b).
@@ -8,7 +9,8 @@ import { isCanonicalMoney, moneyToMinor } from './money.js';
  * Anything the contract does not give is dropped; a field that must be there but is missing or of the wrong kind makes the whole answer unreadable
  * (TypeError), never a guess. Money stays a canonical string; a nullable field stays null (never zero).
  *
- * Not taken on purpose: `priceStepRules` and `priceLimit` (the contract calls them objects without a shape), bid and ask (no screen needs them).
+ * The price steps (`priceStepRules`, schema PriceStepRules) are read on the single-instrument route only. Not taken on purpose: `priceLimit` (it is a method, not a range: today's limits come with the daily bar and with the
+ * order estimate), bid and ask (no screen needs them).
  *
  * No React, no store, no network.
  */
@@ -77,9 +79,9 @@ export function normalizeInstrumentPage(body) {
   return { items, page, pageSize, total };
 }
 
-/** GET /instruments/{id} */
+/** GET /instruments/{id}: the instrument with its price steps (null when the server has no rule in force). */
 export function normalizeInstrument(body) {
-  return instrumentOf(body);
+  return { ...instrumentOf(body), priceSteps: normalizePriceSteps(body.priceStepRules) };
 }
 
 /** GET /instruments/{id}/quote -> the last price and how fresh it is. There is no change or percentage field in the contract. */
@@ -135,9 +137,15 @@ export function normalizeBars(body) {
     }
     const previousClose = bar.previousClose === null || bar.previousClose === undefined ? null : bar.previousClose;
     if (previousClose !== null && !isCanonicalMoney(previousClose)) fail('previousClose must be money');
+    const [lowerLimit, upperLimit] = ['lowerLimit', 'upperLimit'].map((name) => {
+      const value = bar[name] ?? null;
+      if (value !== null && !isCanonicalMoney(value)) fail(`${name} must be money`);
+      return value;
+    });
+    if (lowerLimit !== null && upperLimit !== null && moneyToMinor(lowerLimit) > moneyToMinor(upperLimit)) fail('the price limits of a bar contradict each other');
     if (!Number.isSafeInteger(bar.volume) || bar.volume < 0) fail('volume must be a whole number');
     if (typeof bar.isFinal !== 'boolean') fail('isFinal must be true or false');
-    return { sessionDate: bar.sessionDate, open, high, low, close, previousClose, volume: bar.volume, isFinal: bar.isFinal };
+    return { sessionDate: bar.sessionDate, open, high, low, close, previousClose, lowerLimit, upperLimit, volume: bar.volume, isFinal: bar.isFinal };
   });
   bars.sort((a, b) => (a.sessionDate < b.sessionDate ? -1 : a.sessionDate > b.sessionDate ? 1 : 0));
   for (let index = 1; index < bars.length; index += 1) if (bars[index].sessionDate === bars[index - 1].sessionDate) fail('a session is listed twice');

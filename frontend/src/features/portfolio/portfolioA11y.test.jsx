@@ -61,7 +61,7 @@ describe('what a reader is told', () => {
       expect(control, control.outerHTML.slice(0, 80)).toHaveAccessibleName();
       if (control.disabled) expect(control, control.textContent).toHaveAccessibleDescription();
     }
-    expect(screen.getAllByRole('button').filter((b) => b.disabled).map((b) => b.textContent.trim().replace(/\s+/g, ' '))).toEqual(['Tarik dana', 'Jual DEMO-A', 'Mulai run baru', 'Lihat semua mutasi']);
+    expect(screen.getAllByRole('button').filter((b) => b.disabled).map((b) => b.textContent.trim().replace(/\s+/g, ' '))).toEqual(['Tarik dana', 'Mulai run baru', 'Lihat semua mutasi']);
   });
 
   it('every link and enabled button shows a focus ring (the shared focus style), so keyboard focus is visible', () => {
@@ -72,7 +72,7 @@ describe('what a reader is told', () => {
 });
 
 describe('keyboard and announcements', () => {
-  it('Tab visits the funding link, the scroll region and the holding\'s link, in the order they are drawn; disabled controls are skipped', async () => {
+  it('Tab visits the funding link, the scroll region and the holding\'s two links, in the order they are drawn; disabled controls are skipped', async () => {
     const user = userEvent.setup();
     show();
     const stops = [];
@@ -81,7 +81,7 @@ describe('keyboard and announcements', () => {
       if (document.activeElement === document.body) break;
       stops.push(document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim());
     }
-    expect(stops).toEqual(['Tambah dana virtual', 'Tabel posisi saham, dapat digeser ke samping', 'DEMO-A, lihat detail saham']);
+    expect(stops).toEqual(['Tambah dana virtual', 'Tabel posisi saham, dapat digeser ke samping', 'DEMO-A, lihat detail saham', 'Jual DEMO-A']);
   });
 
   it('a ready page announces nothing by itself: no live region, no alert, no status (only loading states are statuses)', () => {

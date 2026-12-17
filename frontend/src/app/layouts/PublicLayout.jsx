@@ -5,16 +5,18 @@ import { DISCLAIMER_PUBLIC } from '../navigation.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { BrandLogo } from './BrandLogo.jsx';
 
-const PILL = 'focus-ring inline-flex min-h-11 items-center rounded-pill border border-ink px-5 font-bold text-ink';
+const PILL = 'mo-tint focus-ring inline-flex min-h-11 items-center rounded-pill border border-ink px-5 font-bold text-ink hover:bg-bg';
 
 /**
  * Layout of the pages a visitor sees before signing in (landing, sign in, register, verify device).
  * Prototype "Masuk": logo, "Belum punya akun? Daftar", the simulation strip (variant "public"), content, disclaimer.
+ * The landing page offers both ways in: "Masuk" and "Daftar".
  * Indonesian only: there is no language switch.
  */
 export function PublicLayout() {
   const { pathname } = useLocation();
   const mainRef = useRouteFocus();
+  const onLanding = pathname === '/';
   const onRegister = pathname === '/register';
   const onVerify = pathname === '/verify-device';
 
@@ -34,6 +36,15 @@ export function PublicLayout() {
                 <span className="hidden sm:inline">Bukan akun Anda?</span>
                 <Link to="/login" onClick={leaveVerification} className={PILL}>
                   Ganti akun
+                </Link>
+              </>
+            ) : onLanding ? (
+              <>
+                <Link to="/register" className={PILL}>
+                  Daftar
+                </Link>
+                <Link to="/login" className={PILL}>
+                  Masuk
                 </Link>
               </>
             ) : onRegister ? (

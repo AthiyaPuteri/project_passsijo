@@ -90,22 +90,22 @@ describe('the ticket behind the existing route guard', () => {
 });
 
 describe('what the ticket shows with the data of the instrument (no illustrative figure exists any more)', () => {
-  it('shows the instrument\'s own lot size and no made-up figure: empty fields, the estimate "Belum tersedia"; nothing of the 13a preview remains', async () => {
+  it('shows the instrument\'s own lot size and no made-up figure: empty fields, the estimate only after a review; nothing of the 13a preview remains', async () => {
     vi.stubEnv('VITE_API_MODE', 'real');
     vi.stubEnv('VITE_API_BASE_URL', 'https://api.example.test/api/v1');
     vi.stubEnv('VITE_APP_ENV', 'test');
     renderApp('/app/market/1', { user: CUSTOMER });
     const panel = await ticket();
     expect(within(panel).queryByDisplayValue('5.500')).not.toBeInTheDocument();
-    expect(panel.textContent).not.toMatch(/Rp2\.750|Kelipatan 25|5\.075|Dihitung setelah order dikirim|Dana ditahan/);
+    expect(panel.textContent).not.toMatch(/Rp2\.750|Kelipatan 25|Dihitung setelah order dikirim|Dana ditahan/);
     expect(within(panel).getByRole('textbox', { name: /^Harga limit per lembar/ })).toHaveValue('');
-    expect(within(panel).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Belum tersedia');
+    expect(within(panel).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Dihitung saat ditinjau');
     await waitFor(() => expect(panel).toHaveTextContent('1 lot = 100 lembar.')); // from the instrument, once it has loaded
   });
 });
 
-describe('nothing is ever sent from the ticket', () => {
-  it('typing, choosing Jual and pressing the review button (disabled) makes no write of any kind, shows no dialog and no success, and changes the address of no page', async () => {
+describe('the ticket alone sends nothing (reviewing and sending: features/ticket/orderSend.integration.test.jsx)', () => {
+  it('typing, choosing Jual (which clears the fields) and pressing the review button (disabled then) makes no write of any kind, shows no dialog and no success, and changes the address of no page', async () => {
     vi.stubEnv('VITE_API_MODE', 'mock');
     const user = userEvent.setup();
     renderApp('/app/market/1', { user: CUSTOMER });
@@ -141,7 +141,7 @@ describe('the development preview of the order review (Batch 13c; never in produ
     renderApp('/app/market/1?reviewPreview=buy', { user: CUSTOMER });
     const dialog = await screen.findByRole('dialog', { name: 'Tinjau order beli' }, FIRST_RENDER_WAIT); // Batch 17b: the lazily loaded preview is cold on its first render; a LOCAL wait on this one assertion (F-26 pattern of 13d), no global timeout raised
     expect(within(dialog).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Rp2.750.000,00');
-    expect(within(dialog).getByRole('button', { name: 'Kirim order beli' })).toBeDisabled();
+    await user.click(within(dialog).getByRole('button', { name: 'Kirim order beli' })); // connected to nothing in the preview
     await user.click(within(dialog).getByRole('button', { name: 'Ubah order' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(currentLocation()).toBe('/app/market/1');
@@ -166,7 +166,7 @@ describe('the development preview of the order review (Batch 13c; never in produ
     expect(document.body.textContent).not.toMatch(/Rp2\.750\.000|Rp2\.754\.125/);
   });
 
-  it('the customer ticket never opens a review: valid input and the disabled review button open no dialog (mock mode, no parameter)', async () => {
+  it('the customer\'s own review shows the figures of the API, never the illustrative ones', async () => {
     vi.stubEnv('VITE_API_MODE', 'mock');
     const user = userEvent.setup();
     renderApp('/app/market/1', { user: CUSTOMER });
@@ -175,8 +175,10 @@ describe('the development preview of the order review (Batch 13c; never in produ
     await user.type(within(panel).getByRole('textbox', { name: /^Harga limit per lembar/ }), '5.500');
     await user.type(within(panel).getByRole('textbox', { name: /^Jumlah \(lot\)/ }), '5');
     await user.click(within(panel).getByRole('button', { name: 'Tinjau order beli' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(within(panel).getByRole('button', { name: 'Tinjau order beli' })).toBeDisabled();
+    const dialog = await screen.findByRole('dialog', { name: 'Tinjau order beli' });
+    await waitFor(() => expect(within(dialog).getByText('Total dana ditahan').nextSibling).toHaveTextContent('Rp2.754.125,00'));
+    expect(within(dialog).getByText('Daya beli').nextSibling).toHaveTextContent('Rp3.427.155,50'); // the fixture says 4.992.500,00
+    expect(requests.filter((r) => r.path === '/orders/estimate')).toHaveLength(1);
   });
 });
 

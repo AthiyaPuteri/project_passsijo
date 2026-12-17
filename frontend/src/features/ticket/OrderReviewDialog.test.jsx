@@ -10,7 +10,7 @@ import { REVIEW_PREVIEW_VARIANTS, reviewPreviewOf } from './reviewFixture.js';
  * Batch 13c: the review dialog, in isolation, from explicit props (the illustrative fixture builds them through the real model). jsdom evidence, not a browser, and no real screen reader (REAL SCREEN READER — NOT TESTED).
  */
 afterEach(() => { vi.restoreAllMocks(); document.body.style.overflow = ''; });
-const show = (variant, onClose = vi.fn()) => ({ onClose, ...render(<OrderReviewDialog review={reviewPreviewOf(variant)} onClose={onClose} />) });
+const show = (variant, onClose = vi.fn(), props = {}) => ({ onClose, ...render(<OrderReviewDialog review={reviewPreviewOf(variant)} onClose={onClose} {...props} />) });
 const dialog = () => screen.getByRole('dialog');
 
 describe('Buy review (FigCraft s18)', () => {
@@ -24,7 +24,7 @@ describe('Buy review (FigCraft s18)', () => {
       expect(within(d).getByText(label).nextSibling).toHaveTextContent(value);
     }
   });
-  it('shows the BUYING POWER line, the last price as a labelled reference apart from the limit price, and the estimates only because the (illustrative) source gave them', () => {
+  it('shows the BUYING POWER line, the last price as a labelled reference apart from the limit price, and the figures of the estimate', () => {
     show('buy');
     const d = dialog();
     expect(within(d).getByText('Daya beli').nextSibling).toHaveTextContent('Rp4.992.500,00');
@@ -32,14 +32,22 @@ describe('Buy review (FigCraft s18)', () => {
     expect(within(d).getByText('Harga terakhir (acuan, bukan harga limit)')).toBeInTheDocument();
     expect(within(d).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Rp2.750.000,00');
     expect(within(d).getByText('Biaya').nextSibling).toHaveTextContent('Rp4.125,00');
-    expect(within(d).getByText('Total').nextSibling).toHaveTextContent('Rp2.754.125,00');
+    expect(within(d).getByText('Total dana ditahan').nextSibling).toHaveTextContent('Rp2.754.125,00');
+    expect(within(d).getByText('Berlaku untuk hari bursa').nextSibling).toHaveTextContent('10 Des 2026');
   });
-  it('the primary action "Kirim order beli" is disabled, says why, and the dialog never says an order was sent', () => {
-    show('buy');
+  it('"Kirim order beli" sends once per press and says it is virtual money; the dialog never says an order was sent', async () => {
+    const onSend = vi.fn();
+    const { onClose } = show('buy', vi.fn(), { onSend });
     const send = within(dialog()).getByRole('button', { name: 'Kirim order beli' });
-    expect(send).toBeDisabled();
-    expect(send).toHaveAccessibleDescription(/Pengiriman order belum tersedia/);
-    expect(dialog().textContent).not.toMatch(/diterima|berhasil|terkirim|sukses|dana ditahan|ditahan/i);
+    expect(send).toHaveAccessibleDescription(/Uang virtual/);
+    await userEvent.setup().click(send);
+    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(dialog().textContent).not.toMatch(/berhasil|terkirim|sukses/i);
+  });
+  it('an order outside the session says which trading day it waits for', () => {
+    show('queued');
+    expect(within(dialog()).getByText('Menunggu sampai hari bursa').nextSibling).toHaveTextContent('11 Des 2026');
   });
 });
 
@@ -51,46 +59,40 @@ describe('Sell review (FigCraft s36)', () => {
     expect(within(d).getByText('Sisi').nextSibling).toHaveTextContent('Jual');
     expect(within(d).getByText('Bisa dijual').nextSibling).toHaveTextContent('1.000 lembar');
     expect(within(d).queryByText('Daya beli')).not.toBeInTheDocument();
-    expect(within(d).getByRole('button', { name: 'Kirim order jual' })).toBeDisabled();
+    expect(within(d).getByText('Perkiraan diterima').nextSibling).toHaveTextContent('Rp2.745.875,00');
+    expect(within(d).getByRole('button', { name: 'Kirim order jual' })).toBeEnabled();
   });
 });
 
-describe('what the application builds today: a contract-pending review shows no amount it does not have', () => {
-  it.each(['buy-pending', 'sell-pending'])('%s: the estimate, the fees and the total are "Belum tersedia" (never zero, never a total paid), and the blockers are listed with their finding', (variant) => {
-    show(variant);
+describe('without an estimate nothing can be sent', () => {
+  it.each([['loading', /sedang memeriksa order/], ['refused', /belum dapat dikirim/]])('%s: every figure is "Belum tersedia" (never zero) and the send button is disabled', async (variant, headline) => {
+    const onSend = vi.fn();
+    show(variant, vi.fn(), { onSend });
     const d = dialog();
-    for (const label of ['Perkiraan nilai order', 'Biaya', 'Total']) expect(within(d).getByText(label).nextSibling).toHaveTextContent('Belum tersedia');
-    expect(d.textContent).not.toMatch(/Rp0,00|Rp2\.750|Total yang dibayar|Dihitung setelah/);
-    expect(d).toHaveAccessibleDescription(/belum dapat dikirim: ada aturan yang belum ditetapkan/);
-    const list = within(d).getByText('Yang belum terpenuhi:').parentElement;
-    expect(list).toHaveTextContent('TKT-01');
-    expect(list).toHaveTextContent('TKT-02');
-    expect(within(d).getByRole('button', { name: /^Kirim order/ })).toBeDisabled();
+    for (const label of ['Perkiraan nilai order', 'Biaya', 'Total dana ditahan']) expect(within(d).getByText(label).nextSibling).toHaveTextContent('Belum tersedia');
+    expect(d.textContent).not.toMatch(/Rp0,00|Rp2\.750/);
+    expect(d).toHaveAccessibleDescription(headline);
+    const send = within(d).getByRole('button', { name: 'Kirim order beli' });
+    expect(send).toBeDisabled();
+    await userEvent.setup().click(send);
+    expect(onSend).not.toHaveBeenCalled();
   });
-  it('the limit price is the typed one; the last market price is a separate, labelled line', () => {
-    show('buy-pending');
+  it('a refusal says what to change; the limit price is still the typed one, apart from the last price', () => {
+    show('refused');
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent('Isi antara Rp5.075,00 dan Rp5.625,00.');
     expect(within(dialog()).getByText('Harga limit').nextSibling).toHaveTextContent('Rp5.500,00');
     expect(within(dialog()).getByText('Harga terakhir (acuan, bukan harga limit)')).toBeInTheDocument();
   });
-  it('missing data: no instrument, no figures, "Belum tersedia" in every line, and the headline says the data is missing', () => {
-    show('missing');
-    const d = dialog();
-    expect(d).toHaveAccessibleName('Tinjau order beli');
-    expect(d).toHaveAccessibleDescription(/belum tersedia, jadi order belum dapat ditinjau/);
-    expect(within(d).getByText('Saham').nextSibling).toHaveTextContent('Belum tersedia');
-    expect(within(d).getByText('Harga limit').nextSibling).toHaveTextContent('Belum tersedia');
-    expect(within(d).getByText('Jumlah').nextSibling).toHaveTextContent('Belum tersedia');
-    expect(within(d).getByText('Daya beli').nextSibling).toHaveTextContent('Belum tersedia');
+  it('a check that failed offers "Periksa lagi" in place of sending', async () => {
+    const onRetry = vi.fn();
+    show('failed', vi.fn(), { onRetry });
+    expect(within(dialog()).queryByRole('button', { name: /^Kirim order/ })).not.toBeInTheDocument();
+    await userEvent.setup().click(within(dialog()).getByRole('button', { name: 'Periksa lagi' }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
-  it('invalid, incomplete and a missing side each have their own headline', () => {
-    const base = reviewPreviewOf('buy-pending');
-    const { rerender } = render(<OrderReviewDialog review={{ ...base, status: 'invalid' }} onClose={() => {}} />);
-    expect(dialog()).toHaveAccessibleDescription('Isian belum benar. Perbaiki di tiket sebelum meninjau.');
-    rerender(<OrderReviewDialog review={{ ...base, status: 'incomplete' }} onClose={() => {}} />);
-    expect(dialog()).toHaveAccessibleDescription('Isian belum lengkap. Lengkapi tiket sebelum meninjau.');
-    rerender(<OrderReviewDialog review={{ ...base, side: null, sideLabel: null, word: null, status: 'unavailable' }} onClose={() => {}} />);
-    expect(dialog()).toHaveAccessibleName('Tinjau order');
-    expect(within(dialog()).getByRole('button', { name: 'Kirim order' })).toBeDisabled();
+  it('a press that could send nothing says so', () => {
+    show('buy', vi.fn(), { problem: 'Order tidak dapat dikirim dari halaman ini.' });
+    expect(within(dialog()).getByRole('alert')).toHaveTextContent('tidak dapat dikirim');
   });
   it('every variant of the preview renders', () => {
     for (const variant of REVIEW_PREVIEW_VARIANTS) {
@@ -109,12 +111,12 @@ describe('dialog behaviour: focus, keyboard, background', () => {
     expect(title).toHaveAttribute('tabindex', '-1');
     expect(within(dialog()).getByRole('button', { name: 'Ubah order' })).not.toHaveFocus();
   });
-  it('the heading adds no tab stop: the tabbable controls are only the close button and "Ubah order"; the disabled send button is skipped', () => {
+  it('the heading adds no tab stop: the tabbable controls are the close button, "Ubah order" and the send button', () => {
     show('buy');
     const tabbable = [...dialog().querySelectorAll('[tabindex]:not([tabindex="-1"]), button:not([disabled])')].map((node) => node.textContent);
-    expect(tabbable).toEqual(['×', 'Ubah order']);
+    expect(tabbable).toEqual(['×', 'Ubah order', 'Kirim order beli']);
   });
-  it('Tab and Shift+Tab stay inside, from the heading and around: heading -> close -> "Ubah order" -> close; Shift+Tab from the heading goes to the last control', async () => {
+  it('Tab and Shift+Tab stay inside, from the heading and around: heading -> close -> "Ubah order" -> send -> close; Shift+Tab from the heading goes to the last control', async () => {
     const user = userEvent.setup();
     show('buy');
     const close = within(dialog()).getByRole('button', { name: 'Tutup peninjauan order' });
@@ -123,15 +125,24 @@ describe('dialog behaviour: focus, keyboard, background', () => {
     expect(close).toHaveFocus();
     await user.tab();
     expect(change).toHaveFocus();
+    const send = within(dialog()).getByRole('button', { name: 'Kirim order beli' });
+    await user.tab();
+    expect(send).toHaveFocus();
     await user.tab();
     expect(close).toHaveFocus();
     await user.tab({ shift: true });
-    expect(change).toHaveFocus();
+    expect(send).toHaveFocus();
     within(dialog()).getByRole('heading', { name: 'Tinjau order beli' }).focus();
     await user.tab({ shift: true });
-    expect(change).toHaveFocus();
+    expect(send).toHaveFocus();
   });
-  it('Escape, the close button and "Ubah order" each call onClose once; the disabled send button never does', async () => {
+  it('focus goes back to the heading when the focused control disappears with the content (the retry button after a check)', () => {
+    const { rerender } = render(<OrderReviewDialog review={reviewPreviewOf('failed')} onClose={() => {}} />);
+    within(dialog()).getByRole('button', { name: 'Periksa lagi' }).focus();
+    rerender(<OrderReviewDialog review={reviewPreviewOf('loading')} onClose={() => {}} />);
+    expect(dialog()).toContainElement(document.activeElement);
+  });
+  it('Escape, the close button and "Ubah order" each call onClose once; the send button never does', async () => {
     const user = userEvent.setup();
     const { onClose } = show('buy');
     await user.keyboard('{Escape}');

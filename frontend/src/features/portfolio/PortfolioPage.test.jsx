@@ -182,10 +182,10 @@ describe('the allocation ring draws only a whole it can trust', () => {
 });
 
 describe('the actions of later batches are drawn, disabled, explained, and do nothing', () => {
-  it('"Tarik dana", "Jual", "Mulai run baru" and "Lihat semua mutasi" are disabled and described; the only links are "Tambah dana virtual" (funding) and the instrument of a holding (its Stock Detail)', async () => {
+  it('"Tarik dana", "Mulai run baru" and "Lihat semua mutasi" are disabled and described; the only links are "Tambah dana virtual" (funding), the instrument of a holding (its Stock Detail) and its "Jual"', async () => {
     const user = userEvent.setup();
     show();
-    for (const [name, reason] of [['Tarik dana', 'Tarik dana belum tersedia.'], ['Jual DEMO-A', /Menjual DEMO-A dari sini belum tersedia/], ['Mulai run baru', 'Memulai run baru belum tersedia.'], ['Lihat semua mutasi', 'Daftar lengkap mutasi kas belum tersedia.']]) {
+    for (const [name, reason] of [['Tarik dana', 'Tarik dana belum tersedia.'], ['Mulai run baru', 'Memulai run baru belum tersedia.'], ['Lihat semua mutasi', 'Daftar lengkap mutasi kas belum tersedia.']]) {
       const button = screen.getByRole('button', { name });
       expect(button).toBeDisabled();
       expect(button).toHaveAccessibleDescription(reason);
@@ -193,7 +193,7 @@ describe('the actions of later batches are drawn, disabled, explained, and do no
     }
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const links = screen.queryAllByRole('link');
-    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Tambah dana virtual', '/app/funding'], ['DEMO-A, lihat detail saham', '/app/market/1']]);
+    expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Tambah dana virtual', '/app/funding'], ['DEMO-A, lihat detail saham', '/app/market/1'], ['Jual DEMO-A', '/app/market/1?side=sell']]);
   });
 });
 
@@ -247,7 +247,7 @@ describe('quiet by construction', () => {
     expect(document.body.textContent).not.toMatch(/Bearer|token|cookie/i);
   });
 
-  it('keyboard: Tab reaches the funding link, the scroll region and the holding\'s link, in that order; disabled controls are skipped', async () => {
+  it('keyboard: Tab reaches the funding link, the scroll region and the holding\'s two links, in that order; disabled controls are skipped', async () => {
     const user = userEvent.setup();
     show();
     const stops = [];
@@ -256,7 +256,7 @@ describe('quiet by construction', () => {
       if (document.activeElement === document.body) break;
       stops.push(document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim());
     }
-    expect(stops).toEqual(['Tambah dana virtual', 'Tabel posisi saham, dapat digeser ke samping', 'DEMO-A, lihat detail saham']);
+    expect(stops).toEqual(['Tambah dana virtual', 'Tabel posisi saham, dapat digeser ke samping', 'DEMO-A, lihat detail saham', 'Jual DEMO-A']);
   });
 });
 
@@ -285,7 +285,7 @@ describe('each holding links to its Stock Detail by the contract\'s instrument i
     expect(within(card('Posisi saham')).getByRole('rowheader')).toHaveTextContent('DEMO-A');
   });
 
-  it('keyboard: the link is reached by Tab and activated by Enter, and it does nothing but follow its address (the "Jual" control stays disabled)', async () => {
+  it('keyboard: the link is reached by Tab and activated by Enter, and it does nothing but follow its address', async () => {
     const user = userEvent.setup();
     show();
     const link = screen.getByRole('link', { name: 'DEMO-A, lihat detail saham' });
@@ -295,7 +295,23 @@ describe('each holding links to its Stock Detail by the contract\'s instrument i
     link.addEventListener('click', click);
     await user.keyboard('{Enter}');
     expect(click).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Jual DEMO-A' })).toBeDisabled();
+  });
+});
+
+describe('"Jual" of a holding', () => {
+  const sale = (changes) => { show({ holdings: holdingsOf([{ ...SAMPLE_HOLDING, ...changes }]) }); };
+
+  it('opens the order ticket of that instrument for selling, also when the sellable quantity is not known', () => {
+    sale({ sellableShares: null });
+    expect(screen.getByRole('link', { name: 'Jual DEMO-A' })).toHaveAttribute('href', '/app/market/1?side=sell');
+  });
+
+  it('is disabled with its reason when nothing can be sold now', () => {
+    sale({ sellableShares: 0 });
+    expect(screen.queryByRole('link', { name: 'Jual DEMO-A' })).not.toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'Jual DEMO-A' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Saat ini tidak ada DEMO-A yang bisa dijual.');
   });
 });
 

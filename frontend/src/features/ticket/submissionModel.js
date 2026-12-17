@@ -25,6 +25,9 @@ import { fingerprintOf, isPlaceOrderRequest } from '../../utils/placeOrderContra
  * - nothing here ever sends a POST again, makes a key, or looks for an order by price, quantity or time.
  * INTENT: a key belongs to an INTENT, never to a payload. Two orders with the same instrument, side, quantity and price are two intents and have two keys. BEGIN is always a NEW intent (it needs a key that is not the attempt's);
  * RETRY is the SAME intent (it reuses the attempt it already has, unchanged) and only exists where sending the same key again can make sense (a request that never left, a 503 that made nothing, a 401).
+ * RESEND: when a check answered "no finished request with this key" (RECEIPT_NOT_FOUND) the customer may send the SAME attempt again. The server keeps one result per key and never removes it, so this can make at most one
+ * order. A resend that gets no clear answer (401, a 503, a request that never left) stays OUTCOME_UNCERTAIN: those answers speak of the resend only, and the first send may have made the order.
+ * ABANDON: after at least one check the customer may let go of an uncertain attempt (they looked in the order list). It is their statement, not a finding of this code.
  * Cancelling is not here.
  */
 export const SUBMISSION_STATUS = Object.freeze({
@@ -48,8 +51,9 @@ export const RETRYABLE_REJECTIONS = Object.freeze(['NOT_SENT', 'UNAVAILABLE_NOW'
  * @param {string} input.key the Idempotency-Key (made by the caller with utils/idempotencyKey.js)
  * @param {object} input.request a PlaceOrderRequest
  * @param {{ key: string, authGeneration: number, accountId: number | null, runId: number | null }} input.context
+ * @param {string} [input.label] the symbol of the order, for the screen only
  */
-export function createAttempt({ key, request, context }) {
+export function createAttempt({ key, request, context, label = '' }) {
   if (!isIdempotencyKey(key)) throw new TypeError('An attempt needs an Idempotency-Key that is a UUID.');
   if (!isPlaceOrderRequest(request)) throw new TypeError('An attempt needs a PlaceOrderRequest.');
   if (!context || typeof context.key !== 'string' || !Number.isInteger(context.authGeneration)) throw new TypeError('An attempt needs its context.');
@@ -62,20 +66,39 @@ export function createAttempt({ key, request, context }) {
     authGeneration: context.authGeneration,
     accountId: context.accountId,
     runId: context.runId,
+    label,
   });
 }
 
-// The codes the OpenAPI names for POST /orders (Conflict, ServiceUnavailable, NotFound responses and the Idempotency-Key text). A code only the backend source shows is marked, and still only used to classify.
+/** The state of an attempt that was sent before the page was loaded again and whose outcome is not known here (SUB-04). Only a check of its key can settle it. */
+export function restoredSubmission(attempt) {
+  return Object.freeze({ status: SUBMISSION_STATUS.OUTCOME_UNCERTAIN, attempt, outcome: uncertain('PAGE_RELOADED', null, null), recoveries: 0 });
+}
+
+/** Whether the same attempt may be sent again from this state (see RETRY in `transition`). */
+export function canRetry(state) {
+  return state.status === SUBMISSION_STATUS.AUTH_REQUIRED
+    || (state.status === SUBMISSION_STATUS.REJECTED && RETRYABLE_REJECTIONS.includes(state.outcome?.category))
+    || canResend(state);
+}
+
+/** An uncertain attempt that the server says it has no result for: the same key may be sent again. */
+export const canResend = (state) => state.status === SUBMISSION_STATUS.OUTCOME_UNCERTAIN && state.outcome?.reason === 'RECEIPT_NOT_FOUND';
+
+/** An uncertain attempt the customer may let go of: it was checked at least once. */
+export const canAbandon = (state) => state.status === SUBMISSION_STATUS.OUTCOME_UNCERTAIN && state.recoveries > 0;
+
+// The codes the OpenAPI names for POST /orders (its 404, 409 and 503 responses and the Idempotency-Key text).
 const NOT_FOUND = new Set(['ACCOUNT_NOT_FOUND', 'PAPER_RUN_NOT_FOUND', 'INSTRUMENT_NOT_FOUND']);
 const CONFLICT = new Map([
   ['INSUFFICIENT_BUYING_POWER', 'FUNDS'],
   ['INSUFFICIENT_SHARES', 'FUNDS'],
   ['PAPER_RUN_CLOSED', 'CONTEXT'],
   ['IDEMPOTENCY_KEY_REUSED', 'KEY_CONFLICT'],
-  ['ACCOUNT_NOT_ACTIVE', 'CONTEXT'], // backend source only (runContext.js), not in the OpenAPI
-  ['INSTRUMENT_SUSPENDED', 'TRADING'], // backend source only (trading.service.js), not in the OpenAPI
+  ['ACCOUNT_NOT_ACTIVE', 'CONTEXT'],
+  ['INSTRUMENT_SUSPENDED', 'TRADING'],
 ]);
-const UNAVAILABLE_NOW = new Set(['SERVICE_PAUSED', 'CALENDAR_NOT_AVAILABLE', 'SETTLEMENT_CALENDAR_MISSING', 'MARKET_DATA_UNAVAILABLE', 'DATABASE_BUSY', 'SERVICE_UNAVAILABLE']);
+const UNAVAILABLE_NOW = new Set(['SERVICE_PAUSED', 'TRADING_RULES_MISSING', 'FEE_SCHEDULE_MISSING', 'CALENDAR_NOT_AVAILABLE', 'SETTLEMENT_CALENDAR_MISSING', 'MARKET_DATA_UNAVAILABLE', 'DATABASE_BUSY', 'SERVICE_UNAVAILABLE']);
 const UNCERTAIN_REASON = new Map([
   [ERROR_CODES.REQUEST_TIMEOUT, 'TIMEOUT'],
   [ERROR_CODES.NETWORK_ERROR, 'NETWORK'],
@@ -112,6 +135,16 @@ export function classifySubmissionFailure(error) {
 const invalid = (state, event, reason) => ({ ok: false, reason, from: state.status, event: event?.type ?? null });
 const done = (state) => ({ ok: true, state: Object.freeze(state) });
 const validAttempt = (attempt) => Boolean(attempt) && isIdempotencyKey(attempt.key) && isPlaceOrderRequest(attempt.request) && attempt.fingerprint === fingerprintOf(attempt.request);
+
+/** A resend whose answer says only that the RESEND did nothing: the first send is still open, so the attempt stays uncertain. */
+function afterResend(outcome) {
+  if (outcome.kind === 'AUTH_REQUIRED') return { ...outcome, kind: 'OUTCOME_UNCERTAIN', reason: 'RECOVERY_AUTH_REQUIRED' };
+  if (outcome.kind === 'REJECTED' && RETRYABLE_REJECTIONS.includes(outcome.category)) {
+    const { category, ...rest } = outcome;
+    return { ...rest, kind: 'OUTCOME_UNCERTAIN', reason: category === 'NOT_SENT' ? 'RESEND_NOT_SENT' : 'SERVER_UNAVAILABLE' };
+  }
+  return outcome;
+}
 
 /**
  * What a failed GET /requests/{key} means: ALWAYS OUTCOME_UNCERTAIN (a failed check proves nothing about the order), with the reason as data. Not an AppError, or anything not listed: 'UNRECOGNIZED'.
@@ -165,12 +198,13 @@ export function decideRecovery({ receipt, lookup = null }) {
  *
  * Events:
  *   BEGIN { attempt }    a NEW intent: IDLE, REJECTED or AUTH_REQUIRED -> SUBMITTING, with a key that is NOT the one of the attempt before (even for an identical payload). Not from SUBMITTING, RECOVERING, ACCEPTED, or OUTCOME_UNCERTAIN.
- *   RETRY { attempt }    the SAME intent: AUTH_REQUIRED, or REJECTED of a retryable category -> SUBMITTING, with exactly the attempt the state holds (same key, same request).
+ *   RETRY { attempt }    the SAME intent: AUTH_REQUIRED, REJECTED of a retryable category, or OUTCOME_UNCERTAIN with no receipt on the server (a resend) -> SUBMITTING, with exactly the attempt the state holds (same key, same request).
  *   SUCCEEDED { order, replayed }   SUBMITTING -> ACCEPTED
  *   FAILED { error }     SUBMITTING -> REJECTED | AUTH_REQUIRED | OUTCOME_UNCERTAIN (classifySubmissionFailure)
  *   RECOVER              OUTCOME_UNCERTAIN -> RECOVERING (counts the check). Nothing else can start a recovery.
  *   RECOVERED { result } RECOVERING -> ACCEPTED | REJECTED | OUTCOME_UNCERTAIN (decideRecovery)
  *   RECOVERY_FAILED { error }  RECOVERING -> OUTCOME_UNCERTAIN (classifyRecoveryFailure)
+ *   ABANDON              OUTCOME_UNCERTAIN, checked at least once -> IDLE. The customer's own decision.
  *   DISMISS              ACCEPTED, REJECTED or AUTH_REQUIRED -> IDLE. Not from OUTCOME_UNCERTAIN or RECOVERING: the attempt may exist on the server and its key must not be thrown away.
  * @param {{ status: string, attempt: object | null, outcome: object | null, recoveries: number }} state
  * @param {{ type: string }} event
@@ -185,11 +219,11 @@ export function transition(state, event) {
       return done({ status: S.SUBMITTING, attempt: event.attempt, outcome: null, recoveries: 0 });
     }
     case 'RETRY': {
-      const retryable = state.status === S.AUTH_REQUIRED || (state.status === S.REJECTED && RETRYABLE_REJECTIONS.includes(state.outcome?.category));
-      if (!retryable) return invalid(state, event, 'RETRY_NOT_ALLOWED_HERE');
+      if (!canRetry(state)) return invalid(state, event, 'RETRY_NOT_ALLOWED_HERE');
       const attempt = event.attempt;
       if (!validAttempt(attempt) || !state.attempt || attempt.key !== state.attempt.key || attempt.fingerprint !== state.attempt.fingerprint) return invalid(state, event, 'RETRY_MUST_REUSE_ATTEMPT');
-      return done({ status: S.SUBMITTING, attempt: state.attempt, outcome: null, recoveries: 0 });
+      // `resend` remembers that an earlier send of this attempt is still open (see afterResend).
+      return done(canResend(state) ? { status: S.SUBMITTING, attempt: state.attempt, outcome: null, recoveries: state.recoveries, resend: true } : { status: S.SUBMITTING, attempt: state.attempt, outcome: null, recoveries: 0 });
     }
     case 'SUCCEEDED':
       if (state.status !== S.SUBMITTING) return invalid(state, event, 'NOT_SUBMITTING');
@@ -197,8 +231,9 @@ export function transition(state, event) {
       return done({ ...state, status: S.ACCEPTED, outcome: { kind: 'ACCEPTED', order: event.order, replayed: event.replayed === true, executed: false } });
     case 'FAILED': {
       if (state.status !== S.SUBMITTING) return invalid(state, event, 'NOT_SUBMITTING');
-      const outcome = classifySubmissionFailure(event.error);
-      return done({ ...state, status: S[outcome.kind], outcome });
+      const { resend = false, ...rest } = state;
+      const outcome = resend ? afterResend(classifySubmissionFailure(event.error)) : classifySubmissionFailure(event.error);
+      return done({ ...rest, status: S[outcome.kind], outcome });
     }
     case 'RECOVER':
       if (state.status !== S.OUTCOME_UNCERTAIN) return invalid(state, event, 'NOT_UNCERTAIN');
@@ -218,6 +253,8 @@ export function transition(state, event) {
       if (state.status !== S.RECOVERING) return invalid(state, event, 'NOT_RECOVERING');
       return done({ ...state, status: S.OUTCOME_UNCERTAIN, outcome: { ...classifyRecoveryFailure(event.error), recoveryAttempts: state.recoveries } });
     }
+    case 'ABANDON':
+      return canAbandon(state) ? done(INITIAL_SUBMISSION) : invalid(state, event, 'ABANDON_NOT_ALLOWED_HERE');
     case 'DISMISS':
       if (![S.ACCEPTED, S.REJECTED, S.AUTH_REQUIRED].includes(state.status)) return invalid(state, event, 'DISMISS_NOT_ALLOWED_HERE');
       return done(INITIAL_SUBMISSION);

@@ -28,6 +28,7 @@ export const ERROR_CODES = Object.freeze({
  * @property {string | null} field
  * @property {string | null} issue machine reason, e.g. "INVALID_LOT_MULTIPLE"
  * @property {string | null} message
+ * @property {Record<string, string | number | boolean | null>} [values] the figures that explain the issue (for example `lowerLimit`), only when the server sent any
  */
 
 /**

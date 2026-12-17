@@ -134,7 +134,7 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
   it('the data layer is separate: the hook reads through the read transport and the read hook only, the model is pure (no React, no request, no store), and neither touches the router, a mock or storage', () => {
     const hook = importsOf('src/features/portfolio/usePortfolio.js').sort();
     expect(hook).toEqual(['../../hooks/requestContext.js', '../../hooks/useReadResource.js', '../../services/readTransport.js', '../../stores/useAuthStore.js', '../dashboard/dashboardModel.js', '../market/useWorkspaceAccount.js', './portfolioModel.js', 'react'].sort());
-    expect(importsOf('src/features/portfolio/portfolioModel.js').sort()).toEqual(['../../utils/dates.js', '../../utils/money.js']);
+    expect(importsOf('src/features/portfolio/portfolioModel.js').sort()).toEqual(['../../utils/dates.js', '../../utils/money.js', '../../utils/runs.js']);
     for (const file of ['usePortfolio.js', 'portfolioModel.js']) {
       const raw = read(`src/features/portfolio/${file}`);
       expect(strip(raw), file).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|createHttpClient|localStorage|sessionStorage|document\.cookie|navigator\.locks|BroadcastChannel|\bset(?:Timeout|Interval)\b|createPoller|usePolling/);

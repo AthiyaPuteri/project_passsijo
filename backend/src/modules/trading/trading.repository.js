@@ -46,6 +46,14 @@ function mapOrder(row) {
   };
 }
 
+const POSITION_SELECT = `
+  SELECT position_id, total_quantity, settled_quantity
+    FROM bns_position
+   WHERE paper_run_id = :paperRunId AND instrument_id = :instrumentId`;
+
+const mapPosition = (row) =>
+  row ? { positionId: toId(row.POSITION_ID), totalQuantity: toCount(row.TOTAL_QUANTITY), settledQuantity: toCount(row.SETTLED_QUANTITY) } : null;
+
 export const tradingRepository = {
   /**
    * The instrument, the rule version in force at `now`, and whether a suspension is in force.
@@ -145,17 +153,14 @@ export const tradingRepository = {
 
   /** Locks the run's position in one instrument (lock order step 3). Returns null if none. */
   async lockPosition(connection, { paperRunId, instrumentId }) {
-    const result = await connection.execute(
-      `SELECT position_id, total_quantity, settled_quantity
-         FROM bns_position
-        WHERE paper_run_id = :paperRunId AND instrument_id = :instrumentId
-          FOR UPDATE`,
-      { paperRunId, instrumentId },
-    );
-    const row = result.rows[0];
-    return row
-      ? { positionId: toId(row.POSITION_ID), totalQuantity: toCount(row.TOTAL_QUANTITY), settledQuantity: toCount(row.SETTLED_QUANTITY) }
-      : null;
+    const result = await connection.execute(`${POSITION_SELECT} FOR UPDATE`, { paperRunId, instrumentId });
+    return mapPosition(result.rows[0]);
+  },
+
+  /** The same position without a lock (for an estimate). Returns null if none. */
+  async findPosition(connection, { paperRunId, instrumentId }) {
+    const result = await connection.execute(POSITION_SELECT, { paperRunId, instrumentId });
+    return mapPosition(result.rows[0]);
   },
 
   /** Shares already held for open SELL orders on a position. */

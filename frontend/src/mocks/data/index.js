@@ -1,16 +1,15 @@
 import { account, accounts, findAccount } from './accounts.js';
 import { ACCOUNT_ID, ACTIVE_RUN_ID, ARCHIVED_RUN_ID, MOCK_NOW, MOCK_TODAY } from './anchor.js';
 import { BARS_AS_OF, TRADING_DAYS, barsByInstrument } from './bars.js';
-import { feed } from './community.js';
+import { feed, replies, topics } from './community.js';
 import { UNAVAILABLE_FILE_DOCUMENT_ID, documents, findDocument } from './documents.js';
 import { cashByRun, freshCash } from './cash.js';
 import { INDEX_SESSION_DATE, indices } from './indices.js';
-import { TICK_SIZES, findInstrument, instruments } from './instruments.js';
+import { PRICE_STEP_RULES, findInstrument, instruments } from './instruments.js';
 import { ORDER_STATUSES, findOrder, orders } from './orders.js';
 import { freshPerformance, performanceByRun } from './performance.js';
 import { positionsByRun } from './positions.js';
 import { research } from './research.js';
-import { priceLimitsFor } from './priceRules.js';
 import { findQuote, quotes } from './quotes.js';
 import { activeRun, findRun, runs } from './runs.js';
 import { user } from './users.js';
@@ -41,6 +40,8 @@ export {
   freshPerformance,
   documents,
   feed,
+  replies,
+  topics,
   findDocument,
   INDEX_SESSION_DATE,
   indices,
@@ -58,17 +59,15 @@ export {
 /**
  * One instrument for the single-instrument route: the list fields plus the two rules in force.
  *
- * ASUMSI: the shapes of priceStepRules and priceLimit are NOT DOCUMENTED (the schema only says "object").
- * priceStepRules is { tickSize }; priceLimit reuses the field names of a bar: { lowerLimit, upperLimit }.
- * Nothing may depend on them before Batch 22 verifies them.
+ * The shapes are the contract's (schemas PriceStepRules and PriceLimitRule). ASUMSI: the mock limits are 5% around the
+ * previous close (see priceRules.js); the figures of today are in today's bar.
  */
 export function instrumentDetail(instrumentId) {
   const base = findInstrument(instrumentId);
   if (!base) return null;
-  const todayBar = barsByInstrument[instrumentId].at(-1);
   return {
     ...base,
-    priceStepRules: { tickSize: TICK_SIZES[instrumentId] },
-    priceLimit: priceLimitsFor(todayBar.previousClose, TICK_SIZES[instrumentId]),
+    priceStepRules: PRICE_STEP_RULES,
+    priceLimit: { method: 'PERCENT_OF_REFERENCE', parameters: { pct: 5 } },
   };
 }

@@ -8,8 +8,11 @@ import { createRequire } from 'node:module';
  *    node_modules. The file is NOT kept in public/, because everything in public/ is copied into every build.
  * 2. Production: `vite build` stops with a clear error when VITE_API_MODE=mock, because a production build must
  *    never ship (or switch on) the mock API.
+ * 3. Demo: `vite build --mode demo` (npm run build:demo) is the ONE exception, for a public mockup without a backend.
+ *    It must be in mock mode and must not call itself production; it gets the worker file and a "noindex" tag.
  */
 export const WORKER_FILE_NAME = 'mockServiceWorker.js';
+export const DEMO_MODE = 'demo';
 
 export function readMswWorker() {
   const require = createRequire(import.meta.url);
@@ -25,13 +28,30 @@ export function assertNoMockInBuild(env) {
   }
 }
 
+/** A demo must be exactly that: mock data, and not labelled production. */
+export function assertDemoBuild(env) {
+  const read = (name) => String(env[name] ?? '').trim().toLowerCase();
+  if (read('VITE_API_MODE') !== 'mock') throw new Error('A demo build needs VITE_API_MODE=mock. Use "npm run build" for a build that talks to the real API.');
+  if (['production', 'prod'].includes(read('VITE_APP_ENV'))) throw new Error('A demo build must not use VITE_APP_ENV=production.');
+}
+
 export default function mswWorkerPlugin() {
   let base = '/';
+  let isDemoBuild = false;
   return {
     name: 'bions-msw-worker',
     configResolved(config) {
       base = config.base;
-      if (config.command === 'build') assertNoMockInBuild(config.env);
+      if (config.command !== 'build') return;
+      isDemoBuild = config.mode === DEMO_MODE;
+      if (isDemoBuild) assertDemoBuild(config.env);
+      else assertNoMockInBuild(config.env);
+    },
+    generateBundle() {
+      if (isDemoBuild) this.emitFile({ type: 'asset', fileName: WORKER_FILE_NAME, source: readMswWorker() });
+    },
+    transformIndexHtml() {
+      return isDemoBuild ? [{ tag: 'meta', attrs: { name: 'robots', content: 'noindex, nofollow' }, injectTo: 'head' }] : undefined;
     },
     configureServer(server) {
       const url = `${base.replace(/\/?$/, '/')}${WORKER_FILE_NAME}`;

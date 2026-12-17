@@ -16,7 +16,7 @@ import { computePriceChange } from '../../utils/priceChange.js';
  * `today` (the figures of "Harga hari ini") is the latest bar when it is the day the SERVER calls today; it says whether that session is still running (`isFinal` false).
  *
  * @param {{ lastPrice: string, observedAt: string, isStale: boolean } | null} quote
- * @param {{ sessionDate: string, open: string | null, high: string | null, low: string | null, close: string | null, previousClose: string | null, volume: number, isFinal: boolean }[] | null} bars oldest first
+ * @param {{ sessionDate: string, open: string | null, high: string | null, low: string | null, close: string | null, previousClose: string | null, lowerLimit?: string | null, upperLimit?: string | null, volume: number, isFinal: boolean }[] | null} bars oldest first
  * @param {string | null} today the server's day, "YYYY-MM-DD": the `to` of the default bars read (never the quote's day, never this device's); null when it is not known
  */
 export function sessionReference(quote, bars, today) {
@@ -30,6 +30,6 @@ export function sessionReference(quote, bars, today) {
   return {
     change,
     previousClose: change ? latest.previousClose : null,
-    today: todayBar && { open: todayBar.open, high: todayBar.high, low: todayBar.low, previousClose: todayBar.previousClose, volume: todayBar.volume, inProgress: !todayBar.isFinal },
+    today: todayBar && { open: todayBar.open, high: todayBar.high, low: todayBar.low, previousClose: todayBar.previousClose, lowerLimit: todayBar.lowerLimit ?? null, upperLimit: todayBar.upperLimit ?? null, volume: todayBar.volume, inProgress: !todayBar.isFinal },
   };
 }

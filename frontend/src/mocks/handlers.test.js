@@ -41,8 +41,8 @@ describe('every endpoint answers with the shape of the contract', () => {
     expect(page).toMatchObject({ page: 2, pageSize: 3, total: 4 });
     expect(page.data.map((item) => item.symbol)).toEqual(['DEMO-D']);
     const detail = (await get('/instruments/1')).data;
-    expect(detail.priceStepRules).toBeDefined();
-    expect(detail.priceLimit).toEqual({ lowerLimit: '5075.00', upperLimit: '5625.00' });
+    expect(detail.priceStepRules.bands.at(-1)).toEqual({ tick: 25 });
+    expect(detail.priceLimit).toEqual({ method: 'PERCENT_OF_REFERENCE', parameters: { pct: 5 } });
   });
 
   it('GET /instruments/:id/quote', async () => {
@@ -154,8 +154,8 @@ describe('responses and the dataset', () => {
     expect((await get('/orders', { accountId: 1 })).data.data).toHaveLength(9);
   });
 
-  it('a mutating method is not mocked, so it fails loudly instead of changing anything', async () => {
-    const error = await fail(client.post('/orders', { quantity: 100 }));
+  it('a mutating method other than placing an order is not mocked, so it fails loudly instead of changing anything', async () => {
+    const error = await fail(client.post('/orders/8/cancel', {}));
     expect(error.code).toBe('NETWORK_ERROR');
   });
 });

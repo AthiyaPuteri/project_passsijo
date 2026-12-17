@@ -12,22 +12,26 @@ const root = join(import.meta.dirname, '..', '..', '..');
 const src = join(root, 'src');
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 const rel = (p) => relative(root, p).split(sep).join('/');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+/** Each file is read and searched once: these rules look at every source file many times. */
+const once = (work, known = new Map()) => (p) => known.get(p) ?? known.set(p, work(p)).get(p);
+const read = once((p) => readFileSync(join(root, p), 'utf8'));
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-const importsOf = (p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
+const importsOf = once((p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]));
 const name = (p) => p.split('/').pop();
 const all = walk(src).filter((p) => /\.jsx?$/.test(p)).map(rel);
 const app = all.filter((p) => !/\.test\./.test(p) && !p.startsWith('src/test/'));
 const folder = app.filter((p) => p.startsWith('src/features/ticket/'));
 
 const MOLECULES = ['SideSelector.jsx', 'StepperField.jsx', 'TicketRow.jsx', 'ReviewSummary.jsx'];
-const ORGANISMS = ['OrderTicket.jsx', 'OrderReviewDialog.jsx'];
-const RESULT = ['SubmissionResultPanel.jsx']; // Batch 14c: the result panel (organism). It MAY say received/uncertain: it is not the ticket or the review, and it is reachable from the development preview only (submission.architecture.test.js)
+const FRAME = 'src/components/organisms/ModalFrame.jsx'; // the one place with dialog behaviour (focus, keyboard, inert background); shared with the profile pages
+const ORGANISMS = ['OrderTicket.jsx', 'OrderReviewDialog.jsx', 'OrderDialogs.jsx'];
+const RESULT = ['SubmissionResultPanel.jsx']; // Batch 14c: the result panel (organism). It MAY say received/uncertain: it is not the ticket or the review, shown by OrderDialogs.jsx and by the development preview (submission.architecture.test.js)
 const PREVIEW = ['OrderReviewPreview.jsx', 'reviewFixture.js', 'SubmissionResultPreview.jsx', 'resultFixture.js']; // Batch 13c: the development preview of the review dialog (illustrative data)
-const LOGIC = ['ticketModel.js', 'reviewModel.js', 'useOrderTicket.js']; // Batch 13b: the pure rules, and the hook that reads and holds the form
-const SUBMISSION = ['submissionModel.js', 'submissionController.js', 'submissionContext.js']; // Batch 14b: the pure model and the controller of ONE submission attempt (not imported by any application code: submission.architecture.test.js)
+const MODELS = ['ticketModel.js', 'estimateModel.js', 'reviewModel.js']; // the pure rules
+const LOGIC = [...MODELS, 'useOrderTicket.js']; // and the hook that reads and holds the form
+const SUBMISSION = ['submissionModel.js', 'submissionController.js', 'submissionContext.js', 'useOrderSubmission.js']; // Batch 14b and 14e: the pure model, the controller of ONE submission attempt and the hook that gives it to the ticket
 const PRESENTATION = [...MOLECULES, ...ORGANISMS];
-/** Batch 14b: the ONLY service allowed to name a write to /orders. Nothing in the application imports it. */
+/** Batch 14b: the ONLY service allowed to name a write to /orders. Who reaches it: submission.architecture.test.js. */
 const SUBMISSION_SERVICE = 'src/services/orderSubmissionApi.js';
 const localImports = (file) => importsOf(file).filter((i) => i.startsWith('./')).map((i) => i.replace(/^\.\//, ''));
 
@@ -47,33 +51,37 @@ describe('Batch 13b: the files of the ticket', () => {
     expect(routes).not.toMatch(/path="[^"]*(ticket|tiket|order\/new|orders\/new)[^"]*"/i);
     expect([...routes.matchAll(/path="(market[^"]*)"/g)].map((m) => m[1])).toEqual(['market', 'market/:instrumentId']);
     expect(app.filter((p) => importsOf(p).some((i) => /(features|\.\.)\/ticket\//.test(i))).map(name).sort()).toEqual(['StockDetailPage.jsx', 'StockDetailRoute.jsx']);
-    expect(importsOf('src/app/pages/StockDetailRoute.jsx').filter((i) => /ticket\//.test(i)).sort()).toEqual(['../../features/ticket/OrderReviewPreview.jsx', '../../features/ticket/SubmissionResultPreview.jsx', '../../features/ticket/useOrderTicket.js']);
+    expect(importsOf('src/app/pages/StockDetailRoute.jsx').filter((i) => /ticket\//.test(i)).sort()).toEqual(['../../features/ticket/OrderDialogs.jsx', '../../features/ticket/OrderReviewPreview.jsx', '../../features/ticket/SubmissionResultPreview.jsx', '../../features/ticket/useOrderTicket.js']);
   });
 });
 
 describe('Atomic Design: dependencies point one way (page → organism → molecules → shared atoms)', () => {
-  it('molecules import no organism (only another molecule); the ticket organism imports its molecules; the dialog imports only the summary molecule; the models import no React and nothing of the data layer; only the hook imports the models and the data layer, and only the route imports the hook and the preview', () => {
+  it('molecules import no organism (only another molecule); the ticket organism imports its molecules; the dialogs import the frame and what they show; the models import no React and nothing of the data layer; only the hook imports the models and the data layer, and only the route imports the hook and the preview', () => {
     for (const file of ['SideSelector.jsx', 'StepperField.jsx', 'TicketRow.jsx']) expect(localImports(`src/features/ticket/${file}`), file).toEqual([]);
     expect(localImports('src/features/ticket/ReviewSummary.jsx')).toEqual(['TicketRow.jsx']);
     expect(localImports('src/features/ticket/OrderTicket.jsx').sort()).toEqual(['SideSelector.jsx', 'StepperField.jsx', 'TicketRow.jsx']);
-    expect(localImports('src/features/ticket/OrderReviewDialog.jsx')).toEqual(['ReviewSummary.jsx']);
+    expect(localImports(FRAME)).toEqual([]);
+    expect(localImports('src/features/ticket/OrderReviewDialog.jsx').sort()).toEqual(['ReviewSummary.jsx']);
+    expect(localImports('src/features/ticket/OrderDialogs.jsx').sort()).toEqual(['OrderReviewDialog.jsx', 'SubmissionResultPanel.jsx']);
     expect(localImports('src/features/ticket/ticketModel.js')).toEqual([]);
     expect(localImports('src/features/ticket/reviewModel.js')).toEqual(['ticketModel.js']);
-    for (const file of ['ticketModel.js', 'reviewModel.js']) expect(importsOf(`src/features/ticket/${file}`).filter((i) => !i.startsWith('./') && !i.endsWith('utils/money.js')), file).toEqual([]);
-    expect(localImports('src/features/ticket/useOrderTicket.js').sort()).toEqual(['reviewModel.js', 'ticketModel.js']);
+    expect(localImports('src/features/ticket/estimateModel.js')).toEqual(['ticketModel.js']);
+    for (const file of MODELS) expect(importsOf(`src/features/ticket/${file}`).filter((i) => !i.startsWith('./') && !/utils\/(money|priceSteps)\.js$|services\/appError\.js$/.test(i)), file).toEqual([]);
+    expect(localImports('src/features/ticket/useOrderTicket.js').sort()).toEqual(['estimateModel.js', 'reviewModel.js', 'ticketModel.js', 'useOrderSubmission.js']);
     const importersOf = (target) => app.filter((p) => importsOf(p).some((i) => i.endsWith(`/${target}`) || i === `./${target}`)).map(name).sort();
     expect(importersOf('useOrderTicket.js')).toEqual(['StockDetailRoute.jsx']);
-    expect(importersOf('ticketModel.js')).toEqual(['reviewFixture.js', 'reviewModel.js', 'useOrderTicket.js']);
+    expect(importersOf('ticketModel.js')).toEqual(['estimateModel.js', 'reviewModel.js', 'useOrderTicket.js']);
     expect(importersOf('reviewModel.js')).toEqual(['reviewFixture.js', 'useOrderTicket.js']);
-    // the review dialog is reachable from nowhere in the customer application: only its own preview (itself only loaded by the gated, lazy import of the route) imports it; the ticket and the page do not
-    expect(importersOf('OrderReviewDialog.jsx')).toEqual(['OrderReviewPreview.jsx']);
+    // the dialogs are drawn by the route, next to the page; the ticket and the page do not know them. The preview is only loaded by the gated, lazy import of the route
+    expect(importersOf('OrderDialogs.jsx')).toEqual(['StockDetailRoute.jsx']);
+    expect(importersOf('OrderReviewDialog.jsx')).toEqual(['OrderDialogs.jsx', 'OrderReviewPreview.jsx']);
     expect(importersOf('reviewFixture.js')).toEqual(['OrderReviewPreview.jsx']);
     expect(importersOf('OrderReviewPreview.jsx')).toEqual(['StockDetailRoute.jsx']);
     const route = read('src/app/pages/StockDetailRoute.jsx');
     expect(route).toMatch(/lazy\(\(\) => import\('\.\.\/\.\.\/features\/ticket\/OrderReviewPreview\.jsx'\)\)/);
     expect(route).not.toMatch(/^import .*OrderReviewPreview/m);
     expect(route).toMatch(/import\.meta\.env\.DEV && \(import\.meta\.env\.VITE_API_MODE === 'mock'[^)]*\)\s*\?\s*\{ Component: lazy/); // constants in a build: the preview, its param and its fixture are not part of it
-    expect(read('src/features/ticket/OrderTicket.jsx')).not.toMatch(/OrderReviewDialog|reviewModel/); // the ticket opens no review
+    expect(read('src/features/ticket/OrderTicket.jsx')).not.toMatch(/OrderReviewDialog|reviewModel/); // the ticket draws no review: it calls what it is given
     expect(importsOf('src/features/ticket/useOrderTicket.js').filter((i) => /Dialog|Preview|Fixture/.test(i))).toEqual([]);
     expect(importsOf('src/features/ticket/useOrderTicket.js').filter((i) => /components\//.test(i))).toEqual([]); // the hook draws nothing
   });
@@ -115,12 +123,12 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
   });
 
   it('the layers know no router, API, auth, store, mock layer, storage, timer, channel or lock, and import no hook of the data layer or service (the pure model is as plain as the presentation)', () => {
-    for (const file of [...PRESENTATION, ...PREVIEW, 'ticketModel.js', 'reviewModel.js']) {
+    for (const file of [...PRESENTATION, ...PREVIEW, ...MODELS]) {
       const raw = read(`src/features/ticket/${file}`);
       const text = strip(raw);
       expect(raw, file).not.toMatch(/from\s+['"]react-router/);
       expect(text, file).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|createHttpClient|useAuthStore|useWorkspaceStore|useReadResource|usePolling|createPoller|localStorage|sessionStorage|document\.cookie|navigator\.locks|BroadcastChannel|\bset(?:Timeout|Interval)\b|useEffect/);
-      expect(importsOf(`src/features/ticket/${file}`).filter((i) => /services\/|stores\/|mocks\/|hooks\/|\/test\//.test(i)), file).toEqual([]);
+      expect(importsOf(`src/features/ticket/${file}`).filter((i) => /services\/(?!appError)|stores\/|mocks\/|hooks\/|\/test\//.test(i)), file).toEqual([]);
     }
   });
 
@@ -151,14 +159,16 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
   it('the form belongs to one context: the key holds the session, the account, the run and the instrument, and a form of another key is discarded, not only hidden', () => {
     const hook = strip(read('src/features/ticket/useOrderTicket.js'));
     expect(hook).toMatch(/const key = `\$\{authGeneration\}:\$\{accountId\}:\$\{runId\}:\$\{instrumentId\}`/);
-    expect(hook).toMatch(/if \(stored\.key !== key\) setStored\(initialForm\(key\)\)/);
+    expect(hook).toMatch(/if \(stored\.key !== key\) \{\s*setStored\(initialForm\(key, initialSide\)\);\s*setAsked\([^;]*NO_REVIEW[^;]*;\s*setResultOpen\(false\);/);
   });
 
-  it('the hook reads only what it needs: the cash of the account and run (and nothing is written); the instrument, quote and position are not read again', () => {
+  it('the hook reads only what it needs: the cash of the account and run, and the estimate of one reviewed order; the instrument, quote and position are not read again', () => {
     const hook = strip(read('src/features/ticket/useOrderTicket.js'));
-    expect(hook.match(/useReadResource\(/g)).toHaveLength(1);
+    expect(hook.match(/useReadResource\(/g)).toHaveLength(2);
     expect(hook).toMatch(/portfolio\.getCash\(/);
-    expect(hook).not.toMatch(/getMarketApi|getDashboardApi|getOrderApi|getInstrument|getQuote|listPositions|useWorkspaceAccount|useStockDetail/);
+    expect(hook).toMatch(/orders\.estimateOrder\([\s\S]*?enabled: reviewed \}/); // only for the exact order the customer asked to review
+    expect(hook.match(/orders\./g)).toHaveLength(1);
+    expect(hook).not.toMatch(/getMarketApi|getDashboardApi|getInstrument|getQuote|listPositions|useWorkspaceAccount|useStockDetail/);
   });
 
   it('the only local state is the Beli / Jual choice of the static ticket (one useState, in the organism): the molecules have none', () => {
@@ -168,25 +178,19 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
   });
 });
 
-describe('nothing buys, sells, reviews, submits or shows a success', () => {
-  it('no form, no submit, no handler of a write, no verb; the review button and the steppers are disabled in the source; the fields are disabled or read-only', () => {
+describe('an order is sent from one button only, and the ticket itself never says it succeeded', () => {
+  it('no form, no submit, no verb in the presentation; the handlers are the ones given; the steppers are disabled in the source', () => {
     const writeWords = /<form|type="submit"|onSubmit|\bPOST\b|\bPUT\b|\bPATCH\b|\bDELETE\b|window\.open|createOrder|submitOrder|placeOrder|reviewOrder|confirmOrder/;
-    for (const file of PRESENTATION) {
-      const text = strip(read(`src/features/ticket/${file}`));
-      expect(text, file).not.toMatch(writeWords);
-      if (ORGANISMS.includes(file) && file === 'OrderReviewDialog.jsx') {
-        // the review dialog may close itself and nothing else: every handler is `onClose`, and its send button is disabled in the source
-        expect([...text.matchAll(/onClick=\{([^}]*)\}/g)].map((m) => m[1]), file).toEqual(['onClose', 'onClose']);
-        expect(text, file).toMatch(/<Button disabled aria-describedby/);
-      } else {
-        expect(text.replace(/onClick=\{funds\.retry\}/g, ''), file).not.toMatch(/onClick|\bdialog\b/);
-      }
-    }
+    const handlers = (file) => [...strip(read(`src/features/ticket/${file}`)).matchAll(/onClick=\{([^}]*)\}/g)].map((m) => m[1]);
+    for (const file of PRESENTATION) expect(strip(read(`src/features/ticket/${file}`)), file).not.toMatch(writeWords);
+    for (const file of [...MOLECULES, 'OrderDialogs.jsx']) expect(handlers(file), file).toEqual([]);
+    expect(handlers('OrderReviewDialog.jsx')).toEqual(['onClose', 'onClose', 'onRetry', 'onSend']);
+    expect(read('src/features/ticket/OrderReviewDialog.jsx')).toMatch(/<Button disabled=\{!review\.confirmable\}[^>]*onClick=\{onSend\}/); // sending needs the server's estimate
+    expect(handlers('OrderTicket.jsx').sort()).toEqual(['funds.retry', 'ticket?.pending ? ticket.pending.onOpen : ticket?.review.onOpen']);
     const stepper = strip(read('src/features/ticket/StepperField.jsx'));
     expect(stepper.match(/<Button[^>]*\bdisabled\b/g)).toHaveLength(2);
     expect(stepper).toMatch(/<TextInput[\s\S]*?disabled=\{disabled\}/); // the input is disabled unless the ticket opens it (disabled defaults to true)
     expect(stepper).toMatch(/disabled = true/);
-    expect(strip(read('src/features/ticket/OrderTicket.jsx'))).toMatch(/<Button fullWidth disabled /);
     expect(strip(read('src/features/ticket/OrderTicket.jsx'))).toMatch(/<TextInput[^>]*readOnly/);
   });
 
@@ -194,32 +198,33 @@ describe('nothing buys, sells, reviews, submits or shows a success', () => {
     for (const file of PRESENTATION) expect(strip(read(`src/features/ticket/${file}`)), file).not.toMatch(/diterima|berhasil|terkirim|sukses|Order diterima|Hasil order/i);
   });
 
-  it('the service layer has no new order endpoint: nothing names a write to /orders (placing and cancelling an order are later batches)', () => {
+  it('only the submission service names a write to /orders (cancelling an order is a later batch)', () => {
     const services = all.filter((p) => p.startsWith('src/services/') && !/\.test\./.test(p) && p !== SUBMISSION_SERVICE); // Batch 14b: the submission service is the one deliberate exception, isolated by submission.architecture.test.js
     for (const file of services) expect(strip(read(file)), file).not.toMatch(/post\(\s*['"`]\/orders|\.post\([^)]*orders/);
   });
 });
 
-describe('Batch 13c: the review dialog and its model decide, send and store nothing', () => {
-  it('the review dialog has its own focus management (layout effect) and nothing else of a data layer: no request, no session, no router, no store, no timer, no storage; its model has no estimate arithmetic', () => {
-    const dialog = strip(read('src/features/ticket/OrderReviewDialog.jsx'));
-    expect(dialog).toMatch(/useLayoutEffect/);
+describe('the review dialog and its model decide and store nothing', () => {
+  it('the dialogs share one frame for focus and keyboard, and hold nothing of a data layer: no request, no session, no router, no store, no timer, no storage; its model has no estimate arithmetic', () => {
+    expect(strip(read(FRAME))).toMatch(/useLayoutEffect/);
+    const dialog = ['src/features/ticket/OrderReviewDialog.jsx', FRAME, 'src/features/ticket/OrderDialogs.jsx'].map((file) => strip(read(file))).join('\n');
     expect(dialog).not.toMatch(/\bfetch\s*\(|useAuthStore|useWorkspaceStore|useReadResource|localStorage|sessionStorage|document\.cookie|\bset(?:Timeout|Interval)\b|useEffect\b|react-router|navigate/);
     expect(dialog).not.toMatch(/parseFloat|parseInt|Number\(|BigInt|Math\.|\.reduce\(/);
-    for (const file of ['reviewModel.js', 'reviewFixture.js']) {
+    for (const file of ['reviewModel.js', 'estimateModel.js', 'reviewFixture.js']) {
       const text = strip(read(`src/features/ticket/${file}`));
       expect(text, file).not.toMatch(/parseFloat|parseInt|Number\(|Math\.|toFixed\(|\.reduce\(|moneyToMinor|minorToMoney|BigInt|\bfetch\s*\(|localStorage|sessionStorage/);
     }
   });
-  it('the review model never multiplies a price by a quantity, and confirmable is a literal false', () => {
+  it('the review model never multiplies a price by a quantity, and it is confirmable only with an estimate of the server', () => {
     const model = strip(read('src/features/ticket/reviewModel.js'));
     expect(model).not.toMatch(/[A-Za-z0-9_)\]]\s\*\s[A-Za-z0-9_(]/);
-    expect(model).toMatch(/confirmable: false/);
-    expect(model).not.toMatch(/estimatedFees|reservedCash/); // the figures of a PLACED order are not a pre-submission estimate
+    expect(model).toMatch(/const data = estimate\.status === 'ready' \? estimate\.data : null;/);
+    expect(model).toMatch(/confirmable: data !== null/);
+    expect(model).not.toMatch(/reservedCash/); // a figure of a PLACED order
   });
-  it('no review route, no review endpoint and no write to /orders anywhere in the services or the app', () => {
+  it('no review route and no write to /orders anywhere else in the services; the estimate is a GET', () => {
     const routes = read('src/app/routes.jsx');
     expect(routes).not.toMatch(/path="[^"]*(review|tinjau)[^"]*"/i);
-    for (const file of all.filter((p) => p.startsWith('src/services/') && !/\.test\./.test(p) && p !== SUBMISSION_SERVICE)) expect(strip(read(file)), file).not.toMatch(/orders\/(review|preview|estimate)|\/orders-review|\.post\([^)]*orders/i);
+    for (const file of all.filter((p) => p.startsWith('src/services/') && !/\.test\./.test(p) && p !== SUBMISSION_SERVICE)) expect(strip(read(file)), file).not.toMatch(/orders\/(review|preview)|\/orders-review|\.post\([^)]*orders/i);
   });
 });

@@ -20,7 +20,7 @@ import { useAuthStore } from './useAuthStore.js';
  */
 
 const ACCOUNT_FIELDS = Object.freeze(['accountId', 'label', 'mode', 'currency', 'status', 'activeRun']);
-const RUN_FIELDS = Object.freeze(['paperRunId', 'status', 'startedAt', 'endedAt', 'rulesVersion', 'cashAvailabilityPolicy']);
+const RUN_FIELDS = Object.freeze(['paperRunId', 'runNumber', 'status', 'startedAt', 'endedAt', 'rulesVersion', 'cashAvailabilityPolicy']);
 
 const isPositiveInteger = (value) => Number.isSafeInteger(value) && value > 0;
 

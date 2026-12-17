@@ -90,7 +90,7 @@ export function createAccountsService({ db, repository, ledgerRepository, outbox
         currency: 'IDR',
         status: 'ACTIVE',
         startingCash: minorToMoney(policy.startingCashMinor),
-        activeRun: { paperRunId: run.paperRunId, startedAt: run.startedAt, rulesVersion: policy.versionCode, cashAvailabilityPolicy: 'SETTLED_ONLY' },
+        activeRun: { paperRunId: run.paperRunId, runNumber: 1, startedAt: run.startedAt, rulesVersion: policy.versionCode, cashAvailabilityPolicy: 'SETTLED_ONLY' },
       };
     },
 

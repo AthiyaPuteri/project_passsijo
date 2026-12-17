@@ -1,9 +1,11 @@
 import { getAuthTransport } from './authServices.js';
+import { createCommunityApi } from './communityApi.js';
 import { createDashboardApi } from './dashboardApi.js';
 import { createDocumentApi } from './documentApi.js';
 import { createMarketApi } from './marketApi.js';
 import { createOrderApi } from './orderApi.js';
 import { createPortfolioApi } from './portfolioApi.js';
+import { createProfileApi } from './profileApi.js';
 
 /**
  * The way the screens READ business data (Batch 9b): the app transport of authServices.js (Bearer token, one refresh on
@@ -13,10 +15,12 @@ import { createPortfolioApi } from './portfolioApi.js';
  * It is the second (and last) file besides features/auth/authActions.js that may import authServices.js (src/services/authArchitecture.test.js).
  */
 let readTransport = null;
+let communityApi = null;
 let dashboardApi = null;
 let marketApi = null;
 let orderApi = null;
 let portfolioApi = null;
+let profileApi = null;
 let documentApi = null;
 
 export function getReadTransport() {
@@ -25,6 +29,12 @@ export function getReadTransport() {
     readTransport = Object.freeze({ get: (path, options = {}) => transport.get(path, { ...options, auth: 'bearer' }) });
   }
   return readTransport;
+}
+
+/** The data service of the Komunitas feed and the post page, built once on the read transport. */
+export function getCommunityApi() {
+  if (communityApi === null) communityApi = createCommunityApi(getReadTransport());
+  return communityApi;
 }
 
 /** The data service of the customer Beranda, built once on the read transport. */
@@ -55,4 +65,10 @@ export function getPortfolioApi() {
 export function getDocumentApi() {
   if (documentApi === null) documentApi = createDocumentApi(getReadTransport());
   return documentApi;
+}
+
+/** The data service of the profile card and the profile pages, built once on the read transport. */
+export function getProfileApi() {
+  if (profileApi === null) profileApi = createProfileApi(getReadTransport());
+  return profileApi;
 }

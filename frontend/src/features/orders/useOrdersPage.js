@@ -88,12 +88,12 @@ export function useOrdersPage({ status, page }) {
         total,
         from: items.length > 0 ? (page - 1) * pageSize + 1 : 0,
         to: items.length > 0 ? (page - 1) * pageSize + items.length : 0,
-        runId,
+        runNumber: workspace.run?.runNumber ?? null,
       };
       list = { ...base, status: 'ready', stale: orders.isStale || poll.failed, error: orders.error, polling: poll.active && !poll.failed, data };
       if (total === 0) list = { ...list, status: 'empty', reason: status === null ? 'none' : 'filtered' };
       else if (items.length === 0) list = { ...list, status: 'empty', reason: 'range' };
     }
     return { hero, list };
-  }, [orders, answer, poll.active, poll.failed, lots, ready, workspace, page, status, runId]);
+  }, [orders, answer, poll.active, poll.failed, lots, ready, workspace, page, status]);
 }

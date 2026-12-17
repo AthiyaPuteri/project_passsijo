@@ -22,7 +22,7 @@ function Notice({ tone, children }) {
 }
 
 const CARD = 'mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-4 min-[420px]:p-6 sm:p-10';
-const LOGIN_LINK = 'focus-ring inline-flex min-h-11 items-center justify-center rounded-pill bg-action px-5 text-body font-bold text-ink hover:bg-action-hover';
+const LOGIN_LINK = 'mo-control mo-tint focus-ring inline-flex min-h-11 items-center justify-center rounded-pill bg-action px-5 text-body font-bold text-ink hover:bg-action-hover';
 
 /** The code screen can not continue (no challenge, ended, expired): the way out is the password step. Nothing is assumed signed in. */
 function Unavailable({ message, LoginLink }) {
@@ -30,7 +30,7 @@ function Unavailable({ message, LoginLink }) {
     <section aria-labelledby="judul-verifikasi" className={CARD}>
       <h1 id="judul-verifikasi" className="text-section text-ink">Verifikasi tidak dapat dilanjutkan</h1>
       <p role="status" className="mt-2 text-body text-ink-2">{message}</p>
-      <LoginLink to="/login" className={`${LOGIN_LINK} mt-6 w-full`}>Kembali ke halaman masuk</LoginLink>
+      <LoginLink to="/login" className={`${LOGIN_LINK} mt-6 w-full`}><span className="mo-face">Kembali ke halaman masuk</span></LoginLink>
     </section>
   );
 }
@@ -232,7 +232,7 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
     : attemptsLeft === null ? '' : `Sisa percobaan: ${attemptsLeft}.`;
 
   return (
-    <section aria-labelledby="judul-verifikasi" className={CARD}>
+    <section aria-labelledby="judul-verifikasi" className={`mo-enter ${CARD}`}>
       <h1 id="judul-verifikasi" className="text-section text-ink">Masukkan kode dari email</h1>
       <p className="mt-1 text-body text-ink-2">
         {PURPOSE_TEXT[challenge.purpose] ?? ''}
@@ -266,7 +266,7 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
                 onChange={(event) => handleChange(index, event)}
                 onKeyDown={(event) => handleKeyDown(index, event)}
                 onPaste={(event) => handlePaste(index, event)}
-                className={`focus-ring h-14 min-w-0 flex-1 rounded-md border bg-panel text-center text-section font-bold text-ink ${invalid ? 'border-loss outline-2 -outline-offset-2 outline-loss' : 'border-ink-3'}`}
+                className={`mo-tint focus-ring h-14 min-w-0 flex-1 rounded-md border bg-panel text-center text-section font-bold text-ink ${invalid ? 'border-loss outline-2 -outline-offset-2 outline-loss' : 'border-ink-3'}`}
               />
             ))}
           </div>

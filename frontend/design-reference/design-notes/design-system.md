@@ -205,8 +205,8 @@ Nama utilitas diturunkan dari nama variabel (mis. `--color-action` menghasilkan 
   --container-col-minor: 480px;
 
   /* Transisi */
-  --default-transition-duration: 160ms;
-  --default-transition-timing-function: ease-out;
+  --default-transition-duration: 140ms;
+  --default-transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
 }
 
 body { font-family: var(--font-sans); color: var(--color-ink); background: var(--color-bg); }
@@ -244,7 +244,7 @@ Skala desain: 4, 8, 12, 16, 24, 32, 48 **[F]**. Tailwind memakai satu basis 4 px
 
 ### 4.5 Transisi
 
-Hover tombol: **160 ms, ease-out** **[F]** (perubahan warna isi). Tidak ada animasi lain di desain. Spinner berputar linear (§5.6). Semua gerakan dinonaktifkan atau dikurangi dengan `prefers-reduced-motion: reduce` (FE guide §5.3).
+Desain asli hanya memuat hover tombol **160 ms, ease-out** **[F]**. Sejak panduan gerak (`design-reference/animation-guides/BIONS-Web-Motion-Guide.md`), semua gerakan mengikuti panduan itu dan ditulis di `src/styles/motion.css`: warna 140 ms, masuk 180 ms, panel 240 ms, tanda perubahan 360 ms. Komponen memakai kelas `mo-*`, bukan utilitas `animate-*` atau `transition-*` Tailwind. Tanpa gerakan adalah keadaan dasar: semua animasi hanya berlaku di dalam `prefers-reduced-motion: no-preference` dan saat `<html>` tidak memuat `data-motion="reduce"`. Angka, uang, error, fokus, dan apa pun yang ditutup selalu langsung.
 
 ### 4.6 Responsive (keputusan J)
 
@@ -416,7 +416,7 @@ Ukuran seragam: tinggi 24, radius 4, padding 4 vertikal dan 8 horizontal, teks 1
 **Fungsi:** indikator proses. **Referensi:** elemen `spinner` pada varian Button Loading: lingkaran 14×14, garis `#18222E` **[F]**.
 
 - Ukuran: `sm` 14 (dalam tombol, **[F]**), `md` 20 dan `lg` 32 **[D]**. Garis 2 px **[D]**, busur terbuka, warna `currentColor` agar mengikuti konteks.
-- Animasi: putar linear tanpa henti, sekitar 0,8 detik per putaran **[D]**. Dengan `prefers-reduced-motion: reduce`, animasi berhenti dan label teks tetap tampil.
+- Animasi: kelas `mo-spin`, putaran terbatas lalu diam (panduan gerak: tidak ada animasi tanpa akhir). Dengan `prefers-reduced-motion: reduce` tidak berputar. Label teks selalu tampil.
 - Aksesibilitas: berdiri sendiri memakai `role="status"` dan label teks ("Memuat…"). Di dalam Button spinner `aria-hidden` karena label tombol sudah menjelaskan.
 
 **Props:** `size` (`'sm' | 'md' | 'lg'`, default `md`), `label` (default `Memuat…`), `decorative` (boolean, default `false`), `className`.

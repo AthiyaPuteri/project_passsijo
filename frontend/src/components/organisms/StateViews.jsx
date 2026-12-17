@@ -1,8 +1,8 @@
 import { cx } from '../../utils/cx.js';
 import { Button } from '../atoms/Button.jsx';
 import { Icon } from '../atoms/Icon.jsx';
-import { Spinner } from '../atoms/Spinner.jsx';
 import { Timestamp } from '../atoms/Timestamp.jsx';
+import { Skeleton } from '../molecules/Skeleton.jsx';
 
 /**
  * The reusable screen states of FE guide §10.1: loading, error with retry, empty, stale and unavailable.
@@ -13,16 +13,20 @@ import { Timestamp } from '../atoms/Timestamp.jsx';
 const PANEL = 'rounded-card bg-panel p-6 shadow-card md:p-8';
 
 /**
- * Loading: a visible spinner with a readable label (announced politely to assistive technology).
+ * Loading: a readable label (announced politely to assistive technology) over placeholder bars in the places of the content. The label stays for as long as the read takes; the light over the bars does not.
  * @param {object} props
  * @param {string} [props.label='Memuat…']
  * @param {boolean} [props.embedded=false] inside a card that already has its own panel: no panel of its own (Batch 9c)
+ * @param {'table' | 'facts' | 'text' | 'figure' | 'chart'} [props.shape='facts'] what the finished content looks like (see Skeleton)
+ * @param {number} [props.rows]
+ * @param {number} [props.columns]
  * @param {string} [props.className]
  */
-export function LoadingState({ label = 'Memuat…', embedded = false, className }) {
+export function LoadingState({ label = 'Memuat…', embedded = false, shape, rows, columns, className }) {
   return (
-    <div className={cx(!embedded && PANEL, !embedded && 'min-h-40', 'flex items-center justify-center text-ink-2', className)}>
-      <Spinner size="lg" label={label} />
+    <div className={cx(!embedded && PANEL, !embedded && 'min-h-40', 'flex flex-col gap-4 text-ink-2', className)}>
+      <p role="status" className="text-label">{label}</p>
+      <Skeleton shape={shape} rows={rows} columns={columns} className="flex-1" />
     </div>
   );
 }

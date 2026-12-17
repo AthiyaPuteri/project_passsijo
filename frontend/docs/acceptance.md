@@ -2,7 +2,7 @@
 
 > **Ini BUKAN klaim bahwa acceptance penuh tercapai.** Dokumen ini memetakan 40 ID acceptance
 > (Developer Guide §23.3) ke bukti yang benar-benar ada. Semua bukti otomatis memakai **mock**
-> (MSW / fixture). **Tidak ada backend nyata yang dijalankan.** Tidak ada screen reader nyata yang diuji.
+> (MSW / fixture). **Backend nyata hanya dicoba manual (PASSSIJO_TEST, 2026-12-17; lihat §7), tidak dalam tes otomatis.** Tidak ada screen reader nyata yang diuji.
 > Status "VERIFIED BY TEST" berarti ada tes otomatis yang menegaskan perilaku itu pada mock/komponen,
 > bukan bahwa perilaku itu benar di production.
 
@@ -11,15 +11,15 @@
 | Sumber | Peran |
 |---|---|
 | `docs/BIONS-Frontend-Developer-Guide.md` §23.3 (40 ID unik), §23.1–23.2, §24, §25.3, §26.3 | Daftar acceptance (DOCUMENTED REQUIREMENT) |
-| `C:\Users\Athiya PH\Documents\ArtCraft\BIONS-Frontend-Batch-Plan.md` §5 Batch 16 | Lingkup Batch 16 (DOCUMENTED REQUIREMENT) |
+| `BIONS-Frontend-Batch-Plan.md` §5 Batch 16 (tidak ada di repo) | Lingkup Batch 16 (DOCUMENTED REQUIREMENT) |
 | Keputusan user untuk Batch 16 | Funding = DEFERRED; lebar 375/768/1280 wajib + 320/390/1440 regresi + teks 150%; flaky F-17/25/26 prioritas QA (APPROVED SCOPE DECISION) |
 
 ## 2. Kelas bukti
 
 PURE UNIT · COMPONENT · MOCK INTEGRATION (MSW + app penuh di jsdom) · BROWSER MOCK (preview manual di batch lama) ·
-PRODUCTION BUILD · REAL BACKEND (**tidak ada**) · MANUAL USER ACCEPTANCE (**belum ada**).
+PRODUCTION BUILD · REAL BACKEND (**hanya manual**, lihat §7) · MANUAL USER ACCEPTANCE (**belum ada**).
 
-Baseline otomatis: 194 file / 5.640 tes, lint 0 error. Stabilitas: lihat §5 (tidak stabil di bawah beban).
+Baseline otomatis (2026-12-17): 214 file / 5.924 tes, lint 0 error. Stabilitas: lihat §5 (tidak stabil di bawah beban).
 
 ## 3. Matriks 40 ID
 
@@ -49,10 +49,10 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | FE-DATA-04 | CM | VERIFIED BY TEST | `hooks/createPoller.test.js`, `hooks/usePolling.test.jsx`, `ordersPolling.integration` (fake timers) | Tab tersembunyi di browser nyata: manual |
 | FE-MONEY-01 | CM | VERIFIED BY TEST (unit) | `features/dashboard/dashboardFormat.test.js`, `features/ticket/reviewModel.test.js`, `components/atoms/MoneyText.test.jsx` | Angka desimal sangat besar: dicek sebagian |
 | FE-MONEY-02 | CM | VERIFIED BY TEST | `portfolioModel.test.js`, `PortfolioPage.test.jsx`, `DashboardPage.test.jsx` (null ≠ nol) | — |
-| FE-TEXT-01 | CU | VERIFIED BY TEST (unit) | `utils/textLimits.test.js` | Belum terhubung ke form aktif mana pun (tidak ada input teks panjang di rute aktif) |
-| FE-ORDER-01 | BC | PARTIALLY VERIFIED (terisolasi) | `features/ticket/submissionModel.test.js`, `submissionRecovery.test.jsx` | Submit **dinonaktifkan** di runtime; bukan journey aktif |
-| FE-ORDER-02 | BC | PARTIALLY VERIFIED (terisolasi) | `features/ticket/submissionRecovery.test.jsx` | Butuh kontrak receipt backend |
-| FE-ORDER-03 | BC | PARTIALLY VERIFIED (terisolasi) | `features/ticket/*` (review/submission) | idem |
+| FE-TEXT-01 | CU | VERIFIED BY TEST (unit) | `utils/textLimits.test.js` | Dipakai form postingan, balasan, dan profil (`utils/postContract.js`, `utils/profileContract.js`) |
+| FE-ORDER-01 | BC | PARTIALLY VERIFIED (mock) | `features/ticket/submissionModel.test.js`, `submissionRecovery.test.jsx` | Submit aktif sejak Batch 14e (`features/ticket/orderSend.integration.test.jsx`); dicoba dengan backend nyata (PASSSIJO_TEST, 2026-12-17): order beli diterima, klik ganda mengirim satu kali |
+| FE-ORDER-02 | BC | PARTIALLY VERIFIED (mock) | `features/ticket/submissionRecovery.test.jsx` | Butuh kontrak receipt backend |
+| FE-ORDER-03 | BC | PARTIALLY VERIFIED (mock) | `features/ticket/*` (review/submission) | idem |
 | FE-ORDER-04 | CM | NOT COVERED | — | Partial fill + DAY expiry: belum ada tes eksplisit (belum diaudit) |
 | FE-ORDER-05 | BC | PARTIALLY VERIFIED (terisolasi) | `features/cancellation/cancelController.test.jsx` | Cancel dinonaktifkan; CAN-03 OPEN |
 | FE-ORDER-06 | CM | VERIFIED BY TEST | `features/orders/orderDetail.integration.test.jsx`, `OrderDetailPage.test.jsx`, `cancelModel.test.js` (UNKNOWN jujur) | — |
@@ -61,8 +61,8 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | FE-FUND-01 | DF | DEFERRED | — | Keputusan user: ditunda; `/app/funding` hanya placeholder. Bukan gagal |
 | FE-VALUE-01 | BC | BLOCKED BY CONTRACT | — | Fixture akuntansi dari server belum ada |
 | FE-VALUE-02 | CM | VERIFIED BY TEST | `portfolioModel.test.js`, `portfolio.integration.test.jsx` (flaky F-26) | — |
-| FE-CONTENT-01 | DF | DEFERRED | — | Komunitas/riset belum dibangun (Batch 20) |
-| FE-CONTENT-02 | DF | DEFERRED | — | idem |
+| FE-CONTENT-01 | CM | VERIFIED BY TEST | `app/pages/communityRoutes.test.jsx` (konflik edit: dua isi tampil, tidak ada yang ditimpa tanpa pilihan pelanggan; laporan menyebut revisi yang dilihat), `app/pages/profileRoutes.test.jsx` | Dicoba manual dengan backend nyata (PASSSIJO_TEST, 2026-12-17): konflik, laporan, edit |
+| FE-CONTENT-02 | CM | VERIFIED BY TEST | `app/pages/communityRoutes.test.jsx` (ditahan, diturunkan saat terbuka, teks berisi markup), `features/community/communityModel.test.js` | Lampiran dan riset belum dibangun; dicoba manual dengan backend nyata (PASSSIJO_TEST, 2026-12-17): tulisan ditahan dan diturunkan |
 | FE-FILE-01 | DF | DEFERRED | — | Upload belum dibangun |
 | FE-FILE-02 | CM | PARTIALLY VERIFIED (mock; Batch 17b) | `services/documentApi.test.js`, `features/documents/documents.integration.test.jsx` (HTML/JSON/kosong/bukan-PDF/hash beda ditolak; nama file aman; 404/409/503; token tidak di halaman; unduhan tidak disimpan setelah sesi berganti atau halaman ditinggal), `services/download.test.js` | Simpan berkas nyata di jsdom diganti perekam (jsdom tak punya object URL); satu pemeriksaan browser manual (dev server mock) berhasil menyimpan `BIONS-SIM-document-4-v1.pdf`. Kontrak backend nyata (hash berkas, 503) **BLOCKED BY REAL BACKEND**; `POST /statements` DEFERRED (K7) |
 | FE-CSV-01 | DF | DEFERRED | — | Ekspor belum dibangun |
@@ -70,7 +70,7 @@ Cakupan: CM = in scope current mock; CU = in scope current UI; DF = deferred; BC
 | FE-NOTICE-01 | DF | DEFERRED | — | Notifikasi/pengaturan: Batch 17c/17d (17b tidak menyentuhnya) |
 | FE-RELEASE-01 | CU | PARTIALLY VERIFIED | `vite build` sukses; `productionIsolation.test.js` membangun in-process | Preview + refresh rute bersarang + SPA fallback vs `/api/*` **belum diuji** |
 
-**Hitungan** (40 ID, dihitung dari tabel di atas): VERIFIED BY TEST 15 · PARTIALLY VERIFIED 14 · NOT COVERED 1 · BLOCKED BY CONTRACT 1 · BLOCKED BY REAL BACKEND 1 · DEFERRED 8 · MANUAL VERIFICATION REQUIRED 0 (butuh audit 16b). Ini klasifikasi awal, bukan skor kelulusan; "VERIFIED BY TEST" hanya berarti bukti mock/komponen.
+**Hitungan** (40 ID, dihitung dari tabel di atas): VERIFIED BY TEST 17 · PARTIALLY VERIFIED 14 · NOT COVERED 1 · BLOCKED BY CONTRACT 1 · BLOCKED BY REAL BACKEND 1 · DEFERRED 6 · MANUAL VERIFICATION REQUIRED 0 (butuh audit 16b). Ini klasifikasi awal, bukan skor kelulusan; "VERIFIED BY TEST" hanya berarti bukti mock/komponen.
 
 ## 4. Empat tes kursus (Developer Guide §23.2)
 
@@ -99,14 +99,17 @@ diterapkan di 16a. Detail rencana: laporan 16a bagian H/N.
 
 ## 6. Isolasi produksi
 
-Kontrol dinonaktifkan dan diverifikasi oleh `features/activationGuard.test.jsx`: "Batalkan sisa", "Mulai run baru",
-"Tarik dana", "Tinjau order", "Kirim order". Rute `/app/funding` dan rute lain hanyalah placeholder. Implementasi
-terisolasi (submission, recovery, cancellation, new run) **bukan** active user journey.
+Kontrol yang dinonaktifkan: "Batalkan sisa" dan "Mulai run baru" (diverifikasi oleh `features/activationGuard.test.jsx`)
+dan "Tarik dana". Rute `/app/funding` hanyalah placeholder. Implementasi terisolasi cancellation dan new run **bukan**
+active user journey.
+
+Sejak Batch 14e "Tinjau order" dan "Kirim order" aktif. Tes yang sama membuktikan keduanya tetap nonaktif selama tiket
+belum terisi atau server belum memberi perkiraan biaya.
 
 ## 7. Yang belum diuji (jujur)
 
 - REAL SCREEN READER — NOT TESTED. Tidak ada axe/otomasi a11y; tidak ada klaim WCAG.
 - Lebar 375 px dan teks 150%: belum diuji. (Zoom ≠ font scaling.)
 - Preview production, refresh rute bersarang, SPA fallback vs `/api/*`: belum diuji.
-- Backend nyata: tidak dijalankan sama sekali.
+- Backend nyata: hanya dicoba manual (2026-12-17): masuk dengan kode email, keluar, order beli, tinjauan order jual, dan komunitas. Tidak ada tes otomatis terhadap backend nyata; order yang terisi dan area staf belum dicoba.
 - Console: 21 file tes memakai `spyOn(console)`; tidak ada guard global (sengaja tidak diubah di 16a).

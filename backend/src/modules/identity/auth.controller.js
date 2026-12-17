@@ -79,8 +79,9 @@ export function createAuthController({ authService, config }) {
         res.setHeader('Cache-Control', 'no-store');
         res.status(200).json(toTokenResponse(result, { includeRefreshToken: Boolean(fromBody) }));
       } catch (error) {
-        // A refused browser refresh also removes the now useless cookie.
-        if (!fromBody) clearRefreshCookie(res);
+        // A refused token (401) also removes the now useless cookie. Any other failure, such as a short database
+        // outage (503), says nothing about the token: the cookie stays, so the browser can try again.
+        if (!fromBody && error.status === 401) clearRefreshCookie(res);
         throw error;
       }
     },

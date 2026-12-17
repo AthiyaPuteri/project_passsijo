@@ -1,5 +1,5 @@
 import { useId, useMemo, useState } from 'react';
-import { EmptyState, ErrorState, LoadingState, MoneyText } from '../../components/index.js';
+import { EmptyState, ErrorState, Icon, LoadingState, MoneyText } from '../../components/index.js';
 import { cx } from '../../utils/cx.js';
 import { formatBusinessDate } from '../../utils/dates.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
@@ -24,7 +24,7 @@ function RangeSwitch({ range }) {
             type="button"
             aria-pressed={active}
             onClick={() => range.onChange(option.id)}
-            className={cx('focus-ring min-h-11 min-w-12 whitespace-nowrap rounded-pill px-3 text-label sm:min-w-14 sm:px-4', active ? 'bg-panel font-bold text-ink shadow-card' : 'text-ink-2 hover:text-ink')}
+            className={cx('mo-tint focus-ring min-h-11 min-w-12 whitespace-nowrap rounded-pill px-3 text-label sm:min-w-14 sm:px-4', active ? 'bg-panel font-bold text-ink shadow-card' : 'text-ink-2 hover:text-ink')}
           >
             {option.label}
           </button>
@@ -38,7 +38,7 @@ function RangeSwitch({ range }) {
 function BarsTable({ symbol, bars, id }) {
   const price = (value) => (value === null ? <Missing /> : <MoneyText value={value} symbol={false} />);
   return (
-    <div role="region" id={id} aria-label={`Tabel harga harian ${symbol}, dapat digeser`} tabIndex={0} className="focus-ring mt-4 max-h-80 overflow-auto rounded-sm">
+    <div role="region" id={id} aria-label={`Tabel harga harian ${symbol}, dapat digeser`} tabIndex={0} className="mo-enter focus-ring mt-4 max-h-80 overflow-auto rounded-sm">
       <table className="w-full min-w-[640px] border-collapse whitespace-nowrap text-label">
         <caption className="sr-only">Harga harian {symbol}: dibuka, tertinggi, terendah, ditutup, volume dan status sesi, dari yang paling lama</caption>
         <thead className="sticky top-0 bg-bg text-ink-2">
@@ -188,7 +188,7 @@ function Plot({ symbol, chart, range }) {
  * has no unit: the contract does not say which. Drawn with SVG, no library (Recharts is not in the project: a decision recorded in docs/backend-dependencies.md MKT-18).
  *
  * It draws the state of the read it is given: loading (the box keeps its height; nothing of another range or instrument), failed (a safe sentence and its own retry),
- * empty ("no history", never a flat line), or the chart. The same bars are also a table under a real toggle. Nothing is generated.
+ * empty ("no history", never a flat line), or the chart. The chart is drawn at once in its final form: a series is never drawn in or morphed between ranges (motion guide O07). The same bars are also a table under a real toggle. Nothing is generated.
  *
  * @param {object} props
  * @param {string} props.symbol
@@ -217,7 +217,7 @@ export function StockChartPanel({ symbol, section, lastPrice, range }) {
         <RangeSwitch range={range} />
       </div>
 
-      {section.status === 'loading' ? <LoadingState embedded label="Memuat grafik…" className="mt-6 h-[260px]" /> : null}
+      {section.status === 'loading' ? <LoadingState embedded label="Memuat grafik…" shape="chart" className="mt-6 h-[260px]" /> : null}
       {section.status === 'error' ? (
         <ErrorState embedded className="mt-6 min-h-[260px] justify-center" title="Grafik tidak dapat dimuat" message={describeSectionError(section.error)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
       ) : null}
@@ -236,9 +236,10 @@ export function StockChartPanel({ symbol, section, lastPrice, range }) {
             aria-expanded={tableShown}
             aria-controls={tableId}
             onClick={() => setTableShown((shown) => !shown)}
-            className="focus-ring mt-3 inline-flex min-h-11 w-fit items-center rounded-sm text-label font-bold text-ink underline"
+            className="focus-ring mt-3 inline-flex min-h-11 w-fit items-center gap-2 rounded-sm text-label font-bold text-ink underline"
           >
             {tableShown ? 'Sembunyikan tabel data' : 'Tampilkan tabel data'}
+            <span className="mo-chevron"><Icon name="chevron-down" size={16} /></span>
           </button>
           {tableShown ? <BarsTable symbol={symbol} bars={bars} id={tableId} /> : null}
 

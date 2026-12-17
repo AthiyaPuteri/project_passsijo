@@ -10,9 +10,11 @@ import { describe, expect, it } from 'vitest';
 const root = join(import.meta.dirname, '..', '..', '..');
 const walk = (dir) => readdirSync(dir).flatMap((name) => (statSync(join(dir, name)).isDirectory() ? walk(join(dir, name)) : [join(dir, name)]));
 const rel = (p) => relative(root, p).split(sep).join('/');
-const read = (p) => readFileSync(join(root, p), 'utf8');
+/** Each file is read and searched once: these rules look at every source file many times. */
+const once = (work, known = new Map()) => (p) => known.get(p) ?? known.set(p, work(p)).get(p);
+const read = once((p) => readFileSync(join(root, p), 'utf8'));
 const strip = (text) => text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
-const importsOf = (p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]);
+const importsOf = once((p) => [...strip(read(p)).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"]+)['"]/g)].map((match) => match[1]));
 const all = walk(join(root, 'src')).filter((p) => /\.jsx?$/.test(p)).map(rel);
 const app = all.filter((p) => !/\.test\./.test(p) && !p.startsWith('src/test/'));
 const resolve = (from, spec) => (spec.startsWith('.') ? rel(join(root, from, '..', spec)) : spec);
@@ -27,9 +29,10 @@ const PREVIEW = [`${FEATURE}/NewRunPreview.jsx`, `${FEATURE}/newRunFixture.js`];
 const RUN_FILES = [...SERVICES, CONTRACT, ...LOGIC, ...PRESENTATION, ...PREVIEW];
 
 describe('Batch 15c: the run-creation files are exactly these, and nothing else was added to the application', () => {
-  it('the feature folder holds the logic, the two organisms and the preview, and nothing else; the shared additions are the DetailRow molecule (15c) and the InlineNotice molecule (17b)', () => {
+  it('the feature folder holds the logic, the two organisms and the preview, and nothing else; the shared additions are the DetailRow molecule (15c), the InlineNotice molecule (17b) and the motion molecules Reveal and Skeleton', () => {
+    // Reveal and Skeleton belong to the motion work (6bf5f09), not to the run creation.
     expect(app.filter((p) => p.startsWith(`${FEATURE}/`)).sort()).toEqual([...LOGIC, ...PRESENTATION, ...PREVIEW].sort());
-    expect(app.filter((p) => p.startsWith('src/components/molecules/')).map((p) => p.split('/').pop()).sort()).toEqual(['DetailRow.jsx', 'FormField.jsx', 'InlineNotice.jsx', 'ModeSwitch.jsx', 'QuoteSummary.jsx', 'SearchBar.jsx', 'index.js']);
+    expect(app.filter((p) => p.startsWith('src/components/molecules/')).map((p) => p.split('/').pop()).sort()).toEqual(['DetailRow.jsx', 'FormField.jsx', 'InlineNotice.jsx', 'ModeSwitch.jsx', 'QuoteSummary.jsx', 'Reveal.jsx', 'SearchBar.jsx', 'Skeleton.jsx', 'index.js']);
   });
 
   it('no application file outside the run-creation files names the services, the controller, the context, the model or the synchronization', () => {

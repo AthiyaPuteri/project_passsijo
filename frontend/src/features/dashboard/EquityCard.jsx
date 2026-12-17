@@ -99,11 +99,11 @@ export function EquityCard({ section }) {
   return (
     <Panel labelledBy="ekuitas-title" className="flex flex-col" busy={section.status === 'loading'}>
       <h2 id="ekuitas-title" className="text-body text-ink-2">Total ekuitas</h2>
-      <SectionView section={section} loadingLabel="Memuat ekuitas…" emptyTitle="Ekuitas belum tersedia." placeholderClass="min-h-[520px]">
+      <SectionView section={section} loadingLabel="Memuat ekuitas…" emptyTitle="Ekuitas belum tersedia." placeholderClass="min-h-[520px]" skeleton={{ shape: 'figure', rows: 8 }}>
         {(equity) => <Content equity={equity} />}
       </SectionView>
       <div className="mt-8 pt-0 lg:mt-auto lg:pt-8">
-        <DashboardLink to="/app/market" className={PILL_LINK_CLASS}>Jelajahi pasar</DashboardLink>
+        <DashboardLink to="/app/market" className={PILL_LINK_CLASS}><span className="mo-face">Jelajahi pasar</span></DashboardLink>
       </div>
     </Panel>
   );

@@ -3,6 +3,7 @@
  * session) and AUTH-04 (refresh reuse), plus registration and account lock-out.
  */
 import request from 'supertest';
+import { serviceUnavailable } from '../../src/shared/errors.js';
 import { buildTestApp, DEMO_PASSWORD } from '../helpers/buildTestApp.js';
 import { signIn, startSignIn } from '../helpers/signIn.js';
 
@@ -141,6 +142,23 @@ describe('refresh and logout (AUTH-02, AUTH-04)', () => {
     const ok = await request(app).post('/api/v1/auth/refresh').set('Cookie', cookie).set('Origin', 'http://localhost:5173').expect(200);
     expect(ok.body.refreshToken).toBeUndefined();
     expect(ok.headers['set-cookie'][0]).toMatch(/^bions_refresh=/);
+  });
+
+  test('WEB refresh: a refused token removes the cookie, a temporary failure keeps it', async () => {
+    const { app, db } = await buildTestApp();
+    const cookie = cookieNamed(await login(app), 'bions_refresh').split(';')[0];
+    const refresh = (value) => request(app).post('/api/v1/auth/refresh').set('Cookie', value).set('Origin', 'http://localhost:5173');
+
+    const { withTransaction } = db;
+    db.withTransaction = async () => { throw serviceUnavailable('SERVICE_UNAVAILABLE', 'The service is temporarily unavailable.'); };
+    const failed = await refresh(cookie).expect(503);
+    expect(cookieNamed(failed, 'bions_refresh')).toBeUndefined();
+    db.withTransaction = withTransaction;
+
+    await refresh(cookie).expect(200); // the same cookie still works once the service is back
+
+    const refused = await refresh(`bions_refresh=${'x'.repeat(43)}`).expect(401);
+    expect(cookieNamed(refused, 'bions_refresh')).toMatch(/^bions_refresh=;/);
   });
 
   test('refresh after the session lifetime -> SESSION_EXPIRED', async () => {

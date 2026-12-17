@@ -2,7 +2,7 @@
 
 Web frontend untuk **BIONS**, aplikasi latihan investasi (paper trading) dengan uang virtual. Semua saldo, harga, dan order bersifat simulasi.
 
-> Status: **Batch 1 — setup project dan tooling** (React + JavaScript). Belum ada fitur bisnis. Pengerjaan dilakukan per batch sesuai `BIONS-Frontend-Batch-Plan.md`.
+> Status (2026-12-17): masuk dengan kode email, Beranda, Pasar, Detail saham, order beli/jual, daftar dan detail order, Portofolio, Profil, dan Komunitas sudah berfungsi, dengan data mock maupun backend nyata. Pembatalan order dan run baru sudah dibuat tetapi belum diaktifkan. Pendaftaran, penyiapan akun, pantauan, dana virtual, riset, dokumen, notifikasi, bantuan, pengaturan, dan area staf masih halaman sementara. Pengerjaan dilakukan per batch: lihat [indeks batch](docs/batches/README.md).
 
 ## Pendekatan pengembangan
 
@@ -41,6 +41,7 @@ npm ci
 | `npm test` | Vitest (watch) |
 | `npm run test:run` | Vitest sekali jalan |
 | `npm run build` | Build produksi ke `dist/` |
+| `npm run build:demo` | Build mockup publik dengan data fiktif (tanpa backend), untuk Netlify; lihat ADR 0002 |
 | `npm run preview` | Menjalankan hasil build secara lokal |
 
 ## Konfigurasi environment
@@ -99,6 +100,9 @@ bionsMock.setScenario('slow')                                        // success 
 bionsMock.setScenario({ name: 'error', status: 503, domains: ['orders'] })
 bionsMock.resetScenario()
 bionsMock.resetOrderSimulation()
+bionsMock.resetOrderPlacement()                                      // lupakan order yang dikirim di mode mock
+bionsMock.resetCommunity()                                           // kembalikan profil, ikuti, blokir, dan reaksi ke data awal
+bionsMock.resetCommunity({ ownProfile: false })                      // pengguna yang belum punya profil (alur 'Buat profil')
 ```
 
 Atau lewat alamat: `?mockScenario=slow`. Asumsi mock ada di [docs/mock-assumptions.md](docs/mock-assumptions.md). Di test, panggil `setupMockServer()` dari `src/test/mockServer.js`.
@@ -115,7 +119,7 @@ src/
   stores/       # useAuthStore, useWorkspaceStore, usePreferencesStore (Batch 6)
   hooks/        # useReadResource, usePolling, requestContext (Batch 6)
   utils/        # fungsi murni (Batch 2)
-  styles/       # index.css (Tailwind)
+  styles/       # index.css (Tailwind), motion.css (semua animasi; kelas mo-*)
   mocks/        # MSW, dataset dummy, skenario, simulasi order (Batch 5; hanya dimuat di dev mode mock)
   tools/        # plugin Vite untuk worker MSW (dev) dan penolakan build mode mock
   test/         # setup.js, setupMockServer, dan tes tooling

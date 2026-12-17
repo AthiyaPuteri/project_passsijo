@@ -836,6 +836,7 @@ Actions are pinned to commit SHAs. The workflow only reads the repository (`cont
 | `POST /api/v1/accounts/{accountId}/transfers` | owner, `Idempotency-Key` | Top up or withdraw virtual cash |
 | `GET /api/v1/accounts/{accountId}/positions` | owner | Holdings with sellable shares |
 | `POST /api/v1/orders` | owner, `Idempotency-Key` | Place a LIMIT DAY order |
+| `GET /api/v1/orders/estimate` | owner | What an order would cost, with today's price limits (changes nothing) |
 | `GET /api/v1/orders?accountId=` | owner | My orders, paged, filter by status |
 | `GET /api/v1/orders/{orderId}` | owner | Order with events, hold and fills |
 | `POST /api/v1/orders/{orderId}/cancel` | owner, `Idempotency-Key` | Cancel the open part |
