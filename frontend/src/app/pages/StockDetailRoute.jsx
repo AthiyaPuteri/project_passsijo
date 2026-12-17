@@ -22,18 +22,36 @@ const ResultPreview = import.meta.env.DEV && (import.meta.env.VITE_API_MODE === 
   ? { Component: lazy(() => import('../../features/ticket/SubmissionResultPreview.jsx')), param: 'resultPreview', variants: ['accepted', 'accepted-sell', 'accepted-recovered', 'uncertain', 'uncertain-notfound', 'recovering', 'rejected', 'rejected-retry', 'auth', 'unavailable'] }
   : null;
 
+// The development preview of the order CANCELLATION dialog and result (Batch 15b), at ?cancelPreview=confirm|confirm-unfilled|confirming-busy|canceled|canceled-unfilled|canceled-recovered|uncertain|uncertain-notfound|uncertain-observed|recovering|rejected-final|rejected-stale|rejected-unavailable|auth|unavailable.
+// Same rules as the two above: a development server in mock mode, folded away in a build. It lives here because this is the one route that already hosts previews; the order page itself stays the same in every mode (orders.architecture.test.js). Its buttons only close it: nothing is cancelled.
+const CancelPreview = import.meta.env.DEV && (import.meta.env.VITE_API_MODE === 'mock' || !import.meta.env.VITE_API_MODE)
+  ? { Component: lazy(() => import('../../features/cancellation/CancelPreview.jsx')), param: 'cancelPreview', variants: ['confirm', 'confirm-unfilled', 'confirming-busy', 'canceled', 'canceled-unfilled', 'canceled-recovered', 'uncertain', 'uncertain-notfound', 'uncertain-observed', 'recovering', 'rejected-final', 'rejected-stale', 'rejected-unavailable', 'auth', 'unavailable'] }
+  : null;
+
+// The development preview of the "Mulai run baru" dialog and result (Batch 15c), at ?runPreview=confirm|confirm-undated|confirming-busy|creating|created|created-minimal|created-recovered|uncertain|uncertain-notfound|uncertain-observed|recovering|rejected-blocked|rejected-closed|rejected-unavailable|auth|unavailable.
+// Same rules as the three above: a development server in mock mode, folded away in a build, buttons only close it, nothing is created. It lives here because this is the one route that already hosts previews (the portfolio route is the same in every mode).
+const RunPreview = import.meta.env.DEV && (import.meta.env.VITE_API_MODE === 'mock' || !import.meta.env.VITE_API_MODE)
+  ? { Component: lazy(() => import('../../features/runCreation/NewRunPreview.jsx')), param: 'runPreview', variants: ['confirm', 'confirm-undated', 'confirming-busy', 'creating', 'created', 'created-minimal', 'created-recovered', 'uncertain', 'uncertain-notfound', 'uncertain-observed', 'recovering', 'rejected-blocked', 'rejected-closed', 'rejected-unavailable', 'auth', 'unavailable'] }
+  : null;
+
 function Detail({ instrumentId }) {
   const [params, setParams] = useSearchParams();
   const variant = Preview !== null && inMockMode() ? params.get(Preview.param) : null;
   const showPreview = variant !== null && Preview.variants.includes(variant);
   const resultVariant = ResultPreview !== null && inMockMode() ? params.get(ResultPreview.param) : null;
   const showResult = resultVariant !== null && ResultPreview.variants.includes(resultVariant);
+  const cancelVariant = CancelPreview !== null && inMockMode() ? params.get(CancelPreview.param) : null;
+  const showCancel = cancelVariant !== null && CancelPreview.variants.includes(cancelVariant);
+  const runVariant = RunPreview !== null && inMockMode() ? params.get(RunPreview.param) : null;
+  const showRun = runVariant !== null && RunPreview.variants.includes(runVariant);
   const data = useStockDetail(instrumentId);
   const ticket = useOrderTicket({ instrumentId, detail: data });
   return (
     <MarketLinkContext.Provider value={renderLink}>
       <StockDetailPage instrument={data.instrument} quote={data.quote} position={data.position} chart={data.chart} range={data.range} reference={data.reference} watched={data.watched} ticket={ticket} />
       {showPreview ? <Suspense fallback={null}><Preview.Component variant={variant} onClose={() => setParams({})} /></Suspense> : null}
+      {showCancel ? <Suspense fallback={null}><CancelPreview.Component key={cancelVariant} variant={cancelVariant} onClose={() => setParams({})} /></Suspense> : null}
+      {showRun ? <Suspense fallback={null}><RunPreview.Component key={runVariant} variant={runVariant} onClose={() => setParams({})} /></Suspense> : null}
       {showResult ? <Suspense fallback={null}><ResultPreview.Component key={resultVariant} variant={resultVariant} onClose={() => setParams({})} /></Suspense> : null}
     </MarketLinkContext.Provider>
   );

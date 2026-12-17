@@ -1,6 +1,6 @@
 # Batch 14 — Pengiriman Order (Order Submission)
 
-**Status keseluruhan Batch 14: IN PROGRESS.** 14a **APPROVED** (arsitektur dan audit kontrak) · 14b **APPROVED** (lingkup mock terisolasi) · 14c **APPROVED** (lingkup mock terisolasi) · 14d **READY FOR REVIEW** · 14c NOT STARTED · 14d NOT STARTED.
+**Status keseluruhan Batch 14: APPROVED FOR ISOLATED MOCK SCOPE.** 14a **APPROVED** (arsitektur dan audit kontrak) · 14b **APPROVED** · 14c **APPROVED** · 14d **APPROVED** (semua lingkup mock terisolasi). Ini bukan izin aktivasi pengiriman order nyata; penghalang di §20.12 tetap berlaku.
 **Tanggal:** 2026-12-17 | **Acuan:** `backend/docs/openapi.yaml` (read-only), kode backend `modules/trading`, `modules/requests`, `middleware/requireIdempotencyKey.js`, `db/oracle.js`, `middleware/errorHandler.js` (read-only), FE guide §9.3/§12, `batch-13-order-ticket.md`, `batch-11-orders.md`.
 
 ## 1. Ruang lingkup 14a
@@ -266,7 +266,7 @@ Bukti sumber (`submission.architecture.test.js`, 11 → 16 tes): tidak ada berka
 Baseline aktual 165 file / 4.806 test. Akhir: 168 file / 4.925 test; tiga run penuh lulus (56,1/57,3/55,0 dtk); ESLint bersih; build produksi bersih. Pemeriksaan mutasi: 5 perubahan sengaja pada aturan kritis (404→ditolak, kunci dibuat di `recover`, order hilang diterima, dismiss dari uncertain, 401 pemulihan→AUTH_REQUIRED) masing-masing menggagalkan 2–13 tes. Browser (Chromium, dev mock, `?resultPreview=` × 10 varian × 1440/1280/768/390/320): tanpa overflow dokumen, 0 teks terpotong, tombol ≥ 44 px, satu `h1`; di 320 px panel tinggi menggulir di dalam pemindai.
 **Keterbatasan:** backend nyata tidak diuji; mock hanya mengikuti OpenAPI (arahan baca adalah mekanisme uji); retensi tanda terima, penyimpanan kunci, dan kebijakan 404 ambigu tetap terbuka; pembaca layar nyata NOT TESTED; fokus/keyboard panel belum diuji di browser karena belum berada di dalam dialog (14d).
 
-## 20. Batch 14d — hardening akhir pengiriman dan pemulihan (READY FOR REVIEW)
+## 20. Batch 14d — hardening akhir pengiriman dan pemulihan (APPROVED)
 
 **Tidak ada fungsi transaksi baru dan tidak ada aktivasi pelanggan.** Review dan Kirim tetap terkunci (TKT-01, TKT-02, TKT-20); tidak ada POST dari runtime pelanggan; tidak ada penyimpanan kunci. 14d memeriksa ulang kontrak dan kode 14a–14c, menambah bukti (tes audit, keyboard Chromium), memperbaiki dua cacat kecil pada panel hasil, dan menetapkan **penghalang aktivasi produksi** (§20.12). Batch 15 tidak dimulai.
 

@@ -70,7 +70,7 @@ describe('Batch 10b/10c: Pasar and Detail saham draw state; the data layer is se
     // Detail saham is the same in every mode, except the build-time-gated, lazily loaded development preview of the order REVIEW dialog (Batch 13c; see features/ticket): never data, never the mock layer.
     const detailRoute = readFileSync(join(src, 'app/pages/StockDetailRoute.jsx'), 'utf8');
     expect(detailRoute).not.toMatch(/mocks\/|isMock|marketFixtures/);
-    expect([...detailRoute.matchAll(/lazy\(\(\) => import\('([^']+)'\)\)/g)].map((m) => m[1])).toEqual(['../../features/ticket/OrderReviewPreview.jsx', '../../features/ticket/SubmissionResultPreview.jsx']); // Batch 14c: the second development preview, same build-time gate
+    expect([...detailRoute.matchAll(/lazy\(\(\) => import\('([^']+)'\)\)/g)].map((m) => m[1])).toEqual(['../../features/ticket/OrderReviewPreview.jsx', '../../features/ticket/SubmissionResultPreview.jsx', '../../features/cancellation/CancelPreview.jsx', '../../features/runCreation/NewRunPreview.jsx']); // Batch 15c: the fourth, the new-run preview, behind the SAME gate; Batch 14c: the second development preview, same build-time gate; Batch 15b: the third, the cancellation preview, behind the SAME gate (the next line)
     expect(detailRoute).toMatch(/import\.meta\.env\.DEV && \(import\.meta\.env\.VITE_API_MODE === 'mock'/);
   });
 

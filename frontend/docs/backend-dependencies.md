@@ -354,7 +354,7 @@ Batch 11a hanya visual (fixture mock, kini dipindah ke `src/test/ordersFixtures.
 | ORD-09 | Filter daftar (status) dan tab Semua / Terbuka / Selesai | `status` (query) | PARTIAL (11b: satu status) | Bukti kode: backend memvalidasi `status` sebagai SATU nilai enum (`z.enum`) dan mencocokkan persis; OpenAPI hanya menulis `string`. FE mengimplementasikan filter satu status (select "Status" + alamat `?status=`), bukan kelompok. "Terbuka"/"Selesai" (kelompok status) dan angka tab TIDAK ada di kontrak dan tidak ada endpoint hitungan: tetap nonaktif tanpa angka; tidak ada filter lokal pada satu halaman. Filter lain (sisi, instrumen, tanggal) tidak ada di kontrak dan tidak dibaca dari alamat. Perlu keputusan: dukungan beberapa status/kelompok dan hitungan. |
 | ORD-10 | "Status diperbarui otomatis selama ada order terbuka" | tidak ada push/SSE di OpenAPI; polling GET biasa | IMPLEMENTED (11c, FE polling) | Kalimat ditampilkan di Daftar Order HANYA saat polling aktif (ada order tidak final di halaman). Lihat ORD-19..24. |
 | ORD-11 | "Berlaku sampai … hari ini" | `Order.expiresAt` | READY IN OPENAPI | Ditampilkan sebagai tanggal dan jam (tanpa kata "hari ini": butuh jam referensi). |
-| ORD-12 | Batalkan sisa | `POST /orders/{orderId}/cancel` (`expectedVersion` opsional, `Idempotency-Key`) | DEFERRED ke Batch 15 | Tombol digambar nonaktif dengan alasan; tanpa dialog dan tanpa request. Dialog konfirmasi FigCraft s39 dan hasil s40 ("Dibatalkan sebagian" + pesan) = Batch 15 (pesan dan label status sudah ada sebagai tampilan). |
+| ORD-12 | Batalkan sisa | `POST /orders/{orderId}/cancel` (`expectedVersion` opsional, `Idempotency-Key`) | DEFERRED ke Batch 15 (15a AUDIT SELESAI: kontrak ada; lihat §5f dan `batch-15-cancellation-reset.md`) | Tombol digambar nonaktif dengan alasan; tanpa dialog dan tanpa request. Dialog konfirmasi FigCraft s39 dan hasil s40 ("Dibatalkan sebagian" + pesan) = Batch 15 (pesan dan label status sudah ada sebagai tampilan). |
 | ORD-13 | Kirim order / tiket order | `POST /orders` | DEFERRED ke Batch 13-14 | Tidak ada pada 11a. |
 | ORD-14 | Akun dan run di hero ("Akun simulasi utama, Run 2, aktif sejak 1 Des 2026") | `GET /accounts` | 11b | Kotak hanya informasi; Account Selector tetap backlog Batch 9. |
 | ORD-15 | Keterbatasan mock | n/a | KETERBATASAN MOCK | Dataset mock `orders.js` (11 order, id 1..11) tidak memiliki events, fills, atau reservation, dan id/isinya berbeda dari prototipe (1042/1031/1019/987). Fixture 11a bersifat presentasional dan terpisah; 11b harus memutuskan perluasan mock dengan bentuk yang sudah terverifikasi (ORD-02). Handler bisnis MSW belum menegakkan Bearer (DASH-18/MKT-16). |
@@ -407,6 +407,21 @@ Batch 13a hanya tampilan tiket (tanpa pembacaan atau penulisan tiket). Tabel ini
 | TKT-BE-08 | Idempotency pengiriman order (Batch 14a) | header `Idempotency-Key` (UUID) wajib; lingkup (user, operasi, kunci); sidik badan; replay `Idempotency-Replayed: true`; 409/422 disimpan, 400/5xx/konflik sementara tidak | SUPPORTED (OpenAPI parameter + kode backend) | Retensi tanda terima TIDAK ditetapkan (SUB-02) |
 | TKT-BE-09 | Pemulihan hasil kirim (Batch 14a) | `GET /requests/{idempotencyKey}?operation=PLACE_ORDER` → `outcome`, `httpStatus`, `response`, `resourceKey`; 404 `REQUEST_NOT_FOUND` ambigu | SUPPORTED dengan batas (SUB-03) | `Order` tidak membawa kunci klien; pencocokan daftar bukan bukti |
 | TKT-BE-10 | Penerimaan di luar jam dan aturan harga sisi server (Batch 14a) | PENDING_ACK/QUEUED; `INVALID_LOT_MULTIPLE`/`INVALID_PRICE_STEP`/`PRICE_OUTSIDE_LIMIT` di 400 `VALIDATION_FAILED`; rincian galat dan `ORDER_VALUE_TOO_LARGE`, batas `quantity` 2^53−1, tidak memeriksa HALTED kuotasi: hanya dari kode | PARTIALLY SUPPORTED | Bukan kontrak publik; lihat TKT-01/17/19, SUB-06/07 |
+
+## 5f. Pembatalan Order & Run Paper Baru (Batch 15a)
+
+Bukti baru (backend NOT EXECUTED; "[kode]" = bacaan kode, bukan uji). Rincian dan matriks: `batches/batch-15-cancellation-reset.md`.
+
+| ID | Kebutuhan | Sumber | Status | Catatan |
+|---|---|---|---|---|
+| CAN-C1 | Endpoint batal | `POST /api/v1/orders/{orderId}/cancel`, `Idempotency-Key` wajib, badan opsional `{expectedVersion}` strict | VERIFIED (OpenAPI) | 200 = Order; hanya 404/409 didaftar (CAN-02) |
+| CAN-C2 | Status layak batal | [kode] `OPEN_ORDER_STATES` / `FINAL_ORDER_STATES`; UNKNOWN = 409 sementara | CONTRACT PENDING | CAN-01 |
+| CAN-C3 | `VERSION_CONFLICT` | [kode] tersimpan atau sementara dengan kode sama | CONTRACT PENDING | CAN-03 |
+| CAN-C4 | Receipt batal | `GET /requests/{key}?operation=CANCEL_ORDER` (enum OpenAPI); `resourceKey` = id order [kode] | PARTIALLY SUPPORTED | skema `response` dan retensi tak ada (CAN-06) |
+| RUN-C1 | Run baru = reset | `POST /api/v1/accounts/{accountId}/runs`, badan wajib `{currentPaperRunId}`, 201 `{accountId, previousPaperRunId, paperRunId, startedAt, rulesVersion, startingCash}` | VERIFIED (OpenAPI) | satu operasi; tidak ada tutup/ganti/reset di tempat (RUN-01) |
+| RUN-C2 | Pemblokir reset | [kode] OPEN_ORDERS (termasuk UNKNOWN), ACTIVE_RESERVATIONS, UNSETTLED_FILLS, PENDING_TRANSFERS; `details` = `[{blocker,count}]` | CONTRACT PENDING | RUN-02, RUN-04 |
+| RUN-C3 | Perlindungan run ganda | `PAPER_RUN_CLOSED` bila `currentPaperRunId` bukan run aktif | VERIFIED (OpenAPI + kode) | RUN-07 |
+| RUN-C4 | Receipt run | `operation=RESET_RUN` | PARTIALLY SUPPORTED | RUN-10 |
 
 ## 6. Backend Environment Dependencies
 

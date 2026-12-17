@@ -17,6 +17,9 @@ const all = walk(join(root, 'src')).filter((p) => /\.jsx?$/.test(p)).map(rel);
 const app = all.filter((p) => !/\.test\./.test(p) && !p.startsWith('src/test/'));
 
 const SUBMISSION_FILES = ['src/services/orderSubmissionApi.js', 'src/services/orderRecoveryApi.js', 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionModel.js', 'src/features/ticket/submissionContext.js', 'src/utils/idempotencyKey.js', 'src/utils/placeOrderContract.js'];
+const CANCELLATION_KEY_USERS = ['src/services/orderCancelApi.js', 'src/services/orderCancelRecoveryApi.js', 'src/features/cancellation/cancelModel.js', 'src/features/cancellation/cancelController.js'];
+// Batch 15c: the same shared key generator is used, by name, by the isolated RUN CREATION files (checked in src/features/runCreation/runCreation.architecture.test.js).
+const RUN_CREATION_KEY_USERS = ['src/services/runCreationApi.js', 'src/services/runCreationRecoveryApi.js', 'src/features/runCreation/newRunModel.js', 'src/features/runCreation/newRunController.js'];
 const SUBMISSION_SERVICES = ['src/services/orderSubmissionApi.js', 'src/services/orderRecoveryApi.js'];
 const resolve = (from, spec) => (spec.startsWith('.') ? rel(join(root, from, '..', spec)) : spec);
 const importersOf = (file) => app.filter((p) => importsOf(p).some((spec) => resolve(p, spec).replace(/\.jsx?$/, '') === file.replace(/\.jsx?$/, '')));
@@ -28,7 +31,9 @@ describe('Batch 14b: nothing in the application can reach a submission', () => {
   it('the only application files that import the submission model are the controller; the key and request utilities are imported only by the submission files', () => {
     expect(importersOf('src/features/ticket/submissionModel.js')).toEqual(['src/features/ticket/submissionController.js']);
     for (const util of ['src/utils/idempotencyKey.js', 'src/utils/placeOrderContract.js']) {
-      for (const importer of importersOf(util)) expect(SUBMISSION_FILES, `${importer} imports ${util}`).toContain(importer);
+      // Batch 15b: the key generator is shared (one secure source, not duplicated) by the isolated CANCELLATION files, which are pinned by name and checked in src/features/cancellation/cancel.architecture.test.js. The request utility stays the submission's alone.
+      const allowed = util === 'src/utils/idempotencyKey.js' ? [...SUBMISSION_FILES, ...CANCELLATION_KEY_USERS, ...RUN_CREATION_KEY_USERS] : SUBMISSION_FILES;
+      for (const importer of importersOf(util)) expect(allowed, `${importer} imports ${util}`).toContain(importer);
     }
   });
   it('the app transport getters never hand out a write: readTransport.js stays GET-only and nothing in authServices wires a submission', () => {
