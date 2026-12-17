@@ -1,0 +1,153 @@
+@import "tailwindcss";
+
+/*
+ * BIONS design tokens (Batch 3).
+ * Source of truth: design-reference/design-notes/design-system.md
+ * (FigCraft collection "BIONS Web Tokens", mode Light).
+ */
+@theme {
+  /* Font */
+  --font-sans: Verdana, Geneva, sans-serif;
+
+  /* Colour: action and primary */
+  --color-action: #71dbd3;
+  --color-action-hover: #5ccfc5;
+  --color-action-disabled: #a7ece8;
+  --color-primary: #0b7a70;
+  --color-primary-ink: #0a6b62;
+  --color-primary-soft: #e3f4f1;
+
+  /* Colour: text, surfaces, lines */
+  --color-ink: #18222e;
+  --color-ink-2: #4a5563;
+  --color-ink-3: #5f6873;
+  --color-bg: #f3f5f7;
+  --color-panel: #ffffff;
+  --color-line: #d9dee3;
+  --color-disabled: #e6e9ec;
+
+  /* Colour: status */
+  --color-gain: #1e7b4a;
+  --color-gain-soft: #e4f4ea;
+  --color-loss: #b42318;
+  --color-loss-soft: #fce8e8;
+  --color-warning: #8a5a00;
+  --color-warning-soft: #fff3d6;
+  --color-sim: #d6ec6a;
+  --color-proposal: #7a4fd1;
+  --color-proposal-soft: #f0eafb;
+
+  /* Colour: brand and pillars */
+  --color-teal-deep: #004b4c;
+  /* Staff sidebar (FigCraft nav/ink and nav/active-bg; design-system.md §2, added in Batch 7) */
+  --color-nav-ink: #c7d7d8;
+  --color-nav-active: #1a5d5e;
+  --color-brand-teal: #00a9ac;
+  --color-orange: #f26522;
+  --color-orange-strong: #c94e15;
+  --color-orange-ink: #b3420e;
+  --color-orange-soft: #fdebdd;
+  --color-pillar-invest: #d9f4f1;
+  --color-pillar-learn: #fdebdd;
+  --color-pillar-connect: #e7e3ff;
+
+  /* Illustration surfaces of the customer Beranda (Batch 9a). Measured from the FigCraft "Beranda" frame: FigCraft has no
+     variable for them, so they are named here once instead of repeated as raw values in components. */
+  --color-surface-lime: #eaefb8;
+  --color-surface-lavender: #e3d7f1;
+  --color-surface-peach: #f5ddca;
+  --color-surface-butter: #f5ebac;
+  /* Hero of Pasar (Batch 10a), measured from the FigCraft "Pasar" frame. */
+  --color-surface-sky: #c9e8e9;
+
+  /* Radius */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-card: 24px;
+  --radius-pill: 999px;
+  /* Badge corner (measured on the FigCraft Badge component; FigCraft has no radius variable for 4) */
+  --radius-badge: 4px;
+
+  /* Shadow (very subtle; first layer of BIONS/Elevation/Card) */
+  --shadow-card: 0 1px 3px rgb(24 34 46 / 0.06);
+  --shadow-overlay: 0 24px 16px rgb(24 34 46 / 0.16);
+
+  /* Type scale: size + line height */
+  --text-display: 37px;
+  --text-display--line-height: 48px;
+  /* Narrow-screen step of Display/Amount (not in FigCraft; keeps "Rp10.492.500,00" inside 375px) */
+  --text-display-sm: 28px;
+  --text-display-sm--line-height: 36px;
+  --text-page: 32px;
+  --text-page--line-height: 40px;
+  --text-section: 23px;
+  --text-section--line-height: 32px;
+  --text-sub: 15px;
+  --text-sub--line-height: 20px;
+  --text-body: 14px;
+  --text-body--line-height: 22px;
+  --text-label: 13px;
+  --text-label--line-height: 18px;
+  --text-caption: 12px;
+  --text-caption--line-height: 16px;
+
+  /* Layout */
+  --container-page: 1280px;
+  --container-col-major: 776px;
+  --container-col-minor: 480px;
+
+  /* Transition */
+  --default-transition-duration: 160ms;
+  --default-transition-timing-function: ease-out;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink);
+    background-color: var(--color-bg);
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font: inherit;
+  }
+}
+
+/* Focus ring for pill buttons and links: 3px, outside, no blur (FigCraft). */
+@utility focus-ring {
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-primary);
+  }
+}
+
+/*
+ * The same 3px ring in white, for controls on the dark-teal staff sidebar (Batch 7 review). The normal ring colour
+ * (--color-primary) has only 1.91:1 against --color-teal-deep, so it would be hard to see there; white has 9.95:1.
+ */
+@utility focus-ring-light {
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-panel);
+  }
+}
+
+/* Same 3px ring, driven by an inner control (used by an invalid input box, whose border is already red). */
+@utility focus-ring-within {
+  &:focus-within {
+    box-shadow: 0 0 0 3px var(--color-primary);
+  }
+}
+
+/* Focus style of input boxes: 2px primary border drawn inside (FigCraft input focus). */
+@utility focus-box {
+  &:focus-within {
+    border-color: var(--color-primary);
+    outline: 2px solid var(--color-primary);
+    outline-offset: -2px;
+  }
+}

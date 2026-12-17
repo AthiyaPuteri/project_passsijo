@@ -1,0 +1,110 @@
+import { useMemo } from 'react';
+import { useReadResource } from '../../hooks/useReadResource.js';
+import { isAbortError } from '../../services/appError.js';
+import { getMarketApi } from '../../services/readTransport.js';
+import { useAuthStore } from '../../stores/useAuthStore.js';
+import { buildHero } from '../dashboard/dashboardModel.js';
+import { useWatchedIds } from './pantauanContext.js';
+import { useWorkspaceAccount } from './useWorkspaceAccount.js';
+
+/** Rows of one page of the list. The contract allows 1..100; ten keeps the table (and the one price read per row) short. */
+export const MARKET_PAGE_SIZE = 10;
+
+const authContextNow = () => `auth:${useAuthStore.getState().generation}`;
+
+const STATUS_LABEL = { SUSPENDED: 'Dihentikan sementara', DELISTED: 'Tidak diperdagangkan' };
+
+/**
+ * The data of Pasar (Batch 10b), one independent read per endpoint of the contract:
+ *
+ *   GET /market/indices                       the index cards
+ *   GET /instruments?page&pageSize            ONE page of the list (server paging; the contract has no search)
+ *   GET /instruments/{id}/quote   per row     the last price of each instrument of THIS page, in parallel, each on its own
+ *   GET /accounts                             the account box of the hero (information only)
+ *
+ * The page number is the caller's (the address). Changing it aborts the reads of the old page and clears their data, so a page is never shown under
+ * another page's number; a quote that fails leaves that row's price "—" and the rest of the page as it is. The change, the high, the low and the
+ * volume of a row are NOT in any list or quote field of the contract, so they stay null (see docs/backend-dependencies.md MKT-05, MKT-06). Whether a row is on the Pantauan comes from the layout's read (pantauanContext.js).
+ * No timer, no cache, no store of business data, no write.
+ *
+ * @param {number} page 1-based
+ */
+export function useMarketPage(page) {
+  const api = getMarketApi();
+  const authContext = useAuthStore((state) => `auth:${state.generation}`);
+  const who = { context: authContext, getContext: authContextNow };
+  const workspace = useWorkspaceAccount();
+  const watchedIds = useWatchedIds(); // from the layout's one read of the Pantauan: null = not known, so the star says nothing
+
+  const indices = useReadResource(({ signal }) => api.getIndices({ signal }), { key: 'market:indices', ...who });
+  const list = useReadResource(({ signal }) => api.listInstruments({ page, pageSize: MARKET_PAGE_SIZE, signal }), { key: `market:list:${page}`, ...who });
+
+  const items = list.hasLoaded ? list.data.items : [];
+  const quotes = useReadResource(
+    async ({ signal }) => {
+      const answers = await Promise.all(items.map((item) => api.getQuote({ instrumentId: item.instrumentId, signal }).then(
+        (quote) => [item.instrumentId, { quote }],
+        (error) => {
+          if (isAbortError(error)) throw error;
+          return [item.instrumentId, { error }];
+        },
+      )));
+      return new Map(answers);
+    },
+    { key: `market:quotes:${page}:${items.map((item) => item.instrumentId).join(',')}`, enabled: list.hasLoaded && items.length > 0, ...who },
+  );
+
+  return useMemo(() => {
+    const sectionOf = (resource) => {
+      if (resource.error && !resource.hasLoaded) return { status: 'error', data: null, stale: false, error: resource.error, retry: resource.refresh, retrying: resource.isLoading };
+      if (!resource.hasLoaded) return { status: 'loading', data: null, stale: false, error: null, retry: resource.refresh };
+      return { status: 'ready', data: resource.data, stale: resource.isStale, error: resource.error, retry: resource.refresh };
+    };
+
+    const indexSection = sectionOf(indices);
+    const indexView = indexSection.status === 'ready' && indexSection.data.indices.length === 0 ? { ...indexSection, status: 'empty' } : indexSection;
+
+    const listSection = sectionOf(list);
+    let listView = listSection;
+    if (listSection.status === 'ready') {
+      const { items: pageItems, pageSize, total } = listSection.data;
+      const pageCount = Math.max(1, Math.ceil(total / pageSize));
+      const quoteMap = quotes.hasLoaded ? quotes.data : null;
+      const quotesLoading = pageItems.length > 0 && !quotes.hasLoaded && !quotes.error;
+      const rows = pageItems.map((item) => {
+        const answer = quoteMap?.get(item.instrumentId);
+        const quote = answer?.quote ?? null;
+        return {
+          id: item.instrumentId,
+          symbol: item.symbol,
+          name: item.name,
+          last: quote ? quote.lastPrice : null,
+          observedAt: quote ? quote.observedAt : null,
+          stale: quote ? quote.isStale : false,
+          previous: null,
+          high: null,
+          low: null,
+          volumeLots: null,
+          watched: watchedIds ? watchedIds.has(item.instrumentId) : null,
+          suspended: item.status !== 'ACTIVE' ? STATUS_LABEL[item.status] : null,
+        };
+      });
+      const failed = quoteMap ? pageItems.filter((item) => !quoteMap.get(item.instrumentId)?.quote).length : quotes.error ? pageItems.length : 0;
+      const body = {
+        rows,
+        page,
+        pageCount,
+        total,
+        from: pageItems.length > 0 ? (page - 1) * pageSize + 1 : 0,
+        to: pageItems.length > 0 ? (page - 1) * pageSize + pageItems.length : 0,
+        quotes: { loading: quotesLoading, failed, retry: quotes.refresh },
+      };
+      if (total === 0) listView = { ...listSection, status: 'empty', reason: 'catalog' };
+      else if (pageItems.length === 0) listView = { ...listSection, status: 'empty', reason: 'range', data: body };
+      else listView = { ...listSection, data: body };
+    }
+
+    const hero = workspace.account ? buildHero(workspace.account, workspace.run) : null;
+    return { hero, indices: indexView, list: listView };
+  }, [indices, list, quotes, workspace.account, workspace.run, page, watchedIds]);
+}

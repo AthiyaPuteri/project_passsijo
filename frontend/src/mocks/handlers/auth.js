@@ -1,0 +1,332 @@
+import { delay, http } from 'msw';
+import {
+  canIssueCode,
+  cancelChallenge,
+  clearRefreshCookie,
+  codeMatches,
+  codePurposeFor,
+  createChallenge,
+  createSession,
+  expireChallengeIfDue,
+  findMockUserByUsername,
+  getBrowserDevice,
+  getChallenge,
+  getDeviceStatus,
+  getMockUser,
+  getSession,
+  isAccountLocked,
+  isCodeDeliveryFailing,
+  isMockSignInPhrase,
+  issueAccessToken,
+  issueRefreshToken,
+  markChallengeVerified,
+  markEmailVerified,
+  maskEmail,
+  readRefreshCookie,
+  recordFailedLogin,
+  recordSuccessfulLogin,
+  recordWrongCode,
+  revokeSession,
+  rotateRefreshToken,
+  setRefreshCookie,
+  toUserResponse,
+  trustDevice,
+  MAX_CODE_ATTEMPTS,
+} from '../auth/index.js';
+import { apiPath, errorResponse, jsonResponse, nextRequestId } from '../http.js';
+import { authenticateBearer } from './bearer.js';
+import { withScenario } from '../scenarios.js';
+
+/**
+ * Sign-in for a browser (clientType WEB), as the backend answers it (backend/docs/openapi.yaml and
+ * backend/src/modules/identity, read only):
+ *
+ *   POST /api/v1/auth/login          200 TokenResponse | 202 CodeRequired | 400 | 401 | 403 | 429 | 503
+ *   POST /api/v1/auth/login/verify   200 TokenResponse | 400 | 401 | 403
+ *   POST /api/v1/auth/refresh        200 TokenResponse | 400 | 401 REFRESH_TOKEN_INVALID / _REUSED / SESSION_EXPIRED
+ *   POST /api/v1/auth/logout         204 | 401 AUTH_REQUIRED / TOKEN_INVALID / TOKEN_EXPIRED / SESSION_ENDED
+ *
+ * The state (users, sessions, tokens, the cookie jar, challenges, locks, the clock) lives in src/mocks/auth. This file
+ * only decides the answer. Not here: GET /me (a later sub-batch), the MOBILE client, and the Origin check
+ * (ORIGIN_NOT_ALLOWED): MSW can not see a browser's real Origin, so it is not simulated; use the scenario
+ * { name: 'error', status: 403, code: 'ORIGIN_NOT_ALLOWED', domains: ['auth'] } to see the screen's reaction.
+ *
+ * What a browser answer never contains: a refresh token in the body (the backend keeps it in an HttpOnly cookie; the
+ * mock keeps it in the in-memory cookie jar), a Set-Cookie header, or anything that was sent (password, code).
+ * Nothing sent is ever logged.
+ */
+
+const NO_STORE = { 'Cache-Control': 'no-store' };
+const USERNAME = /^[a-z0-9._]{3,50}$/;
+const DEVICE_KEY = /^[A-Za-z0-9_-]{43}$/;
+const CODE = /^[0-9]{6}$/;
+
+// ---- request body: the checks of the backend's strict schemas (auth.schemas.js), in its words ---------------------
+
+const issue = (field, code, message) => ({ location: 'body', field, issue: code, message });
+
+/**
+ * ASUMSI: the backend answers 400 VALIDATION_FAILED with details[].issue = the Zod issue code in capitals (for example
+ * INVALID_TYPE, TOO_SMALL, INVALID_FORMAT) and "UNKNOWN_FIELD:name" for a field it does not know; the same names are used here.
+ */
+async function readJson(request) {
+  const text = await request.text();
+  if (text.trim() === '') return { body: {} };
+  if (!(request.headers.get('content-type') ?? '').toLowerCase().includes('application/json')) {
+    return { response: errorResponse({ status: 415, code: 'UNSUPPORTED_MEDIA_TYPE', message: 'Send the request body as application/json.' }) };
+  }
+  try {
+    return { body: JSON.parse(text) };
+  } catch {
+    return { response: errorResponse({ status: 400, code: 'MALFORMED_JSON', message: 'The request body is not valid JSON.' }) };
+  }
+}
+
+function unknownFields(body, allowed) {
+  const extra = Object.keys(body).filter((key) => !allowed.includes(key));
+  return extra.length > 0 ? [issue(null, `UNKNOWN_FIELD:${extra.join(',')}`, `Unrecognized key: ${extra.join(', ')}`)] : [];
+}
+
+function textField(body, name, { min, max, pattern, trim = false, lower = false }, problems) {
+  const raw = body[name];
+  if (typeof raw !== 'string') {
+    problems.push(issue(name, 'INVALID_TYPE', `${name} must be a text.`));
+    return undefined;
+  }
+  let value = trim ? raw.trim() : raw;
+  if (lower) value = value.toLowerCase();
+  if (value.length < min) problems.push(issue(name, 'TOO_SMALL', `${name} is too short.`));
+  else if (max && value.length > max) problems.push(issue(name, 'TOO_BIG', `${name} is too long.`));
+  else if (pattern && !pattern.test(value)) problems.push(issue(name, 'INVALID_FORMAT', `${name} is not in the expected format.`));
+  return value;
+}
+
+function checkLoginBody(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { problems: [issue(null, 'INVALID_TYPE', 'The body must be an object.')] };
+  const problems = unknownFields(body, ['username', 'password', 'clientType', 'deviceKey', 'deviceLabel']);
+  const username = textField(body, 'username', { min: 1, pattern: USERNAME, trim: true, lower: true }, problems);
+  const password = textField(body, 'password', { min: 1, max: 200 }, problems);
+  const clientType = body.clientType ?? 'WEB';
+  if (clientType !== 'WEB' && clientType !== 'MOBILE') problems.push(issue('clientType', 'INVALID_VALUE', 'clientType must be WEB or MOBILE.'));
+  if (body.deviceKey !== undefined && (typeof body.deviceKey !== 'string' || !DEVICE_KEY.test(body.deviceKey))) {
+    problems.push(issue('deviceKey', 'INVALID_FORMAT', 'deviceKey is not in the expected format.'));
+  }
+  if (body.deviceLabel !== undefined && (typeof body.deviceLabel !== 'string' || body.deviceLabel.trim().length < 1 || body.deviceLabel.trim().length > 60)) {
+    problems.push(issue('deviceLabel', 'TOO_SMALL', 'deviceLabel must be 1 to 60 characters.'));
+  }
+  if (clientType === 'WEB' && body.deviceKey !== undefined) problems.push(issue('deviceKey', 'CUSTOM', 'Browsers keep the device key in a cookie; do not send it.'));
+  if (clientType === 'MOBILE' && body.deviceKey === undefined) problems.push(issue('deviceKey', 'CUSTOM', 'The app must send its device key.'));
+  // ASUMSI: the mock serves browsers only; a valid MOBILE request is refused here, not answered as the backend would.
+  if (problems.length === 0 && clientType === 'MOBILE') problems.push(issue('clientType', 'UNSUPPORTED_BY_MOCK', 'The mock answers browser (WEB) sign-ins only.'));
+  return { problems, username, password };
+}
+
+function checkVerifyBody(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { problems: [issue(null, 'INVALID_TYPE', 'The body must be an object.')] };
+  const problems = unknownFields(body, ['challengeId', 'code', 'deviceKey']);
+  const challengeId = textField(body, 'challengeId', { min: 43, max: 43, pattern: DEVICE_KEY }, problems);
+  const code = textField(body, 'code', { min: 6, max: 6, pattern: CODE }, problems);
+  if (body.deviceKey !== undefined && (typeof body.deviceKey !== 'string' || !DEVICE_KEY.test(body.deviceKey))) {
+    problems.push(issue('deviceKey', 'INVALID_FORMAT', 'deviceKey is not in the expected format.'));
+  }
+  return { problems, challengeId, code };
+}
+
+/** Browsers send no body: the cookie is the credential. A body with a token is the MOBILE form, which the mock does not serve. */
+function checkRefreshBody(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return [issue(null, 'INVALID_TYPE', 'The body must be an object.')];
+  const problems = unknownFields(body, ['refreshToken']);
+  if (body.refreshToken !== undefined) problems.push(issue('refreshToken', 'UNSUPPORTED_BY_MOCK', 'The mock answers browser (cookie) refreshes only.'));
+  return problems;
+}
+
+const validationFailed = (problems) =>
+  errorResponse({ status: 400, code: 'VALIDATION_FAILED', message: 'Please check the highlighted fields.', details: problems });
+
+// ---- answers -------------------------------------------------------------------------------------------------------
+
+const invalidCredentials = () => errorResponse({ status: 401, code: 'INVALID_CREDENTIALS', message: 'The username or password is not correct.' });
+const deviceRevoked = () => errorResponse({ status: 403, code: 'DEVICE_REVOKED', message: 'This device was removed from your account. Sign in again from a new device.' });
+const challengeError = (code, message) => errorResponse({ status: 401, code, message });
+
+/**
+ * A session starts: session, access token, refresh token. The refresh token goes into the in-memory cookie jar (the
+ * stand-in for the HttpOnly cookie) and NOT into the body. Schema TokenResponse for a browser.
+ */
+function startSession(user, { mfaVerified }) {
+  const session = createSession({ userId: user.userId, mfaVerified });
+  const access = issueAccessToken(session.sessionId);
+  setRefreshCookie(issueRefreshToken(session.sessionId));
+  return jsonResponse(
+    {
+      accessToken: access.token,
+      tokenType: 'Bearer',
+      accessTokenExpiresAt: access.expiresAt,
+      refreshTokenExpiresAt: session.expiresAt, // the end of the SESSION, as in the contract
+      user: toUserResponse(getMockUser(user.userId)),
+    },
+    { headers: NO_STORE },
+  );
+}
+
+// ---- handlers ------------------------------------------------------------------------------------------------------
+
+export const authHandlers = [
+  http.post(
+    apiPath('/auth/login'),
+    withScenario('auth', async ({ request }) => {
+      const read = await readJson(request);
+      if (read.response) return read.response;
+      const { problems, username, password } = checkLoginBody(read.body);
+      if (problems.length > 0) return validationFailed(problems);
+
+      // 1. The password. Every failure is the same 401: unknown name, wrong phrase, locked, suspended, SYSTEM.
+      const user = findMockUserByUsername(username);
+      const locked = user !== null && isAccountLocked(user.userId);
+      const canSignIn = user !== null && user.status === 'ACTIVE' && user.role !== 'SYSTEM' && !locked;
+      const phraseMatches = isMockSignInPhrase(password); // always evaluated, whatever the account
+      if (!canSignIn || !phraseMatches) {
+        if (user !== null && canSignIn) recordFailedLogin(user.userId); // a real account, wrong password: count it, maybe lock
+        return invalidCredentials();
+      }
+      recordSuccessfulLogin(user.userId);
+
+      // 2. The device, then the code.
+      if (getDeviceStatus(user.userId) === 'REVOKED') return deviceRevoked();
+      const purpose = codePurposeFor(user.userId);
+      if (purpose === null) return startSession(user, { mfaVerified: false });
+
+      if (user.email === null) {
+        return errorResponse({ status: 403, code: 'VERIFICATION_UNAVAILABLE', message: 'We need an e-mail address to send a sign-in code. Please contact support.' });
+      }
+      if (!canIssueCode(user.userId)) {
+        return errorResponse({ status: 429, code: 'TOO_MANY_CODES', message: 'Too many sign-in codes were sent. Please wait 15 minutes and try again.' });
+      }
+      const challenge = createChallenge({ userId: user.userId, purpose });
+      if (isCodeDeliveryFailing()) {
+        cancelChallenge(challenge.challengeId); // the backend cancels a challenge whose code could not be sent
+        return errorResponse({ status: 503, code: 'CODE_NOT_SENT', message: 'The sign-in code could not be sent. Please try again in a moment.' });
+      }
+      return jsonResponse(
+        {
+          status: 'CODE_REQUIRED',
+          challengeId: challenge.challengeId,
+          purpose: challenge.purpose,
+          method: 'EMAIL',
+          sentTo: maskEmail(user.email),
+          expiresAt: challenge.expiresAt,
+          attemptsLeft: MAX_CODE_ATTEMPTS,
+        },
+        { status: 202, headers: NO_STORE },
+      );
+    }),
+  ),
+
+  http.post(
+    apiPath('/auth/login/verify'),
+    withScenario('auth', async ({ request }) => {
+      const read = await readJson(request);
+      if (read.response) return read.response;
+      const { problems, challengeId, code } = checkVerifyBody(read.body);
+      if (problems.length > 0) return validationFailed(problems);
+
+      // The backend's checks, in its order.
+      const challenge = getChallenge(challengeId);
+      // Unknown, or asked for by another device: the same answer, so a code alone is never enough.
+      if (challenge === null || challenge.deviceId !== getBrowserDevice()) {
+        return challengeError('CODE_CHALLENGE_INVALID', 'This sign-in attempt is not known. Please sign in again.');
+      }
+      if (expireChallengeIfDue(challengeId)) return challengeError('CODE_EXPIRED', 'The sign-in code has expired. Please sign in again.');
+      if (getChallenge(challengeId).status !== 'PENDING') return challengeError('CODE_CHALLENGE_ENDED', 'This sign-in code can no longer be used. Please sign in again.');
+
+      const user = getMockUser(challenge.userId);
+      if (user.status !== 'ACTIVE' || user.role === 'SYSTEM') {
+        cancelChallenge(challengeId);
+        return challengeError('CODE_CHALLENGE_ENDED', 'This sign-in code can no longer be used. Please sign in again.');
+      }
+      if (getDeviceStatus(user.userId) === 'REVOKED') {
+        cancelChallenge(challengeId);
+        return deviceRevoked();
+      }
+
+      if (!codeMatches(code)) {
+        const wrong = recordWrongCode(challengeId);
+        if (wrong.failed) return challengeError('TOO_MANY_ATTEMPTS', 'The code was wrong too many times. Please sign in again for a new code.');
+        return errorResponse({ status: 401, code: 'CODE_INVALID', message: 'The code is not correct.', details: { attemptsLeft: wrong.attemptsLeft } });
+      }
+
+      // The right code: the challenge is used up, the device is trusted, the address is confirmed, the session starts
+      // (for staff this is also their verification step).
+      markChallengeVerified(challengeId);
+      trustDevice(user.userId);
+      markEmailVerified(user.userId);
+      return startSession(user, { mfaVerified: true });
+    }),
+  ),
+
+  /**
+   * Refresh for a browser: no body, the credential is the cookie (here: the in-memory cookie jar).
+   * Like the backend, a refresh that fails also clears the cookie. The jar is read at the very START, before anything
+   * is awaited, and the decision is taken one macrotask later (delay(0)): so two refreshes that start together both
+   * carry the same cookie, the first one rotates it and the second one finds it already used. That is exactly what the
+   * backend does with two concurrent requests; no lock is involved.
+   */
+  http.post(
+    apiPath('/auth/refresh'),
+    withScenario('auth', async ({ request, refreshServiceError }) => {
+      const sentCookie = readRefreshCookie(); // what the browser sends with this request
+
+      const read = await readJson(request);
+      if (read.response) return read.response;
+      const problems = checkRefreshBody(read.body);
+      if (problems.length > 0) return validationFailed(problems); // a bad request does not touch the cookie
+
+      await delay(0);
+
+      const fail = (code, message) => {
+        clearRefreshCookie(); // a refused browser refresh removes the cookie that is of no use any more
+        return errorResponse({ status: 401, code, message });
+      };
+      if (refreshServiceError) {
+        clearRefreshCookie();
+        const { status, code, retryAfterSeconds } = refreshServiceError;
+        return errorResponse({ status, code, retryAfterSeconds, message: 'Refresh service failed.' });
+      }
+      if (sentCookie === null) return fail('REFRESH_TOKEN_INVALID', 'Please sign in again.');
+      const outcome = rotateRefreshToken(sentCookie);
+      if (outcome.kind === 'INVALID') return fail('REFRESH_TOKEN_INVALID', 'Please sign in again.');
+      if (outcome.kind === 'REUSED') return fail('REFRESH_TOKEN_REUSED', 'For your safety this session was ended. Please sign in again.');
+      if (outcome.kind === 'EXPIRED') return fail('SESSION_EXPIRED', 'Your session has ended. Please sign in again.');
+
+      setRefreshCookie(outcome.refreshToken); // the new token replaces the cookie; never in the body
+      const session = getSession(outcome.sessionId);
+      const access = issueAccessToken(outcome.sessionId);
+      return jsonResponse(
+        {
+          accessToken: access.token,
+          tokenType: 'Bearer',
+          accessTokenExpiresAt: access.expiresAt,
+          refreshTokenExpiresAt: session.expiresAt, // unchanged: the end of the session is absolute
+        },
+        { headers: NO_STORE },
+      );
+    }),
+  ),
+
+  /**
+   * Logout: needs a Bearer token, as the backend's authenticate does, with its distinctions:
+   * no header AUTH_REQUIRED, never issued TOKEN_INVALID, ended TOKEN_EXPIRED, session over SESSION_ENDED.
+   */
+  http.post(
+    apiPath('/auth/logout'),
+    withScenario('auth', async ({ request }) => {
+      const caller = authenticateBearer(request);
+      if (caller.response) return caller.response;
+      const { sessionId } = caller;
+
+      revokeSession(sessionId, 'LOGOUT'); // the session and all its refresh tokens
+      clearRefreshCookie();
+      return new Response(null, { status: 204, headers: { 'X-Request-Id': nextRequestId(), ...NO_STORE } });
+    }),
+  ),
+];
