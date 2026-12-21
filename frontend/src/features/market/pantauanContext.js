@@ -16,3 +16,13 @@ export function useWatchedIds() {
   const section = useContext(PantauanContext);
   return section && (section.status === 'ready' || section.status === 'empty') ? section.ids : null;
 }
+
+/**
+ * Asks the layout to read the Pantauan again (Batch 17b): the one invalidation after a watchlist write, so the strip and the "on the Pantauan" marks of Pasar and Detail saham never keep
+ * the answer from before the write. Null when there is no provider (a test, or a screen outside the customer layout): then there is nothing to refresh.
+ * @returns {(() => unknown) | null}
+ */
+export function usePantauanRefresh() {
+  const section = useContext(PantauanContext);
+  return section && typeof section.retry === 'function' ? section.retry : null;
+}

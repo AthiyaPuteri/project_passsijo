@@ -17,8 +17,10 @@ const NOT_SENT = 'Order tidak dapat dikirim dari halaman ini, dan tidak ada yang
 /** What the ticket says about an order of this account and run that is not settled or not yet closed by the customer. */
 function pendingText(state) {
   const order = `order ${state.attempt.label}`.trim();
-  if (state.status === 'SUBMITTING') return `Sedang mengirim ${order}.`;
-  if (state.status === 'OUTCOME_UNCERTAIN' || state.status === 'RECOVERING') return `Hasil ${order} belum pasti. Periksa statusnya dulu sebelum mengirim order lain.`;
+  // Batch 17b-PM: when the note of this order could not be kept in this tab, a reload would lose the handle on it. Say so (the order list of the server is then the place to look).
+  const unprotected = state.attempt.reloadProtected === false ? ' Catatan order ini tidak dapat disimpan di perangkat: jika halaman dimuat ulang, order ini tidak dapat diperiksa dari sini, jadi periksa Daftar order.' : '';
+  if (state.status === 'SUBMITTING') return `Sedang mengirim ${order}.${unprotected}`;
+  if (state.status === 'OUTCOME_UNCERTAIN' || state.status === 'RECOVERING') return `Hasil ${order} belum pasti. Periksa statusnya dulu sebelum mengirim order lain.${unprotected}`;
   return `Ada hasil untuk ${order}.`;
 }
 
@@ -138,11 +140,17 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
     requirements: evaluation.requirements,
     notes: evaluation.notes,
     notice: blocked ? evaluation.tradability.reason : refusal?.field === null ? refusal.message : null,
+    // An order that was noted before and EXPIRED on this device: it is not restored and nothing is sent for it; the customer is pointed at the order list of the server (the contract does not say how long the server keeps a receipt).
+    expiredNote: submission.note ? { message: `Catatan order${submission.note.label ? ` ${submission.note.label}` : ''} yang hasilnya belum pasti sudah kedaluwarsa di perangkat ini dan tidak dapat diperiksa lagi dari sini. Periksa Daftar order untuk memastikan; order tidak dikirim ulang.`, onDismiss: submission.dismissNote } : null,
     pending: submission.idle ? null : { message: pendingText(submission.state), onOpen: () => setResultOpen(true) },
     review: {
-      available: request !== null && submission.idle,
+      available: request !== null && submission.idle && submission.enabled,
+      gated: !submission.enabled, // VITE_ENABLE_ORDER_SUBMISSION is off: no review, no send (Batch 17b-PM)
       open: reviewed && asked.open,
-      onOpen: () => setAsked((previous) => ({ round: previous.round + 1, mark: fingerprintOf(request), open: true, problem: null })),
+      onOpen: () => {
+        if (!submission.enabled) return;
+        setAsked((previous) => ({ round: previous.round + 1, mark: fingerprintOf(request), open: true, problem: null }));
+      },
       onClose: () => setAsked((previous) => ({ ...previous, open: false, problem: null })),
       onRetry: answer.refresh,
       onSend: () => {

@@ -58,11 +58,12 @@ function presentFailure(error, now) {
  *
  * @param {object} props
  * @param {{ tone: 'info' | 'warning', title: string, detail?: string } | null} [props.notice] what happened before this screen (prototype s33: "Anda sudah keluar"); application copy only
+ * @param {string} [props.initialUsername] a user name to start with (Batch 18b: the one just registered; never a password)
  * @param {(credentials: { username: string, password: string, signal: AbortSignal }) => Promise<unknown>} [props.onSubmit]
  *   rejects with the AppError of the failed attempt; resolves when the parent took over (for example by navigating away)
  */
-export function LoginPage({ onSubmit, notice = null }) {
-  const [username, setUsername] = useState('');
+export function LoginPage({ onSubmit, notice = null, initialUsername = '' }) {
+  const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [fieldErrors, setFieldErrors] = useState({});

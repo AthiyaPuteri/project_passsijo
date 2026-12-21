@@ -1,5 +1,6 @@
 import { user as demoUser } from '../data/index.js';
 import { deepFreeze } from '../data/freeze.js';
+import { STAFF_FIXTURES, staffGrantsOf } from './staffUsers.js';
 
 /**
  * The fictional users of the mock authentication. Every address uses the reserved ".test" domain, and every person and
@@ -35,15 +36,59 @@ export const MOCK_USERS = deepFreeze([
   person({ userId: 8, username: 'sistem_internal', role: 'SYSTEM', email: null, emailVerified: false, device: 'TRUSTED' }),
 ]);
 
+// ---------------------------------------------------------------------------------------------- registered users (Batch 18b)
+
+/**
+ * The users made by POST /auth/register during this page's life (memory only; resetAuthMock forgets them). They are CUSTOMERs on a NEW device, their
+ * e-mail is not verified, and they sign in like the fixture users: the password check, the 202 code, the session and GET /me all find them here.
+ * The fixture list above is never changed. The synthetic password each one chose is kept as a one-way fingerprint of the MOCK (not of the app),
+ * only so the mock can tell a right password from a wrong one; it is never returned and the app never sees it.
+ */
+const registered = [];
+const fingerprints = new Map(); // userId -> fingerprint of the chosen password
+
+function fingerprint(text) {
+  let hash = 0x811c9dc5; // FNV-1a 32 bit: enough to tell two synthetic passwords apart, not a security feature
+  for (const character of `mock-only:${text}`) {
+    hash ^= character.codePointAt(0);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16);
+}
+
+const everyUser = () => [...MOCK_USERS, ...STAFF_FIXTURES, ...registered]; // the staff of Batch 21b (staffUsers.js) are looked up like the others
+
+export function resetRegisteredUsers() {
+  registered.length = 0;
+  fingerprints.clear();
+}
+
+export const isUsernameTaken = (username) => everyUser().some((candidate) => candidate.username === username);
+export const isEmailTaken = (email) => everyUser().some((candidate) => typeof candidate.email === 'string' && candidate.email.toLowerCase() === email.toLowerCase());
+
+/** @param {{ username: string, email: string, password: string }} input already validated by the handler (username and e-mail in lower case) */
+export function createRegisteredUser({ username, email, password }) {
+  const userId = Math.max(...[...MOCK_USERS, ...registered].map((candidate) => candidate.userId)) + 1; // the ids of the staff of staffUsers.js (901 and up) are not counted: a customer who registers keeps the next number
+  const user = deepFreeze(person({ userId, username, role: 'CUSTOMER', email, emailVerified: false, device: 'NEW', registered: true }));
+  registered.push(user);
+  fingerprints.set(userId, fingerprint(password));
+  return user;
+}
+
+/** True for a user made by registering. The sign-in handler uses it to choose how the password is checked. */
+export const isRegisteredUser = (user) => user !== null && user !== undefined && user.registered === true;
+export const matchesRegisteredPassword = (userId, password) => typeof password === 'string' && fingerprints.get(userId) === fingerprint(password);
+export const listRegisteredUsers = () => registered.map((user) => ({ ...user }));
+
 export function findMockUserById(userId) {
-  return MOCK_USERS.find((candidate) => candidate.userId === userId) ?? null;
+  return everyUser().find((candidate) => candidate.userId === userId) ?? null;
 }
 
 /** Like the backend: the name is trimmed and compared in lower case. */
 export function findMockUserByUsername(username) {
   if (typeof username !== 'string') return null;
   const wanted = username.trim().toLowerCase();
-  return MOCK_USERS.find((candidate) => candidate.username === wanted) ?? null;
+  return everyUser().find((candidate) => candidate.username === wanted) ?? null;
 }
 
 /** schema User of the contract: what the sign-in answer carries. */
@@ -53,7 +98,7 @@ export function toUserResponse(user) {
 
 /** schema Profile: User + staffRoles (only STAFF have any). The answer of GET /me. */
 export function toProfileResponse(user) {
-  return { ...toUserResponse(user), staffRoles: user.role === 'STAFF' ? structuredClone(user.staffRoles) : [] };
+  return { ...toUserResponse(user), staffRoles: user.role === 'STAFF' ? structuredClone(staffGrantsOf(user)) : [] };
 }
 
 /** Hides most of an address, like the backend: "budi.sim@example.com" -> "b*******@example.com". */

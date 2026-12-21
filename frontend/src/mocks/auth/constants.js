@@ -11,6 +11,8 @@ export const CODES_PER_WINDOW = 5; // SIGN_IN_CODES_PER_15_MIN: codes that may b
 export const CODE_WINDOW_SECONDS = 15 * 60;
 export const LOGIN_MAX_FAILED_ATTEMPTS = 5; // wrong passwords before the account is locked
 export const LOGIN_LOCK_SECONDS = 900; // LOGIN_LOCK_SECONDS: how long the lock lasts
+export const PASSWORD_MIN_LENGTH = 15; // PASSWORD_MIN_LENGTH: the DEFAULT of the backend (the contract says "15 by default"); a real deployment may differ
+export const PASSWORD_MAX_BYTES = 72; // bcrypt reads at most 72 bytes; longer passwords are refused, not cut
 
 export const REFRESH_STATUSES = Object.freeze(['ACTIVE', 'ROTATED', 'REVOKED']);
 export const SESSION_STATUSES = Object.freeze(['ACTIVE', 'REVOKED', 'EXPIRED']);

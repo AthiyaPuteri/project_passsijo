@@ -100,7 +100,7 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
           {post.researchLinks.map((link, index) => (
             <li key={index} className="flex flex-wrap items-center gap-x-1 text-label text-ink-2">
               <span>{RESEARCH_WORDS[link.relationship]}:</span>
-              {link.documentId ? <ProfileLink to={`/app/research/${link.documentId}`} className={TEXT_LINK}>{link.title}</ProfileLink> : <span className="inline-flex min-h-11 items-center">tidak lagi tersedia</span>}
+              {link.documentId ? <ProfileLink to={`/app/research/${link.documentId}${link.versionNo === null ? '' : `?version=${link.versionNo}`}`} className={TEXT_LINK}>{link.title}</ProfileLink> : <span className="inline-flex min-h-11 items-center">tidak lagi tersedia</span>}
             </li>
           ))}
         </ul>
@@ -119,8 +119,8 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
           {REACTIONS.map((type) => <Reaction key={type} type={type} post={post} pending={pending} onReact={react} />)}
         </div>
         {inList ? <ProfileLink to={postPath(post.postId)} className={TEXT_LINK}>{formatCount(post.replyCount)} balasan</ProfileLink> : null}
-        {canEdit(post) && inList ? <ProfileLink to={editPostPath(post.postId)} className={TEXT_LINK}>Edit{' '}<span className="sr-only">postingan nomor {post.postId}</span></ProfileLink> : null}
-        {canEdit(post) && onEdit ? <button type="button" onClick={() => onEdit(post)} className={cx('mo-tint', TEXT_LINK)}>Edit{' '}<span className="sr-only">{noun} nomor {post.postId}</span></button> : null}
+        {canEdit(post) && inList ? <ProfileLink to={editPostPath(post.postId)} className={cx(TEXT_LINK, 'min-w-11 justify-center')}>Edit{' '}<span className="sr-only">postingan nomor {post.postId}</span></ProfileLink> : null}
+        {canEdit(post) && onEdit ? <button type="button" onClick={() => onEdit(post)} className={cx('mo-tint', TEXT_LINK, 'min-w-11 justify-center')}>Edit{' '}<span className="sr-only">{noun} nomor {post.postId}</span></button> : null}
         {post.isMine ? null : (
           <button type="button" onClick={() => onReport(post)} className="mo-tint focus-ring inline-flex min-h-11 items-center rounded-sm px-1 text-label text-ink-2 underline hover:text-ink sm:ml-auto">
             Laporkan{' '}<span className="sr-only">{noun} nomor {post.postId}</span>

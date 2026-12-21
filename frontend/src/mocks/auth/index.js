@@ -2,5 +2,6 @@
 export * from './clock.js';
 export * from './constants.js';
 export * from './credentials.js';
+export * from './staffUsers.js';
 export * from './state.js';
 export * from './users.js';

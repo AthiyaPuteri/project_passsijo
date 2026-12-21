@@ -10,7 +10,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests, useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, STAFF, SYSTEM_USER } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * Detail saham with its data layer (Batch 10b), through the real route tree, guard, read hooks, authenticated read transport and the mock API (MSW).
@@ -24,7 +24,7 @@ const observe = ({ request }) => {
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
 // The Pantauan strip of the layout (GET /watchlists, Batch 10d) is tested in pantauan.integration.test.jsx; it is not one of the page's own reads.
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$)/.test(request.path));
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const seen = () => dataRequests().map((request) => `${request.method} ${request.path}${request.search}`);
 
 beforeEach(() => {
@@ -82,7 +82,7 @@ describe('Detail saham reads what the contract offers, through the authenticated
       'GET /instruments/1/bars', // 1 bln AND the latest session AND the server's day: the contract's default (no parameters), so no date is computed here
       'GET /instruments/1/quote',
     ]);
-    for (const request of dataRequests()) expect(request.authorization, request.path).toBe('Bearer test-only-token');
+    for (const request of dataRequests()) expect(request.authorization, request.path).toBe(currentBearer());
     expect(dataRequests().filter((request) => request.method !== 'GET')).toEqual([]);
   });
 

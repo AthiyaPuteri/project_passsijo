@@ -1,9 +1,11 @@
 import { Link, Outlet, useLocation } from 'react-router';
 import { SimulationBanner } from '../../components/index.js';
 import { leaveVerification } from '../../features/auth/authActions.js';
+import { useAuthStore } from '../../stores/useAuthStore.js';
 import { DISCLAIMER_PUBLIC } from '../navigation.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { BrandLogo } from './BrandLogo.jsx';
+import { useExit } from './useExit.js';
 
 const PILL = 'mo-tint focus-ring inline-flex min-h-11 items-center rounded-pill border border-ink px-5 font-bold text-ink hover:bg-bg';
 
@@ -19,6 +21,10 @@ export function PublicLayout() {
   const onLanding = pathname === '/';
   const onRegister = pathname === '/register';
   const onVerify = pathname === '/verify-device';
+  // Batch 18c: /onboarding is a signed-in page in this layout (prototype s9: "Masuk sebagai ... Keluar"). "Keluar" is the same sign-out service as the account menu (useExit): no new lifecycle.
+  const onOnboarding = pathname === '/onboarding';
+  const who = useAuthStore((state) => (onOnboarding && state.status === 'authenticated' ? state.user?.email ?? state.user?.username ?? null : null));
+  const exit = useExit();
 
   return (
     <div className="flex min-h-screen flex-col bg-bg">
@@ -31,7 +37,14 @@ export function PublicLayout() {
             <BrandLogo />
           </Link>
           <nav aria-label="Akses akun" className="flex flex-wrap items-center gap-3 text-body text-ink-2">
-            {onVerify ? (
+            {onOnboarding ? (
+              <>
+                {who ? <span className="max-w-[60vw] truncate" title={who}>Masuk sebagai {who}</span> : null}
+                <button type="button" onClick={exit.exit} disabled={exit.pending} className={PILL}>
+                  {exit.pending ? 'Sedang keluar…' : 'Keluar'}
+                </button>
+              </>
+            ) : onVerify ? (
               <>
                 <span className="hidden sm:inline">Bukan akun Anda?</span>
                 <Link to="/login" onClick={leaveVerification} className={PILL}>
@@ -65,6 +78,7 @@ export function PublicLayout() {
           </nav>
         </div>
       </header>
+      {exit.message ? <p role="alert" className="mx-auto w-full max-w-[1440px] px-4 pt-3 text-label text-loss md:px-6 xl:px-20">{exit.message}</p> : null}
       <SimulationBanner variant="public" />
       <main id="konten-utama" ref={mainRef} tabIndex={-1} className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 focus:outline-none md:px-6 xl:px-20">
         <Outlet />

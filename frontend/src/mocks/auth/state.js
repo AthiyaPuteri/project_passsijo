@@ -1,7 +1,7 @@
 import { ACCESS_TOKEN_TTL_SECONDS, CODES_PER_WINDOW, CODE_TTL_SECONDS, CODE_WINDOW_SECONDS, LOGIN_LOCK_SECONDS, LOGIN_MAX_FAILED_ATTEMPTS, MAX_CODE_ATTEMPTS, SESSION_TTL_SECONDS } from './constants.js';
 import { authClock, isoAfter } from './clock.js';
 import { isMockVerificationCode } from './credentials.js';
-import { MOCK_USERS, findMockUserById } from './users.js';
+import { MOCK_USERS, findMockUserById, resetRegisteredUsers } from './users.js';
 
 /**
  * The memory of the mock authentication: who has a session, which tokens exist and in which state, what the simulated
@@ -29,7 +29,7 @@ const failedLogins = new Map(); //    userId -> { count, lockedUntilMs }
 const codesIssued = new Map(); //     userId -> [ms, ...] when codes were sent
 const cookieJar = { refreshToken: null }; // the simulated HttpOnly cookie "bions_refresh"
 const verifiedEmails = new Set(); //   userIds whose e-mail address was confirmed by a right code
-const browser = { deviceId: 'mock-browser-1', mailFailing: false }; // the one simulated browser, and the (simulated) mail service
+const browser = { deviceId: 'mock-browser-1', mailFailing: false, registrationResponseLost: false }; // the one simulated browser, and the (simulated) mail service
 const counters = { session: 0, access: 0, refresh: 0, challenge: 0 };
 
 const msOf = (isoText) => Date.parse(isoText);
@@ -52,6 +52,8 @@ export function resetAuthMock({ now } = {}) {
   verifiedEmails.clear();
   browser.deviceId = 'mock-browser-1';
   browser.mailFailing = false;
+  browser.registrationResponseLost = false;
+  resetRegisteredUsers();
   counters.session = 0;
   counters.access = 0;
   counters.refresh = 0;
@@ -96,6 +98,15 @@ export const setCodeDeliveryFailing = (failing) => {
   browser.mailFailing = failing === true;
 };
 export const isCodeDeliveryFailing = () => browser.mailFailing;
+
+/**
+ * TEST HOOK (Batch 18b): the NEXT registration is made, but its answer never arrives (the connection drops). It plays the "response lost" case: the account exists
+ * and the client does not know. It stays on until it is turned off or the mock is reset.
+ */
+export const setRegistrationResponseLost = (lost) => {
+  browser.registrationResponseLost = lost === true;
+};
+export const isRegistrationResponseLost = () => browser.registrationResponseLost;
 
 // ---------------------------------------------------------------------------------------------- sessions
 

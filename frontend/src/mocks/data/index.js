@@ -2,8 +2,11 @@ import { account, accounts, findAccount } from './accounts.js';
 import { ACCOUNT_ID, ACTIVE_RUN_ID, ARCHIVED_RUN_ID, MOCK_NOW, MOCK_TODAY } from './anchor.js';
 import { BARS_AS_OF, TRADING_DAYS, barsByInstrument } from './bars.js';
 import { feed, replies, topics } from './community.js';
+import { UNAVAILABLE_FILE_DOCUMENT_ID, documents, findDocument } from './documents.js';
 import { cashByRun, freshCash } from './cash.js';
 import { INDEX_SESSION_DATE, indices } from './indices.js';
+import { notifications } from './notifications.js';
+import { consents, devices, notificationPreferences } from './settings.js';
 import { PRICE_STEP_RULES, findInstrument, instruments } from './instruments.js';
 import { ORDER_STATUSES, findOrder, orders } from './orders.js';
 import { freshPerformance, performanceByRun } from './performance.js';
@@ -23,6 +26,7 @@ export {
   MOCK_NOW,
   MOCK_TODAY,
   ORDER_STATUSES,
+  UNAVAILABLE_FILE_DOCUMENT_ID,
   TRADING_DAYS,
   account,
   accounts,
@@ -36,13 +40,19 @@ export {
   findRun,
   freshCash,
   freshPerformance,
+  documents,
   feed,
   replies,
   topics,
+  findDocument,
   INDEX_SESSION_DATE,
   indices,
   research,
   instruments,
+  notifications,
+  devices,
+  notificationPreferences,
+  consents,
   orders,
   performanceByRun,
   positionsByRun,

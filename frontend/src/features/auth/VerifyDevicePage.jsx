@@ -234,7 +234,7 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
   return (
     <section aria-labelledby="judul-verifikasi" className={`mo-enter ${CARD}`}>
       <h1 id="judul-verifikasi" className="text-section text-ink">Masukkan kode dari email</h1>
-      <p className="mt-1 text-body text-ink-2">
+      <p className="mt-1 break-words text-body text-ink-2">
         {PURPOSE_TEXT[challenge.purpose] ?? ''}
         {challenge.sentTo ? ` Kami mengirim kode ${CODE_LENGTH} digit ke ${challenge.sentTo}.` : ` Kami mengirim kode ${CODE_LENGTH} digit ke email Anda.`}
       </p>

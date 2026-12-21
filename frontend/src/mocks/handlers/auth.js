@@ -1,4 +1,4 @@
-import { delay, http } from 'msw';
+import { HttpResponse, delay, http } from 'msw';
 import {
   canIssueCode,
   cancelChallenge,
@@ -6,6 +6,7 @@ import {
   codeMatches,
   codePurposeFor,
   createChallenge,
+  createRegisteredUser,
   createSession,
   expireChallengeIfDue,
   findMockUserByUsername,
@@ -16,11 +17,15 @@ import {
   getSession,
   isAccountLocked,
   isCodeDeliveryFailing,
+  isEmailTaken,
+  isRegisteredUser,
+  isRegistrationResponseLost,
   isMockSignInPhrase,
   issueAccessToken,
   issueRefreshToken,
   markChallengeVerified,
   markEmailVerified,
+  matchesRegisteredPassword,
   maskEmail,
   readRefreshCookie,
   recordFailedLogin,
@@ -31,7 +36,10 @@ import {
   setRefreshCookie,
   toUserResponse,
   trustDevice,
+  isUsernameTaken,
   MAX_CODE_ATTEMPTS,
+  PASSWORD_MAX_BYTES,
+  PASSWORD_MIN_LENGTH,
 } from '../auth/index.js';
 import { apiPath, errorResponse, jsonResponse, nextRequestId } from '../http.js';
 import { authenticateBearer } from './bearer.js';
@@ -121,6 +129,23 @@ function checkLoginBody(body) {
   return { problems, username, password };
 }
 
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+/** POST /auth/register: the backend's registerBodySchema (strict) and then its password policy, in its order. */
+function checkRegisterBody(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { problems: [issue(null, 'INVALID_TYPE', 'The body must be an object.')] };
+  const problems = unknownFields(body, ['username', 'password', 'email']);
+  const username = textField(body, 'username', { min: 1, pattern: USERNAME, trim: true, lower: true }, problems);
+  const password = textField(body, 'password', { min: 1, max: 200 }, problems);
+  const email = textField(body, 'email', { min: 1, max: 400, pattern: EMAIL, trim: true, lower: true }, problems);
+  if (problems.length === 0) {
+    // ASUMSI: the minimum length is the backend's DEFAULT (15); a deployment may configure another.
+    if (password.length < PASSWORD_MIN_LENGTH) problems.push(issue('password', 'TOO_SHORT', `Use at least ${PASSWORD_MIN_LENGTH} characters.`));
+    else if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) problems.push(issue('password', 'TOO_LONG', `Use at most ${PASSWORD_MAX_BYTES} bytes.`));
+  }
+  return { problems, username, password, email };
+}
+
 function checkVerifyBody(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return { problems: [issue(null, 'INVALID_TYPE', 'The body must be an object.')] };
   const problems = unknownFields(body, ['challengeId', 'code', 'deviceKey']);
@@ -184,7 +209,8 @@ export const authHandlers = [
       const user = findMockUserByUsername(username);
       const locked = user !== null && isAccountLocked(user.userId);
       const canSignIn = user !== null && user.status === 'ACTIVE' && user.role !== 'SYSTEM' && !locked;
-      const phraseMatches = isMockSignInPhrase(password); // always evaluated, whatever the account
+      // A user made by registering signs in with the password they chose; every other mock user with the shared mock phrase. Always evaluated, whatever the account.
+      const phraseMatches = isRegisteredUser(user) ? matchesRegisteredPassword(user.userId, password) : isMockSignInPhrase(password);
       if (!canSignIn || !phraseMatches) {
         if (user !== null && canSignIn) recordFailedLogin(user.userId); // a real account, wrong password: count it, maybe lock
         return invalidCredentials();
@@ -219,6 +245,27 @@ export const authHandlers = [
         },
         { status: 202, headers: NO_STORE },
       );
+    }),
+  ),
+
+  /**
+   * Registration (Batch 18b): creates a CUSTOMER that the rest of the mock authentication finds (sign-in, the 202 code, GET /me). Public: no token in, and NO token
+   * out (a registration signs nobody in). 400 for a body or password the backend refuses, 409 USERNAME_TAKEN then EMAIL_TAKEN. A scenario of the `auth` domain
+   * (429, 500, 503...) answers instead and creates nothing. ASUMSI: the rate limit of the backend (per IP, shared with sign-in) is only reached through a scenario.
+   */
+  http.post(
+    apiPath('/auth/register'),
+    withScenario('auth', async ({ request }) => {
+      const read = await readJson(request);
+      if (read.response) return read.response;
+      const { problems, username, password, email } = checkRegisterBody(read.body);
+      if (problems.length > 0) return validationFailed(problems);
+      if (isUsernameTaken(username)) return errorResponse({ status: 409, code: 'USERNAME_TAKEN', message: 'This username is already used.' });
+      if (isEmailTaken(email)) return errorResponse({ status: 409, code: 'EMAIL_TAKEN', message: 'This e-mail address is already used.' });
+
+      const user = createRegisteredUser({ username, email, password });
+      if (isRegistrationResponseLost()) return HttpResponse.error(); // the account exists; the answer never arrives
+      return jsonResponse(toUserResponse(getMockUser(user.userId)), { status: 201, headers: NO_STORE });
     }),
   ),
 

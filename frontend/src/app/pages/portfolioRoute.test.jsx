@@ -7,7 +7,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, STAFF, SYSTEM_USER } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /** /app/portfolio behind the route guard (Batch 12b): who may reach it, that it reads its own data with the mock API behind the data layer, and that only reads are made. */
 setupMockServer();
@@ -61,7 +61,7 @@ describe('/app/portfolio behind the route guard', () => {
     const own = requests.filter((r) => /^\/accounts\/1/.test(r.path));
     expect(own.map((r) => r.path).sort()).toEqual(['/accounts/1', '/accounts/1/cash', '/accounts/1/performance', '/accounts/1/positions']);
     expect(requests.filter((r) => r.method !== 'GET' && !/^\/auth\//.test(r.path))).toEqual([]);
-    for (const r of own) expect(r.authorization).toBe('Bearer test-only-token');
+    for (const r of own) expect(r.authorization).toBe(currentBearer());
   });
 
   it('an anonymous visitor is sent to /login and sees nothing of the portfolio', async () => {

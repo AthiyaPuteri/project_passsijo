@@ -28,15 +28,18 @@ import { classifyLookupFailure, createAttempt, decideRecovery, INITIAL_SUBMISSIO
  * @param {{ getReceipt: (input: object) => Promise<object>, getOrder: (input: object) => Promise<object> }} [options.recovery] services/orderRecoveryApi.js; without it `recover()` does nothing (RECOVERY_NOT_CONFIGURED)
  * @param {() => { key: string, authGeneration: number, accountId: number | null, runId: number | null }} options.readContext
  * @param {() => string} [options.newKey] the key maker (tests give a fake one)
- * @param {{ save: (record: object) => boolean, remove: (key: string) => void, find: (context: object) => object | null } | null} [options.unresolved]
+ * @param {{ save: (record: object) => boolean, remove: (key: string) => void, lookup?: (context: object) => { record: object | null, expired: object | null }, find?: (context: object) => object | null } | null} [options.unresolved]
+ * @param {() => boolean} [options.isEnabled] whether order submission is switched on (Batch 17b-PM; src/config.js). `submit` and `retry` send NOTHING while it is off (reason SUBMISSION_DISABLED); `recover` is a read and stays possible, so an order that
+ *   was sent before can still be looked up. The default is "on": the pure controller knows no configuration, the hook gives it the real switch.
  */
-export function createSubmissionController({ api, recovery, readContext, newKey = newIdempotencyKey, unresolved = null }) {
+export function createSubmissionController({ api, recovery, readContext, newKey = newIdempotencyKey, unresolved = null, isEnabled = () => true }) {
   if (!api || typeof api.placeOrder !== 'function') throw new TypeError('createSubmissionController needs an api with placeOrder.');
   if (typeof readContext !== 'function') throw new TypeError('createSubmissionController needs readContext.');
 
   const entries = new Map(); // contextKey -> state
   const listeners = new Set();
   const restored = new Set(); // the context keys whose noted order was already looked up
+  const notes = new Map(); // contextKey -> { label }: a noted order of THIS place that EXPIRED on this device (it is not restored, nothing is sent for it; the customer is pointed at the order list)
   let lost = 0;
 
   const notify = () => { for (const listener of [...listeners]) listener(); };
@@ -58,7 +61,9 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
   function restore(context) {
     if (unresolved === null || !context.userId || context.accountId === null || context.runId === null || restored.has(context.key)) return INITIAL_SUBMISSION;
     restored.add(context.key);
-    const record = unresolved.find(context);
+    const found = typeof unresolved.lookup === 'function' ? unresolved.lookup(context) : { record: unresolved.find(context), expired: null };
+    if (found.expired !== null) notes.set(context.key, Object.freeze({ label: found.expired.label }));
+    const record = found.record;
     if (record === null) return INITIAL_SUBMISSION;
     const state = restoredSubmission(createAttempt({ key: record.key, request: record.request, context, label: record.label }));
     entries.set(context.key, state);
@@ -104,6 +109,20 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
     /** How many unresolved attempts were dropped because the session changed. */
     lostOnSessionChange: () => lost,
 
+    /** The note of an order of THIS place that expired on this device (or null). The same object until it is dismissed or a new order is sent, so a screen can subscribe to it. */
+    getNote() {
+      prune();
+      const context = readContext();
+      currentState(context); // a reload looks the noted order up here, which is also where an expired one is found
+      return notes.get(context.key) ?? null;
+    },
+
+    /** The customer has read the note. */
+    dismissNote() {
+      const context = readContext();
+      if (notes.delete(context.key)) notify();
+    },
+
     /** Leaves ACCEPTED, REJECTED or AUTH_REQUIRED. Refused for OUTCOME_UNCERTAIN and SUBMITTING. */
     dismiss() {
       prune();
@@ -135,6 +154,7 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
      * @returns {Promise<{ started: boolean, reason?: string }>} resolves when the attempt has an answer (the state is in `getState()` of its context)
      */
     async submit(request, { label = '' } = {}) {
+      if (!isEnabled()) return { started: false, reason: 'SUBMISSION_DISABLED' };
       prune();
       const context = readContext();
       const state = currentState(context);
@@ -159,6 +179,7 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
 
     /** The SAME intent again, with the same key and the same request (no payload is taken). Only where the model allows it: AUTH_REQUIRED, a rejection that made nothing (NOT_SENT, UNAVAILABLE_NOW), or an uncertain attempt the server has no receipt for. */
     async retry() {
+      if (!isEnabled()) return { started: false, reason: 'SUBMISSION_DISABLED' };
       prune();
       const context = readContext();
       const state = currentState(context);
@@ -216,10 +237,16 @@ export function createSubmissionController({ api, recovery, readContext, newKey 
 
   /** BEGIN or RETRY: set SUBMITTING before the first await, then send once and settle on the attempt's own entry. */
   async function send(context, state, event, attempt) {
-    const begun = transition(state, event);
-    if (!begun.ok) return { started: false, reason: begun.reason };
+    if (!isEnabled()) return { started: false, reason: 'SUBMISSION_DISABLED' };
+    const allowed = transition(state, event);
+    if (!allowed.ok) return { started: false, reason: allowed.reason };
+    // The note is written BEFORE the request leaves: after this line the order may exist. When it could not be written, the attempt says so (`reloadProtected: false`), so the screen can tell the customer that a reload
+    // would lose the handle on this order; nothing is hidden and nothing is sent twice because of it.
+    const kept = unresolved === null ? true : unresolved.save({ key: attempt.key, request: attempt.request, label: attempt.label, userId: context.userId }) === true;
+    if (!kept && attempt.reloadProtected !== false) attempt = Object.freeze({ ...attempt, reloadProtected: false });
+    const begun = transition(state, { ...event, attempt });
+    notes.delete(context.key);
     entries.set(context.key, begun.state);
-    unresolved?.save({ key: attempt.key, request: attempt.request, label: attempt.label, userId: context.userId }); // before it is sent: after this line the order may exist
     notify();
     let answer;
     try {

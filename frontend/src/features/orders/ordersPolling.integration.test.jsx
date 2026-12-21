@@ -11,7 +11,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests, useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 import { ORDER_POLLING } from './orderPolling.js';
 
 /**
@@ -389,7 +389,7 @@ describe('the lifecycle of the order detail poll', () => {
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(4));
     for (const request of orderHits(8)) {
       expect(request.method).toBe('GET');
-      expect(request.authorization).toBe('Bearer test-only-token');
+      expect(request.authorization).toBe(currentBearer());
       expect(request.search).toBe('');
     }
     expect(requests.filter((request) => request.method !== 'GET' && !/^\/auth\//.test(request.path))).toEqual([]);

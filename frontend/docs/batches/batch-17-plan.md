@@ -105,6 +105,25 @@ Setiap sub-batch: tes unit + integrasi (MSW), `eslint`, `vitest run` penuh, `vit
 | K8 | Daftar pantauan: s43 hanya satu daftar. Jika pengguna belum punya daftar, buat otomatis (nama?) atau tampilkan kosong? Kontrak mengizinkan banyak daftar; tidak ada UI buat/hapus daftar | Satu daftar default; nama dari Anda (contoh "Pantauan utama") karena nama tidak boleh dikarang |
 | K9 | Unread count notifikasi: ambil saat layout mount dan saat dropdown dibuka (tanpa polling)? | Ya (timer dibatasi arsitektur; kontrak tidak menyebut push/SSE) |
 
+### Keputusan K1–K9 (DISETUJUI user)
+
+| # | Keputusan yang disetujui |
+|---|---|
+| K1 | Halaman Notifikasi sederhana, diturunkan dari pola FigCraft yang ada (tanpa screen sendiri) |
+| K2 | Transport tulis non-trading yang sempit (allowlist metode + path) |
+| K3 | Informasi profil read-only (nama tampilan: CONTRACT PENDING) |
+| K4 | Cabut perangkat hanya untuk perangkat non-current yang terverifikasi |
+| K5 | Preferensi server (`/me/preferences`) ditunda |
+| K6 | Preferensi notifikasi read-only |
+| K7 | `POST /accounts/{id}/statements` ditunda |
+| K8 | Nama daftar default: **"Pantauan Utama"** (hanya saat user memulai aksi pantauan pertama) |
+| K9 | Unread count diperbarui saat layout mount, dropdown dibuka, dan mutasi baca berhasil; tanpa polling |
+
+Ditunda juga: ganti nama perangkat (`PATCH /me/devices/{id}`), Funding. QA 16b–16d tetap ditunda oleh prioritas user.
+
+### Urutan implementasi yang disetujui (menggantikan usulan 17a–17f di §6; bukan perubahan rencana 22 batch)
+17a Fondasi kontrak & arsitektur · 17b Watchlist & Dokumen · 17c Notifikasi · 17d Pengaturan & hardening integrasi.
+
 ## 8. Di luar lingkup Batch 17
 
 Funding (DEFERRED), registrasi/onboarding (18), support (19), riset/komunitas/profil komunitas (20), konsol staf (21), push notification, `PUT /me/push-registration`, Asisten AI, Akun asli, mengaktifkan Review/Submit/Cancel/New Run, backend nyata (22), QA komprehensif (16b–16d).
@@ -112,3 +131,72 @@ Funding (DEFERRED), registrasi/onboarding (18), support (19), riset/komunitas/pr
 ## 9. Acceptance yang disentuh (status awal dari `docs/acceptance.md`)
 
 FE-FILE-02 (PDF + file hilang), FE-NOTICE-01 (tanpa switch menyesatkan/tanpa prompt browser), FE-AUTH-05 (tanpa sisa data pengguna lain), FE-DATA-01/02/03, FE-ROUTE-02 (ID tak valid), FE-UI-01/02/03, FE-API-01/02. FE-FILE-01 (upload), FE-CSV-01 tetap DEFERRED.
+
+## 10. Batch 17a — hasil (fondasi kontrak dan arsitektur; READY FOR REVIEW)
+
+Tidak ada halaman fitur. Yang dibangun: transport tulis non-trading, allowlist, kebijakan auth, penanganan hasil tulis yang tidak pasti, service perangkat (baca), dan infrastruktur mock khusus tes.
+
+**Kontrak terverifikasi (OpenAPI, read-only)** — semua tanpa `Idempotency-Key`: `POST /watchlists` (201; 409 `WATCHLIST_NAME_TAKEN`/`WATCHLIST_LIMIT_REACHED`), `POST /watchlists/{id}/items` (201 baru / 200 sudah ada; 404; 409 `WATCHLIST_FULL`), `DELETE /watchlists/{id}/items/{instrumentId}` (204, juga bila tidak ada), `POST /notifications/{id}/read` (200 Notification), `POST /notifications/read-all` (200 `{updated}`), `POST /me/devices/{id}/revoke` (200 `{deviceId,status:REVOKED,sessionsEnded,currentSessionEnded}`), `GET /me/devices` (schema `Device`, termasuk `current: boolean`). Pembacaan (`GET /watchlists`, `/notifications`, `/accounts/{id}/documents`, `/documents/{id}/download`, `/me`, `/me/notification-preferences`, `/me/consents`) dipetakan untuk 17b–17d.
+
+**Dijamin OpenAPI vs pengamatan backend:** OpenAPI menjamin field `current` (boolean) dan bahwa mencabut perangkat saat ini juga mengakhiri sesi. Pengamatan di kode backend (`devices.service.js`, bukan kontrak): `current` dihitung dari perangkat milik sesi; sesi lama tanpa perangkat membuat TIDAK ADA perangkat `current`. Maka identitas perangkat saat ini hanya dianggap diketahui bila tepat SATU perangkat pada daftar yang baru dibaca berkata `current: true`; selain itu pencabutan tetap tidak tersedia. Tidak ada tebakan dari user agent, label, atau clientType.
+
+**File baru (semua di `frontend/src`):** `services/accountWritePolicy.js` (allowlist), `accountWriteTransport.js`, `accountWriteApi.js`, `accountWriteSetup.js` (akar komposisi; file ketiga yang boleh mengimpor `authServices.js`), `deviceApi.js`, `utils/deviceContract.js`, `test/accountWriteMock.js` (MSW khusus tes), plus tes. Diubah: `services/authArchitecture.test.js` (satu entri allowlist importir `authServices`, K2). `readTransport.js` TIDAK diubah.
+
+**Keterbatasan yang tetap:** belum ada UI; belum ada getter yang dipakai aplikasi (tidak ada kode tulis di bundle produksi); picker saham tanpa parameter pencarian di kontrak (CONTRACT PENDING); `deepLink` notifikasi tanpa awalan `/app` (ditangani di 17c); kebijakan 401 untuk POST (SUB-14) tidak diubah: tulis tidak di-refresh/diulang, 401 `TOKEN_EXPIRED` dikembalikan apa adanya.
+
+## 11. Batch 17b — hasil (Pantauan dan Dokumen; READY FOR REVIEW)
+
+**Status:** 17a APPROVED FOR FRONTEND MOCK SCOPE · 17b READY FOR REVIEW · 17c NOT STARTED · 17d NOT STARTED.
+
+**Dibangun:** `/app/watchlists` (FigCraft s43), tombol Pantauan di Detail saham (aktif), `/app/documents` (FigCraft s24), unduh PDF, mock Pantauan stateful + mock dokumen, molekul `InlineNotice`. Memakai `accountWriteSetup` 17a tanpa melebarkan allowlist (enam operasi, hanya tiga dipakai 17b: buat daftar, tambah item, hapus item).
+
+**Keputusan yang diterapkan:** K8 "Pantauan Utama" hanya dibuat saat user menekan tombol (halaman Pantauan kosong menawarkan tombol; Detail saham membuatnya pada "Tambah ke pantauan" pertama bila user tak punya daftar). K7 tidak ada tombol/endpoint statement. K9 tidak disentuh.
+
+**Daftar ganda (jawaban atas "Critical" brief):** `usePantauan` meratakan semua daftar menjadi satu strip, tiap instrumen sekali, dan tidak berubah. Halaman Pantauan TIDAK menggabungkan: satu kartu per daftar dengan namanya sendiri, plus kalimat bahwa strip menampilkan semua daftar. Detail saham: tambah ke "Pantauan Utama" atau daftar tertua (disebut namanya di pesan); hapus hanya bila instrumen ada di tepat satu daftar; bila di beberapa daftar, tombol menjadi tautan "Kelola di Pantauan". Setelah tulis, daftar halaman dan strip layout dibaca ulang (tidak ada tanda basi).
+
+**Hasil tulis tidak pasti:** timeout/koneksi putus/502/504/jawaban tak terbaca -> baca ulang `GET /watchlists`: terverifikasi (pesan sukses menyebut itu) atau tetap "Belum pasti" dengan tombol "Periksa lagi" (hanya membaca). Tidak ada POST ulang otomatis. Sesi berganti saat menulis: jawaban tidak dipakai dan tanpa pesan. Meninggalkan halaman tidak membatalkan request (hanya membuat hasilnya tak digambar). 401 `TOKEN_EXPIRED` pada tulis: tidak diulang; pesan "belum disimpan" dan pembacaan ulang (GET memperbarui sesi).
+
+**Dokumen:** semua run (default kontrak), filter jenis di alamat (`?type=`), paging server 10/halaman, kolom Dokumen/Run/Dibuat/Status/Aksi; PENDING "Sedang dibuat", GENERATED "Siap" + "Unduh PDF", FAILED "Gagal dibuat". Baris "Tersedia 1 Jan 2027" dari FigCraft tidak digambar (tak ada di kontrak). Unduhan: lihat `backend-dependencies.md` DOC-02.
+
+**Deviasi dari FigCraft (disengaja, tercatat):** judul kartu Pantauan = nama daftar dari server (bukan "Daftar pantauan" generik); tidak ada kotak akun di s43 (daftar milik user, bukan akun); pemilih saham (panel di bawah "Tambah saham") tanpa referensi FigCraft; kolom "Perubahan" berisi "belum tersedia" (item tak punya penutupan sebelumnya).
+
+**Keterbatasan:** bukan integrasi backend nyata; pemilih tanpa pencarian (W17-03); `getAccountWriteApi()` masih memuat fungsi notifikasi dan perangkat di bundle (non-trading, tanpa pemanggil; dipakai 17c/17d); teks 150% dan pembaca layar nyata tidak diuji; suite penuh kini lebih lama (~70-107 s) dan flaky kelas F-26 lebih sering muncul (lihat findings-audit; dua lari bersih terakhir lulus 212/212, bukan bukti stabil).
+
+## 12. Batch 17c — hasil (Notifikasi; READY FOR REVIEW)
+
+**Status:** 17a APPROVED · 17b APPROVED FOR FRONTEND MOCK SCOPE · 17b-PM APPROVED · 17c READY FOR REVIEW · 17d NOT STARTED. 16b–16d tetap DEFERRED BY USER PRIORITY.
+
+**Kontrak terverifikasi (OpenAPI terbaru, read-only):** `GET /notifications` (`unreadOnly`, `page`, `pageSize` maks 100; jawaban `{data, page, pageSize, total, unreadCount}` dengan `unreadCount` = SEMUA yang belum dibaca milik pengguna), `POST /notifications/{id}/read` (200 Notification, membaca lagi mempertahankan waktu baca pertama, 404 `NOTIFICATION_NOT_FOUND`), `POST /notifications/read-all` (200 `{updated}`). Notifikasi milik PENGGUNA (tanpa akun atau run); tidak ada `Idempotency-Key`. Kontrak tidak berubah oleh merge tim.
+
+**Dibangun:** bel `NotificationMenu` (app/layouts; konvensi `AccountMenu`: disclosure `aria-expanded`/`aria-controls`, `mo-fade`, Escape mengembalikan fokus ke bel, klik luar menutup, mengikuti tautan menutup); panel (organisme `NotificationPanel`, baris `NotificationItem`); halaman `NotificationsPage` di `/app/notifications` (**TURUNAN** dari s44 dan s24, bukan reproduksi persis FigCraft; K1); hook `useNotificationFeed` (layout), `useNotificationsPage`, `useNotificationWrites`; `services/notificationApi.js`; `utils/notificationContract.js`, `notificationFilters.js`, `deepLink.js`; mock `mocks/notificationState.js`, `handlers/notifications.js`, `data/notifications.js` (23 notifikasi sintetis).
+
+**Jumlah belum dibaca (K9):** dibaca saat layout dipasang, saat panel dibuka, dan setelah tulis yang bukan pergantian sesi. TIDAK ada timer, polling, push, SSE, atau izin browser (diuji dan dipindai di tes arsitektur). Lencana memakai angka SERVER; tidak dikurangi sendiri; "semua dibaca" tidak diasumsikan dari POST. Saat angka belum diketahui (memuat/gagal) lencana tidak digambar (bukan "0"). Nama tombol bel memuat angka ("Notifikasi, 3 belum dibaca").
+
+**Tulis:** lewat `getAccountWriteApi()` 17a; allowlist TIDAK diperluas (enam operasi tetap) dan tidak ada transport tulis baru. Satu tulis per layar; `generation` wajib; tanpa replay; hasil tak pasti diverifikasi dengan membaca ulang (mark one: notifikasi pada halaman bacaan ulang berstatus dibaca; mark all: `unreadCount` server 0) atau tetap "Belum pasti" + "Periksa lagi" (baca saja). Setelah tulis, layar sendiri dan tampilan lain (bel atau halaman) membaca ulang; konflik angka tidak muncul.
+
+**Tautan tujuan (W17-04):** `resolveDeepLink` hanya menerima persis daftar server (`/home`, `/portfolio`, `/orders`, `/orders/{id}`, `/documents/{id}`, `/support/cases/{id}`, `/posts/{id}`, `/research/{id}`, `/notifications`, `/settings/devices`) dan memetakannya ke rute aplikasi yang ADA; `/accounts/{id}` dan `/security` tidak punya halaman (tidak dapat dibuka, tampil teks "Tujuan tidak tersedia di aplikasi ini"). `/documents/{id}` membuka daftar Dokumen (tidak ada halaman satu dokumen) dan `/settings/devices` membuka `/app/settings` (Pengaturan = 17d). Skema, host, `//`, `javascript:`, `data:`, query, fragment, titik, karakter ter-encode, huruf besar, id bukan bilangan bulat positif, dan panjang >200 ditolak; jawaban dibangun dari pola dan id numerik, bukan disalin dari input. `POST /me/deep-links/check` TIDAK dipakai (di luar allowlist 17a; memperluasnya butuh keputusan): kepemilikan tujuan ditegakkan halaman tujuan (404 server), seperti mengetik alamat.
+
+**Keterbatasan:** bukan integrasi backend nyata; tidak ada nilai real-time (notifikasi baru terlihat pada pembacaan berikutnya); satu instance tulis per layar (bel dan halaman bisa menulis bersamaan, keduanya menuntaskan dengan pembacaan ulang); pemetaan tujuan `documents`/`settings` ke halaman daftar; label kategori `MARKETING` ditulis "Informasi"; teks 150% dan pembaca layar nyata tidak diuji.
+
+## 13. Batch 17d — hasil (Pengaturan; READY FOR REVIEW)
+
+**Status:** 17a APPROVED · 17b APPROVED FOR FRONTEND MOCK SCOPE · 17b-PM APPROVED · 17c APPROVED FOR FRONTEND MOCK SCOPE · 17d READY FOR REVIEW. 16b–16d tetap DEFERRED BY USER PRIORITY. Batch 18 belum dimulai.
+
+**Kontrak terverifikasi (OpenAPI, read-only):** `GET /me` (Profile: `username`, `email`, `emailVerified`, `status`, `role`; TIDAK ada nama tampilan), `GET /me/devices` (Device: `current` boolean, `status`, `clientType`, `label`, `lastSeenAt`...), `POST /me/devices/{id}/revoke` (200 `{deviceId,status,sessionsEnded,currentSessionEnded}`), `GET /me/notification-preferences` (`enabled`, `locked`, `deliveryAvailable`, `requiresConsent`, `consentGiven`), `GET /me/consents`. Tidak dipakai: `PUT /me/profile` (profil Komunitas), `PATCH /me/devices/{id}`, `PUT /me/notification-preferences`, `POST /me/consents`, `/me/preferences`, `/me/push-registration`.
+
+**Dibangun:** `SettingsPage` (tab WAI-ARIA: panah, Home, End, roving tabindex; tab di alamat `?tab=devices|notifications`, Profil tanpa parameter, tab tak dikenal diabaikan dan diberi tahu), `ProfilePanel` (baca saja: nama pengguna, email + status verifikasi, status akun; tanpa Simpan/Batal; kalimat bahwa nama tampilan belum dapat diubah dan profil Komunitas terpisah), `DevicesPanel` + `RevokeDeviceDialog` (`ModalFrame`), `NotificationSettingsPanel` (Di BIONS / Email / Push dari baris kontrak; kalimat s32 "Pilihan per jenis notifikasi belum bisa diatur di versi ini"; kebijakan baca saja), hook `useSettingsReads` dan `useDeviceManagement`, model murni `settingsModel`, kontrak `utils/settingsContract.js`, service baca `settingsApi.js` (GET saja). Route `SettingsRoute` di `src/app`. Setiap tab membaca datanya HANYA saat terbuka (perangkat dibaca segar tiap tab dibuka).
+
+**Cabut perangkat (K4):** tombol hanya pada perangkat yang daftar segar buktikan non-current (tepat satu `current: true`, target bukan itu), daftar tidak stale, tidak ada tulis lain berjalan; dialog konfirmasi eksplisit; `revokeDevice` 17a membaca ulang daftar tepat sebelum POST dan menolak (tanpa kirim) bila syarat gagal. Satu POST, `generation` wajib, tanpa replay, tanpa `Idempotency-Key`, allowlist tetap enam operasi. Hasil tak pasti (jawaban hilang, 502/504 berisi halaman proxy, 200 tak terbaca) diverifikasi dengan membaca ulang: perangkat tidak lagi terdaftar = terbukti; selain itu "Belum pasti" + "Periksa lagi" (hanya membaca). `currentSessionEnded: true` pada perangkat lain tidak dilaporkan sebagai sukses biasa; layar tidak mengeluarkan siapa pun dan tidak menyentuh state auth (siklus sesi yang ada menangani panggilan berikutnya). Perangkat sesi ini: tanpa tombol; "Keluar" tetap di menu akun.
+
+**Notifikasi & izin (K6, K5):** tanpa switch, tanpa PUT, tanpa permintaan izin browser, tanpa langganan push. Status per kanal diturunkan dari baris kontrak: kanal tanpa pengiriman tersedia = "Belum tersedia" (tidak pernah "Aktif", walau switch menyala; kontrak: switch push disimpan untuk nanti); semua aktif = Aktif; tak satu pun = Nonaktif; selebihnya "Sebagian aktif (n dari m jenis)"; jumlah `locked` ditulis. `usePreferencesStore` tidak disambungkan ke `/me/preferences`.
+
+**Kebijakan (`GET /me/consents`):** ditampilkan baca saja (label, versi, status dalam kata, waktu keputusan). `textUri` dan `textSha256` sengaja TIDAK disimpan atau digambar (URI "simulated" menurut kontrak; tidak ada tautan ke teks kebijakan sampai kontrak nyata). Tidak ada perubahan persetujuan.
+
+**AccountMenu:** sudah memuat satu entri "Pengaturan" → `/app/settings` (tidak diubah; diuji satu entri dan Profil Komunitas `/app/profile` tidak berubah). Profil akun dan profil Komunitas tidak berbagi state, model, atau import (diuji arsitektur).
+
+**Tautan notifikasi (Task H):** `/settings/devices` kini dipetakan ke `/app/settings?tab=devices`. Query adalah KONSTANTA tabel `deepLink.js` (tidak pernah disalin dari input); semua aturan penolakan input (query, fragmen, skema, host, encoded, dll.) tetap dan allowlist server tidak diperluas (`/settings/billing` tetap bukan tautan). Tes lama `deepLink.test.js` disesuaikan secara eksplisit (hanya `?tab=devices` yang boleh ada pada hasil).
+
+**Mock:** `mocks/data/settings.js`, `settingsState.js` (perangkat stateful; satu perangkat `current`), `handlers/settings.js` (GET perangkat, POST revoke, GET preferensi, GET kebijakan; TIDAK ada handler PUT preferensi atau POST persetujuan), domain skenario `settings`, `bionsMock.resetSettings()`. Kasus "tanpa current", "dua current", "jawaban hilang", "timeout", "currentSessionEnded", dan "perangkat tak dikenal" dibuat dengan `server.use()` (mekanisme tes, bukan perilaku backend yang terbukti).
+
+**Keterbatasan:** bukan integrasi backend nyata; `current` pada backend nyata untuk sesi lama (sebelum slice E1) bisa tidak ada, dan UI menanganinya (tidak ada pencabutan); nama tampilan akun CONTRACT PENDING; "Keluar dari perangkat ini" tidak diduplikasi di Pengaturan (sudah di menu akun, auth tidak disentuh); `PATCH /me/devices` (ganti nama), persetujuan, preferensi per kategori, dan preferensi server ditunda; teks 150% dan pembaca layar nyata tidak diuji.
+

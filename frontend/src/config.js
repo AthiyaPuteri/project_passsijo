@@ -18,7 +18,8 @@
  * @property {boolean} isReal
  * @property {string} apiBaseUrl API base without a trailing slash, e.g. "/api/v1"
  * @property {AppEnvironment} appEnv
- * @property {{ ai: boolean, push: boolean }} features UI feature flags (hide or show UI only)
+ * @property {{ ai: boolean, push: boolean, orderSubmission: boolean }} features feature flags. `ai` and `push` only hide or show UI. `orderSubmission` (VITE_ENABLE_ORDER_SUBMISSION) also gates the
+ *   customer's order SUBMISSION itself (Batch 17b-PM): the review, the send and the service that posts; a missing value means OFF, in every mode, and it is turned on only by saying so
  */
 
 export const API_MODES = Object.freeze(['mock', 'real']);
@@ -161,10 +162,11 @@ export function parseConfig(env) {
   }
 
   // Feature flags (UI only)
-  const features = { ai: false, push: false };
+  const features = { ai: false, push: false, orderSubmission: false };
   for (const [key, name] of [
     ['ai', 'VITE_ENABLE_AI'],
     ['push', 'VITE_ENABLE_PUSH'],
+    ['orderSubmission', 'VITE_ENABLE_ORDER_SUBMISSION'],
   ]) {
     try {
       features[key] = parseBoolean(source[name]) ?? false;

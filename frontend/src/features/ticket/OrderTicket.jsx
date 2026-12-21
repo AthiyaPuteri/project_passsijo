@@ -5,6 +5,7 @@ import { StepperField } from './StepperField.jsx';
 import { TicketRow } from './TicketRow.jsx';
 
 const REASON = 'Tiket order belum dapat diisi.';
+const GATED_REASON = 'Pengiriman order dinonaktifkan di lingkungan ini (VITE_ENABLE_ORDER_SUBMISSION). Order belum dapat ditinjau atau dikirim dari sini.';
 const ACTIVE_REASON = 'Tulis harga dan jumlah langsung di kolomnya. Order baru dikirim setelah Anda meninjau dan menekan "Kirim order".';
 const ON_REVIEW = <span className="font-normal text-ink-2">Dihitung saat ditinjau</span>;
 
@@ -61,7 +62,7 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
       <SideSelector value={side} onChange={onSideChange} />
       {ticket?.notice ? <p role="status" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{ticket.notice}</p> : null}
       <div id={reasonId} className="mt-4 rounded-md bg-bg px-4 py-3 text-label text-ink-2">
-        <p>{ticket ? ACTIVE_REASON : REASON}</p>
+        <p>{ticket ? (ticket.review.gated ? GATED_REASON : ACTIVE_REASON) : REASON}</p>
         {ticket && ticket.requirements.length > 0 ? (
           <>
             <p className="mt-2 font-bold text-ink">Yang belum terpenuhi:</p>
@@ -119,6 +120,12 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
         )}
       </dl>
 
+      {ticket?.expiredNote ? (
+        <p role="status" className="mt-6 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">
+          {ticket.expiredNote.message}{' '}
+          <button type="button" onClick={ticket.expiredNote.onDismiss} className="focus-ring inline-flex min-h-11 items-center rounded-sm font-bold underline">Mengerti</button>
+        </p>
+      ) : null}
       {ticket?.pending ? <p id={pendingId} role="status" className="mt-6 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{ticket.pending.message}</p> : null}
       <Button
         fullWidth

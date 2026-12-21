@@ -11,7 +11,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { useWorkspaceStore, resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, STAFF, sessionOf } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, issuedTokenForSwitch, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * The Beranda with its data layer, through the real route tree, guard, store, read hooks, authenticated read transport and the mock
@@ -25,7 +25,7 @@ const observe = ({ request }) => {
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
 // The Pantauan strip of the layout (GET /watchlists, Batch 10d) is tested in pantauan.integration.test.jsx; it is not one of the page's own reads.
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$)/.test(request.path));
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const hits = (path) => dataRequests().filter((request) => request.path === path);
 
 beforeEach(() => {
@@ -86,7 +86,7 @@ describe('the Beranda reads what the contract offers, through the authenticated 
       'GET /orders?accountId=1&paperRunId=2&page=1&pageSize=3',
       'GET /research?page=1&pageSize=2',
     ]);
-    for (const request of dataRequests()) expect(request.authorization, request.path).toBe('Bearer test-only-token');
+    for (const request of dataRequests()) expect(request.authorization, request.path).toBe(currentBearer());
     expect(dataRequests().filter((request) => request.method !== 'GET')).toEqual([]); // no business mutation
   });
 
@@ -177,7 +177,7 @@ describe('the data follows the session', () => {
   });
 
   it('another session takes over in the same screen: the old session\'s late answers are never shown, and the new session reads again', async () => {
-    const OLD = 'test-only-token';
+    let OLD = null; // the token of the first session (the one the auth mock issued in renderApp), read right after it
     const old = structuredClone(performanceByRun[2]);
     old.totalEquity = '111.00'; // a number only the OLD session's answer carries
     server.use(
@@ -195,10 +195,12 @@ describe('the data follows the session', () => {
       }),
     );
     renderApp('/app', { user: CUSTOMER });
+    OLD = useAuthStore.getState().accessToken;
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); }); // the old session's reads are on the wire
+    const NEW = issuedTokenForSwitch();
     act(() => {
       useAuthStore.getState().clearSession();
-      useAuthStore.getState().setSession(sessionOf(STAFF_AS_CUSTOMER, { accessToken: 'token-baru' }));
+      useAuthStore.getState().setSession(sessionOf(STAFF_AS_CUSTOMER, { accessToken: NEW }));
     });
     expect(await screen.findByText('Akun baru')).toBeInTheDocument();
     await loaded();
@@ -206,7 +208,7 @@ describe('the data follows the session', () => {
     expect(screen.queryByText('Akun lama')).not.toBeInTheDocument();
     expect(screen.queryByText('Rp111,00')).not.toBeInTheDocument();
     expect(screen.getByText('Rp10.494.128,00')).toBeInTheDocument();
-    const newer = dataRequests().filter((request) => request.authorization === 'Bearer token-baru').map((request) => request.path);
+    const newer = dataRequests().filter((request) => request.authorization === `Bearer ${NEW}`).map((request) => request.path);
     expect(newer).toEqual(expect.arrayContaining(['/accounts', '/accounts/1/performance', '/market/indices', '/feed']));
   });
 

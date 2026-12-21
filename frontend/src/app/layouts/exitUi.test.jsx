@@ -21,7 +21,7 @@ afterEach(() => {
 });
 
 const customer = async (user) => {
-  renderApp('/app/documents', { user: CUSTOMER }); // a placeholder page (Dokumen; the Portofolio reads its own data since Batch 12b): the Beranda's own reads are not what these tests are about
+  renderApp('/app/funding', { user: CUSTOMER }); // a placeholder page (Dana virtual; /app/support has its own reads since Batch 19b; the Portofolio reads its own data since Batch 12b): the Beranda's own reads are not what these tests are about
   await user.click(screen.getByRole('button', { name: 'Menu akun' }));
   return () => screen.getByRole('button', { name: /^(Keluar|Sedang keluar)/ });
 };

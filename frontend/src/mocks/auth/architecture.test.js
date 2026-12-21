@@ -15,7 +15,7 @@ const read = (p) => strip(readFileSync(p, 'utf8'));
 
 describe('the mock authentication stays inside the mock layer (Batch 8b-1)', () => {
   it('has exactly the expected modules', () => {
-    expect(authFiles.map((p) => rel(p).split('/').pop()).sort()).toEqual(['clock.js', 'constants.js', 'credentials.js', 'index.js', 'state.js', 'users.js']);
+    expect(authFiles.map((p) => rel(p).split('/').pop()).sort()).toEqual(['clock.js', 'constants.js', 'credentials.js', 'index.js', 'staffUsers.js', 'state.js', 'users.js']);
   });
 
   it('imports only the mock layer and pure utilities: no store, service, component, app code or router', () => {
@@ -39,14 +39,14 @@ describe('the mock authentication stays inside the mock layer (Batch 8b-1)', () 
     }
   });
 
-  it('is not imported by any application code: only the mock layer (browser.js, the auth, bearer and /me handlers) and the shared test setup use it', () => {
+  it('is not imported by any application code: only the mock layer (browser.js, the auth, bearer, support and /me handlers) and the shared test setup (mockServer, mockSignIn, routerHelpers) use it', () => {
     const importers = all
       .filter((p) => !rel(p).startsWith('src/mocks/auth/'))
       .filter((p) => /mocks\/auth|\.\/auth\/index\.js|from '\.\/auth\//.test(readFileSync(p, 'utf8')))
       .map(rel)
       .filter((p) => !isTest(join(root, p)))
       .sort();
-    expect(importers).toEqual(['src/mocks/browser.js', 'src/mocks/demoBanner.js', 'src/mocks/handlers/auth.js', 'src/mocks/handlers/bearer.js', 'src/mocks/handlers/user.js', 'src/test/mockServer.js', 'src/test/mockSignIn.js']);
+    expect(importers).toEqual(['src/mocks/browser.js', 'src/mocks/consentState.js', 'src/mocks/demoBanner.js', 'src/mocks/handlers/auth.js', 'src/mocks/handlers/bearer.js', 'src/mocks/handlers/community.js', 'src/mocks/handlers/onboarding.js', 'src/mocks/handlers/owner.js', 'src/mocks/handlers/research.js', 'src/mocks/handlers/staffGate.js', 'src/mocks/handlers/staffModeration.js', 'src/mocks/handlers/staffOps.js', 'src/mocks/handlers/staffResearch.js', 'src/mocks/handlers/staffSupport.js', 'src/mocks/handlers/support.js', 'src/mocks/handlers/user.js', 'src/mocks/onboardingState.js', 'src/mocks/staffOpsState.js', 'src/test/mockServer.js', 'src/test/mockSignIn.js', 'src/test/routerHelpers.jsx', 'src/test/staffFixtures.js']);
   });
 });
 

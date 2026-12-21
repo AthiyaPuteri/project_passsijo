@@ -59,11 +59,19 @@ describe('the mock layer stays separate from the app', () => {
     }
   });
 
-  it('every mock handler is a GET, except the sign-in steps, placing an order and the customer\'s own community changes: nothing here pretends to cancel or change an order', () => {
-    // handlers/auth.js (Batch 8b) and handlers/orders.js (Batch 14e) may answer POST, and only the paths listed here.
+  it('every mock handler is a GET, except the sign-in steps, placing an order, the customer\'s own community changes the three non-trading watchlist writes and the two notification reads-as-read: nothing here pretends to cancel or change an order', () => {
+    // handlers/auth.js (Batch 8b) and handlers/orders.js (Batch 14e) may answer POST, and only the paths listed here. Batch 17b: handlers/watchlists.js may answer the watchlist writes (two POST and one DELETE, named
+    // below; none is trading, none takes an Idempotency-Key).
     // handlers/community.js also answers PUT and DELETE for the community screens (profile, follow, block, reaction, writing and editing a post or a reply). The contract has no route that deletes a post. They stay forbidden everywhere else, and PATCH everywhere.
     const COMMUNITY_WRITES = ['delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts', 'post /posts/:postId/replies', 'post /posts/:postId/reports', 'put /me/profile', 'put /posts/:postId', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
-    const SIGN_IN_POST_PATHS = ['/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout'];
+    const SIGN_IN_POST_PATHS = ['/auth/register', '/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout']; // Batch 18b added /auth/register (public, creates a mock customer, no token)
+    const WATCHLIST_POST_PATHS = ['/watchlists', '/watchlists/:watchlistId/items'];
+    const WATCHLIST_DELETE_PATHS = ['/watchlists/:watchlistId/items/:instrumentId'];
+    const NOTIFICATION_POST_PATHS = ['/notifications/:notificationId/read', '/notifications/read-all']; // Batch 17c: marking as read; not trading, no Idempotency-Key
+    const ONBOARDING_POST_PATHS = ['/risk-assessments', '/applications']; // Batch 18d: the risk answers and the account application; onboarding writes, not trading (the application needs an Idempotency-Key)
+    const CONSENT_POST_PATHS = ['/me/consents']; // Batch 18c: recording a decision on a policy; not trading, no Idempotency-Key
+    const SUPPORT_POST_PATHS = ['/support/cases', '/support/cases/:caseId/messages']; // Batch 19c: the customer opens a case and replies; not trading, no Idempotency-Key
+    const SETTINGS_POST_PATHS = ['/me/devices/:deviceId/revoke']; // Batch 17d: removing a device; not trading, no Idempotency-Key
     for (const path of files.filter((p) => rel(p).startsWith('src/mocks/handlers/') && !isTest(p))) {
       const text = readFileSync(path, 'utf8');
       if (rel(path) === 'src/mocks/handlers/community.js') {
@@ -71,11 +79,46 @@ describe('the mock layer stays separate from the app', () => {
         expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(COMMUNITY_WRITES.length);
         continue;
       }
-      expect(text, rel(path)).not.toMatch(/http\.(put|patch|delete)\(/);
+      if (rel(path) === 'src/mocks/handlers/staffSupport.js') {
+        // Batch 21d: the staff support mock answers the three staff support writes, all POST, each named here, all behind the staff gate. No PUT, PATCH or DELETE.
+        expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort()).toEqual(['post /staff/support/cases/:caseId/assign', 'post /staff/support/cases/:caseId/messages', 'post /staff/support/cases/:caseId/resolve']);
+        expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(3);
+        continue;
+      }
+      if (rel(path) === 'src/mocks/handlers/staffModeration.js') {
+        // Batch 21e: the staff moderation mock answers the three staff moderation writes, all POST, each named here, all behind the staff gate (MODERATOR only). No PUT, PATCH or DELETE.
+        expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort()).toEqual(['post /staff/moderation/restrictions/:restrictionId/revoke', 'post /staff/moderation/revisions/:postRevisionId/actions', 'post /staff/moderation/users/:userId/restrictions']);
+        expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(3);
+        continue;
+      }
+      if (rel(path) === 'src/mocks/handlers/staffResearch.js') {
+        // Batch 21f: the staff research mock answers the nine staff research writes (the raw PDF upload, document, version, workflow, grant, revoke, author), behind the staff gate (RESEARCH_PUBLISHER only). No PUT, no DELETE.
+        expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort()).toEqual(['patch /staff/research/documents/:documentId', 'patch /staff/research/documents/:documentId/versions/:versionNo', 'post /staff/research/authors', 'post /staff/research/documents', 'post /staff/research/documents/:documentId/grants', 'post /staff/research/documents/:documentId/grants/:grantId/revoke', 'post /staff/research/documents/:documentId/versions', 'post /staff/research/documents/:documentId/versions/:versionNo/workflow', 'post /staff/research/uploads']);
+        expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(9);
+        continue;
+      }
+      if (rel(path) === 'src/mocks/handlers/staffOps.js') {
+        // Batch 21c: the staff ops mock answers the two staff ops writes and nothing else that changes data: one PUT (a service switch) and one POST (a replay), each named here, both behind the staff gate. No PATCH, no DELETE.
+        expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort()).toEqual(['post /staff/ops/outbox/:outboxEventId/replay', 'put /staff/ops/service-controls/:serviceCode']);
+        expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(2);
+        continue;
+      }
+      expect(text, rel(path)).not.toMatch(/http\.(put|patch)\(/);
+      const deletes = [...text.matchAll(/http\.delete\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
+      expect(text.match(/http\.delete\(/g)?.length ?? 0, `${rel(path)}: every DELETE must use apiPath('...') with a literal path`).toBe(deletes.length);
+      if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(deletes.sort()).toEqual([...WATCHLIST_DELETE_PATHS].sort());
+      else expect(deletes, rel(path)).toEqual([]);
       const posts = [...text.matchAll(/http\.post\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
       expect(text.match(/http\.post\(/g)?.length ?? 0, `${rel(path)}: every POST must use apiPath('...') with a literal path`).toBe(posts.length);
       if (rel(path) === 'src/mocks/handlers/auth.js') expect(posts.sort()).toEqual([...SIGN_IN_POST_PATHS].sort());
       else if (rel(path) === 'src/mocks/handlers/orders.js') expect(posts).toEqual(['/orders']);
+      else if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(posts.sort()).toEqual([...WATCHLIST_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/notifications.js') expect(posts.sort()).toEqual([...NOTIFICATION_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/settings.js') expect(posts.sort()).toEqual([...SETTINGS_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/ownership.js') expect(posts).toEqual(['/notifications/read-all']); // Batch 18c: the ownership gate answers "nothing to mark" for a customer who owns no notifications; it submits nothing
+      else if (rel(path) === 'src/mocks/handlers/onboarding.js') expect(posts.sort()).toEqual([...ONBOARDING_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/support.js') expect(posts.sort()).toEqual([...SUPPORT_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/consents.js') expect(posts.sort()).toEqual([...CONSENT_POST_PATHS].sort());
       else expect(posts, rel(path)).toEqual([]);
     }
   });

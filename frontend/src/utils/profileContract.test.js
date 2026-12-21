@@ -41,7 +41,7 @@ describe('the posts of a profile', () => {
 
   it('a research link that is no longer available has no document, even when the server sends one', () => {
     const links = [{ relationship: 'SUPPORTS', available: true, documentId: 101, versionNo: 2, title: 'Riset' }, { relationship: 'DISPUTES', available: false, documentId: 102, title: 'Ditarik' }];
-    expect(normalizeProfilePosts(page([post({ researchLinks: links })]), 'nadia_p').posts[0].researchLinks).toEqual([{ relationship: 'SUPPORTS', documentId: 101, title: 'Riset' }, { relationship: 'DISPUTES', documentId: null, title: null }]);
+    expect(normalizeProfilePosts(page([post({ researchLinks: links })]), 'nadia_p').posts[0].researchLinks).toEqual([{ relationship: 'SUPPORTS', documentId: 101, title: 'Riset', versionNo: 2 }, { relationship: 'DISPUTES', documentId: null, title: null, versionNo: null }]);
   });
 
   it('refuses a post of somebody else, and a post without a revision', () => {

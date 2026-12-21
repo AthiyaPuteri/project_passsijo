@@ -1,7 +1,8 @@
-import { useCallback } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { LoginPage } from '../../features/auth/LoginPage.jsx';
 import { submitCredentials } from '../../features/auth/authActions.js';
+import { readRegistrationHandoff } from '../../features/auth/registrationHandoff.js';
 import { verifyDevicePathFor } from '../routePolicy.js';
 import { SignedInRedirect } from './SignedInRedirect.jsx';
 import { useExitNotice } from './useExitNotice.js';
@@ -12,8 +13,14 @@ import { useExitNotice } from './useExitNotice.js';
  */
 export function LoginRoute() {
   const navigate = useNavigate();
-  const { search } = useLocation();
-  const notice = useExitNotice();
+  const { pathname, search, state } = useLocation();
+  const exitNotice = useExitNotice();
+  // Batch 18b: arriving from /register. Read once (the user name and a notice, never a password) and cleared from the history entry, so a reload does not repeat it.
+  const [handoff] = useState(() => readRegistrationHandoff(state));
+  useEffect(() => {
+    if (handoff !== null) navigate({ pathname, search }, { replace: true, state: null });
+  }, [handoff, navigate, pathname, search]);
+  const notice = exitNotice ?? handoff?.notice ?? null;
 
   const onSubmit = useCallback(async ({ username, password, signal }) => {
     const outcome = await submitCredentials({ username, password, signal });
@@ -22,7 +29,7 @@ export function LoginRoute() {
 
   return (
     <SignedInRedirect>
-      <LoginPage onSubmit={onSubmit} notice={notice} />
+      <LoginPage onSubmit={onSubmit} notice={notice} initialUsername={handoff?.username ?? ''} />
     </SignedInRedirect>
   );
 }

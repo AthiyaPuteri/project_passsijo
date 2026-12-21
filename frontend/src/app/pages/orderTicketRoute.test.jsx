@@ -14,6 +14,7 @@ import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
  * The order ticket inside /app/market/:instrumentId (Batch 13a: its look; Batch 13b: its fields and data). There is NO ticket route of its own: the ticket is a card of Detail saham, so the guard, the layout and the route
  * are the existing ones. Who may reach it, what a development preview shows, what production shows, and that nothing is ever sent.
  */
+const FIRST_RENDER_WAIT = { timeout: 5000 }; // local, on two first assertions only (F-26)
 setupMockServer();
 
 let requests;
@@ -138,7 +139,7 @@ describe('the development preview of the order review (Batch 13c; never in produ
     vi.stubEnv('VITE_API_MODE', 'mock');
     const user = userEvent.setup();
     renderApp('/app/market/1?reviewPreview=buy', { user: CUSTOMER });
-    const dialog = await screen.findByRole('dialog', { name: 'Tinjau order beli' });
+    const dialog = await screen.findByRole('dialog', { name: 'Tinjau order beli' }, FIRST_RENDER_WAIT); // Batch 17b: the lazily loaded preview is cold on its first render; a LOCAL wait on this one assertion (F-26 pattern of 13d), no global timeout raised
     expect(within(dialog).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Rp2.750.000,00');
     await user.click(within(dialog).getByRole('button', { name: 'Kirim order beli' })); // connected to nothing in the preview
     await user.click(within(dialog).getByRole('button', { name: 'Ubah order' }));
@@ -167,6 +168,7 @@ describe('the development preview of the order review (Batch 13c; never in produ
 
   it('the customer\'s own review shows the figures of the API, never the illustrative ones', async () => {
     vi.stubEnv('VITE_API_MODE', 'mock');
+    vi.stubEnv('VITE_ENABLE_ORDER_SUBMISSION', 'true'); // Batch 17b-PM: the review exists only when order submission is switched on
     const user = userEvent.setup();
     renderApp('/app/market/1', { user: CUSTOMER });
     const panel = await ticket();
@@ -186,7 +188,7 @@ describe('the development preview of the order RESULT panel (Batch 14c; never in
     vi.stubEnv('VITE_API_MODE', 'mock');
     const user = userEvent.setup();
     renderApp('/app/market/1?resultPreview=uncertain', { user: CUSTOMER });
-    expect(await screen.findByRole('heading', { name: 'Hasil order belum pasti' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Hasil order belum pasti' }, FIRST_RENDER_WAIT)).toBeInTheDocument(); // Batch 17b: local wait, see above
     expect(screen.getByText('Status pengiriman order belum dapat dipastikan.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Periksa status' })); // only animates the preview (Batch 14d): RECOVERING, no request
     expect(screen.getByRole('heading', { name: 'Memeriksa status order…' })).toBeInTheDocument();

@@ -109,7 +109,7 @@ describe('parseConfig: valid environments', () => {
       isReal: true,
       apiBaseUrl: '/api/v1',
       appEnv: 'production',
-      features: { ai: false, push: false },
+      features: { ai: false, push: false, orderSubmission: false },
     });
   });
 
@@ -134,7 +134,7 @@ describe('parseConfig: valid environments', () => {
       isReal: false,
       apiBaseUrl: DEFAULT_MOCK_API_BASE_URL,
       appEnv: 'development',
-      features: { ai: false, push: false },
+      features: { ai: false, push: false, orderSubmission: false },
     });
   });
 
@@ -181,18 +181,18 @@ describe('parseConfig: valid environments', () => {
 
 describe('parseConfig: boolean feature flags', () => {
   it('"true" and "1" enable a flag', () => {
-    expect(parseConfig({ ...VALID_REAL, VITE_ENABLE_AI: 'true', VITE_ENABLE_PUSH: '1' }).features).toEqual({ ai: true, push: true });
+    expect(parseConfig({ ...VALID_REAL, VITE_ENABLE_AI: 'true', VITE_ENABLE_PUSH: '1' }).features).toEqual({ ai: true, push: true, orderSubmission: false });
   });
 
   it('"false" and "0" disable a flag (the string "false" does not enable anything)', () => {
-    expect(parseConfig({ ...VALID_REAL, VITE_ENABLE_AI: 'false', VITE_ENABLE_PUSH: '0' }).features).toEqual({ ai: false, push: false });
+    expect(parseConfig({ ...VALID_REAL, VITE_ENABLE_AI: 'false', VITE_ENABLE_PUSH: '0' }).features).toEqual({ ai: false, push: false, orderSubmission: false });
   });
 
   it('an unset flag is off', () => {
     const env = { ...VALID_REAL };
     delete env.VITE_ENABLE_AI;
     delete env.VITE_ENABLE_PUSH;
-    expect(parseConfig(env).features).toEqual({ ai: false, push: false });
+    expect(parseConfig(env).features).toEqual({ ai: false, push: false, orderSubmission: false });
   });
 
   it('an invalid boolean is an error that names the variable', () => {
@@ -283,5 +283,23 @@ describe('getConfig reads import.meta.env', () => {
     vi.stubEnv('VITE_API_MODE', 'real');
     vi.stubEnv('VITE_API_BASE_URL', '');
     expect(() => getConfig()).toThrow(ConfigError);
+  });
+});
+
+describe('VITE_ENABLE_ORDER_SUBMISSION (Batch 17b-PM)', () => {
+  it('is OFF when it is missing, empty or false, in every mode and environment', () => {
+    for (const env of [VALID_REAL, { ...VALID_REAL, VITE_APP_ENV: 'production' }, { ...VALID_REAL, VITE_APP_ENV: 'development' }, { ...VALID_REAL, VITE_API_MODE: 'mock' }]) {
+      expect(parseConfig(env).features.orderSubmission).toBe(false);
+      expect(parseConfig({ ...env, VITE_ENABLE_ORDER_SUBMISSION: '' }).features.orderSubmission).toBe(false);
+      expect(parseConfig({ ...env, VITE_ENABLE_ORDER_SUBMISSION: 'false' }).features.orderSubmission).toBe(false);
+    }
+    expect(parseConfig({ DEV: true }).features.orderSubmission).toBe(false);
+  });
+  it('is ON only when it is explicitly true (or 1)', () => {
+    expect(parseConfig({ ...VALID_REAL, VITE_API_MODE: 'mock', VITE_ENABLE_ORDER_SUBMISSION: 'true' }).features.orderSubmission).toBe(true);
+    expect(parseConfig({ ...VALID_REAL, VITE_ENABLE_ORDER_SUBMISSION: '1' }).features.orderSubmission).toBe(true);
+  });
+  it('a value that is not a boolean is a configuration problem, never a silent "on"', () => {
+    expect(() => parseConfig({ ...VALID_REAL, VITE_ENABLE_ORDER_SUBMISSION: 'yes' })).toThrow(/VITE_ENABLE_ORDER_SUBMISSION/);
   });
 });
