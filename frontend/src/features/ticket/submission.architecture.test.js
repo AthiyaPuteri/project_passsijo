@@ -40,12 +40,13 @@ describe('one way to send an order', () => {
     expect(app.filter((p) => p !== 'src/utils/placeOrderContract.js' && /buildPlaceOrderRequest/.test(strip(read(p))))).toEqual(['src/features/ticket/useOrderTicket.js']);
   });
   it('the key utility is used by the files that send, recover or remember a request with a key, and by nothing else', () => {
-    const submission = ['src/services/orderSubmissionApi.js', 'src/services/orderRecoveryApi.js', 'src/services/unresolvedOrderStore.js', 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionModel.js'];
+    const submission = ['src/services/orderSubmissionApi.js', 'src/services/orderWritePolicy.js', 'src/services/orderRecoveryApi.js', 'src/services/unresolvedOrderStore.js', 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionModel.js'];
     expect(importersOf('src/utils/idempotencyKey.js').sort()).toEqual([...submission, ...CANCELLATION_KEY_USERS, ...RUN_CREATION_KEY_USERS].sort());
   });
   it('orderTransport.js hands out a POST for the submission service and reads for the recovery, and nothing more', () => {
     const text = strip(read('src/services/orderTransport.js'));
-    expect(text).toMatch(/createOrderSubmissionApi\(Object\.freeze\(\{ post: getAuthTransport\(\)\.post \}\)\)/);
+    // Batch 17b-PM: the POST is wrapped by orderWritePolicy.js (one path, a mandatory generation, no other option, nothing while submission is switched off); no other verb or transport call is handed out.
+    expect(text).toMatch(/createOrderSubmissionApi\(Object\.freeze\(\{ post: guardOrderPost\(getAuthTransport\(\)\.post, \{ isEnabled: isOrderSubmissionEnabled \}\) \}\)\)/);
     expect(text).toMatch(/createOrderRecoveryApi\(getReadTransport\(\)\)/);
     expect(text).not.toMatch(/\.(put|patch|delete|request|get)\b/);
   });

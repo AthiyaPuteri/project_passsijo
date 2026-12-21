@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resetAuthStoreForTests } from '../../stores/useAuthStore.js';
 import { renderApp } from '../../test/routerHelpers.jsx';
-import { STAFF } from '../../test/authFixtures.js';
+import { STAFF_ALL } from '../../test/staffFixtures.js';
 
 afterEach(() => resetAuthStoreForTests());
 
@@ -53,7 +53,7 @@ describe('staff sidebar contrast (tokens)', () => {
 
 describe('staff sidebar controls use the light focus ring', () => {
   it('every link and enabled button inside the sidebar uses focus-ring-light, never the dark-on-dark ring', () => {
-    renderApp('/staff', { user: STAFF });
+    renderApp('/staff', { user: STAFF_ALL });
     const sidebar = screen.getByRole('complementary');
     const controls = [...sidebar.querySelectorAll('a, button')].filter((element) => !element.disabled);
     expect(controls.length).toBeGreaterThan(10);

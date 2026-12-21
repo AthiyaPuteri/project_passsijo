@@ -28,6 +28,12 @@ const UNCERTAIN = {
   edit: 'Belum pasti apakah perubahan tersimpan. Coba lagi: mengulang tidak akan menggandakannya.',
 };
 
+/** An answer got lost and the list holds a post or reply that says the same (Batch 20c, COM-03): a candidate, never "it was sent". */
+const CANDIDATE = {
+  post: 'Belum pasti apakah postingan Anda terkirim. Ada postingan dengan isi yang sama di daftar, tetapi itu bisa saja bukan kiriman barusan. Periksa dulu; mengirim lagi bisa membuatnya tampil dua kali.',
+  reply: 'Belum pasti apakah balasan Anda terkirim. Ada balasan dengan isi yang sama di daftar, tetapi itu bisa saja bukan kiriman barusan. Periksa dulu; mengirim lagi bisa membuatnya tampil dua kali.',
+};
+
 const UNKNOWN = {
   topics: 'Ada topik yang sudah tidak tersedia. Pilih topik lain.',
   symbols: 'Ada kode saham yang tidak dikenal. Periksa lagi penulisannya.',
@@ -58,7 +64,7 @@ export function describeWritingProblem(error, what) {
   if (Object.keys(problems).length > 0) return problems;
   if (error?.code === 'COMMUNITY_RESTRICTED') return { form: describeRestriction(error) };
   if (Object.hasOwn(REFUSALS, error?.code ?? '')) return { form: REFUSALS[error.code] };
-  if (error?.outcomeUncertain) return { form: UNCERTAIN[what] };
+  if (error?.outcomeUncertain) return { form: error.candidatePostId !== undefined && Object.hasOwn(CANDIDATE, what) ? CANDIDATE[what] : UNCERTAIN[what] };
   if (['PROFILE_REQUIRED', 'CUSTOMERS_ONLY', 'TOKEN_EXPIRED'].includes(error?.code) || error?.status === 429) return { form: describeWriteError(error) };
   return { form: FAILED[what] };
 }

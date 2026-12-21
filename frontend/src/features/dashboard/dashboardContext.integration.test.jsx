@@ -11,7 +11,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests, useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, sessionOf } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { renderApp } from '../../test/routerHelpers.jsx';
+import { issuedTokenForSwitch, renderApp, sessionFor } from '../../test/routerHelpers.jsx';
 import { DashboardPage } from './DashboardPage.jsx';
 import { useDashboardData } from './useDashboardData.js';
 
@@ -211,7 +211,7 @@ describe('B3 at the hook: a retry held from an old render still asks for the con
     useEffect(() => { onSections(sections); });
     return <DashboardPage sections={sections} />;
   }
-  const signIn = () => act(() => { useAuthStore.getState().setSession(sessionOf(CUSTOMER)); });
+  const signIn = () => act(() => { useAuthStore.getState().setSession(sessionFor(CUSTOMER)); });
 
   it('calling the retry of the old account after the switch reads the new account', async () => {
     failing.add('1/2');
@@ -264,14 +264,11 @@ describe('B3 at the hook: a retry held from an old render still asks for the con
 });
 
 describe('B5: no account, or an account without a run', () => {
-  it('no account: the account-scoped cards say so, and no account-scoped request is sent', async () => {
+  it('no account CONFIRMED by the server: /app goes to /onboarding (Batch 18c, D-05) and no account-scoped request is sent', async () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [] })));
     renderApp('/app', { user: CUSTOMER });
-    expect(await within(card('Total ekuitas')).findByText('Belum ada akun simulasi.')).toBeInTheDocument();
-    expect(within(card('Posisi saham')).getByText('Belum ada akun simulasi.')).toBeInTheDocument();
-    expect(within(card('Order terbaru')).getByText('Belum ada akun simulasi.')).toBeInTheDocument();
-    expect(screen.queryByText('Memuat posisi…')).not.toBeInTheDocument();
-    expect(await within(card('Riset terbaru')).findByText('Membaca order limit: kapan order Anda terisi')).toBeInTheDocument(); // the rest still works
+    expect(await screen.findByRole('heading', { level: 1, name: 'Siapkan akun simulasi' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/onboarding');
     expect(scoped()).toEqual([]);
   });
 
@@ -301,7 +298,7 @@ describe('B4: a new session clears the workspace choice and the data of the old 
     await shown(card('Total ekuitas'), rupiah(cashOf(2, 5)));
     act(() => {
       useAuthStore.getState().clearSession();
-      useAuthStore.getState().setSession(sessionOf({ ...CUSTOMER, userId: 9, username: 'pelanggan_baru', email: 'baru@example.test' }, { accessToken: 'token-baru' }));
+      useAuthStore.getState().setSession(sessionOf({ ...CUSTOMER, userId: 9, username: 'pelanggan_baru', email: 'baru@example.test' }, { accessToken: issuedTokenForSwitch() }));
     });
     // the choice of account B belonged to the old session: the new one starts from its own accounts (and selects its first)
     await waitFor(() => expect(ws().accountId).toBe(1));

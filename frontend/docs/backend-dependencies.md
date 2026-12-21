@@ -355,7 +355,7 @@ Batch 11a hanya visual (fixture mock, kini dipindah ke `src/test/ordersFixtures.
 | ORD-10 | "Status diperbarui otomatis selama ada order terbuka" | tidak ada push/SSE di OpenAPI; polling GET biasa | IMPLEMENTED (11c, FE polling) | Kalimat ditampilkan di Daftar Order HANYA saat polling aktif (ada order tidak final di halaman). Lihat ORD-19..24. |
 | ORD-11 | "Berlaku sampai … hari ini" | `Order.expiresAt` | READY IN OPENAPI | Ditampilkan sebagai tanggal dan jam (tanpa kata "hari ini": butuh jam referensi). |
 | ORD-12 | Batalkan sisa | `POST /orders/{orderId}/cancel` (`expectedVersion` opsional, `Idempotency-Key`) | DEFERRED ke Batch 15 | Tombol digambar nonaktif dengan alasan; tanpa dialog dan tanpa request. Dialog konfirmasi FigCraft s39 dan hasil s40 ("Dibatalkan sebagian" + pesan) = Batch 15 (pesan dan label status sudah ada sebagai tampilan). |
-| ORD-13 | Kirim order / tiket order | `POST /orders` | CONNECTED (14e) | Dari tiket di Detail saham; hasilnya membuka `/app/orders/{id}`. |
+| ORD-13 | Kirim order / tiket order | `POST /orders` | CONNECTED (14e, mock) — **DIGERBANGKAN (17b-PM): mati kecuali `VITE_ENABLE_ORDER_SUBMISSION=true`; belum diverifikasi terhadap backend nyata** | Dari tiket di Detail saham; hasilnya membuka `/app/orders/{id}`. |
 | ORD-14 | Akun dan run di hero ("Akun simulasi utama, Run 2, aktif sejak 1 Des 2026") | `GET /accounts` | 11b | Kotak hanya informasi; Account Selector tetap backlog Batch 9. |
 | ORD-15 | Keterbatasan mock | n/a | KETERBATASAN MOCK | Dataset mock `orders.js` (11 order, id 1..11) tidak memiliki events, fills, atau reservation, dan id/isinya berbeda dari prototipe (1042/1031/1019/987). Fixture 11a bersifat presentasional dan terpisah; 11b harus memutuskan perluasan mock dengan bentuk yang sudah terverifikasi (ORD-02). Handler bisnis MSW belum menegakkan Bearer (DASH-18/MKT-16). |
 | ORD-16 | Kepemilikan dan isolasi akun/run | list: `accountId` (wajib) dan `paperRunId`; detail: tanpa keduanya | PARTIAL | Order milik pengguna dan terikat pada akun dan paper run (field pada `Order`). List dapat difilter akun+run lewat query; detail tidak, sehingga FE memverifikasi dari jawaban (ORD-02). Backend memeriksa kepemilikan run (`findOwnedRun`) dan 404 untuk order orang lain (bukti kode + OpenAPI). Mock MSW tidak menegakkan Bearer dan route detailnya mengembalikan order mana pun (diuji: FE tetap menyembunyikan order di luar konteks); keandalan jaminan backend perlu diverifikasi di Batch 22. |
@@ -403,7 +403,7 @@ Batch 13a hanya tampilan tiket (tanpa pembacaan atau penulisan tiket). Tabel ini
 | TKT-BE-04 | Satuan jumlah | `PlaceOrderRequest.quantity` dalam lembar (kelipatan lot) | VERIFIED; RESOLVED di FE 13b | UI memakai lot; lembar = lot × `lotSize`, BigInt, `lotSize` null menutup kolom (TKT-03). |
 | TKT-BE-05 | Perkiraan nilai dan biaya | `GET /orders/estimate` (skema `OrderEstimate`) | CONNECTED (14e) | Dipanggil sekali saat Review dibuka, tidak saat mengetik. Tidak menahan apa pun; server memeriksa lagi saat order dikirim. |
 | TKT-BE-06 | Daya beli / bisa dijual | `cash.buyingPower`, `positions.sellableQuantity` | SUPPORTED (dipakai Portofolio, PRT-02/03) | Dipasang pada tiket di 13b: Beli = `buyingPower` (satu bacaan kas tambahan), Jual = `sellableQuantity`; kecukupan daya beli butuh biaya (TKT-02), jadi tidak diperiksa lokal. |
-| TKT-BE-07 | Pengiriman order | `POST /orders` dengan `Idempotency-Key`; 409 `INSUFFICIENT_BUYING_POWER`/`INSUFFICIENT_SHARES`/`PAPER_RUN_CLOSED`, 503 `SERVICE_PAUSED`/`SETTLEMENT_CALENDAR_MISSING` | CONNECTED (14e) | Lewat `services/orderTransport.js`. Pembatalan order tetap Batch 15. |
+| TKT-BE-07 | Pengiriman order | `POST /orders` dengan `Idempotency-Key`; 409 `INSUFFICIENT_BUYING_POWER`/`INSUFFICIENT_SHARES`/`PAPER_RUN_CLOSED`, 503 `SERVICE_PAUSED`/`SETTLEMENT_CALENDAR_MISSING` | CONNECTED (14e, mock) — digerbangkan 17b-PM; verifikasi backend nyata: retensi kuitansi (SUB-02), skema `response` (SUB-18), semantik 404 (SUB-03) | Lewat `services/orderTransport.js`. Pembatalan order tetap Batch 15. |
 | TKT-BE-08 | Idempotency pengiriman order (Batch 14a) | header `Idempotency-Key` (UUID) wajib; lingkup (user, operasi, kunci); sidik badan; replay `Idempotency-Replayed: true`; 409/422 disimpan, 400/5xx/konflik sementara tidak | SUPPORTED (OpenAPI parameter + kode backend) | Retensi tanda terima TIDAK ditetapkan (SUB-02) |
 | TKT-BE-09 | Pemulihan hasil kirim (Batch 14a) | `GET /requests/{idempotencyKey}?operation=PLACE_ORDER` → `outcome`, `httpStatus`, `response`, `resourceKey`; 404 `REQUEST_NOT_FOUND` ambigu | SUPPORTED dengan batas (SUB-03) | `Order` tidak membawa kunci klien; pencocokan daftar bukan bukti |
 | TKT-BE-10 | Penerimaan di luar jam dan aturan harga sisi server (Batch 14a) | PENDING_ACK/QUEUED; `INVALID_LOT_MULTIPLE`/`INVALID_PRICE_STEP`/`PRICE_OUTSIDE_LIMIT` di 400 `VALIDATION_FAILED`; rincian galat dan `ORDER_VALUE_TOO_LARGE`, batas `quantity` 2^53−1, tidak memeriksa HALTED kuotasi: hanya dari kode | PARTIALLY SUPPORTED | Bukan kontrak publik; lihat TKT-01/17/19, SUB-06/07 |
@@ -489,3 +489,94 @@ Namun, penyelesaian backend dependencies dan pengujian integrasi yang relevan me
 | DOC-02 | Unduh PDF | `GET /documents/{id}/download` | CONNECTED (17b, MSW) | URL hanya dari ID; tipe `application/pdf`, tidak kosong, awalan `%PDF-`, hash `X-Document-SHA256` = hash daftar bila keduanya ada. Perilaku nyata (hash berkas, 503) belum terbukti. |
 | DOC-03 | Minta laporan bulanan | `POST /accounts/{id}/statements` | DEFERRED (K7) | Tidak diimplementasikan; baris "Tersedia 1 Jan 2027" pada FigCraft tidak ada padanan di kontrak dan tidak digambar. |
 
+## Batch 17c — Notifikasi (CONNECTED pada MSW saja; bukan integrasi backend nyata)
+
+| ID | Fitur | Endpoint (OpenAPI) | Status | Catatan |
+|---|---|---|---|---|
+| NOTIF-01 | Daftar notifikasi, jumlah belum dibaca, bel | `GET /notifications` (`unreadOnly`, `page`, `pageSize`) | CONNECTED (17c, MSW) | `unreadCount` = semua yang belum dibaca. Dibaca saat layout dipasang, panel dibuka, dan setelah tulis (K9); tanpa polling/push/SSE. |
+| NOTIF-02 | Tandai satu dibaca | `POST /notifications/{id}/read` | CONNECTED (17c, MSW) | Transport tulis 17a (tanpa allowlist baru). Tanpa `Idempotency-Key`. Hasil tak pasti diverifikasi dengan membaca ulang. |
+| NOTIF-03 | Tandai semua dibaca | `POST /notifications/read-all` | CONNECTED (17c, MSW) | `{updated}` tidak dibandingkan dengan hitungan layar. |
+| NOTIF-04 | Tujuan tautan | `Notification.deepLink`, `POST /me/deep-links/check` | Tautan: CONNECTED (validasi lokal, W17-04). Pemeriksaan server: TIDAK DIPAKAI (di luar allowlist 17a) | Lihat N17-02, N17-03, N17-04. |
+| NOTIF-05 | Preferensi notifikasi | `GET/PUT /me/notification-preferences` | GET: CONNECTED (17d, MSW, baca saja). PUT: TIDAK DIPAKAI (K6) | Status per kanal dari `enabled`/`locked`/`deliveryAvailable`; push selalu "Belum tersedia" selagi `deliveryAvailable` false. |
+| ACCT-01 | Nama tampilan akun | `GET /me` tanpa nama tampilan; tidak ada endpoint ubah nama akun | CONTRACT PENDING (K3) | Tab Profil baca saja. `PUT /me/profile` adalah profil Komunitas dan tidak dipakai. |
+| DEV-01 | Daftar perangkat | `GET /me/devices` | CONNECTED (17a baca, 17d layar; MSW) | `current` dipercaya hanya bila tepat satu. Sesi lama (sebelum slice E1) mungkin tanpa `current`: pencabutan nonaktif. |
+| DEV-02 | Cabut perangkat | `POST /me/devices/{id}/revoke` | CONNECTED (17d, MSW) | Hanya perangkat non-current terverifikasi; tanpa `Idempotency-Key`; hasil tak pasti diverifikasi dengan membaca ulang. Perilaku `currentSessionEnded` untuk perangkat lain belum terbukti di backend nyata. |
+| DEV-03 | Ganti nama perangkat, push | `PATCH /me/devices/{id}`, `PUT /me/push-registration` | DITUNDA / TIDAK DIPAKAI | Tanpa UI di FigCraft; tanpa izin browser. |
+| CONSENT-01 | Kebijakan yang disetujui | `GET /me/consents` | CONNECTED (17d, MSW, baca saja) | `textUri` "simulated" dan tidak dirender; `POST /me/consents` tidak dipakai. |
+| PREF-01 | Preferensi tampilan server | `GET/PUT /me/preferences` | DITUNDA (K5) | `usePreferencesStore` tidak disambungkan. |
+
+## Batch 18b — Registrasi (CONNECTED pada MSW saja; bukan integrasi backend nyata)
+
+| ID | Kebutuhan | Endpoint | Status | Catatan |
+|---|---|---|---|---|
+| REG-01 | Buat akun pelanggan | `POST /auth/register` | CONNECTED (18b, MSW) | Publik, 201 User tanpa token; 400, 409 `USERNAME_TAKEN`/`EMAIL_TAKEN`, 429. Tidak idempoten. Perilaku nyata (batas laju, email) belum terbukti. |
+| REG-02 | Aturan sandi | `POST /auth/register` | CONTRACT PENDING | Panjang minimum = konfigurasi server; hanya batas 72 byte yang diketahui klien. |
+| REG-03 | Nama tampilan saat daftar | tidak ada di `/auth/register` | NOT SUPPORTED | Desain s8 memilikinya; kontrak tidak. `PUT /me/profile` (Komunitas) terpisah. |
+| REG-04 | Persetujuan dan kebijakan privasi saat daftar | `POST /me/consents` (butuh sesi) | DITUNDA ke 18c; teks hukum BELUM ADA | Tidak ada purpose code privasi; `textUri` simulasi. |
+| REG-05 | Lanjutan onboarding | `GET /accounts`, `/me/consents`, `/risk-*`, `/applications` | NOT STARTED (18c–18e) | Lihat `batches/batch-18-plan.md`. |
+
+## Batch 18c — Gerbang onboarding dan consent (CONNECTED pada MSW saja; bukan integrasi backend nyata)
+
+| ID | Kebutuhan | Endpoint | Status | Catatan |
+|---|---|---|---|---|
+| ONB-01 | Apakah pelanggan punya akun | `GET /accounts` | CONNECTED (18c, MSW) | Satu-satunya fakta untuk "perlu onboarding". Tidak ada field `onboardingCompleted`. Status aplikasi: 18d. |
+| ONB-02 | Terima ketentuan | `POST /me/consents` `TERMS_ACCEPTANCE` | **CONTRACT PENDING (teks resmi BELUM ADA)** | Layanan, transport, dan baca-balik selesai dan diuji dengan fixture sintetis; UI penerimaan NONAKTIF sampai Syarat resmi ada. Tanpa purpose code privasi; email riset tidak dipetakan. |
+| ONB-03 | Posisi kebijakan | `GET /me/consents` | CONNECTED (18c, MSW) | `textUri`/`textSha256` tidak dipakai. |
+| REG-08 | Hasil 5xx registrasi | `POST /auth/register` | CONTRACT PENDING | Kontrak hanya 400/409/429; semua 5xx diperlakukan "belum pasti". Perlu konfirmasi apakah backend dapat menjawab 5xx setelah komit. |
+| ONB-04 | Kuesioner risiko, pengajuan akun, aktivasi | `/risk-*`, `/applications` | NOT STARTED (18d) | Saldo awal hanya dari server (D-10). |
+
+## Batch 18d — Profil risiko, pengajuan, aktivasi (CONNECTED pada MSW saja; bukan integrasi backend nyata)
+
+| ID | Kebutuhan | Endpoint | Status | Catatan |
+|---|---|---|---|---|
+| ONB-04 | Kuesioner risiko | `GET /risk-questionnaire` | CONNECTED (18d, MSW) | Versi dan soal dari server, tanpa poin. |
+| ONB-04b | Asesmen risiko | `GET/POST /risk-assessments` | CONNECTED (18d, MSW) | Skor dan band dari server; 200 jawaban sama, 201 baru, 409 `QUESTIONNAIRE_OUTDATED`; tanpa `Idempotency-Key`; 5xx diperlakukan tak pasti. |
+| ONB-09 | Pengajuan akun | `POST /applications` | CONNECTED (18d, MSW) | `Idempotency-Key` wajib (satu per niat, di memori); tanpa replay; rekonsiliasi dengan GET. Perilaku nyata (kunci, balapan, 5xx) belum terbukti. |
+| ONB-10 | Daftar dan detail pengajuan | `GET /applications`, `GET /applications/{id}` | CONNECTED (18d, MSW) | Status selain APPROVED hanya hasil hook tes di mock. |
+| ACCT-02 | Saldo awal akun baru | `GET /accounts/{id}/cash` | CONNECTED (18d, MSW) | Satu-satunya sumber saldo (D-10). Nilai fixture mock bukan nilai backend. |
+| ONB-02 | Terima ketentuan | `POST /me/consents` | **CONTRACT PENDING (teks resmi BELUM ADA)** | Menghambat pelanggan baru menyelesaikan onboarding lewat UI biasa. |
+
+## Batch 18e — Integrasi dan klarifikasi lingkup
+
+| ID | Kebutuhan | Endpoint | Status | Catatan |
+|---|---|---|---|---|
+| ONB-02 | Terima ketentuan | `POST /me/consents` | **BLOCKED — AUTHORITATIVE LEGAL CONTENT REQUIRED (D-04, OPEN)** | Pelanggan baru tidak dapat menyelesaikan onboarding lewat UI biasa. |
+| ONB-06 | Reload dan niat pengajuan | `POST /applications`, `GET /applications`, `GET /accounts` | **OPEN** sampai perilaku backend nyata diverifikasi | Kunci idempotensi hanya di memori; pengajuan yang masih diproses saat reload bisa tampak belum ada. |
+| ACCT-03 | Federasi dengan akun BIONS nyata (live) | tidak ada di kontrak | **NOT SUPPORTED — keputusan produk/arsitektur terpisah** | `User` = identitas login simulator; `Account` dari onboarding = PAPER; Paper Run milik akun itu. Tidak ada SSO, tidak ada penggabungan identitas PAPER/live. |
+| ACCT-04 | Trading pada akun sintetis di mock | `POST /orders` pada akun baru | NOT SUPPORTED (mock) | 403 `MOCK_NEW_USER_UNSUPPORTED`; bukan perilaku backend. |
+| VERIF-01 | Verifikasi backend nyata untuk registrasi dan onboarding | semua endpoint Batch 18 | DEFERRED (Batch 22) | Semua bukti Batch 18 adalah mock/jsdom. |
+
+| SUP-BE-01 | Baca kasus pelanggan (Batch 19b) | `GET /support/cases?page&pageSize`, `GET /support/cases/{id}` (kasus orang lain = 404 `CASE_NOT_FOUND`) | SUPPORTED (OpenAPI + kode backend dibaca) | Tanpa pencarian, sort, atau filter. Verifikasi backend nyata ditunda ke Batch 22. |
+| SUP-BE-02 | Buka kasus dan balas (19c) | `POST /support/cases`, `POST /support/cases/{id}/messages` | SUPPORTED di kontrak, DIPAKAI FE (mock) sejak 19c | Tanpa `Idempotency-Key`: hasil tak pasti tidak dapat dipastikan (D-S3, SUP-06). 5xx diperlakukan tak pasti. Batas lima kasus berjalan (409 `TOO_MANY_OPEN_CASES`) dan `CASE_CLOSED` dari kode backend. Verifikasi backend nyata ditunda ke Batch 22. |
+| SUP-BE-03 | Lampiran Support | — | NOT SUPPORTED | `purpose` unggah hanya `POST_ATTACHMENT` dan `RESEARCH_VERSION`. |
+| SUP-BE-04 | Pelanggan menutup atau membuka ulang kasus | — | NOT SUPPORTED | Hanya staf yang menyelesaikan; `CLOSED` belum pernah diisi backend. |
+| SUP-BE-05 | Kesetiaan mock Support (Batch 19d) | OpenAPI + kode backend dibaca vs mock | Dibandingkan; lihat tabel di `batch-19-plan.md` | Belum dimodelkan di mock: 415 jenis media, batas laju, pembersihan teks dan hitungan byte di server. Verifikasi backend nyata ditunda ke Batch 22. |
+| RES-BE-01 | Baca riset pelanggan (Batch 20b) | `GET /research` (documentType, symbol, page, pageSize), `GET /research/{id}`, `GET /research/{id}/versions/{n}`, `.../download` | SUPPORTED (OpenAPI + kode backend dibaca) | Tanpa pencarian atau sort. `mayRead`: PUBLIC; ENTITLED dengan hibah aktif; INTERNAL hanya staf; selainnya 404. Verifikasi backend nyata ditunda ke Batch 22. |
+| RES-BE-02 | Isi dan ringkasan riset | — | NOT SUPPORTED | Tidak ada field teks artikel, ringkasan, atau catatan versi. Butuh keputusan produk atau kontrak baru. |
+| RES-BE-03 | Integritas PDF | `sha256` pada versi dan header `X-Document-SHA256` | SUPPORTED | Server memeriksa file CLEAN terhadap hash; peramban mencocokkan header dan hash byte bila bisa. |
+| RES-BE-04 | Ide trading (`tradingIdeas`) | di detail versi | SUPPORTED di kontrak, DITUNDA di FE | D-R3. |
+| COM-BE-01 | Riwayat revisi postingan (Batch 20c) | `GET /posts/{postId}/revisions` | SUPPORTED (OpenAPI + kode backend dibaca) | Penulis melihat semua revisi; pembaca lain tidak melihat revisi lama yang di-HIDE/REMOVE kecuali dipulihkan moderator. Mock memakai isi lama buatan untuk postingan data contoh yang direvisi sebelum halaman dimuat. |
+| COM-BE-02 | Penulisan Community hanya CUSTOMER dengan profil | semua POST/PUT/DELETE Community | SUPPORTED | Staf: 403 `CUSTOMERS_ONLY`; pelanggan tanpa profil: 409 `PROFILE_REQUIRED` (laporan tidak butuh profil). Tidak butuh akun PAPER. |
+| COM-BE-03 | Tulis post/balasan tanpa idempotency | `POST /posts`, `POST /posts/{id}/replies` | NOT SUPPORTED | Hasil hilang tak bisa dipastikan; FE hanya memberi kandidat dan tidak mengulang. Butuh kunci idempotensi di backend. |
+| COM-BE-04 | Urutan penolakan tulis Community (Batch 20d) | semua tulis Community | SUPPORTED (kode backend dibaca) | `authenticate`, lalu validasi params dan body, lalu `requireCustomer` di service. Mock mengikuti urutan ini; bentuk body lengkap (mis. batas panjang) dan kode galat rinci tetap perlu dicocokkan di Batch 22. |
+| STF-BE-01 | Model peran staf (Batch 21b) | `GET /me` (`staffRoles`), `requireStaffRole` di semua route `/staff/*` | SUPPORTED (kode backend dibaca) | Grant independen; ADMIN bukan superuser; grant dibaca tiap permintaan; sesi harus selesai langkah kode email (`MFA_REQUIRED`). FE hanya membentuk antarmuka. |
+| STF-BE-02 | Baca log audit staf | — | NOT SUPPORTED | Audit hanya ditulis; tidak ada endpoint baca. |
+| STF-BE-03 | Administrasi peran dan sesi staf | — | NOT SUPPORTED | Tidak ada endpoint; halaman "Belum tersedia". |
+| STF-BE-04 | Ringkasan staf | — | NOT SUPPORTED | Tidak ada endpoint ringkasan; kartu landing hanya navigasi dan satu bacaan `attention`. |
+| STF-BE-05 | Pencarian pengguna untuk grant riset dan pembatasan | — | NOT SUPPORTED | Hanya `userId`; keputusan produk (S6) untuk 21e dan 21f. |
+| STF-BE-06 | Saklar layanan (Batch 21c) | `GET` dan `PUT /staff/ops/service-controls` | SUPPORTED (kode dibaca) | Enam layanan; ubah perlu grant tim layanan, SECURITY_OPS, atau ADMIN; tanpa Idempotency-Key. Efek saklar AI belum terbukti di kode. |
+| STF-BE-07 | Status ops (Batch 21c) | `GET /staff/ops/status` | SUPPORTED | Dibaca penuh; kode `attention` yang tak dikenal tampil sebagai teks. |
+| STF-BE-08 | Outbox gagal dan kirim ulang (Batch 21c) | `GET /staff/ops/outbox/dead`, `POST .../replay` | SUPPORTED | Tanpa payload; kirim ulang hanya TRADING_OPS dan ADMIN; 404 dan 409 terdokumentasi; tanpa Idempotency-Key, jadi jawaban yang hilang tidak dapat dipastikan. |
+| STF-BE-09 | Antrean dan detail kasus staf (Batch 21d) | `GET /staff/support/cases`, `GET /staff/support/cases/{id}` | SUPPORTED (kode dibaca) | SUPPORT atau ADMIN; `all` = antrean + milik saya; ADMIN membuka kasus apa pun lewat ID; detail kasus petugas lain = 404; catatan internal hanya di tampilan staf. |
+| STF-BE-10 | Ambil, balas atau catat, selesaikan kasus (Batch 21d) | `POST .../assign`, `.../messages`, `.../resolve` | SUPPORTED | Hanya petugas yang ditugaskan yang bekerja (409 `CASE_NOT_ASSIGNED_TO_YOU`); ambil hanya kasus OPEN tanpa petugas (409 `CASE_NOT_ASSIGNABLE`); tanpa Idempotency-Key, jadi jawaban yang hilang tidak dapat dipastikan dan balasan ganda mungkin terjadi bila dikirim ulang. |
+| STF-BE-11 | Notifikasi balasan dukungan (Batch 21d) | worker outbox, `SUPPORT_REPLY` | SUPPORTED (kode dibaca) | Dibuat oleh worker setelah balasan CUSTOMER atau penyelesaian; tidak mengulang isi; tautan `/support/cases/{id}`; tidak untuk catatan INTERNAL. Waktu kemunculan di backend nyata tidak dijamin seketika. |
+| STF-BE-12 | Pencarian, ganti petugas, buka ulang, prioritas, lampiran Dukungan | — | NOT SUPPORTED | Tidak ada endpoint; tidak dibuat di FE. |
+| STF-BE-13 | Moderasi: antrean, revisi, lampiran, keputusan, pembatasan (Batch 21e) | tujuh operasi `/staff/moderation/**` | SUPPORTED (kode dibaca) | Hanya MODERATOR. `reports`, `flags`, `actions` bertipe `object` di OpenAPI: FE membaca bidang yang kini ditulis backend; kepastian skema perlu dari tim backend. |
+| STF-BE-14 | Konkurensi keputusan (Batch 21e) | `POST .../actions` | SUPPORTED (kode dibaca) | Baris kiriman dikunci; 409 REVISION_NOT_CURRENT atau POST_REMOVED. Tidak ada Idempotency-Key: hasil tidak pasti tidak dapat dibuktikan lewat permintaan ulang. |
+| STF-BE-15 | Pencarian pengguna, banding moderasi, ACCOUNT_ACCESS | — | NOT SUPPORTED | Tidak ada endpoint atau belum ditegakkan; tidak dibuat di FE. |
+| STF-BE-16 | Daftar dokumen staf dan isi `latestVersion` (Batch 21f) | `GET /staff/research/documents` | SUPPORTED (kode dibaca) | Item hanya `object` di OpenAPI; FE membaca bidang yang kini ditulis backend. Kepastian skema perlu dari tim backend. |
+| STF-BE-17 | Status unggahan (Batch 21f) | `GET /uploads/{fileId}` | SUPPORTED, TANPA GERBANG STAF | Hanya `authenticate` dan pemilik berkas; tidak ada pemeriksaan MFA atau grant. Perlu keputusan backend apakah itu disengaja. |
+| STF-BE-18 | Pemindaian dan penerbitan terjadwal (Batch 21f) | worker | SUPPORTED (kode dibaca) | Berkas PENDING sampai worker memindai; tanpa pemindai unggahan 503. Penerbitan terjadwal dilakukan worker atas nama penyetuju. FE tidak memodelkan jeda dan tidak polling. |
+| STF-BE-19 | Daftar unggahan milik publisher, penyuntingan ide trading, pencarian pengguna | — | NOT SUPPORTED / tidak dalam lingkup | Tidak ada endpoint daftar unggahan: unggahan yang jawabannya hilang tidak dapat ditemukan lagi oleh FE. |
+| STF-BE-20 | Perilaku `GET /uploads/{id}` untuk staf (Batch 21g) | `GET /uploads/{fileId}` | DIVERIFIKASI DARI KODE | Hanya `authenticate`; pemilik berkas saja yang melihat; tidak ada MFA atau grant. Pertanyaan tetap: apakah staf tanpa langkah kode memang boleh membaca status unggahan sendiri. FE tidak menambah pemeriksaan sendiri. |
+| STF-BE-21 | Matriks grant yang dipegang FE (Batch 21g) | seluruh `/staff/**` | DIVERIFIKASI | 31 rute dicocokkan dengan berkas rute backend: Ops (status, antrean mati: TRADING_OPS, SECURITY_OPS, ADMIN; kirim ulang: TRADING_OPS, ADMIN; kontrol: gabungan peran pengalih), Support (SUPPORT, ADMIN), Moderasi (MODERATOR), Riset (RESEARCH_PUBLISHER). Tes gagal bila backend mengubahnya dan berkasnya terbaca. |

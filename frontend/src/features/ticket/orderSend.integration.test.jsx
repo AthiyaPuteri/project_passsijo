@@ -37,6 +37,7 @@ beforeEach(() => {
   reset();
   sessionStorage.clear();
   vi.stubEnv('VITE_API_MODE', 'mock');
+  vi.stubEnv('VITE_ENABLE_ORDER_SUBMISSION', 'true'); // Batch 17b-PM: order submission is OFF unless it is explicitly switched on; this file tests the journey with it on (the off state: orderSubmissionGate.integration.test.jsx)
   mockAuth.resetAuthMock({ now: Date.now() });
   requests = [];
   server.events.on('request:start', observe);
@@ -57,8 +58,8 @@ const estimates = () => requests.filter((r) => r.path === '/orders/estimate');
 const noted = () => JSON.parse(sessionStorage.getItem(UNRESOLVED_ORDERS_KEY) ?? '[]');
 const line = (root, label) => within(root).getByText(label).nextSibling;
 
-async function openTicket() {
-  const view = renderApp('/app/market/1', { user: CUSTOMER });
+async function openTicket({ accessToken } = {}) {
+  const view = renderApp('/app/market/1', { user: CUSTOMER, accessToken });
   const p = await panel();
   await waitFor(() => expect(lots(p)).toBeEnabled());
   return { view, p, user: userEvent.setup() };
@@ -298,8 +299,9 @@ describe('an order whose answer was lost: never two orders', () => {
     const { view } = await send();
     await screen.findByRole('dialog', { name: 'Hasil order belum pasti' });
     view.unmount();
+    const sameToken = useAuthStore.getState().accessToken; // a reload keeps the session: the receipt of the order belongs to this token
     reset(); // everything in memory is gone; the tab's storage is not
-    const { p, user } = await openTicket();
+    const { p, user } = await openTicket({ accessToken: sameToken });
     expect(p).toHaveTextContent('Hasil order DEMO-A belum pasti');
     await user.click(within(p).getByRole('button', { name: 'Lihat status order' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Halaman dimuat ulang sebelum ada jawaban');

@@ -150,6 +150,41 @@ describe('the list (FigCraft s24)', () => {
   });
 });
 
+describe('the run label (PM-04: the run NUMBER of the account, never the run id)', () => {
+  const run = (paperRunId, runNumber, status) => ({ paperRunId, runNumber, status, startedAt: '2026-11-01T02:00:00Z', endedAt: null, rulesVersion: 'SIM-RULES-1.2', engineVersion: 'SIM-ENGINE-1.0', cashAvailabilityPolicy: 'SETTLED_ONLY' });
+  const account = (runs) => HttpResponse.json({ accountId: 1, label: 'Akun simulasi utama', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', createdAt: '2026-11-01T02:00:00Z', activeRun: { paperRunId: 2, runNumber: 7, startedAt: '2026-12-01T02:00:00Z', rulesVersion: 'SIM-RULES-1.2', cashAvailabilityPolicy: 'SETTLED_ONLY' }, runs });
+
+  it('shows the number the account\'s runs give, even when it is not the id: run ids 1 and 2 are this account\'s runs 6 and 7', async () => {
+    server.use(http.get('*/api/v1/accounts/:id', () => account([run(1, 6, 'ARCHIVED'), run(2, 7, 'ACTIVE')])));
+    renderApp('/app/documents', { user: CUSTOMER });
+    const body = within(await table());
+    await waitFor(() => expect(body.getAllByText('Run 7').length).toBeGreaterThan(0));
+    expect(body.getAllByText('Run 6').length).toBeGreaterThan(0);
+    expect(body.queryByText('Run 1')).toBeNull();
+    expect(body.queryByText('Run 2')).toBeNull();
+    expect(requests.some((request) => /^\/accounts\/1$/.test(request.path))).toBe(true);
+  });
+
+  it('a run the account\'s runs do not give is just "Run": no id is shown and nothing is guessed', async () => {
+    server.use(http.get('*/api/v1/accounts/:id', () => account([run(2, 7, 'ACTIVE')])));
+    renderApp('/app/documents', { user: CUSTOMER });
+    const body = within(await table());
+    await waitFor(() => expect(body.getAllByText('Run 7').length).toBeGreaterThan(0));
+    const rows = body.getAllByRole('row').slice(1);
+    const labels = rows.map((row) => within(row).getAllByRole('cell')[0]?.textContent);
+    expect(labels).toContain('Run'); // documents of run 1
+    expect(body.queryByText('Run 1')).toBeNull();
+  });
+
+  it('when the read of the account\'s runs fails the list still draws, with the run the workspace knows and "Run" for the others', async () => {
+    server.use(http.get('*/api/v1/accounts/:id', () => HttpResponse.json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'x', details: [], requestId: 'r' } }, { status: 503 })));
+    renderApp('/app/documents', { user: CUSTOMER });
+    const body = within(await table());
+    expect(body.getAllByText('Run 2').length).toBeGreaterThan(0); // the active run's number came with the account list
+    expect(body.queryByText('Run 1')).toBeNull();
+  });
+});
+
 describe('the download', () => {
   it('saves a GENERATED document: GET by id with the Bearer token, checked, under a SAFE file name (the folder part of the server\'s name is dropped)', async () => {
     server.use(http.get('*/api/v1/documents/:id/download', () => pdf()));

@@ -10,7 +10,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests, useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, STAFF, SYSTEM_USER, sessionOf } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * The order detail with its data layer (Batch 11b), through the real route tree, guard, read hooks, authenticated read transport and the mock API (MSW). jsdom evidence, not a browser, and the
@@ -23,7 +23,7 @@ const observe = ({ request }) => {
   const url = new URL(request.url);
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$)/.test(request.path));
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const seen = () => dataRequests().map((request) => `${request.method} ${request.path}${request.search}`);
 
 beforeEach(() => {
@@ -125,7 +125,7 @@ describe('the order detail reads what the contract offers, through the authentic
     await heading('Order / 0007');
     await waitFor(() => expect(within(card('Ringkasan order')).getByText('Terisi 2 dari 5 lot')).toBeInTheDocument());
     expect(seen().sort()).toEqual(['GET /accounts', 'GET /instruments/2', 'GET /orders/7']);
-    for (const request of dataRequests()) expect(request.authorization, request.path).toBe('Bearer test-only-token');
+    for (const request of dataRequests()) expect(request.authorization, request.path).toBe(currentBearer());
     expect(requests.filter((request) => request.method !== 'GET' && !/^\/auth\//.test(request.path))).toEqual([]);
     expect(dataRequests().some((request) => /events|fills|cancel/.test(request.path))).toBe(false);
   });

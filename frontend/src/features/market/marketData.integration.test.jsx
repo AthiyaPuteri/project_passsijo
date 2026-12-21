@@ -10,7 +10,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, STAFF, SYSTEM_USER } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * Pasar with its data layer (Batch 10b), through the real route tree, guard, read hooks, authenticated read transport and the mock API (MSW).
@@ -25,7 +25,7 @@ const observe = ({ request }) => {
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
 // The Pantauan strip of the layout (GET /watchlists, Batch 10d) is tested in pantauan.integration.test.jsx; it is not one of the page's own reads.
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$)/.test(request.path));
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const seen = () => dataRequests().map((request) => `${request.method} ${request.path}${request.search}`);
 const listRequests = () => dataRequests().filter((request) => request.path === '/instruments');
 
@@ -99,7 +99,7 @@ describe('Pasar reads what the contract offers, through the authenticated read t
       'GET /instruments?page=1&pageSize=10',
       'GET /market/indices',
     ]);
-    for (const request of dataRequests()) expect(request.authorization, request.path).toBe('Bearer test-only-token');
+    for (const request of dataRequests()) expect(request.authorization, request.path).toBe(currentBearer());
     expect(dataRequests().filter((request) => request.method !== 'GET')).toEqual([]); // no business mutation
     expect(dataRequests().filter((request) => /bars|orders|watchlists|positions|performance/.test(request.path))).toEqual([]); // history is 10c, watchlists 10d
   });

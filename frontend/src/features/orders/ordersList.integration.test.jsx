@@ -14,7 +14,7 @@ import { resetWorkspaceStoreForTests, useWorkspaceStore } from '../../stores/use
 import { CUSTOMER, STAFF, SYSTEM_USER, sessionOf } from '../../test/authFixtures.js';
 import { LocationProbe } from '../../test/LocationProbe.jsx';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * The order list with its data layer (Batch 11b), through the real route tree, guard, read hooks, authenticated read transport and the mock API (MSW). jsdom evidence, not a browser, and the
@@ -28,7 +28,7 @@ const observe = ({ request }) => {
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
 // The Pantauan strip of the layout (GET /watchlists) is tested in pantauan.integration.test.jsx; it is not one of the page's own reads.
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$)/.test(request.path));
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const orderRequests = () => dataRequests().filter((request) => request.path === '/orders');
 
 beforeEach(() => {
@@ -122,7 +122,7 @@ describe('the order list reads what the contract offers, through the authenticat
       'GET /instruments?page=1&pageSize=100',
       `GET /orders${SEARCH()}`,
     ]);
-    for (const request of dataRequests()) expect(request.authorization, request.path).toBe('Bearer test-only-token');
+    for (const request of dataRequests()) expect(request.authorization, request.path).toBe(currentBearer());
     expect(requests.filter((request) => request.method !== 'GET' && !/^\/auth\//.test(request.path))).toEqual([]);
   });
 

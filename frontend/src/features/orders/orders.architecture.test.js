@@ -87,7 +87,7 @@ describe('Batch 11b: the order screens draw state; the data layer is separate', 
   });
 
   it('only the order data service names the order endpoints (plus the Beranda\'s own read, from Batch 9b); the routes use hooks, not services', () => {
-    expect(code.filter((p) => rel(p).startsWith('src/services/') && /['"`]\/orders/.test(read(rel(p)))).map(rel).sort()).toEqual(['src/services/dashboardApi.js', 'src/services/orderApi.js', 'src/services/orderSubmissionApi.js']); // Batch 14b: the submission service is test-isolated (submission.architecture.test.js) and is not a read
+    expect(code.filter((p) => rel(p).startsWith('src/services/') && /['"`]\/orders/.test(read(rel(p)))).map(rel).sort()).toEqual(['src/services/dashboardApi.js', 'src/services/orderApi.js', 'src/services/orderSubmissionApi.js', 'src/services/orderWritePolicy.js']); // Batch 17b-PM: the guard of the order write names the one path it allows; Batch 14b: the submission service is test-isolated (submission.architecture.test.js) and is not a read
     for (const route of ['OrdersRoute.jsx', 'OrderDetailRoute.jsx']) expect(importsOf(`src/app/pages/${route}`).filter((i) => /services|stores/.test(i))).toEqual([]);
     const api = read('src/services/orderApi.js');
     expect(api).not.toMatch(/\.(post|put|patch|delete)\s*\(|\/cancel|Idempotency|\/market\/|\/orders\/\$\{[^}]*\}\/(events|fills)/);

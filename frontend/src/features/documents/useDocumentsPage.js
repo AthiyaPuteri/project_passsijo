@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { readRequestContext, useRequestContext } from '../../hooks/requestContext.js';
 import { useReadResource } from '../../hooks/useReadResource.js';
-import { getDocumentApi } from '../../services/readTransport.js';
+import { getDocumentApi, getPortfolioApi } from '../../services/readTransport.js';
+import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { buildHero, describeSectionError } from '../dashboard/dashboardModel.js';
 import { useWorkspaceAccount } from '../market/useWorkspaceAccount.js';
 import { describeDocument } from './documentModel.js';
@@ -19,6 +20,9 @@ export const DOCUMENTS_PAGE_SIZE = 10;
  * of another account, run, type or page is never shown, and the service refuses an answer that lists another account's document. No account means NO documents request. Nothing is
  * kept, fetched on a timer or written. `reload` is how the screen asks again (the retry, and after a download that found the document in another state).
  *
+ * RUN LABELS (Batch 17b-PM): a document names its run by `paperRunId` only, and the id is shared by all accounts, so the label "Run N" is taken from the `runNumber` of the runs of THIS account (the workspace store's runs, completed by
+ * GET /accounts/{id}, which lists them all). A run that is not known is just "Run": never the id, never a guessed number. A failed read of the runs leaves the list as it is (the labels fall back to "Run").
+ *
  * @param {{ type: string | null, page: number }} filters the filters of the address (utils/documentFilters.js)
  */
 export function useDocumentsPage({ type, page }) {
@@ -27,6 +31,8 @@ export function useDocumentsPage({ type, page }) {
   const workspace = useWorkspaceAccount();
   const { accountId } = workspace;
   const enabled = accountId !== null;
+  const storeRuns = useWorkspaceStore((state) => state.runs);
+  const accountRuns = useReadResource(({ signal }) => getPortfolioApi().getAccountRuns({ accountId, signal }), { key: 'documents:runs', enabled, context: requestContext, getContext: readRequestContext });
 
   const read = useReadResource(
     ({ signal }) => api.listDocuments({ accountId, documentType: type, page, pageSize: DOCUMENTS_PAGE_SIZE, signal }),
@@ -47,7 +53,10 @@ export function useDocumentsPage({ type, page }) {
       list = { ...base, status: 'loading', data: null };
     } else {
       const { documents, pageSize, total } = read.data;
-      const rows = documents.map(describeDocument);
+      const runNumbers = new Map();
+      for (const run of storeRuns ?? []) if (run.runNumber) runNumbers.set(run.paperRunId, run.runNumber);
+      for (const run of accountRuns.hasLoaded ? accountRuns.data.runs : []) if (run.runNumber) runNumbers.set(run.paperRunId, run.runNumber);
+      const rows = documents.map((document) => describeDocument(document, runNumbers));
       const pageCount = Math.max(1, Math.ceil(total / pageSize));
       const data = { rows, page, pageCount, total, from: rows.length > 0 ? (page - 1) * pageSize + 1 : 0, to: rows.length > 0 ? (page - 1) * pageSize + rows.length : 0 };
       list = { ...base, status: 'ready', stale: read.isStale, error: read.error, data };
@@ -56,5 +65,5 @@ export function useDocumentsPage({ type, page }) {
     }
     if (list.error) list.errorMessage = describeSectionError(list.error);
     return { hero, list };
-  }, [read, enabled, workspace, page, type]);
+  }, [read, enabled, workspace, page, type, storeRuns, accountRuns]);
 }

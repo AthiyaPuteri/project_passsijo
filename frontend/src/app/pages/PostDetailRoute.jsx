@@ -1,5 +1,6 @@
 import { Link, useParams, useSearchParams } from 'react-router';
 import { PostDetailPage } from '../../features/community/PostDetailPage.jsx';
+import { PostRevisionHistory } from '../../features/community/PostRevisionHistory.jsx';
 import { usePostDetail } from '../../features/community/usePostDetail.js';
 import { ProfileLinkContext } from '../../features/profile/profileLinks.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
@@ -22,6 +23,7 @@ function Detail({ postId }) {
       <PostDetailPage
         {...data}
         editing={editing}
+        history={data.post.status === 'ready' ? <PostRevisionHistory key={`${postId}:${data.post.data.revisionNo}`} postId={postId} revisionNo={data.post.data.revisionNo} /> : null}
         onEditingChange={(open) => setParams(searchOf({ page, editing: open }), { replace: true })}
         onPageChange={(next) => setParams(searchOf({ page: next, editing }))}
       />

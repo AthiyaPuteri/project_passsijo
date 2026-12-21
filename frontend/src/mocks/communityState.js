@@ -24,12 +24,16 @@ const POST_ONLY_FIELDS = [...TEXT_FIELDS.filter((field) => field !== 'body' && f
 const RESERVED_HANDLE_PARTS = ['bions', 'bni', 'admin', 'official', 'resmi', 'moderator', 'support', 'staff', 'system', 'sistem'];
 
 let posts = []; // posts and replies: CommunityPost with the user id of the writer
-let written = 0; // how many of them were written on this page
+let written = new Map(); // userId -> how many posts and replies this customer wrote on this page (the limit of an hour is per customer)
+let pastRevisions = new Map(); // postId -> the revisions an edit replaced, oldest first (Batch 20c)
 let profiles = [];
 let follows = new Set(); // "actorUserId>targetUserId"
 let blocks = new Set();
 let reactions = new Map(); // "userId:postId" -> type
 let reports = new Map(); // "userId:postId:revisionNo" -> report
+let reportMeta = new Map(); // reportId -> { reporterUserId, detail }: what ONLY a moderator reads (Batch 21e); never part of the customer's answer
+let writeGuard = null; // (userId, 'POST' | 'REPLY') => Response | null: set by the moderation state (a restriction stops writing)
+const resetListeners = new Set(); // called after every reset: the moderation fixtures (moderationState.js) lay themselves over the dataset again
 
 /**
  * Back to the dataset (tests and the developer controls).
@@ -37,12 +41,15 @@ let reports = new Map(); // "userId:postId:revisionNo" -> report
  */
 export function resetCommunity({ ownProfile = true } = {}) {
   posts = clone([...feed, ...seedReplies]).map((post) => ({ ...post, authorUserId: seedProfiles.find((profile) => profile.handle === post.author.handle).userId })); // the writer stays the same person after a change of handle
-  written = 0;
+  written = new Map();
+  pastRevisions = new Map();
   profiles = clone(seedProfiles).filter((profile) => ownProfile || profile.userId !== 1);
   follows = new Set(ownProfile ? ['1>103', '101>1'] : []);
   blocks = new Set();
   reactions = new Map(ownProfile ? [['1:202', 'USEFUL']] : []);
   reports = new Map();
+  reportMeta = new Map();
+  resetListeners.forEach((listener) => listener());
 }
 resetCommunity();
 
@@ -152,15 +159,22 @@ export function readProfile(userId, handle) {
   });
 }
 
-export function saveMyProfile(userId, input) {
+/** The shape and the lengths of the profile body (what the backend's validation checks BEFORE the service): a refusal, or null. */
+function profileShapeProblem(input) {
   const known = ['handle', 'displayName', 'bio'];
   const isObject = input !== null && typeof input === 'object' && !Array.isArray(input);
   if (!isObject || typeof input.handle !== 'string' || typeof input.displayName !== 'string' || Object.keys(input).some((key) => !known.includes(key)) || !['string', 'undefined'].includes(typeof (input.bio ?? undefined))) {
     return validationError([fieldIssue('body', null, 'INVALID_TYPE', 'Send handle, displayName and optionally bio.')]);
   }
-  const { body, errors } = checkProfileInput({ handle: input.handle, displayName: input.displayName, bio: input.bio ?? '' });
+  const { errors } = checkProfileInput({ handle: input.handle, displayName: input.displayName, bio: input.bio ?? '' });
   const details = ['displayName', 'bio'].filter((field) => errors[field]).map((field) => fieldIssue('body', field, 'TOO_BIG', 'Too long or empty.'));
-  if (details.length > 0) return validationError(details);
+  return details.length > 0 ? validationError(details) : null;
+}
+
+export function saveMyProfile(userId, input) {
+  const problem = profileShapeProblem(input);
+  if (problem) return problem;
+  const { body, errors } = checkProfileInput({ handle: input.handle, displayName: input.displayName, bio: input.bio ?? '' });
   const reserved = RESERVED_HANDLE_PARTS.some((part) => body.handle.includes(part));
   if (errors.handle || reserved) {
     return errorResponse({ status: 400, code: 'HANDLE_NOT_ALLOWED', message: 'This handle can not be used.', details: [fieldIssue('body', 'handle', errors.handle ? 'HANDLE_FORMAT' : 'HANDLE_RESERVED', 'This handle can not be used.')] });
@@ -255,7 +269,9 @@ export function writePost(userId, input, parentPostId = null) {
     if (blockedEitherWay(userId, parent.authorUserId)) return errorResponse({ status: 403, code: 'BLOCKED', message: 'You cannot reply to this post.' });
     if (parent.parentPostId !== null) return conflict('CANNOT_REPLY_TO_REPLY', 'Reply to the post itself.');
   }
-  if (written >= MAX_POSTS_PER_HOUR) return errorResponse({ status: 429, code: 'TOO_MANY_POSTS', message: `You can write at most ${MAX_POSTS_PER_HOUR} posts and replies per hour.`, retryAfterSeconds: 3600 });
+  const restricted = writeGuard?.(userId, parentPostId === null ? 'POST' : 'REPLY') ?? null;
+  if (restricted) return restricted;
+  if ((written.get(userId) ?? 0) >= MAX_POSTS_PER_HOUR) return errorResponse({ status: 429, code: 'TOO_MANY_POSTS', message: `You can write at most ${MAX_POSTS_PER_HOUR} posts and replies per hour.`, retryAfterSeconds: 3600 });
   const { refusal, topics = [], symbols = [] } = readTags(input);
   if (refusal) return refusal;
   const moderation = screen(content, 1);
@@ -279,7 +295,7 @@ export function writePost(userId, input, parentPostId = null) {
     moderation,
   };
   posts.push(created);
-  written += 1;
+  written.set(userId, (written.get(userId) ?? 0) + 1);
   return jsonResponse(asSeenBy(created, userId), { status: 201 });
 }
 
@@ -295,14 +311,56 @@ export function editPost(userId, postId, input) {
   const tooMuch = post.parentPostId === null ? extra : readTexts(input, true).extra;
   if (tooMuch.length > 0) return refuseExtra(tooMuch);
   if (post.status !== 'PUBLISHED' && post.status !== 'HELD_FOR_REVIEW') return conflict('POST_NOT_EDITABLE', 'A hidden or removed post cannot be edited.');
+  const restrictedEdit = writeGuard?.(userId, post.parentPostId === null ? 'POST' : 'REPLY') ?? null;
+  if (restrictedEdit && post.revisionNo === input.expectedRevisionNo) return restrictedEdit;
   if (post.revisionNo !== input.expectedRevisionNo) return conflict('REVISION_CONFLICT', 'The post changed since you opened it. Reload it and edit again.');
   const { refusal, ...tags } = readTags(input);
   if (refusal) return refusal;
   const revisionNo = post.revisionNo + 1;
   const moderation = screen(content, revisionNo);
+  pastRevisions.set(postId, [...(pastRevisions.get(postId) ?? []), { revisionNo: post.revisionNo, createdAt: post.updatedAt, content: clone(post.content), sponsorship: clone(post.sponsorship), hidden: post.status !== 'PUBLISHED' }]);
   Object.assign(post, { content, sponsorship: { sponsored: sponsorName !== null, sponsorName }, ...tags, revisionNo, edited: true, updatedAt: MOCK_NOW });
   if (moderation) Object.assign(post, { status: 'HELD_FOR_REVIEW', moderation }); // a held post stays held, also when the new text is fine
   return jsonResponse(asSeenBy(post, userId));
+}
+
+/**
+ * GET /posts/{id}/revisions: every revision of a post this person may open, oldest first (the last is the current one). The author sees them all; another reader does not see a revision that was held when an edit replaced it
+ * (the contract: "an earlier revision whose latest decision is HIDE or REMOVE"). The revisions of a post of the dataset that was edited before this page (revisionNo above 1) are made up here, without their old text: ASUMSI, the dataset
+ * keeps only the current text.
+ */
+export function listRevisions(userId, postId) {
+  const post = findPost(postId, userId);
+  if (!post) return postNotFound();
+  const isAuthor = post.authorUserId === userId;
+  const made = pastRevisions.get(postId) ?? [];
+  const missing = Array.from({ length: post.revisionNo - 1 }, (_, index) => index + 1).filter((number) => !made.some((past) => past.revisionNo === number));
+  const earlier = [
+    ...missing.map((revisionNo) => ({ revisionNo, createdAt: post.publishedAt ?? post.updatedAt, content: { ...clone(post.content), body: 'Versi sebelumnya (isi lama tidak tersimpan di data contoh).' }, sponsorship: clone(post.sponsorship), hidden: false })),
+    ...made,
+  ].sort((a, b) => a.revisionNo - b.revisionNo);
+  const shown = [...earlier, { revisionNo: post.revisionNo, createdAt: post.updatedAt, content: clone(post.content), sponsorship: clone(post.sponsorship), hidden: false }].filter((revision) => isAuthor || !revision.hidden);
+  return jsonResponse({
+    postId,
+    currentRevisionNo: post.revisionNo,
+    data: shown.map(({ hidden, ...revision }) => ({ ...revision, textFormat: 'PLAIN' })), // eslint-disable-line no-unused-vars
+  });
+}
+
+/**
+ * The refusal the backend's body validation (zod, before the service) gives to a write, or null when the body is well formed (Batch 20d). It changes nothing. The handler uses it for a caller who is not a customer: the backend
+ * checks the body first and the customer role after (`requireCustomer` is the first line of the service), so a staff member who sends a bad body is told 400 and one who sends a good body is told 403 CUSTOMERS_ONLY.
+ * @param {'profile' | 'post' | 'reply' | 'edit' | 'reaction' | 'report'} kind
+ */
+export function refuseInvalidWrite(kind, input) {
+  if (kind === 'profile') return profileShapeProblem(input);
+  if (kind === 'reaction') return REACTIONS.includes(input?.type) ? null : validationError([fieldIssue('body', 'type', 'INVALID_VALUE', 'type must be LIKE or USEFUL.')]);
+  if (kind === 'report') return reportShapeProblem(input);
+  const { details, extra } = readTexts(input, kind === 'reply');
+  if (details) return validationError(details);
+  if (kind === 'edit' && !Number.isSafeInteger(input.expectedRevisionNo)) return validationError([fieldIssue('body', 'expectedRevisionNo', 'INVALID_VALUE', 'Name the revision.')]);
+  if (extra.length > 0) return refuseExtra(extra);
+  return null;
 }
 
 /** What a moderator would do (tests and the developer controls): the contract has this route only for staff. */
@@ -325,10 +383,15 @@ export function setReaction(userId, postId, type) {
   return jsonResponse({ postId, ...countsOf(post, userId) });
 }
 
-export function reportPost(userId, postId, input) {
+function reportShapeProblem(input) {
   const valid = input !== null && typeof input === 'object' && Number.isSafeInteger(input.revisionNo) && input.revisionNo > 0 && REPORT_REASONS.includes(input.reasonCode)
     && (input.detail === null || input.detail === undefined || (typeof input.detail === 'string' && input.detail.length <= REPORT_DETAIL_MAX));
-  if (!valid) return validationError([fieldIssue('body', 'reasonCode', 'INVALID_VALUE', 'Send revisionNo, reasonCode and optionally detail.')]);
+  return valid ? null : validationError([fieldIssue('body', 'reasonCode', 'INVALID_VALUE', 'Send revisionNo, reasonCode and optionally detail.')]);
+}
+
+export function reportPost(userId, postId, input) {
+  const problem = reportShapeProblem(input);
+  if (problem) return problem;
   const post = findPost(postId, userId);
   if (!post) return postNotFound();
   if (post.authorUserId === userId) return conflict('CANNOT_REPORT_OWN_POST', 'You cannot report your own post.');
@@ -337,5 +400,21 @@ export function reportPost(userId, postId, input) {
   if (reports.has(key)) return conflict('ALREADY_REPORTED', 'You already reported this version.');
   const report = { reportId: reports.size + 1, postId, revisionNo: input.revisionNo, reasonCode: input.reasonCode, status: 'OPEN', createdAt: MOCK_NOW };
   reports.set(key, report);
+  reportMeta.set(report.reportId, { reporterUserId: userId, detail: typeof input.detail === 'string' ? input.detail : null });
   return jsonResponse(report, { status: 201 });
 }
+
+/**
+ * The seams of the STAFF MODERATION state (Batch 21e, moderationState.js), the only ways it reaches what the customer writes. There is ONE community: the moderator decides about the very posts, revisions and reports below, and
+ * a restriction stops the very writes above. These functions change nothing by themselves.
+ *   onCommunityReset(listener)      called after every reset (the moderation fixtures and its own state start again with the dataset)
+ *   setCommunityWriteGuard(guard)   asked before a customer writes or edits a post or reply: a Response (403 COMMUNITY_RESTRICTED) or null
+ *   communityForModeration()        the LIVE posts, reports and the revisions an edit replaced, plus who the people are: a moderator reads and changes them in place
+ */
+export const onCommunityReset = (listener) => {
+  resetListeners.add(listener);
+};
+export const setCommunityWriteGuard = (guard) => {
+  writeGuard = guard;
+};
+export const communityForModeration = () => ({ posts, reports, reportMeta, pastRevisions, profiles, profileOfUser, profileByHandle });

@@ -5,8 +5,9 @@ import { saysTheSame } from '../../utils/postContract.js';
 /**
  * Sends what the customer wrote: each write ONCE, never repeated by itself.
  *
- * Writing a post or a reply has no idempotency key in the contract, so when the answer got lost the only safe thing is to LOOK: is my text there, as a post that was not on the screen before? Then it was
- * written, and that is the answer. If it is not, nobody knows (it may still arrive, or be held for review), and the failure stays what it was: the customer is told to look before sending again.
+ * Writing a post or a reply has no idempotency key in the contract, so when the answer got lost the only safe thing is to LOOK: is my text there, as a post that was not on the screen before? That is a CANDIDATE
+ * (Batch 20c, COM-03): the same words can come from an earlier attempt, another tab or a copy, so a match is NOT proof that THIS send succeeded. The failure stays uncertain, either way; a candidate only marks it
+ * (`candidatePostId`) so the customer is told "look at the one that is there" instead of "look". Nothing is repeated, nothing is opened for the customer, and the text stays in the form.
  */
 
 /** How many of the newest posts are looked at. */
@@ -21,7 +22,7 @@ async function createOnce({ create, look, sent, shown }) {
       ({ posts }) => posts.find((post) => post.isMine && !shown.includes(post.postId) && saysTheSame(post, sent)),
       () => undefined,
     );
-    if (found) return found;
+    if (found) error.candidatePostId = found.postId; // evidence, not proof: the failure is still outcomeUncertain
     throw error;
   }
 }

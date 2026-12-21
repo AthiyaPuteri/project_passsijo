@@ -50,8 +50,8 @@ describe.each([['watchlists', WATCHLIST_FILES], ['documents', DOCUMENT_FILES]])(
 });
 
 describe('Batch 17b: who may use the write setup and the document service', () => {
-  it('only useWatchlistWrites.js imports the write setup; only the documents hooks import the document service, through the read transport', () => {
-    expect(all.filter((file) => importsOf(file).some((spec) => /accountWriteSetup/.test(spec)) && !/\.test\./.test(file))).toEqual(['src/features/watchlists/useWatchlistWrites.js']);
+  it('only useWatchlistWrites.js (and, since Batch 17c, the notification feature\'s useNotificationWrites.js, and since Batch 17d the settings feature\'s useDeviceManagement.js) imports the write setup; only the documents hooks import the document service, through the read transport', () => {
+    expect(all.filter((file) => importsOf(file).some((spec) => /accountWriteSetup/.test(spec)) && !/\.test\./.test(file)).sort()).toEqual(['src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/watchlists/useWatchlistWrites.js']);
     expect(all.filter((file) => /getDocumentApi/.test(read(file)) && !/\.test\./.test(file) && !file.endsWith('readTransport.js')).sort()).toEqual(['src/features/documents/useDocumentDownload.js', 'src/features/documents/useDocumentsPage.js']);
   });
 

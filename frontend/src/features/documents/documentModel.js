@@ -1,4 +1,5 @@
 import { formatBusinessDate, formatInstant } from '../../utils/dates.js';
+import { runName } from '../../utils/runs.js';
 
 /**
  * Pure rules of the document screens (Batch 17b). No React, no network, no store. Every word comes from a field of the contract (utils/documentContract.js); nothing is made up:
@@ -33,10 +34,14 @@ function dateOf(instant) {
 }
 
 /**
+ * "Run N" is the account's own count of its runs (`runNumber`, OpenAPI Account.activeRun and the runs of an account), never the run's id, which all accounts share (Batch 17b-PM, PM-04). A Document carries only
+ * `paperRunId`, so the number comes from the runs of THIS account (`runNumbers`: paperRunId -> runNumber). When the run is not known the label is just "Run": the id is never shown in its place and no number is guessed.
+ *
  * @param {ReturnType<typeof import('../../utils/documentContract.js').normalizeDocuments>['documents'][number]} document
+ * @param {Map<number, number>} [runNumbers] the run numbers the account's runs gave
  * @returns {{ id: number, title: string, subtitle: string | null, run: string, created: string | null, createdInstant: string, status: { tone: string, label: string }, note: string | null, canDownload: boolean, sha256: string | null }}
  */
-export function describeDocument(document) {
+export function describeDocument(document, runNumbers = new Map()) {
   const status = STATUS[document.status];
   let title;
   let subtitle;
@@ -52,7 +57,7 @@ export function describeDocument(document) {
     id: document.documentId,
     title,
     subtitle,
-    run: `Run ${document.paperRunId}`,
+    run: runName({ runNumber: runNumbers.get(document.paperRunId) ?? null }),
     created: dateOf(document.createdAt),
     createdInstant: document.createdAt,
     status: { tone: status.tone, label: status.label },

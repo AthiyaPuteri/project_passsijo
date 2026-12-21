@@ -15,8 +15,8 @@ const sources = walk(src).map(rel).filter((file) => /\.jsx?$/.test(file) && !/\.
 const WRITE_FILES = ['src/services/accountWritePolicy.js', 'src/services/accountWriteTransport.js', 'src/services/accountWriteApi.js', 'src/services/accountWriteSetup.js', 'src/services/deviceApi.js', 'src/utils/deviceContract.js'];
 
 describe('Batch 17a boundaries (non-trading writes)', () => {
-  it('only accountWriteSetup.js composes the write API; since Batch 17b ONE hook of the watchlist feature (useWatchlistWrites.js) imports it, and nothing else in the application', () => {
-    expect(sources.filter((file) => importsOf(file).some((i) => /accountWriteSetup/.test(i)))).toEqual(['src/features/watchlists/useWatchlistWrites.js']);
+  it('only accountWriteSetup.js composes the write API; since Batch 17b ONE hook of the watchlist feature (useWatchlistWrites.js) since Batch 17c ONE hook of the notification feature (useNotificationWrites.js) and since Batch 17d ONE hook of the settings feature (useDeviceManagement.js) import it, and nothing else in the application', () => {
+    expect(sources.filter((file) => importsOf(file).some((i) => /accountWriteSetup/.test(i))).sort()).toEqual(['src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/watchlists/useWatchlistWrites.js']);
     expect(sources.filter((file) => importsOf(file).some((i) => /accountWrite(Api|Transport|Policy)/.test(i)) && file !== 'src/services/accountWriteSetup.js' && !/^src\/services\/accountWrite/.test(file))).toEqual([]);
   });
 
@@ -64,8 +64,10 @@ describe('Batch 17a boundaries (non-trading writes)', () => {
   });
 
   it('no presentation, page, route or other hook reaches the write files, the device service or the test mock (the one hook above is the only way in)', () => {
-    for (const file of sources.filter((f) => /^src\/(components|features|hooks|app)\//.test(f) && f !== 'src/features/watchlists/useWatchlistWrites.js')) {
-      expect(importsOf(file).filter((i) => /accountWrite|deviceApi|deviceContract/.test(i)), file).toEqual([]);
+    for (const file of sources.filter((f) => /^src\/(components|features|hooks|app)\//.test(f) && f !== 'src/features/watchlists/useWatchlistWrites.js' && f !== 'src/features/notifications/useNotificationWrites.js' && f !== 'src/features/settings/useDeviceManagement.js')) {
+      // Batch 17d: settingsModel.js may import the PURE device rule (utils/deviceContract.js: no network, no write) to say which device can be removed; it may not reach the write files or the device service
+      const pattern = file === 'src/features/settings/settingsModel.js' ? /accountWrite|deviceApi/ : /accountWrite|deviceApi|deviceContract/;
+      expect(importsOf(file).filter((i) => pattern.test(i)), file).toEqual([]);
     }
     for (const file of sources) expect(importsOf(file).filter((i) => /test\/accountWriteMock/.test(i)), file).toEqual([]);
   });

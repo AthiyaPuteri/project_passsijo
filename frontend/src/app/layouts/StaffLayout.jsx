@@ -1,6 +1,8 @@
 import { useId, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
 import { Icon } from '../../components/index.js';
+import { useAuthStore } from '../../stores/useAuthStore.js';
+import { visibleStaffNav } from '../../utils/staffPermissions.js';
 import { STAFF_FOOTER_NAV, STAFF_NAV_GROUPS } from '../navigation.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { BrandLogo } from './BrandLogo.jsx';
@@ -38,6 +40,9 @@ export function StaffLayout() {
   const mainRef = useRouteFocus();
   const close = () => setMenuOpen(false);
   const { pending, message, exit } = useExit();
+  const user = useAuthStore((state) => state.user);
+  const groups = visibleStaffNav(STAFF_NAV_GROUPS, user); // only what the grants of the session open (Batch 21b); the server still decides
+  const footer = visibleStaffNav([{ title: '', items: STAFF_FOOTER_NAV }], user).flatMap((group) => group.items);
 
   return (
     <div className="min-h-screen bg-bg lg:grid lg:grid-cols-[256px_minmax(0,1fr)]">
@@ -63,7 +68,7 @@ export function StaffLayout() {
 
         <div id={panelId} className={`${menuOpen ? 'mo-sheet flex' : 'hidden'} flex-col gap-4 px-3 pb-4 lg:flex lg:flex-1`}>
           <nav aria-label="Navigasi staf" className="flex flex-col gap-4">
-            {STAFF_NAV_GROUPS.map((group) => (
+            {groups.map((group) => (
               <div key={group.title}>
                 <p className="px-3 pb-1 text-label text-nav-ink">{group.title}</p>
                 <ul className="flex flex-col gap-1">
@@ -79,7 +84,7 @@ export function StaffLayout() {
 
           <div className="flex flex-col gap-1 border-t border-nav-active pt-4 lg:mt-auto">
             <ul className="flex flex-col gap-1">
-              {STAFF_FOOTER_NAV.map((item) => (
+              {footer.map((item) => (
                 <li key={item.to}>
                   <StaffNavLink item={item} onNavigate={close} />
                 </li>

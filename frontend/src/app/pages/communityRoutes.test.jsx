@@ -232,13 +232,16 @@ describe('/app/community, writing a post', () => {
     expect(writes).toHaveLength(1);
   });
 
-  it('a lost answer: when the post is there it was sent, and it is not sent again', async () => {
+  it('a lost answer: a post that says the same is only a CANDIDATE (Batch 20c, COM-03): the customer is told it is uncertain, nothing is sent again, nothing is opened, and the text stays', async () => {
     loseAnswer('post', '/posts', (body) => writePost(RAKA, body));
     open('/app/community');
     await screen.findAllByRole('article');
     await writeNew();
     await press('Posting');
-    expect(await screen.findByText('Postingan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText(/Belum pasti apakah postingan Anda terkirim\. Ada postingan dengan isi yang sama di daftar, tetapi itu bisa saja bukan kiriman barusan/)).toBeInTheDocument();
+    expect(screen.queryByText(/sudah terbit/)).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /Isi postingan/ })).toHaveValue('Apa yang kalian cek sebelum membeli saham?');
+    expect(currentLocation()).toBe('/app/community');
     expect(writes).toHaveLength(1);
   });
 
@@ -394,13 +397,14 @@ describe('/app/community/posts/:postId, replying', () => {
     expect(screen.getByRole('textbox', { name: /Isi balasan/ })).toHaveValue('Draf saya');
   });
 
-  it('a lost answer is looked up, also for a reply that is held; otherwise the customer is told to look', async () => {
+  it('a lost answer is looked up, also for a reply that is held: a match is a candidate, no match is plain uncertainty, and neither says it was sent', async () => {
     loseAnswer('post', '/posts/:postId/replies', (body) => writePost(RAKA, body, 201));
     open('/app/community/posts/201');
     await screen.findByRole('heading', { name: '8 balasan' });
     await writeReply('Dijamin untung.');
     await press('Kirim balasan');
-    expect(await screen.findByText(/Balasan Anda menunggu pemeriksaan moderator/)).toBeInTheDocument();
+    expect(await screen.findByText(/Belum pasti apakah balasan Anda terkirim\. Ada balasan dengan isi yang sama di daftar/)).toBeInTheDocument(); // a candidate (COM-03), not "it was sent"
+    expect(screen.queryByText(/Balasan Anda menunggu pemeriksaan moderator/)).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: '9 balasan' })).toBeInTheDocument();
     loseAnswer('post', '/posts/:postId/replies', () => {});
     await writeReply('Yang kedua.');

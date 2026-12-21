@@ -10,7 +10,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, sessionOf } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * The chart of Detail saham (Batch 10c) with its data layer, through the real route tree, guard, read hooks, authenticated read transport and the mock API (MSW).
@@ -71,7 +71,7 @@ describe('the chart reads the bars of the contract', () => {
     }
     await waitFor(() => expect(candles(chart)).toBe(24)); // 1 thn: every bar the mock has
     expect(dataRequests().filter((request) => request.method !== 'GET')).toEqual([]);
-    for (const request of barsRequests()) expect(request.authorization).toBe('Bearer test-only-token');
+    for (const request of barsRequests()) expect(request.authorization).toBe(currentBearer());
   });
 
   it('a range is asked for once per choice: choosing the same range again is no new request', async () => {

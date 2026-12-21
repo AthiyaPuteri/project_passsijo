@@ -145,7 +145,7 @@ describe('/app/community/profiles/:handle, a public profile', () => {
     expect(within(post).getAllByRole('term').map((term) => term.textContent)).toEqual(['Tesis', 'Bukti', 'Risiko', 'Jangka waktu', 'Kepentingan penulis']);
     expect(within(post).getByText('Diedit')).toBeInTheDocument();
     expect(within(post).getByText('1 lampiran')).toBeInTheDocument();
-    expect(within(post).getByRole('link', { name: 'Cara membaca laporan keuangan emiten' })).toHaveAttribute('href', '/app/research/101');
+    expect(within(post).getByRole('link', { name: 'Cara membaca laporan keuangan emiten' })).toHaveAttribute('href', '/app/research/101?version=2');
     expect(within(post).getByText('tidak lagi tersedia')).toBeInTheDocument();
     expect(screen.getByText('Disponsori oleh Sekolah Pasar Demo')).toBeInTheDocument();
   });

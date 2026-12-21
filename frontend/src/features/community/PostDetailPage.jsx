@@ -109,8 +109,9 @@ function Replies({ post, me, replies, actions, onPageChange, onReport }) {
  * @param {boolean} props.editing the form is asked for; it opens only for my own post that can still be changed
  * @param {(open: boolean) => void} props.onEditingChange
  * @param {(page: number) => void} props.onPageChange of the replies
+ * @param {import('react').ReactNode} [props.history] the history of an edited post (Batch 20c), made by the route; nothing when there is none
  */
-export function PostDetailPage({ post: section, replies, me, topics, stocks, actions, editing, onEditingChange, onPageChange }) {
+export function PostDetailPage({ post: section, replies, me, topics, stocks, actions, editing, onEditingChange, onPageChange, history = null }) {
   const [reported, setReported] = useState(null);
   const [saved, setSaved] = useState(null);
   if (section.status !== 'ready') return <WithoutPost post={section} />;
@@ -166,6 +167,7 @@ export function PostDetailPage({ post: section, replies, me, topics, stocks, act
         <div className="flex min-w-0 flex-col gap-6">
           <AuthorCard post={post} />
           {stocks.length > 0 ? <StocksCard stocks={stocks} /> : null}
+          {post.edited ? history : null}
         </div>
       </div>
       {reported ? <ReportDialog post={reported} pending={actions.pending.report === true} message={actions.messages.report} onReport={actions.report} onClose={() => setReported(null)} returnFocusId={TITLE_ID} /> : null}

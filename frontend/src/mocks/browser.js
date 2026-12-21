@@ -4,6 +4,8 @@ import { resetCommunity } from './communityState.js';
 import { handlers } from './handlers/index.js';
 import { resetOrderPlacement } from './orderPlacement.js';
 import { resetOrderSimulation } from './orderSimulation.js';
+import { resetNotificationMock } from './notificationState.js';
+import { resetSettingsMock } from './settingsState.js';
 import { resetWatchlistMock } from './watchlistState.js';
 import { SCENARIO_NAMES, getScenario, resetScenario, setScenario } from './scenarios.js';
 import { onUnhandledFrame } from './unhandled.js';
@@ -25,6 +27,8 @@ export function getWorker() {
  *   bionsMock.setScenario('slow')
  *   bionsMock.setScenario({ name: 'error', status: 503, domains: ['orders'] })
  *   bionsMock.resetScenario()
+ *   bionsMock.resetNotifications() the notifications back to the seed (reading them changes them in memory)
+ *   bionsMock.resetSettings()      the devices of Settings back to the seed (removing one changes them in memory)
  *   bionsMock.resetWatchlists()    the watchlists back to the seed list (the watchlist writes change them in memory)
  *   bionsMock.resetCommunity()     profiles, follows, blocks, reactions and reports back to the dataset; resetCommunity({ ownProfile: false }) for a customer without a profile
  *   bionsMock.resetAuth()          forget all mock sessions, tokens, cookies and lock-outs
@@ -33,7 +37,7 @@ export function getWorker() {
 function installDeveloperControls(target, search) {
   if (!target) return;
   // resetAuth forgets every mock session, token, cookie and lock. The auth state itself (tokens, the cookie jar) is not exposed here.
-  target.bionsMock = Object.freeze({ setScenario, getScenario, resetScenario, resetOrderSimulation, resetOrderPlacement, resetCommunity, resetWatchlists: () => resetWatchlistMock(), resetAuth: () => resetAuthMock(), scenarios: SCENARIO_NAMES });
+  target.bionsMock = Object.freeze({ setScenario, getScenario, resetScenario, resetOrderSimulation, resetOrderPlacement, resetCommunity, resetWatchlists: () => resetWatchlistMock(), resetNotifications: () => resetNotificationMock(), resetSettings: () => resetSettingsMock(), resetAuth: () => resetAuthMock(), scenarios: SCENARIO_NAMES });
 
   const requested = new URLSearchParams(search ?? '').get('mockScenario');
   if (requested === null) return;

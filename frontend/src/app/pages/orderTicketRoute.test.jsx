@@ -168,6 +168,7 @@ describe('the development preview of the order review (Batch 13c; never in produ
 
   it('the customer\'s own review shows the figures of the API, never the illustrative ones', async () => {
     vi.stubEnv('VITE_API_MODE', 'mock');
+    vi.stubEnv('VITE_ENABLE_ORDER_SUBMISSION', 'true'); // Batch 17b-PM: the review exists only when order submission is switched on
     const user = userEvent.setup();
     renderApp('/app/market/1', { user: CUSTOMER });
     const panel = await ticket();

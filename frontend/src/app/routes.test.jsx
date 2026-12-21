@@ -2,7 +2,8 @@ import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resetAuthStoreForTests } from '../stores/useAuthStore.js';
 import { currentLocation, renderApp } from '../test/routerHelpers.jsx';
-import { CUSTOMER, STAFF } from '../test/authFixtures.js';
+import { CUSTOMER } from '../test/authFixtures.js';
+import { STAFF_ALL } from '../test/staffFixtures.js';
 import { REDIRECT_ALLOWLIST } from './routePolicy.js';
 
 afterEach(() => resetAuthStoreForTests());
@@ -13,7 +14,7 @@ describe('public routes', () => {
   it.each([
     ['/', 'BIONS'],
     ['/login', 'Masuk'],
-    ['/register', 'Daftar'],
+    ['/register', 'Buat akun'], // Batch 18b: the registration screen replaced the placeholder titled "Daftar"
     ['/verify-device', 'Verifikasi tidak dapat dilanjutkan'],
   ])('%s opens inside the public layout without a session', (path, title) => {
     renderApp(path);
@@ -40,7 +41,7 @@ describe('nested routes and the Outlet', () => {
   });
 
   it('a staff route renders inside the staff layout', () => {
-    renderApp('/staff/moderasi', { user: STAFF });
+    renderApp('/staff/moderasi', { user: STAFF_ALL });
     const nav = screen.getByRole('navigation', { name: 'Navigasi staf' });
     expect(within(nav).getByRole('link', { name: 'Moderasi' })).toHaveAttribute('aria-current', 'page');
     expect(heading('Moderasi')).toBeInTheDocument();
@@ -49,7 +50,7 @@ describe('nested routes and the Outlet', () => {
   it('every route of the allowlist (FE guide §6) has a page, in the right layout', () => {
     for (const pattern of REDIRECT_ALLOWLIST) {
       const path = pattern.replace(/:[A-Za-z]+/g, '1');
-      const { unmount } = renderApp(path, { user: path.startsWith('/staff') ? STAFF : CUSTOMER });
+      const { unmount } = renderApp(path, { user: path.startsWith('/staff') ? STAFF_ALL : CUSTOMER });
       expect(screen.queryByRole('heading', { level: 1, name: 'Halaman tidak ditemukan' }), path).not.toBeInTheDocument();
       expect(screen.getByRole('heading', { level: 1 }), path).toBeInTheDocument();
       expect(currentLocation(), path).toBe(path);
@@ -57,9 +58,9 @@ describe('nested routes and the Outlet', () => {
     }
   });
 
-  it('onboarding is a signed-in customer page', () => {
+  it('onboarding is a signed-in customer page (Batch 18c: "Siapkan akun simulasi")', () => {
     renderApp('/onboarding', { user: CUSTOMER });
-    expect(heading('Penyiapan akun')).toBeInTheDocument();
+    expect(heading('Siapkan akun simulasi')).toBeInTheDocument();
   });
 });
 
@@ -77,7 +78,7 @@ describe('not found', () => {
   });
 
   it('an unknown page inside the staff area is a 404 inside the layout', () => {
-    renderApp('/staff/tidak-ada', { user: STAFF });
+    renderApp('/staff/tidak-ada', { user: STAFF_ALL });
     expect(heading('Halaman tidak ditemukan')).toBeInTheDocument();
     expect(screen.getByRole('navigation', { name: 'Navigasi staf' })).toBeInTheDocument();
   });
@@ -103,7 +104,6 @@ describe('route IDs are validated before anything would be fetched', () => {
     ['/app/orders/42', 'Detail order'],
     ['/app/research/3', 'Detail riset'],
     ['/app/community/posts/9', 'Detail postingan'],
-    ['/app/support/5', 'Detail kasus bantuan'],
   ])('%s -> %s', (path, title) => {
     renderApp(path, { user: CUSTOMER });
     expect(heading(title)).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe('route IDs are validated before anything would be fetched', () => {
 
 describe('placeholders', () => {
   it('say the page is being prepared and offer nothing to do', () => {
-    renderApp('/app/support', { user: CUSTOMER }); // /app/portfolio left this list in Batch 12a, /app/watchlists and /app/documents in Batch 17b (each has its own route and test)
+    renderApp('/app/funding', { user: CUSTOMER }); // /app/portfolio left this list in Batch 12a, /app/watchlists and /app/documents in Batch 17b, /app/support in Batch 19b (each has its own route and test)
     expect(screen.getByText('Halaman ini sedang disiapkan.')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryAllByRole('button')).toHaveLength(0);
     expect(within(screen.getByRole('main')).queryAllByRole('link')).toHaveLength(0);

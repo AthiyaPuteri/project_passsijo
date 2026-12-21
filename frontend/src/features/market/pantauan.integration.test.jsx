@@ -10,7 +10,7 @@ import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.
 import { resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER, STAFF, SYSTEM_USER, sessionOf } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
-import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { currentBearer, currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 
 /**
  * The Pantauan strip of the customer layout (Batch 10d) with its data layer, through the real route tree, guard, layout, read hook, authenticated read transport and the mock API
@@ -71,7 +71,7 @@ describe('the strip reads the customer\'s watchlists through the authenticated r
     await user.click(within(nav).getByRole('link', { name: 'Pasar' }));
     await sleep(100);
     expect(watchRequests()).toHaveLength(1);
-    expect(watchRequests()[0]).toMatchObject({ method: 'GET', search: '', authorization: 'Bearer test-only-token' });
+    expect(watchRequests()[0]).toMatchObject({ method: 'GET', search: '', authorization: currentBearer() });
     expect(requests.filter((request) => request.method !== 'GET' && !/^\/(auth\/)/.test(request.path))).toEqual([]);
   });
 

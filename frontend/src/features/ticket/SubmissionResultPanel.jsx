@@ -3,6 +3,9 @@ import { Button, ChangeMark, MoneyText, PendingDots, StatusBadge, Timestamp } fr
 import { describeOrderStatus } from '../orders/orderStatus.js';
 import { TicketRow } from './TicketRow.jsx';
 
+/** Batch 17b-PM: the note that lets a reload find this order again could not be kept in this tab. */
+const UNPROTECTED_TEXT = 'Catatan order ini tidak dapat disimpan di perangkat. Jika halaman dimuat ulang, order ini tidak dapat diperiksa dari sini: periksa Daftar order.';
+
 const UNCERTAIN_TEXT = Object.freeze({
   NETWORK: 'Koneksi terputus setelah order dikirim. Order mungkin sudah diterima, mungkin belum.',
   TIMEOUT: 'Server terlalu lama menjawab setelah order dikirim. Order mungkin sudah diterima, mungkin belum.',
@@ -98,6 +101,7 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
   const status = unavailable ? 'UNAVAILABLE' : submission?.status ?? 'IDLE';
   const outcome = submission?.outcome ?? null;
   const request = submission?.attempt?.request ?? null;
+  const unprotected = submission?.attempt?.reloadProtected === false;
   const back = <Button variant="secondary" onClick={onClose}>{backTo ? `Kembali ke ${backTo}` : 'Kembali'}</Button>;
 
   let title;
@@ -110,7 +114,7 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
 
   if (status === 'SUBMITTING') {
     title = 'Mengirim order…';
-    message = 'Menunggu jawaban server. Jangan kirim order yang sama dari tempat lain.';
+    message = `Menunggu jawaban server. Jangan kirim order yang sama dari tempat lain.${unprotected ? ` ${UNPROTECTED_TEXT}` : ''}`;
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><RequestRows request={request} label={label} /></dl>;
     actions = back;
   } else if (status === 'ACCEPTED' && outcome?.order) {
@@ -131,6 +135,7 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
         <span className="block">{UNCERTAIN_TEXT[outcome?.reason] ?? UNCERTAIN_TEXT.UNRECOGNIZED}</span>
         {outcome?.retryAfterSeconds ? <span className="block">Server meminta menunggu sekitar {outcome.retryAfterSeconds} detik.</span> : null}
         {outcome?.recoveryAttempts ? <span className="block">Sudah diperiksa {outcome.recoveryAttempts} kali.</span> : null}
+        {unprotected ? <span className="block">{UNPROTECTED_TEXT}</span> : null}
       </>
     );
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><RequestRows request={request} label={label} /></dl>;

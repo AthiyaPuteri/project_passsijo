@@ -36,6 +36,7 @@ beforeEach(() => {
   resetWorkspaceStoreForTests();
   resetScenario();
   vi.stubEnv('VITE_API_MODE', 'mock');
+  vi.stubEnv('VITE_ENABLE_ORDER_SUBMISSION', 'true'); // Batch 17b-PM: order submission is OFF unless it is explicitly switched on; this file tests the journey with it on (the off state: orderSubmissionGate.integration.test.jsx)
   mockAuth.resetAuthMock({ now: Date.now() });
   requests = [];
   server.events.on('request:start', observe);

@@ -51,9 +51,9 @@ describe('architecture of layouts, routing and state components (Batch 7)', () =
     expect(app.filter((file) => /\.consumeSessionNotice\(/.test(read(file))).map(rel)).toEqual(['src/app/guards.jsx']);
   });
 
-  it('only the login screen (8e-1) and the Beranda (9a/9b: src/features/dashboard, its route, its data service and contract) exist; no register page or AccountSelector yet', () => {
+  it('only the login screen (8e-1), the Beranda (9a/9b: src/features/dashboard, its route, its data service and contract) exist; the register page (18b: src/features/auth/RegisterPage.jsx) exists; no AccountSelector yet', () => {
     const names = all.map((p) => rel(p).toLowerCase()).filter((n) => !/\.test\.jsx?$/.test(n));
-    expect(names.filter((n) => /registerpage|accountselector/.test(n))).toEqual([]);
+    expect(names.filter((n) => /registerpage|accountselector/.test(n))).toEqual(['src/features/auth/registerpage.jsx']);
     const dashboard = names.filter((n) => /loginpage|dashboard/.test(n));
     for (const name of dashboard) {
       expect(/^src\/features\/auth\/loginpage\.jsx$|^src\/features\/dashboard\/|^src\/app\/pages\/dashboardroute\.jsx$|^src\/services\/dashboardapi\.js$|^src\/utils\/dashboardcontract\.js$|^src\/test\//.test(name), name).toBe(true);

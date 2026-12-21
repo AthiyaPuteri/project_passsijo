@@ -3,7 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetAuthStoreForTests } from '../../stores/useAuthStore.js';
 import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
-import { CUSTOMER, STAFF } from '../../test/authFixtures.js';
+import { CUSTOMER } from '../../test/authFixtures.js';
+import { STAFF_ALL } from '../../test/staffFixtures.js';
 import { ACCOUNT_MENU, CUSTOMER_NAV, STAFF_NAV_GROUPS } from '../navigation.js';
 
 afterEach(() => {
@@ -61,7 +62,7 @@ describe('CustomerLayout', () => {
     const mode = within(header).getByRole('group', { name: 'Mode akun' });
     expect(within(mode).getByText('Simulasi')).toBeInTheDocument();
     expect(within(mode).getByRole('button', { name: 'Akun asli (segera hadir)' })).toBeDisabled();
-    expect(within(header).getByRole('link', { name: 'Notifikasi' })).toHaveAttribute('href', '/app/notifications');
+    expect(within(header).getByRole('button', { name: /^Notifikasi/ })).toHaveAttribute('aria-expanded', 'false'); // Batch 17c: the bell opens a panel (the page is its "Lihat semua notifikasi")
     expect(within(header).getByRole('button', { name: 'Menu akun' })).toBeInTheDocument();
   });
 
@@ -197,7 +198,7 @@ describe('AccountMenu', () => {
 
 describe('StaffLayout', () => {
   it('has the prototype sidebar: three groups, the footer items, BNI Sekuritas', () => {
-    renderApp('/staff', { user: STAFF });
+    renderApp('/staff', { user: STAFF_ALL });
     const nav = screen.getByRole('navigation', { name: 'Navigasi staf' });
     expect(STAFF_NAV_GROUPS.map((group) => group.title)).toEqual(['Operasional', 'Kepatuhan', 'Keamanan']);
     for (const group of STAFF_NAV_GROUPS) {
@@ -215,27 +216,27 @@ describe('StaffLayout', () => {
   });
 
   it('"Keluar" is an enabled button in the sidebar footer (no "segera tersedia")', () => {
-    renderApp('/staff', { user: STAFF });
+    renderApp('/staff', { user: STAFF_ALL });
     expect(screen.getByRole('button', { name: 'Keluar' })).toBeEnabled();
     expect(screen.queryByText(/segera tersedia/)).not.toBeInTheDocument();
   });
 
   it('always shows the simulation chip in the header', () => {
     for (const path of ['/staff', '/staff/log-audit', '/staff/tidak-ada']) {
-      const { unmount } = renderApp(path, { user: STAFF });
+      const { unmount } = renderApp(path, { user: STAFF_ALL });
       expect(within(screen.getByRole('banner')).getByRole('note')).toHaveTextContent('Simulasi — uang virtual');
       unmount();
     }
   });
 
   it('marks the current page in the sidebar', () => {
-    renderApp('/staff/log-audit', { user: STAFF });
+    renderApp('/staff/log-audit', { user: STAFF_ALL });
     expect(screen.getByRole('link', { name: 'Log audit' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Ringkasan' })).not.toHaveAttribute('aria-current');
   });
 
   it('keeps the navigation reachable on a small screen: the Menu button controls the sidebar panel', async () => {
-    renderApp('/staff', { user: STAFF });
+    renderApp('/staff', { user: STAFF_ALL });
     const button = screen.getByRole('button', { name: 'Menu' });
     expect(button).toHaveClass('lg:hidden');
     const panel = document.getElementById(button.getAttribute('aria-controls'));
@@ -251,7 +252,7 @@ describe('StaffLayout', () => {
   });
 
   it('has no content that can only be reached by hovering and its page area can shrink (min-w-0)', () => {
-    renderApp('/staff', { user: STAFF });
+    renderApp('/staff', { user: STAFF_ALL });
     expect(screen.getByRole('main')).toHaveClass('min-w-0');
   });
 });

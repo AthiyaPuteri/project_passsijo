@@ -5,6 +5,8 @@ import { feed, replies, topics } from './community.js';
 import { UNAVAILABLE_FILE_DOCUMENT_ID, documents, findDocument } from './documents.js';
 import { cashByRun, freshCash } from './cash.js';
 import { INDEX_SESSION_DATE, indices } from './indices.js';
+import { notifications } from './notifications.js';
+import { consents, devices, notificationPreferences } from './settings.js';
 import { PRICE_STEP_RULES, findInstrument, instruments } from './instruments.js';
 import { ORDER_STATUSES, findOrder, orders } from './orders.js';
 import { freshPerformance, performanceByRun } from './performance.js';
@@ -47,6 +49,10 @@ export {
   indices,
   research,
   instruments,
+  notifications,
+  devices,
+  notificationPreferences,
+  consents,
   orders,
   performanceByRun,
   positionsByRun,

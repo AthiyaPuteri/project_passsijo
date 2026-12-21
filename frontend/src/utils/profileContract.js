@@ -127,6 +127,7 @@ function researchLink(value) {
     relationship: RELATIONSHIPS.includes(link.relationship) ? link.relationship : 'DISCUSSES',
     documentId: open ? id(link.documentId, 'documentId') : null,
     title: open ? text(link.title, 'title', { max: 1000 }) : null,
+    versionNo: open && Number.isSafeInteger(link.versionNo) && link.versionNo > 0 ? link.versionNo : null, // the version the post cites (Batch 20d): the link opens THAT version, not the current one
   };
 }
 

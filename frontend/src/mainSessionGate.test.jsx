@@ -22,7 +22,7 @@ it('starts one marker gate from the real StrictMode entry point without blocking
   resetAuthStoreForTests();
   localStorage.clear();
   const previous = window.location.href;
-  window.history.replaceState(null, '', '/app/support');
+  window.history.replaceState(null, '', '/app/funding');
   document.body.innerHTML = '<div id="root"></div>';
   const manager = createFakeLockManager();
   const restoreLocks = installLocks(manager);
@@ -47,6 +47,11 @@ it('starts one marker gate from the real StrictMode entry point without blocking
       expect(init.headers.get('Authorization')).toBe('Bearer ' + newToken);
       return Response.json({ data: [] });
     }
+    if (String(url).startsWith('/api/v1/notifications')) { // the bell of the customer layout (Batch 17c): a read with the NEW token, after the session is restored
+      expect(init.method ?? 'GET').toBe('GET');
+      expect(init.headers.get('Authorization')).toBe('Bearer ' + newToken);
+      return Response.json({ data: [], page: 1, pageSize: 6, total: 0, unreadCount: 0 });
+    }
     expect(url).toBe('/api/v1/me');
     expect(init.method).toBe('GET');
     expect(init.headers.get('Authorization')).toBe('Bearer ' + newToken);
@@ -57,7 +62,7 @@ it('starts one marker gate from the real StrictMode entry point without blocking
     await act(async () => { await import('./main.jsx'); });
     expect(manager.waiting(REFRESH_LOCK_NAME)).toBe(1);
     expect(screen.getByText('Memeriksa sesi\u2026')).toBeInTheDocument();
-    expect(screen.queryByText('Bantuan')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dana virtual')).not.toBeInTheDocument();
     expect(storage.mock.calls.filter(([key]) => key === SIGN_OUT_MARKER_KEY)).toHaveLength(0);
 
     const flight = bootstrapSession();
@@ -67,7 +72,7 @@ it('starts one marker gate from the real StrictMode entry point without blocking
       await vi.waitFor(() => expect(network).toHaveBeenCalledTimes(2));
     });
     expect(useAuthStore.getState()).toMatchObject({ status: 'checking', accessToken: null, user: null });
-    expect(screen.queryByText('Bantuan')).not.toBeInTheDocument();
+    expect(screen.queryByText('Dana virtual')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Masuk' })).not.toBeInTheDocument();
 
     await act(async () => {
@@ -75,11 +80,11 @@ it('starts one marker gate from the real StrictMode entry point without blocking
       expect(await flight).toEqual({ kind: 'restored' });
     });
     expect(useAuthStore.getState()).toMatchObject({ status: 'authenticated', user: CUSTOMER, accessToken: newToken });
-    expect(screen.getByRole('heading', { name: 'Bantuan' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Dana virtual' })).toBeInTheDocument();
     expect(storage.mock.calls.filter(([key]) => key === SIGN_OUT_MARKER_KEY)).toHaveLength(1);
     expect(manager.events.filter(({ type }) => type === 'requested')).toHaveLength(2); // holder + app
     // The bootstrap itself still makes exactly two requests (refresh, then the profile); the only other call is the layout's own read of the Pantauan, and only after the restore.
-    expect(network.mock.calls.filter(([url]) => url !== '/api/v1/watchlists')).toHaveLength(2);
+    expect(network.mock.calls.filter(([url]) => url !== '/api/v1/watchlists' && !String(url).startsWith('/api/v1/notifications'))).toHaveLength(2);
     expect(network.mock.calls.filter(([url]) => url === '/api/v1/watchlists').length).toBeGreaterThan(0);
     expect(localStorage.length + sessionStorage.length).toBe(0);
   } finally {

@@ -309,6 +309,6 @@ describe('the attempt is not the screen: account, run and session', () => {
   });
   it('the controller never aborts or cancels: there is no cancel, abort or reset in its surface ("abandon" only lets go of the note)', () => {
     const { controller } = world();
-    expect(Object.keys(controller).sort()).toEqual(['abandon', 'dismiss', 'getState', 'lostOnSessionChange', 'recover', 'retry', 'submit', 'subscribe']);
+    expect(Object.keys(controller).sort()).toEqual(['abandon', 'dismiss', 'dismissNote', 'getNote', 'getState', 'lostOnSessionChange', 'recover', 'retry', 'submit', 'subscribe']); // Batch 17b-PM: getNote and dismissNote (an order note that expired on this device)
   });
 });

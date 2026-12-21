@@ -1,11 +1,18 @@
+import { AppError, ERROR_CODES } from './appError.js';
 import { getAuthTransport } from './authServices.js';
 import { createCommunityApi } from './communityApi.js';
 import { createDashboardApi } from './dashboardApi.js';
 import { createDocumentApi } from './documentApi.js';
 import { createMarketApi } from './marketApi.js';
+import { createNotificationApi } from './notificationApi.js';
+import { createOnboardingApi } from './onboardingApi.js';
 import { createOrderApi } from './orderApi.js';
 import { createPortfolioApi } from './portfolioApi.js';
+import { createPostRevisionsApi } from './postRevisionsApi.js';
 import { createProfileApi } from './profileApi.js';
+import { createResearchApi } from './researchApi.js';
+import { createSettingsApi } from './settingsApi.js';
+import { createSupportApi } from './supportApi.js';
 
 /**
  * The way the screens READ business data (Batch 9b): the app transport of authServices.js (Bearer token, one refresh on
@@ -16,19 +23,41 @@ import { createProfileApi } from './profileApi.js';
  */
 let readTransport = null;
 let communityApi = null;
+let postRevisionsApi = null;
 let dashboardApi = null;
 let marketApi = null;
 let orderApi = null;
 let portfolioApi = null;
 let profileApi = null;
 let documentApi = null;
+let notificationApi = null;
+let settingsApi = null;
+let onboardingApi = null;
+let supportApi = null;
+let researchApi = null;
+
+/** The customer reads never reach the staff routes (Batch 21b): those have their own, narrower boundary (services/staffReadTransport.js). */
+function withoutStaffPaths(inner) {
+  return {
+    get: (path, options) => {
+      if (typeof path === 'string' && /^\/staff(\/|$|\?)/.test(path)) throw new AppError('Not a customer read.', { code: ERROR_CODES.INVALID_REQUEST });
+      return inner.get(path, options);
+    },
+  };
+}
 
 export function getReadTransport() {
   if (readTransport === null) {
-    const transport = getAuthTransport();
+    const transport = withoutStaffPaths(getAuthTransport());
     readTransport = Object.freeze({ get: (path, options = {}) => transport.get(path, { ...options, auth: 'bearer' }) });
   }
   return readTransport;
+}
+
+/** The history of a post (Batch 20c). */
+export function getPostRevisionsApi() {
+  if (postRevisionsApi === null) postRevisionsApi = createPostRevisionsApi(getReadTransport());
+  return postRevisionsApi;
 }
 
 /** The data service of the Komunitas feed and the post page, built once on the read transport. */
@@ -71,4 +100,34 @@ export function getDocumentApi() {
 export function getProfileApi() {
   if (profileApi === null) profileApi = createProfileApi(getReadTransport());
   return profileApi;
+}
+
+/** The data service of the notifications (Batch 17c): the list and the unread count, built once on the read transport (GET only). */
+export function getNotificationApi() {
+  if (notificationApi === null) notificationApi = createNotificationApi(getReadTransport());
+  return notificationApi;
+}
+
+/** The data service of Settings (Batch 17d): the account (GET /me), the notification preferences and the consents, built once on the read transport (GET only). */
+export function getSettingsApi() {
+  if (settingsApi === null) settingsApi = createSettingsApi(getReadTransport());
+  return settingsApi;
+}
+
+/** The read service of the onboarding (Batch 18c): the accounts and the consents, built once on the read transport (GET only). */
+export function getOnboardingApi() {
+  if (onboardingApi === null) onboardingApi = createOnboardingApi(getReadTransport());
+  return onboardingApi;
+}
+
+/** The read service of the customer Support (Batch 19b): my cases and one case, built once on the read transport (GET only; there is no Support write transport yet). */
+export function getSupportApi() {
+  if (supportApi === null) supportApi = createSupportApi(getReadTransport());
+  return supportApi;
+}
+
+/** The read service of the customer Research (Batch 20b): the list, one document, one version and the PDF of a version, built once on the read transport (GET only; nothing is written). */
+export function getResearchApi() {
+  if (researchApi === null) researchApi = createResearchApi(getReadTransport());
+  return researchApi;
 }

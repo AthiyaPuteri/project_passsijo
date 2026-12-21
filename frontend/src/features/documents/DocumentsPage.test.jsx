@@ -6,7 +6,8 @@ import { DocumentsPage } from './DocumentsPage.jsx';
 import { describeDocument } from './documentModel.js';
 
 const raw = (over = {}) => ({ documentId: 7, accountId: 1, paperRunId: 2, documentType: 'TRADE_CONFIRMATION', orderId: 3, period: null, versionNo: 1, status: 'GENERATED', sha256: 'a'.repeat(64), createdAt: '2026-12-10T06:50:00Z', generatedAt: '2026-12-10T06:51:00Z', ...over });
-const ready = (rows) => ({ status: 'ready', stale: false, error: null, retry: vi.fn(), data: { rows: rows.map(describeDocument), page: 1, pageCount: 1, total: rows.length, from: 1, to: rows.length } });
+const RUNS = new Map([[2, 2], [1, 1]]);
+const ready = (rows) => ({ status: 'ready', stale: false, error: null, retry: vi.fn(), data: { rows: rows.map((row) => describeDocument(row, RUNS)), page: 1, pageCount: 1, total: rows.length, from: 1, to: rows.length } });
 const props = (over = {}) => ({ hero: { name: 'Akun simulasi utama', detail: 'Run 2, aktif sejak 1 Des 2026' }, list: ready([raw()]), page: 1, type: null, downloads: { busyId: null, notice: null, download: vi.fn(), clearNotice: vi.fn() }, onPageChange: vi.fn(), onTypeChange: vi.fn(), ...over });
 
 describe('DocumentsPage (presentation: draws what it is given)', () => {
