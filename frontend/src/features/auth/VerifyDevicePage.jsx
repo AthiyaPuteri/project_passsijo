@@ -13,24 +13,43 @@ const NOTICE_STYLES = {
   info: 'bg-primary-soft text-primary-ink',
 };
 
-function Notice({ tone, children }) {
+// Staff Console look (UX-1B.2, FigCraft "Pita error"): an orange ribbon with the staff danger colour (6.17:1 on white, see tokens.test.js).
+const STAFF_NOTICE_STYLES = { ...NOTICE_STYLES, error: 'bg-orange-soft text-danger font-bold' };
+
+function Notice({ tone, children, staff = false }) {
   return (
-    <p role={tone === 'info' ? 'status' : 'alert'} className={`rounded-md px-4 py-3 text-body ${NOTICE_STYLES[tone]}`}>
+    <p role={tone === 'info' ? 'status' : 'alert'} className={`px-4 py-3 text-body ${staff ? 'rounded-[16px]' : 'rounded-md'} ${(staff ? STAFF_NOTICE_STYLES : NOTICE_STYLES)[tone]}`}>
       {children}
     </p>
   );
 }
 
 const CARD = 'mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-4 min-[420px]:p-6 sm:p-10';
+const STAFF_CARD = 'mx-auto w-full max-w-[520px] rounded-[24px] border border-line bg-panel p-4 min-[420px]:p-6 sm:p-10';
 const LOGIN_LINK = 'mo-control mo-tint focus-ring inline-flex min-h-11 items-center justify-center rounded-pill bg-action px-5 text-body font-bold text-ink hover:bg-action-hover';
+// The same shape as the Button "staff" variant (an anchor cannot be a <button>, so the classes are repeated here).
+const STAFF_LOGIN_LINK = 'mo-control mo-tint focus-ring-offset inline-flex min-h-11 items-center justify-center rounded-pill bg-teal-deep px-5 text-body font-bold text-panel hover:bg-nav-active';
+
+/** Decorative key for the Staff card (FigCraft "Ikon key"). */
+function StaffKeyIcon() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <circle cx="8" cy="15" r="4" />
+      <path d="m10.8 12.2 8.2-8.2M16 7l3 3M14 9l2 2" />
+    </svg>
+  );
+}
+
+const StaffChip = () => <span className="flex size-12 items-center justify-center rounded-pill bg-warning-soft text-warning"><StaffKeyIcon /></span>;
 
 /** The code screen can not continue (no challenge, ended, expired): the way out is the password step. Nothing is assumed signed in. */
-function Unavailable({ message, LoginLink }) {
+function Unavailable({ message, LoginLink, loginTo, staff }) {
   return (
-    <section aria-labelledby="judul-verifikasi" className={CARD}>
+    <section aria-labelledby="judul-verifikasi" className={staff ? STAFF_CARD : CARD}>
+      {staff ? <div className="mb-4"><StaffChip /></div> : null}
       <h1 id="judul-verifikasi" className="text-section text-ink">Verifikasi tidak dapat dilanjutkan</h1>
       <p role="status" className="mt-2 text-body text-ink-2">{message}</p>
-      <LoginLink to="/login" className={`${LOGIN_LINK} mt-6 w-full`}><span className="mo-face">Kembali ke halaman masuk</span></LoginLink>
+      <LoginLink to={loginTo} className={`${staff ? STAFF_LOGIN_LINK : LOGIN_LINK} mt-6 w-full`}><span className="mo-face">{staff ? 'Masuk lagi' : 'Kembali ke halaman masuk'}</span></LoginLink>
     </section>
   );
 }
@@ -65,10 +84,14 @@ const PURPOSE_TEXT = {
  * @param {ReturnType<typeof import('../../utils/authContract.js').normalizeChallenge> | null} [props.challenge] the challenge to
  *   answer; default: the one in the auth store while its status is "verificationRequired"; none: the "can not continue" screen
  * @param {React.ElementType} [props.LoginLink] link component taking `to` (the route passes the router's <Link>; default: <a>)
+ * @param {'default' | 'staff'} [props.context] presentation only (UX-1B.2), from the route (app/staffAuthContext.js). It changes the look and the words
+ *   around the form; the code, the attempts, the errors and the way back (the password step) are the same.
+ * @param {string} [props.loginTo] where "Masuk lagi" leads; the route keeps the safe `?next=` of a Staff visit so the look survives the way back
  * @param {(input: { challengeId: string, code: string, signal: AbortSignal }) => Promise<unknown>} [props.onSubmit]
  *   rejects with the AppError of the failed attempt; resolves when the parent took over (for example by navigating away)
  */
-export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink = PlainLink }) {
+export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink = PlainLink, context = 'default', loginTo = '/login' }) {
+  const staff = context === 'staff';
   const fromStore = useAuthStore((state) => (state.status === 'verificationRequired' ? state.challenge : null));
   const challenge = challengeProp === undefined ? fromStore : challengeProp;
   const [digits, setDigits] = useState(EMPTY);
@@ -98,9 +121,9 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
   }
 
   if (challenge === null || challenge === undefined) {
-    return <Unavailable LoginLink={LoginLink} message="Verifikasi tidak dapat dilanjutkan. Silakan masuk kembali untuk mendapatkan kode verifikasi baru." />;
+    return <Unavailable staff={staff} loginTo={loginTo} LoginLink={LoginLink} message="Verifikasi tidak dapat dilanjutkan. Silakan masuk kembali untuk mendapatkan kode verifikasi baru." />;
   }
-  if (ended) return <Unavailable LoginLink={LoginLink} message={ended} />;
+  if (ended) return <Unavailable staff={staff} loginTo={loginTo} LoginLink={LoginLink} message={ended} />;
 
   const code = digits.join('');
   const EXPIRED_TEXT = 'Kode sudah kedaluwarsa. Silakan masuk kembali untuk mendapatkan kode verifikasi baru.';
@@ -232,7 +255,8 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
     : attemptsLeft === null ? '' : `Sisa percobaan: ${attemptsLeft}.`;
 
   return (
-    <section aria-labelledby="judul-verifikasi" className={`mo-enter ${CARD}`}>
+    <section aria-labelledby="judul-verifikasi" className={`mo-enter ${staff ? STAFF_CARD : CARD}`}>
+      {staff ? <div className="mb-4"><StaffChip /></div> : null}
       <h1 id="judul-verifikasi" className="text-section text-ink">Masukkan kode dari email</h1>
       <p className="mt-1 break-words text-body text-ink-2">
         {PURPOSE_TEXT[challenge.purpose] ?? ''}
@@ -240,8 +264,8 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
       </p>
 
       <form noValidate onSubmit={handleSubmit} aria-busy={pending ? 'true' : undefined} className="mt-4 flex flex-col gap-5">
-        {failure ? <Notice tone="error">{failure.message}</Notice> : null}
-        {unconnected ? <Notice tone="info">Layanan verifikasi sedang disiapkan, jadi belum dapat memproses permintaan ini.</Notice> : null}
+        {failure ? <Notice tone="error" staff={staff}>{failure.message}</Notice> : null}
+        {unconnected ? <Notice tone="info" staff={staff}>Layanan verifikasi sedang disiapkan, jadi belum dapat memproses permintaan ini.</Notice> : null}
 
         <div role="group" aria-labelledby={`${groupId}-label`} aria-describedby={describedBy} className="flex flex-col gap-2">
           <span id={`${groupId}-label`} className="text-label text-ink">
@@ -274,20 +298,32 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
           <p id={hintId} className="text-caption text-ink-2">Jangan bagikan kode ini ke siapa pun, termasuk tim BIONS.</p>
         </div>
 
-        <Button type="submit" fullWidth loading={pending} loadingLabel="Memeriksa…">
+        <Button type="submit" variant={staff ? 'staff' : 'primary'} fullWidth loading={pending} loadingLabel="Memeriksa…">
           Verifikasi
         </Button>
         <p aria-live="polite" className="-mt-2 min-h-[18px] text-label text-ink-2">{status}</p>
       </form>
 
-      <p className="mt-2 text-body text-ink-2">
-        Belum menerima kode? <LoginLink to="/login" className="focus-ring rounded-sm font-bold text-primary-ink underline">Masuk lagi</LoginLink> untuk meminta kode baru.
-      </p>
+      {staff ? (
+        <>
+          <p className="mt-2 text-body text-ink-2">Belum menerima kode? Kode baru hanya diminta dengan masuk lagi.</p>
+          <LoginLink to={loginTo} className="focus-ring mo-tint inline-flex min-h-11 items-center rounded-sm font-bold text-primary-ink underline">Masuk lagi</LoginLink>
+          <div className="mt-4 border-t border-line pt-6">
+            <p className="text-body text-ink-2">Tidak menerima kode? Hubungi admin keamanan tim Anda.</p>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="mt-2 text-body text-ink-2">
+            Belum menerima kode? <LoginLink to="/login" className="focus-ring rounded-sm font-bold text-primary-ink underline">Masuk lagi</LoginLink> untuk meminta kode baru.
+          </p>
 
-      <div className="mt-6 border-t border-line pt-6">
-        <p className="text-body text-ink-2">Tidak bisa membuka email ini? Hubungi Bantuan untuk memeriksa akun Anda.</p>
-        <p className="mt-3 font-bold text-ink underline">Hubungi Bantuan</p>
-      </div>
+          <div className="mt-6 border-t border-line pt-6">
+            <p className="text-body text-ink-2">Tidak bisa membuka email ini? Hubungi Bantuan untuk memeriksa akun Anda.</p>
+            <p className="mt-3 font-bold text-ink underline">Hubungi Bantuan</p>
+          </div>
+        </>
+      )}
     </section>
   );
 }

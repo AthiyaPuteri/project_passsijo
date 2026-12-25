@@ -68,6 +68,12 @@ describe('text contrast is at least 4.5:1 (WCAG 1.4.3)', () => {
     ['ink-2', 'disabled'],
     ['ink-3', 'disabled'],
     ['panel', 'teal-deep'],
+    ['panel', 'nav-active'], // hovered Staff primary button
+    ['panel', 'danger'], // Staff destructive button (UX-1B.1)
+    ['panel', 'danger-hover'],
+    ['danger', 'orange-soft'], // the Staff error ribbon on the sign-in pages (UX-1B.2)
+    ['danger', 'panel'],
+    ['warning', 'warning-soft'], // the key chip of the Staff code screen
     // Beranda (Batch 9a): text on the hero surface; other pairs used on cards
     ['ink', 'surface-lime'],
     ['ink-2', 'surface-lime'],

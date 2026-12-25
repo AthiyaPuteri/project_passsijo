@@ -5,7 +5,7 @@ import { StaffLink } from '../staff/StaffLink.jsx';
 import { GRANTABLE_SCOPES } from '../../utils/staffModerationContract.js';
 import { FormField } from '../../components/index.js';
 import { AREA, Choice, FIELD, RefusalAlert } from './ModerationParts.jsx';
-import { RestrictionItem } from './RestrictionItem.jsx';
+import { RestrictionTable } from './RestrictionItem.jsx';
 import { SCOPE_EFFECTS, scopeWord, UNCERTAIN_WORDS } from './staffModerationModel.js';
 
 export const RESTRICTIONS_HEADING_ID = 'staff-moderation-restrictions-heading';
@@ -49,7 +49,7 @@ export function RestrictionsPage({ userId, read, act, draft, onDraft, problems, 
             <h2 id="mod-restrictions" className="text-section font-bold text-ink">Daftar pembatasan ({data.data.length})</h2>
             <p className="text-body text-ink-2">Yang aktif sekarang: {data.activeScopes.length === 0 ? 'tidak ada' : data.activeScopes.map(scopeWord).join(', ')}.</p>
             {data.data.length === 0 ? <p className="text-body text-ink-2">Pengguna ini belum pernah dibatasi.</p> : null}
-            <ul className="flex flex-col gap-3">{data.data.map((restriction) => <RestrictionItem key={restriction.restrictionId} restriction={restriction} onRevoke={canWrite ? onRevoke : undefined} disabled={busy} />)}</ul>
+            {data.data.length > 0 ? <RestrictionTable restrictions={data.data} onRevoke={canWrite ? onRevoke : undefined} disabled={busy} /> : null}
           </section>
           <section aria-labelledby="mod-restrict-form" className="flex min-w-0 flex-col gap-4 rounded-card bg-panel p-5 shadow-card sm:p-6">
             <h2 id="mod-restrict-form" className="text-section font-bold text-ink">Batasi {data.username}</h2>

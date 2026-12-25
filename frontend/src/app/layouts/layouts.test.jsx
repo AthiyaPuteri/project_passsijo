@@ -200,15 +200,15 @@ describe('StaffLayout', () => {
   it('has the prototype sidebar: three groups, the footer items, BNI Sekuritas', () => {
     renderApp('/staff', { user: STAFF_ALL });
     const nav = screen.getByRole('navigation', { name: 'Navigasi staf' });
-    expect(STAFF_NAV_GROUPS.map((group) => group.title)).toEqual(['Operasional', 'Kepatuhan', 'Keamanan']);
+    expect(STAFF_NAV_GROUPS.map((group) => group.title)).toEqual(['Utama', 'Operasional', 'Akses & informasi']);
     for (const group of STAFF_NAV_GROUPS) {
       expect(within(nav).getByText(group.title)).toBeInTheDocument();
-      for (const item of group.items) expect(within(nav).getByRole('link', { name: item.label })).toHaveAttribute('href', item.to);
+      for (const item of group.items) expect(within(nav).getByRole('link', { name: item.note ? `${item.label} ${item.note}` : item.label })).toHaveAttribute('href', item.to);
     }
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Ringkasan', 'Moderasi', 'Dukungan', 'Penerbitan riset', 'Kontrol simulasi', 'Status layanan', 'Log audit', 'Peran dan akses',
+      'Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia',
     ]);
-    expect(screen.getByRole('link', { name: 'Panduan staf' })).toHaveAttribute('href', '/staff/panduan');
+    expect(screen.getByRole('link', { name: 'Panduan Staf' })).toHaveAttribute('href', '/staff/panduan');
     expect(screen.getByRole('link', { name: 'Pengaturan' })).toHaveAttribute('href', '/staff/pengaturan');
     expect(screen.getByText('Produk simulasi dari')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'BNI Sekuritas' })).toHaveAttribute('src', expect.stringMatching(/logo_bnisek_white\.png$/));
@@ -231,8 +231,8 @@ describe('StaffLayout', () => {
 
   it('marks the current page in the sidebar', () => {
     renderApp('/staff/log-audit', { user: STAFF_ALL });
-    expect(screen.getByRole('link', { name: 'Log audit' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Ringkasan' })).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('link', { name: 'Log Audit Belum tersedia' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Ringkasan Operasional' })).not.toHaveAttribute('aria-current');
   });
 
   it('keeps the navigation reachable on a small screen: the Menu button controls the sidebar panel', async () => {
@@ -243,10 +243,11 @@ describe('StaffLayout', () => {
     expect(panel).toHaveClass('hidden', 'lg:flex');
     expect(panel).toContainElement(screen.getByRole('navigation', { name: 'Navigasi staf' }));
     expect(panel).toContainElement(screen.getByRole('link', { name: 'Pengaturan' }));
+    expect(panel).toContainElement(screen.getByRole('navigation', { name: 'Bantuan dan akun' }));
     await userEvent.click(button);
     expect(button).toHaveAttribute('aria-expanded', 'true');
     expect(panel).toHaveClass('flex');
-    await userEvent.click(screen.getByRole('link', { name: 'Moderasi' }));
+    await userEvent.click(screen.getByRole('link', { name: 'Moderasi Komunitas' }));
     expect(currentLocation()).toBe('/staff/moderasi');
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });

@@ -17,12 +17,24 @@ const NOTICE_STYLES = {
   warning: 'bg-warning-soft text-warning',
   info: 'bg-primary-soft text-primary-ink',
 };
+// Staff Console look (UX-1B.2, FigCraft "Pita error"): the error ribbon is orange with the staff danger colour (6.17:1 on white, see tokens.test.js).
+const STAFF_NOTICE_STYLES = { ...NOTICE_STYLES, error: 'bg-orange-soft text-danger font-bold' };
 
-function Notice({ tone, children }) {
+function Notice({ tone, children, staff = false }) {
   return (
-    <p role={tone === 'info' ? 'status' : 'alert'} className={`rounded-md px-4 py-3 text-body ${NOTICE_STYLES[tone]}`}>
+    <p role={tone === 'info' ? 'status' : 'alert'} className={`px-4 py-3 text-body ${staff ? 'rounded-[16px]' : 'rounded-md'} ${(staff ? STAFF_NOTICE_STYLES : NOTICE_STYLES)[tone]}`}>
       {children}
     </p>
+  );
+}
+
+/** Decorative shield with a check for the Staff card (FigCraft "Ikon shieldcheck"). */
+function StaffShieldIcon() {
+  return (
+    <svg aria-hidden="true" focusable="false" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M12 3 5 6v5.5c0 4.2 2.8 7.4 7 9.5 4.2-2.1 7-5.3 7-9.5V6l-7-3Z" />
+      <path d="m9 12 2.2 2.2L15.5 10" />
+    </svg>
   );
 }
 
@@ -61,8 +73,11 @@ function presentFailure(error, now) {
  * @param {string} [props.initialUsername] a user name to start with (Batch 18b: the one just registered; never a password)
  * @param {(credentials: { username: string, password: string, signal: AbortSignal }) => Promise<unknown>} [props.onSubmit]
  *   rejects with the AppError of the failed attempt; resolves when the parent took over (for example by navigating away)
+ * @param {'default' | 'staff'} [props.context] presentation only (UX-1B.2): 'staff' when the route says the visitor is on the way to the Staff
+ *   Console (app/staffAuthContext.js). It changes the look and the words around the form, never what is sent, shown as an error, or allowed.
  */
-export function LoginPage({ onSubmit, notice = null, initialUsername = '' }) {
+export function LoginPage({ onSubmit, notice = null, initialUsername = '', context = 'default' }) {
+  const staff = context === 'staff';
   const [username, setUsername] = useState(initialUsername);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -130,34 +145,48 @@ export function LoginPage({ onSubmit, notice = null, initialUsername = '' }) {
     }
   }
 
+  const idleStatus = staff
+    ? 'Staf selalu diminta kode dari email setiap kali masuk, juga di perangkat yang sama.'
+    : 'Jika Anda masuk dari perangkat baru, kami akan meminta kode dari email.';
   const status = pending
     ? 'Sedang memeriksa nama pengguna dan sandi Anda. Tunggu sebentar.'
     : rateLimited
       ? 'Sambil menunggu, pastikan sandi yang Anda ketik sudah benar.'
-      : 'Jika Anda masuk dari perangkat baru, kami akan meminta kode dari email.';
+      : idleStatus;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-stretch gap-8 lg:grid-cols-[minmax(0,736fr)_minmax(0,478fr)] lg:gap-16">
-      <div className="hidden lg:block lg:min-h-0">
-        <img src={`${BASE}assets/illustrations/masuk-panel.webp`} width={1200} height={1161} alt={HERO_ALT} loading="lazy" className="block h-full w-full rounded-[40px] object-cover" />
-      </div>
+    <div className={staff ? 'mx-auto w-full max-w-[520px]' : 'grid grid-cols-[minmax(0,1fr)] items-stretch gap-8 lg:grid-cols-[minmax(0,736fr)_minmax(0,478fr)] lg:gap-16'}>
+      {staff ? null : (
+        <div className="hidden lg:block lg:min-h-0">
+          <img src={`${BASE}assets/illustrations/masuk-panel.webp`} width={1200} height={1161} alt={HERO_ALT} loading="lazy" className="block h-full w-full rounded-[40px] object-cover" />
+        </div>
+      )}
 
-      <section aria-labelledby="judul-masuk" className="mo-enter mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-6 sm:p-10 lg:mx-0 lg:flex lg:flex-col lg:justify-center">
-        <span className="flex size-[52px] items-center justify-center rounded-md bg-pillar-invest">
-          <img src={`${BASE}assets/illustrations/candlestick-kecil.webp`} width={160} height={114} alt="" className="h-auto w-8" />
-        </span>
-        <h1 id="judul-masuk" className="mt-6 text-section text-ink">Masuk</h1>
-        <p className="mt-1 text-body text-ink-2">Pakai nama pengguna yang terdaftar di BIONS.</p>
+      <section
+        aria-labelledby="judul-masuk"
+        className={staff
+          ? 'mo-enter mx-auto w-full rounded-[24px] border border-line bg-panel p-6 sm:p-10'
+          : 'mo-enter mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-6 sm:p-10 lg:mx-0 lg:flex lg:flex-col lg:justify-center'}
+      >
+        {staff ? (
+          <span className="flex size-12 items-center justify-center rounded-pill bg-primary-soft text-primary-ink"><StaffShieldIcon /></span>
+        ) : (
+          <span className="flex size-[52px] items-center justify-center rounded-md bg-pillar-invest">
+            <img src={`${BASE}assets/illustrations/candlestick-kecil.webp`} width={160} height={114} alt="" className="h-auto w-8" />
+          </span>
+        )}
+        <h1 id="judul-masuk" className="mt-6 text-section text-ink">{staff ? 'Masuk konsol staf' : 'Masuk'}</h1>
+        <p className="mt-1 text-body text-ink-2">{staff ? 'Pakai nama pengguna yang terdaftar sebagai staf BIONS.' : 'Pakai nama pengguna yang terdaftar di BIONS.'}</p>
 
         <form noValidate onSubmit={handleSubmit} aria-busy={pending ? 'true' : undefined} className="mt-4 flex flex-col gap-5">
           {notice ? (
-            <div role="status" className={`rounded-md px-4 py-3 text-body ${NOTICE_STYLES[notice.tone] ?? NOTICE_STYLES.info}`}>
+            <div role="status" className={`px-4 py-3 text-body ${staff ? 'rounded-[16px]' : 'rounded-md'} ${NOTICE_STYLES[notice.tone] ?? NOTICE_STYLES.info}`}>
               <p>{notice.title}</p>
               {notice.detail ? <p>{notice.detail}</p> : null}
             </div>
           ) : null}
-          {failure ? <Notice tone={failure.tone}>{failure.message}</Notice> : null}
-          {unconnected ? <Notice tone="info">Layanan masuk sedang disiapkan, jadi belum dapat memproses permintaan ini.</Notice> : null}
+          {failure ? <Notice tone={failure.tone} staff={staff}>{failure.message}</Notice> : null}
+          {unconnected ? <Notice tone="info" staff={staff}>Layanan masuk sedang disiapkan, jadi belum dapat memproses permintaan ini.</Notice> : null}
 
           <FormField label="Nama pengguna" required error={fieldErrors.username}>
             {(control) => (
@@ -204,7 +233,7 @@ export function LoginPage({ onSubmit, notice = null, initialUsername = '' }) {
             )}
           </FormField>
 
-          <Button type="submit" fullWidth loading={pending} loadingLabel="Memeriksa…" disabled={rateLimited}>
+          <Button type="submit" variant={staff ? 'staff' : 'primary'} fullWidth loading={pending} loadingLabel="Memeriksa…" disabled={rateLimited}>
             Masuk
           </Button>
           <p aria-live="polite" className="-mt-2 text-label text-ink-2">{status}</p>
@@ -212,7 +241,9 @@ export function LoginPage({ onSubmit, notice = null, initialUsername = '' }) {
 
         <div className="mt-6 border-t border-line pt-6">
           <h2 className="text-sub text-ink">Lupa sandi?</h2>
-          <p className="mt-2 text-body text-ink-2">Pemulihan akun mandiri belum tersedia. Hubungi Bantuan agar tim kami bisa membantu.</p>
+          <p className="mt-2 text-body text-ink-2">
+            {staff ? 'Pemulihan mandiri belum tersedia. Hubungi admin keamanan tim Anda.' : 'Pemulihan akun mandiri belum tersedia. Hubungi Bantuan agar tim kami bisa membantu.'}
+          </p>
         </div>
       </section>
     </div>

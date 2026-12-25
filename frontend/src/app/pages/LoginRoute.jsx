@@ -4,6 +4,7 @@ import { LoginPage } from '../../features/auth/LoginPage.jsx';
 import { submitCredentials } from '../../features/auth/authActions.js';
 import { readRegistrationHandoff } from '../../features/auth/registrationHandoff.js';
 import { verifyDevicePathFor } from '../routePolicy.js';
+import { authContextFor } from '../staffAuthContext.js';
 import { SignedInRedirect } from './SignedInRedirect.jsx';
 import { useExitNotice } from './useExitNotice.js';
 
@@ -29,7 +30,7 @@ export function LoginRoute() {
 
   return (
     <SignedInRedirect>
-      <LoginPage onSubmit={onSubmit} notice={notice} initialUsername={handoff?.username ?? ''} />
+      <LoginPage onSubmit={onSubmit} notice={notice} initialUsername={handoff?.username ?? ''} context={authContextFor(search)} />
     </SignedInRedirect>
   );
 }

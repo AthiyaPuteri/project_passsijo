@@ -108,7 +108,8 @@ describe('notice and return navigation', () => {
     expect(Boolean(screen.queryByText('Setelah masuk, Anda kembali ke halaman ini.'))).toBe(target !== null);
     await userEvent.setup().click(within(dialog()).getByRole('button', { name: action }));
     expect(currentLocation()).toBe(target === null ? '/login' : '/login?next=' + encodeURIComponent(target));
-    expect(screen.getByRole('heading', { name: 'Masuk' })).toBeInTheDocument();
+    // UX-1B.2: the sign-in page that remembers a /staff page has the Staff look.
+    expect(screen.getByRole('heading', { name: target?.startsWith('/staff') ? 'Masuk konsol staf' : 'Masuk' })).toBeInTheDocument();
   });
 
   it('does not follow an external next parameter or pass a token or fragment to login', async () => {

@@ -59,6 +59,8 @@ export function RevisionPage({ read, act, download, draft, onDraft, problems, ca
               <StaffLink to={`/staff/moderasi/revisi/${newest.postRevisionId}`}>Buka revisi terbaru ({newest.revisionNo})</StaffLink>
             </p>
           ) : null}
+          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+          <div className="flex min-w-0 flex-col gap-6">
           <section aria-label="Ringkasan revisi" className="flex min-w-0 flex-col gap-4 rounded-card bg-panel p-5 shadow-card sm:p-6">
             <div className="flex flex-wrap items-center gap-2">
               <StatusBadge tone={statusTone(revision.post.status)}>{statusWord(revision.post.status)}</StatusBadge>
@@ -93,7 +95,11 @@ export function RevisionPage({ read, act, download, draft, onDraft, problems, ca
           </section>
           <RevisionEvidence revision={revision} />
           <AttachmentList attachments={revision.attachments} download={download} />
+          </div>
+          <div className="min-w-0">
           {canDecide ? <DecisionPanel revision={revision} draft={draft} onDraft={onDraft} problems={problems} disabled={act.running !== null} onReview={onReview} /> : <p className="text-body text-ink-2">Anda tidak lagi memiliki peran Moderator, jadi tidak ada keputusan yang dapat dibuat.</p>}
+          </div>
+          </div>
         </>
       ) : null}
     </div>

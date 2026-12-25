@@ -28,7 +28,9 @@ const OUTCOME = {
   },
   login: () => {
     expect(currentLocation()).toMatch(/^\/login/);
-    expect(screen.getByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
+    // UX-1B.2: a sign-in page reached on the way to a /staff page has the Staff look (presentation only); any other keeps the default heading.
+    const heading = currentLocation().startsWith('/login?next=%2Fstaff') ? 'Masuk konsol staf' : 'Masuk';
+    expect(screen.getByRole('heading', { level: 1, name: heading })).toBeInTheDocument();
   },
 };
 

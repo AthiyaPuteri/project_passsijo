@@ -109,7 +109,8 @@ describe('a confirmed exit (HTTP 204)', () => {
     const user = userEvent.setup();
     await establish('sinta_ops', '/staff');
     await exitStaff(user);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
+    // UX-1B.2: the sign-in page after leaving the Staff Console has the Staff look (presentation only).
+    expect(await screen.findByRole('heading', { level: 1, name: 'Masuk konsol staf' })).toBeInTheDocument();
     expect(sequence()).toEqual([paths.refresh, paths.me, paths.logout]);
     expect(screen.getByText('Anda sudah keluar.')).toBeInTheDocument();
     noPrivateDom();

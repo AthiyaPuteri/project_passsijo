@@ -25,26 +25,35 @@ export const ACCOUNT_MENU = Object.freeze([
   { label: 'Pengaturan', to: '/app/settings', icon: 'settings' },
 ]);
 
-/** Staff sidebar groups (prototype "Staf · Ringkasan"). `page` is a key of STAFF_PAGES (utils/staffPermissions.js): the layout shows only the items the user's grants open (Batch 21b). */
+/**
+ * Staff sidebar groups. Labels, groups and order follow the final FigCraft "BIONS Konsol Staf" pages (UX-1B.1).
+ * `page` is a key of STAFF_PAGES (utils/staffPermissions.js): the layout shows only the items the user's grants open
+ * (Batch 21b). Routes and `page` keys did not change. `note` is a short caption shown under the label.
+ */
 export const STAFF_NAV_GROUPS = Object.freeze([
+  { title: 'Utama', items: [{ label: 'Ringkasan Operasional', to: '/staff', end: true, icon: 'home', page: 'dashboard' }] },
   {
     title: 'Operasional',
     items: [
-      { label: 'Ringkasan', to: '/staff', end: true, icon: 'home', page: 'dashboard' },
-      { label: 'Moderasi', to: '/staff/moderasi', icon: 'community', page: 'moderation' },
-      { label: 'Dukungan', to: '/staff/dukungan', icon: 'support', page: 'support' },
-      { label: 'Penerbitan riset', to: '/staff/riset', icon: 'research', page: 'research' },
-      { label: 'Kontrol simulasi', to: '/staff/kontrol-simulasi', icon: 'settings', page: 'serviceControls' },
-      { label: 'Status layanan', to: '/staff/status-layanan', icon: 'market', page: 'serviceStatus' },
+      { label: 'Dukungan Nasabah', to: '/staff/dukungan', icon: 'support', page: 'support' },
+      { label: 'Moderasi Komunitas', to: '/staff/moderasi', icon: 'community', page: 'moderation' },
+      { label: 'Penerbitan Riset', to: '/staff/riset', icon: 'research', page: 'research' },
+      { label: 'Status Layanan', to: '/staff/status-layanan', icon: 'market', page: 'serviceStatus' },
+      { label: 'Kontrol Simulasi', to: '/staff/kontrol-simulasi', icon: 'settings', page: 'serviceControls' },
     ],
   },
-  { title: 'Kepatuhan', items: [{ label: 'Log audit', to: '/staff/log-audit', icon: 'documents', page: 'auditLog' }] },
-  { title: 'Keamanan', items: [{ label: 'Peran dan akses', to: '/staff/peran-akses', icon: 'info', page: 'access' }] },
+  {
+    title: 'Akses & informasi',
+    items: [
+      { label: 'Peran dan Akses', to: '/staff/peran-akses', icon: 'info', page: 'access' },
+      { label: 'Log Audit', to: '/staff/log-audit', icon: 'documents', page: 'auditLog', note: 'Belum tersedia' },
+    ],
+  },
 ]);
 
-/** Staff items below the groups ("Keluar" is a button of the layout, not a route). */
+/** Staff items of the group "Bantuan" below the groups ("Keluar", group "Akun", is a button of the layout, not a route). */
 export const STAFF_FOOTER_NAV = Object.freeze([
-  { label: 'Panduan staf', to: '/staff/panduan', icon: 'support', page: 'guide' },
+  { label: 'Panduan Staf', to: '/staff/panduan', icon: 'support', page: 'guide' },
   { label: 'Pengaturan', to: '/staff/pengaturan', icon: 'settings', page: 'settings' },
 ]);
 
