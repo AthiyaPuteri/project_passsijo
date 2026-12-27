@@ -477,7 +477,7 @@ Daftar ini mencatat bagian desain atau guide yang tidak muncul di mobile, besert
 | C4 | Onboarding pengguna baru | **Selesai 18 Des** (Tahap 20). |
 | C5 | Tautan notifikasi `/posts`, `/documents`, `/support`, `/settings` | **Selesai 18 Des**; `/research/{id}` sudah sejak Tahap 16. |
 | C6 | Penampil PDF di dalam app | Tidak ada dependensi penampil; PDF dibuka lewat lembar bagikan/buka bawaan HP. |
-| C7 | Tes otomatis di repo | 234 tes logika (`npm test`) dan 7 tes layar (`npm run test:jest`) per 26 Des. Keduanya belum dijalankan oleh CI. |
+| C7 | Tes otomatis di repo | 234 tes logika (`npm test`) dan 7 tes layar (`npm run test:jest`) per 26 Des. Sejak 27 Des keduanya dijalankan oleh CI. |
 | C8 | Uji di HP | Tahap 3–20 belum dites di HP; mesin ini tidak punya Android SDK/emulator dan iOS butuh macOS. Backend (Docker) mati saat Tahap 17–21, jadi belum dites ke backend asli. Login lokal sempat gagal karena `DEV_DEMO_PASSWORD` tidak cocok. |
 | C9 | Reaksi "Berguna" (USEFUL) | Backend mendukung; app hanya memakai Suka (desain hanya Suka). |
 | C10 | Menulis topik, judul, dan tesis di postingan | Tidak ada di desain C4; tidak dibuat. Yang ditulis di web sudah ditampilkan (Tahap 24). Melampirkan satu gambar **selesai 23 Des** (Tahap 28), hanya di postingan baru, bukan di balasan. |
