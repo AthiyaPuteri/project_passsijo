@@ -310,7 +310,7 @@ npm run test:contract
 | Command | Expected |
 | --- | --- |
 | `npm run lint` | no errors |
-| `npm test` (no database needed) | 350 unit and 171 API tests pass |
+| `npm test` (no database needed) | 351 unit and 171 API tests pass |
 | `npm run test:integration` (uses `PASSSIJO_TEST`, not DEV) | 148 pass; a few are skipped without ClamAV |
 | `npm run check:data` | `Data check passed` |
 | `npm run check:openapi` | `OpenAPI check passed` |

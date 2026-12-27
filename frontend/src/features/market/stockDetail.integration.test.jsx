@@ -101,7 +101,7 @@ describe('Detail saham reads what the contract offers, through the authenticated
     await summary('BNSA');
     const panel = card('Order BNSA');
     await waitFor(() => expect(within(panel).getByRole('textbox', { name: /^Jumlah \(lot\)/ })).toBeEnabled());
-    const eye = within(panel).getByRole('button', { name: 'Sembunyikan saldo' });
+    const eye = await within(panel).findByRole('button', { name: 'Sembunyikan saldo' });
     for (const button of within(panel).getAllByRole('button')) if (button !== eye && !/^(Naikkan|Turunkan|Tambah|Kurangi)/.test(button.getAttribute('aria-label') ?? '')) expect(button).toBeDisabled();
     expect(within(panel).getByText('Jenis order').nextSibling).toHaveTextContent('Limit, berlaku hari ini');
     expect(screen.getByRole('main').querySelectorAll('form, [type="submit"]')).toHaveLength(0);

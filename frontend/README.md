@@ -46,7 +46,7 @@ npm ci
 
 ## Konfigurasi environment
 
-Salin `.env.example` ke `.env.local` bila perlu mengubah nilai. Nilai `VITE_*` masuk ke bundle browser, jadi **jangan** menaruh secret, password, atau token di dalamnya.
+Salin `.env.example` ke `.env.development.local` bila perlu mengubah nilai. Jangan memakai `.env.local`: test juga membacanya, dan sebagian test gagal bila isinya untuk backend asli. Nilai `VITE_*` masuk ke bundle browser, jadi **jangan** menaruh secret, password, atau token di dalamnya.
 
 | Variabel | Arti | Default |
 |---|---|---|
@@ -79,12 +79,12 @@ Sebagai pengaman kedua, `src/main.jsx` melempar error bila bundle production den
 
 ### Menjalankan
 
-Variabel diatur lewat `.env.local` (salin dari `.env.example`) atau variabel environment shell.
+Variabel diatur lewat `.env.development.local` (salin dari `.env.example`) atau variabel environment shell.
 
 | Tujuan | Cara |
 |---|---|
 | Dev server dengan mock API | `npm run dev` dengan `VITE_API_MODE=mock` atau tanpa nilai |
-| Dev server dengan API asli | `VITE_API_MODE=real` dan `VITE_API_BASE_URL=/api/v1` di `.env.local`, lalu `npm run dev` (proxy `/api` ke `VITE_DEV_PROXY_TARGET`) |
+| Dev server dengan API asli | `VITE_API_MODE=real` dan `VITE_API_BASE_URL=/api/v1` di `.env.development.local`, lalu `npm run dev` (proxy `/api` ke `VITE_DEV_PROXY_TARGET`) |
 | Test | `npm run test:run` (sekali jalan) atau `npm test` (watch) |
 | Build produksi | `VITE_API_MODE=real`, `VITE_API_BASE_URL`, dan `VITE_APP_ENV` diisi, lalu `npm run build` |
 

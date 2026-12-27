@@ -97,7 +97,8 @@ const envSchema = z.object({
   DATA_CHECK_EVERY_MINUTES: int(0, 1440, 60),
 
   // Private folder for generated documents (src/shared/fileStorage.js). Never served directly.
-  FILE_STORAGE_DIR: z.string().trim().min(1).default('var/files'),
+  // Default: var/files, or var/files-test for the tests (see `storage` below).
+  FILE_STORAGE_DIR: z.string().trim().min(1).optional(),
   // Orphaned-file cleanup (files no row points to, left by a crash). Files younger than the grace
   // time are never touched. The worker looks every ORPHAN_SWEEP_EVERY_MINUTES; 0 = off.
   ORPHAN_FILE_GRACE_HOURS: int(1, 720, 24),
@@ -266,7 +267,9 @@ export function loadConfig(env) {
     }),
     storage: Object.freeze({
       // Relative paths are taken from the folder the process starts in (backend/).
-      root: resolve(e.FILE_STORAGE_DIR),
+      // The tests get a folder of their own: the orphan clean-up deletes every file its own database does not know,
+      // so in a shared folder a test run deleted the uploads of the DEV database.
+      root: resolve(e.FILE_STORAGE_DIR ?? (e.NODE_ENV === 'test' ? 'var/files-test' : 'var/files')),
       orphanGraceHours: e.ORPHAN_FILE_GRACE_HOURS,
       orphanSweepEveryMinutes: e.ORPHAN_SWEEP_EVERY_MINUTES,
     }),

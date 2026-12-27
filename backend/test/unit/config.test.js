@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { loadConfig } from '../../src/config.js';
 import { TEST_ENV } from '../helpers/testConfig.js';
 
@@ -40,6 +41,14 @@ describe('loadConfig', () => {
     const config = loadConfig(TEST_ENV);
     expect(config.auth).toMatchObject({ codeTtlSeconds: 600, codesPer15Min: 5 });
     expect(() => loadConfig({ ...TEST_ENV, SIGN_IN_CODE_TTL_SECONDS: '30' })).toThrow(/SIGN_IN_CODE_TTL_SECONDS/);
+  });
+
+  test('the tests never share the file folder of another environment, because the orphan clean-up would empty it', () => {
+    const rootOf = (env) => loadConfig({ ...TEST_ENV, ...env }).storage.root;
+    expect(rootOf({ NODE_ENV: 'test' })).toBe(resolve('var/files-test'));
+    expect(rootOf({ NODE_ENV: 'development', BIONS_ENV: 'DEV' })).toBe(resolve('var/files'));
+    expect(rootOf({ NODE_ENV: 'production' })).toBe(resolve('var/files'));
+    expect(rootOf({ NODE_ENV: 'test', FILE_STORAGE_DIR: 'elsewhere' })).toBe(resolve('elsewhere'));
   });
 
   test('production turns off API docs and turns on secure cookies', () => {

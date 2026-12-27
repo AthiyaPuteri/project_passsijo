@@ -1,0 +1,82 @@
+# Proves that a backup can be restored (check S16). It copies the volume `bions-backup` into an empty
+# database and file folder, starts an API on them, and checks the result. How to make the backup,
+# and what to do after a real loss: docs/runbooks/backup-restore.md.
+#
+#   docker compose -f infra/restore-check.yml run --rm check     restore and check
+#   docker compose -f infra/restore-check.yml down --volumes     throw the copy away
+#
+# The network has no way out and no port is open: nothing here can reach the real database, a real
+# mailbox or the internet. The worker is left out on purpose, because it would send messages again.
+name: bions-restore-check
+
+x-backend: &backend
+  image: bions-backend:local
+  env_file: ../backend/.env
+  environment:
+    TZ: UTC
+    NODE_ENV: production
+    HOST: 0.0.0.0
+    CORS_ORIGINS: https://localhost
+    DB_CONNECT_STRING: oracle:1521/FREEPDB1
+    SMTP_HOST: mailpit
+    FILE_STORAGE_DIR: var/files
+    GEMINI_API_KEY: ""
+
+services:
+  restore:
+    image: caddy:2
+    # Only into an empty place: a second run must not copy over a database that is running.
+    command: ["sh", "-c", "[ -n \"$$(ls /restored/database)\" ] || cp -a /backup/. /restored/"]
+    volumes:
+      - backup:/backup:ro
+      - database:/restored/database
+      - files:/restored/files
+    network_mode: none
+
+  oracle:
+    image: container-registry.oracle.com/database/free:23.26.4.0-lite
+    volumes:
+      - database:/opt/oracle/oradata
+    depends_on:
+      restore:
+        condition: service_completed_successfully
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+
+  api:
+    <<: *backend
+    volumes:
+      - files:/app/var/files:ro
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health/ready').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    depends_on:
+      oracle:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+
+  check:
+    <<: *backend
+    profiles: ["check"]
+    entrypoint: ["sh", "-c", "node scripts/db-check.js && node scripts/check-data.js && node scripts/restore-check.js"]
+    volumes:
+      - ../backend/scripts:/app/scripts:ro
+      - files:/app/var/files:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+networks:
+  default:
+    internal: true
+
+volumes:
+  backup:
+    external: true
+    name: bions-backup
+  database:
+  files:

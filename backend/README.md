@@ -249,7 +249,7 @@ backend/
   Dockerfile             the image for the API and the worker (build from the repository root)
   scripts/               db-check.js, db-build.js, db-upgrade.js, seed-dev.js, staff-create.js,
                          check-data.js, check-openapi.js, contract.js, schema-manifest.js,
-                         secret-scan.js
+                         secret-scan.js, restore-check.js (run by infra/restore-check.yml)
   test/
     unit/                pure functions
     api/                 the real app with in-memory fake repositories
@@ -257,6 +257,7 @@ backend/
     helpers/             fake database, fake repositories, test config, pdfText.js (reads PDF text),
                          signIn.js (fake mailer and the two-step sign-in)
   var/files/             generated documents and uploads (FILE_STORAGE_DIR); git-ignored, never served directly
+  var/files-test/        the same for the tests, so their clean-up cannot delete files of DEV
   var/contract-device-key  the device key of the Bruno run (made on its first run; git-ignored)
 ```
 
