@@ -77,6 +77,38 @@ describeOracle('Retries and worker recovery on Oracle', () => {
       await api.post(`/api/v1/orders/${results[0].body.orderId}/cancel`, {}).expect(200);
     });
 
+    // S09 of the integration guide: Oracle's answer to the commit is lost, so the API cannot know what happened.
+    test.each([
+      ['saved', true],
+      ['not saved', false],
+    ])('a commit without an answer (%s) says "unconfirmed"; the receipt and a retry still give ONE order', async (_name, isSaved) => {
+      const connectionType = await db.withConnection((c) => Object.getPrototypeOf(c));
+      const { commit } = connectionType;
+      connectionType.commit = async function commitWithoutAnswer() {
+        connectionType.commit = commit; // only this one
+        if (isSaved) await commit.call(this);
+        throw new Error('the connection was lost during the commit');
+      };
+      const key = randomUUID();
+      try {
+        const lost = await api.post('/api/v1/orders', order(), key).expect(503);
+        expect(lost.body.error.code).toBe('OUTCOME_UNCONFIRMED');
+      } finally {
+        connectionType.commit = commit;
+      }
+
+      const receipt = await api.get(`/api/v1/requests/${key}?operation=PLACE_ORDER`);
+      expect([receipt.status, receipt.body.outcome]).toEqual(isSaved ? [200, 'COMPLETED'] : [404, undefined]);
+
+      const retried = await api.post('/api/v1/orders', order(), key).expect(201);
+      expect(retried.headers['idempotency-replayed'] === 'true').toBe(isSaved);
+      if (isSaved) expect(retried.body).toEqual(receipt.body.response);
+      expect((await sqlRow('SELECT COUNT(*) AS n FROM bns_trade_order WHERE client_order_key = :key', { key })).N).toBe('1');
+      const { reservedForBuyOrders } = (await api.get(`/api/v1/accounts/${account.accountId}/cash`).expect(200)).body;
+      expect(reservedForBuyOrders).toBe('540810.00'); // one hold: 100 shares at 5,400 with fees
+      await api.post(`/api/v1/orders/${retried.body.orderId}/cancel`, {}).expect(200);
+    });
+
     test('a key used for a top-up cannot be reused for a withdrawal, one after the other or at once', async () => {
       const key = randomUUID();
       const topUp = transfer('TOP_UP');

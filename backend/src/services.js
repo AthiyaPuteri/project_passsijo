@@ -33,6 +33,7 @@ import { createOnboardingService } from './modules/onboarding/onboarding.service
 import { ledgerRepository } from './modules/ledger/ledger.repository.js';
 import { marketRepository } from './modules/market/market.repository.js';
 import { createMarketService } from './modules/market/market.service.js';
+import { loadTradingStatus } from './modules/market/tradingStatus.js';
 import { watchlistsRepository } from './modules/market/watchlists.repository.js';
 import { createWatchlistsService } from './modules/market/watchlists.service.js';
 import { auditRepository } from './modules/ops/audit.repository.js';
@@ -254,6 +255,7 @@ export function createServices({
       positionsRepository: repos.positions,
       ledgerRepository: repos.ledger,
       marketRepository: repos.market,
+      loadTradingStatus,
       accountsRepository: repos.accounts,
       clock,
       marketConfig: config.market,

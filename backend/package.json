@@ -32,7 +32,8 @@
     "test:unit": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.unit.config.js",
     "test:api": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.api.config.js",
     "test:integration": "node --experimental-vm-modules --disable-warning=ExperimentalWarning node_modules/jest/bin/jest.js --config jest.integration.config.js --runInBand",
-    "test:contract": "node scripts/contract.js"
+    "test:contract": "node scripts/contract.js",
+    "test:acceptance": "node scripts/acceptance.js"
   },
   "dependencies": {
     "bcrypt": "6.0.0",

@@ -8,7 +8,7 @@
  *
  * Valuation price: the newest synthetic last price of each instrument (the price the market
  * simulator last traded at). Each holding reports that price's time and whether it is older than
- * the simulator rule `max_quote_age_seconds` (outside trading hours every price is "stale").
+ * the simulator rule `max_quote_age_seconds` while the market is open (after the close the last price is the price).
  * An instrument without any price makes the valuation incomplete; it is never valued at zero.
  */
 import { minorToMoney, moneyToMinor } from '../../shared/money.js';
@@ -22,7 +22,7 @@ export const RETURN_METHOD = 'RET-SIMPLE-1';
 
 const moneyOrNull = (minor) => (minor === null ? null : minorToMoney(minor));
 
-export function createPerformanceService({ db, positionsRepository, ledgerRepository, marketRepository, accountsRepository, clock, marketConfig }) {
+export function createPerformanceService({ db, positionsRepository, ledgerRepository, marketRepository, loadTradingStatus, accountsRepository, clock, marketConfig }) {
   return {
     async getPerformance({ userId, accountId, paperRunId }) {
       const now = clock.now();
@@ -31,6 +31,7 @@ export function createPerformanceService({ db, positionsRepository, ledgerReposi
         const balances = await ledgerRepository.readRunBalances(connection, run.paperRunId);
         const positions = await positionsRepository.listPositions(connection, run.paperRunId);
         const policy = await marketRepository.findActiveSimulationPolicy(connection);
+        const statusNow = await loadTradingStatus(connection, { marketRepository, venueId: marketConfig.venueId, now });
 
         const holdings = [];
         for (const position of positions.filter((p) => p.totalQuantity > 0)) {
@@ -46,7 +47,7 @@ export function createPerformanceService({ db, positionsRepository, ledgerReposi
             priceMinor: quote ? moneyToMinor(quote.lastPrice) : null,
             priceAsOf: quote?.observedAt ?? null,
             // Without an active policy freshness cannot be judged, so the price counts as stale.
-            isStale: quote ? !policy || ageSeconds > policy.maxQuoteAgeSeconds : false,
+            isStale: quote ? statusNow(quote.tradingStatus) !== 'CLOSED' && (!policy || ageSeconds > policy.maxQuoteAgeSeconds) : false,
           });
         }
 

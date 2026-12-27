@@ -15,6 +15,8 @@ info:
     - Any route can answer `503`: `DATABASE_BUSY` when every database connection is in use
       (`Retry-After: 2`), `SERVICE_UNAVAILABLE` when the database cannot be reached (`Retry-After: 10`).
       Retry after the given number of seconds; for POST routes send the same `Idempotency-Key` again.
+    - Any route that needs a sign-in can answer `429 TOO_MANY_REQUESTS` with `Retry-After`: one user sent
+      too many requests in a minute. The request was not carried out.
 
     Signing in: `POST /api/v1/auth/login` returns a 15-minute access token. Send it as
     `Authorization: Bearer <token>`. Get a new one with `POST /api/v1/auth/refresh`.
@@ -503,7 +505,7 @@ components:
         datasetName: { type: string }
         synthetic: { type: boolean }
         ageSeconds: { type: integer }
-        isStale: { type: boolean, description: True when older than the active simulator rule allows. Never trade on a stale quote. }
+        isStale: { type: boolean, description: True when older than the active simulator rule allows (about age alone, so also true after the close). Never trade on a stale quote while the market trades. }
         maxQuoteAgeSeconds: { type: [integer, 'null'] }
         asOf: { type: string, format: date-time }
 
@@ -2923,7 +2925,7 @@ paths:
                   asOf: { type: string, format: date-time }
                   method: { type: string, examples: [VAL-1.0] }
                   valuationComplete: { type: boolean }
-                  valuationStale: { type: boolean, description: At least one price is older than the simulator's maximum quote age. }
+                  valuationStale: { type: boolean, description: At least one price is older than the simulator's maximum quote age while the market is open. After the close the last price is the price. }
                   missingPriceInstrumentIds: { type: array, items: { type: integer } }
                   settledCash: { $ref: '#/components/schemas/Money' }
                   unsettledSellReceivables: { $ref: '#/components/schemas/Money' }
