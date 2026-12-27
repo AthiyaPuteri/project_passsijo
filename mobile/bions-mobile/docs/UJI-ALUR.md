@@ -79,6 +79,9 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 | 20c | Matikan jaringan, lalu ganti tema | Kembali ke tema semula dengan pesan "Tampilan belum tersimpan, jadi dikembalikan" | |
 | 20d | Keluar, ganti bahasa di layar Masuk, lalu masuk lagi | Bahasa pilihan itu tetap dipakai dan tersimpan di akun | |
 | 20e | Pengaturan → Baris ringkas | Baris di Pasar, Order, dan Portofolio lebih pendek; tetap sama setelah app dibuka ulang | |
+| 20f | Buka saham dari Pasar, lalu asisten dari tombolnya; tekan kembali | Layar membesar dari tempat yang disentuh; saat kembali halaman lama langsung terlihat, tanpa kedip putih (juga di tema gelap) | |
+| 20g | Dengan jaringan lambat, buka saham dan Portofolio | Kerangka abu-abu memudar menjadi isinya; "Belum tersedia" tidak muncul selama masih memuat | |
+| 20h | Matikan animasi di pengaturan aksesibilitas HP, ulangi 20f | Semua langsung berpindah tanpa gerakan | |
 | 21 | Pengaturan → saklar notifikasi | Saklar terkunci tidak bisa diubah; perubahan tersimpan | |
 | 22 | Pengaturan → Perangkat → cabut perangkat lain | Konfirmasi, lalu perangkat hilang dari daftar | |
 | 23 | Profil → Persetujuan → ubah persetujuan opsional | Tersimpan; syarat layanan tidak bisa dicabut dari app | |

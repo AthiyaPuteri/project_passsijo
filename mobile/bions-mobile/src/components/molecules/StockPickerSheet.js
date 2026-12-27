@@ -5,6 +5,7 @@ import { texts } from '../../i18n/texts';
 import { minTouchSize, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import BottomSheet from './BottomSheet';
 import FilterField from './FilterField';
@@ -44,10 +45,10 @@ export default function StockPickerSheet({ visible, selected, max, onChange, onC
     body = <InlineError title={texts.stockPickerError} error={directory.error} onRetry={directory.refetch} />;
   } else if (!directory.data) {
     body = (
-      <View style={styles.skeleton}>
+      <Loading style={styles.skeleton}>
         <Skeleton width="70%" height={16} />
         <Skeleton width="60%" height={16} />
-      </View>
+      </Loading>
     );
   } else {
     body = (

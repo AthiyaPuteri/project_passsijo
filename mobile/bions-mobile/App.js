@@ -6,6 +6,7 @@ import RootNavigator from './src/navigation/RootNavigator';
 import { AppQueryProvider } from './src/query/AppQueryProvider';
 import { usePreferencesStore } from './src/store/usePreferencesStore';
 import { ThemeProvider, useTheme } from './src/theme';
+import { rememberPress } from './src/utils/pressPoint';
 
 // Sebelum layar pertama digambar, supaya app tidak sempat tampil dengan tema atau bahasa lain.
 usePreferencesStore.getState().restoreDisplay();
@@ -42,7 +43,7 @@ function ThemedApp() {
  */
 export default function App() {
   return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
+    <GestureHandlerRootView style={{ flex: 1 }} onTouchStart={rememberPress}>
       <SafeAreaProvider>
         <AppQueryProvider>
           <ThemeProvider>

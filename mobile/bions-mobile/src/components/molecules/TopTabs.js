@@ -1,10 +1,13 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { space, useTheme } from '../../theme';
+import { EASE, TIME } from '../../theme/motion';
 import AppText from '../atoms/AppText';
 
 /**
  * Tab atas (komponen "Tab Investasi", frame I1/I11/I14): label 15, tinggi 44 + indikator 3,
- * tab aktif teal/900 tebal. Dibuat sendiri supaya tidak menambah dependensi navigasi.
+ * tab aktif teal/900 tebal; indikatornya bergeser ke tab yang dipilih. Dibuat sendiri supaya tidak menambah dependensi navigasi.
  *
  * @param {object} props
  * @param {string} props.label Label kelompok untuk pembaca layar.
@@ -15,6 +18,11 @@ import AppText from '../atoms/AppText';
  */
 export default function TopTabs({ label, items, value, onChange }) {
   const { colors, ripple, styles } = useTheme(makeStyles);
+  const isReduced = useReduceMotion();
+  const place = {
+    width: `${100 / items.length}%`,
+    transform: [{ translateX: `${items.findIndex((item) => item.key === value) * 100}%` }],
+  };
   return (
     <View style={styles.bar} accessibilityRole="tablist" accessibilityLabel={label}>
       {items.map((item) => {
@@ -39,10 +47,12 @@ export default function TopTabs({ label, items, value, onChange }) {
                 {item.label}
               </AppText>
             </View>
-            <View style={[styles.indicator, isActive && styles.indicatorActive]} />
           </Pressable>
         );
       })}
+      <View style={styles.track} pointerEvents="none">
+        <Animated.View style={[styles.indicator, place, !isReduced && styles.slide]} />
+      </View>
     </View>
   );
 }
@@ -62,14 +72,24 @@ const makeStyles = (colors) => StyleSheet.create({
     opacity: 0.6,
   },
   label: {
-    minHeight: 45,
+    minHeight: 48,
+    paddingBottom: 3,
     alignItems: 'center',
     justifyContent: 'center',
   },
+  track: {
+    position: 'absolute',
+    bottom: 0,
+    left: space.s12,
+    right: space.s12,
+  },
   indicator: {
     height: 3,
-  },
-  indicatorActive: {
     backgroundColor: colors.primary,
+  },
+  slide: {
+    transitionProperty: 'transform',
+    transitionDuration: TIME.enter,
+    transitionTimingFunction: EASE.both,
   },
 });

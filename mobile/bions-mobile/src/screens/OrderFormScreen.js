@@ -194,7 +194,12 @@ export default function OrderFormScreen({ navigation, route }) {
         {isSuspended ? <Notice kind="warning" title={texts.suspendedTitle} body={texts.suspendedBody} /> : null}
         {!isSuspended && isHalted ? <Notice kind="warning" title={texts.haltedTitle} body={texts.haltedBody} /> : null}
 
-        <LastPriceBox lastPrice={lastPrice} observedAt={lastQuote?.observedAt ?? null} isOld={isQuoteOld} />
+        <LastPriceBox
+          lastPrice={lastPrice}
+          observedAt={lastQuote?.observedAt ?? null}
+          isLoading={!lastQuote && quote.isLoading}
+          isOld={isQuoteOld}
+        />
 
         <OrderEntryCard
           side={side}
@@ -224,6 +229,7 @@ export default function OrderFormScreen({ navigation, route }) {
           side={side}
           sellableText={sellableText}
           buyingPower={cash.data?.buyingPower ?? null}
+          isLoading={isSell ? holding.updatedAt == null && holding.isLoading : !cash.data && cash.isLoading}
           value={check.value}
           isOverLimit={Boolean(check.lotsIssue && VALUE_ISSUES.includes(check.lotsIssue.code))}
         />

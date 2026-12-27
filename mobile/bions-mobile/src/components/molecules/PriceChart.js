@@ -8,6 +8,7 @@ import { formatShortDate } from '../../utils/datetime';
 import { formatInteger, formatPrice, fromCents, toCents } from '../../utils/money';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import InlineError from './InlineError';
 
@@ -54,9 +55,9 @@ export default function PriceChart({
 
   if (!points && isLoading) {
     return (
-      <View style={styles.box} accessibilityState={{ busy: true }}>
+      <Loading style={styles.box}>
         <Skeleton width="100%" height={HEIGHT} />
-      </View>
+      </Loading>
     );
   }
   if (!points && error) {

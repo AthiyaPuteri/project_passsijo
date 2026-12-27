@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
+import Appear from '../atoms/Appear';
 import Button from '../atoms/Button';
 import Icon from '../atoms/Icon';
 
@@ -18,7 +19,7 @@ import Icon from '../atoms/Icon';
 export default function EmptyState({ icon, title, body, actionLabel, onAction }) {
   const { colors } = useTheme();
   return (
-    <View style={styles.box}>
+    <Appear style={styles.box}>
       <Icon name={icon} size={32} color={colors.ink3} />
       <AppText variant="headerTitle" align="center">
         {title}
@@ -31,7 +32,7 @@ export default function EmptyState({ icon, title, body, actionLabel, onAction })
           <Button title={actionLabel} variant="secondary" onPress={onAction} />
         </View>
       ) : null}
-    </View>
+    </Appear>
   );
 }
 

@@ -1,6 +1,7 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { radius, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
+import PressFace from '../atoms/PressFace';
 
 /**
  * Chip pilihan cepat di bawah isian angka (form order, dana virtual): tinggi 36, area tekan 48 lewat hitSlop.
@@ -18,7 +19,7 @@ export default function PresetChips({ label, items, disabled = false }) {
   return (
     <View style={styles.row} accessibilityLabel={label}>
       {items.map((item) => (
-        <Pressable
+        <PressFace
           key={item.key}
           onPress={item.onPress}
           disabled={disabled}
@@ -30,7 +31,7 @@ export default function PresetChips({ label, items, disabled = false }) {
           <AppText variant="label" color={item.isActive ? colors.primaryInk : colors.ink}>
             {item.label}
           </AppText>
-        </Pressable>
+        </PressFace>
       ))}
     </View>
   );

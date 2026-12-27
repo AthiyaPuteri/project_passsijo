@@ -5,6 +5,7 @@ import Avatar from '../components/atoms/Avatar';
 import Badge from '../components/atoms/Badge';
 import Button from '../components/atoms/Button';
 import Card from '../components/atoms/Card';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import AppBar from '../components/molecules/AppBar';
 import DisplaySettings from '../components/molecules/DisplaySettings';
@@ -236,13 +237,13 @@ function AccountRow({ navigation }) {
     );
   }
   return (
-    <View style={styles.skeletonRow} accessibilityState={{ busy: true }} accessibilityLabel={texts.accountLoading}>
+    <Loading style={styles.skeletonRow} accessibilityLabel={texts.accountLoading}>
       <Skeleton width={24} height={24} />
       <View style={styles.skeletonText}>
         <Skeleton width={160} height={16} />
         <Skeleton width={120} height={12} />
       </View>
-    </View>
+    </Loading>
   );
 }
 

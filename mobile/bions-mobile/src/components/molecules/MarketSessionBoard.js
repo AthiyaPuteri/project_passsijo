@@ -5,6 +5,7 @@ import { radius, space, useTheme } from '../../theme';
 import { formatTimeWib } from '../../utils/datetime';
 import { formatDuration, sessionState } from '../../utils/market';
 import AppText from '../atoms/AppText';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 
 /** Warna titik per keadaan sesi. Keadaan selalu juga tertulis. */
@@ -31,10 +32,10 @@ export default function MarketSessionBoard({ session }) {
 
   if (!session.data && session.isLoading) {
     return (
-      <View style={styles.board} accessibilityState={{ busy: true }}>
+      <Loading style={styles.board}>
         <Skeleton width={140} height={18} />
         <Skeleton width={260} height={8} />
-      </View>
+      </Loading>
     );
   }
 

@@ -3,11 +3,13 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { texts } from '../../i18n/texts';
 import { radius, screenMargin, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
+import Appear from '../atoms/Appear';
 import Button from '../atoms/Button';
 
 /**
  * Lembar bawah (komponen "Lembar bawah", frame I3c dan I5b): pegangan, judul 20 tebal, isi,
- * lalu tombol sekunder penutup. Ketuk latar atau tombol kembali Android juga menutup.
+ * lalu tombol sekunder penutup. Ketuk latar atau tombol kembali Android juga menutup. Latarnya
+ * memudar di tempat, hanya lembarnya yang naik.
  *
  * @param {object} props
  * @param {boolean} props.visible
@@ -21,17 +23,17 @@ export default function BottomSheet({ visible, onClose, title, closeLabel, child
   const { styles } = useTheme(makeStyles);
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose} statusBarTranslucent>
+    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose} statusBarTranslucent>
       <View style={styles.root}>
         <Pressable style={styles.scrim} onPress={onClose} accessibilityRole="button" accessibilityLabel={texts.close} />
-        <View style={[styles.sheet, { paddingBottom: insets.bottom + space.s8 }]} accessibilityViewIsModal>
+        <Appear way="sheet" style={[styles.sheet, { paddingBottom: insets.bottom + space.s8 }]} accessibilityViewIsModal>
           <View style={styles.handle} />
           <View style={styles.body}>
             <AppText variant="title">{title}</AppText>
             {children}
             <Button title={closeLabel ?? texts.close} variant="secondary" onPress={onClose} />
           </View>
-        </View>
+        </Appear>
       </View>
     </Modal>
   );
@@ -43,7 +45,7 @@ const makeStyles = (colors) => StyleSheet.create({
     justifyContent: 'flex-end',
   },
   scrim: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     backgroundColor: colors.scrim,
     opacity: 0.5,
   },

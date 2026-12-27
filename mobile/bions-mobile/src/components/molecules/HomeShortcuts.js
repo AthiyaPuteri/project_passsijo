@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { texts } from '../../i18n/texts';
 import { cardMargin, minTouchSize, radius, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import PressFace from '../atoms/PressFace';
 
 const SHORTCUTS = [
   { key: 'market', icon: 'magnifying-glass', label: 'shortcutMarket' },
@@ -25,7 +26,7 @@ export default function HomeShortcuts({ onOpen }) {
     <View style={styles.row} accessibilityLabel={texts.shortcuts}>
       {SHORTCUTS.map((item) => (
         <View key={item.key} style={[styles.cell, isLarge && styles.half]}>
-          <Pressable
+          <PressFace
             android_ripple={ripple}
             onPress={() => onOpen(item.key)}
             accessibilityRole="button"
@@ -38,7 +39,7 @@ export default function HomeShortcuts({ onOpen }) {
             <AppText variant="caption" align="center" fit>
               {texts[item.label]}
             </AppText>
-          </Pressable>
+          </PressFace>
         </View>
       ))}
     </View>

@@ -3,6 +3,7 @@ import { Alert, FlatList, RefreshControl, StyleSheet, View } from 'react-native'
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
 import Card from '../components/atoms/Card';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import AppHeader from '../components/molecules/AppHeader';
 import BlockSheet from '../components/molecules/BlockSheet';
@@ -80,12 +81,12 @@ export default function PublicProfileScreen({ navigation, route }) {
         {profileQuery.error ? (
           <InlineError title={texts.profileOpenError} error={profileQuery.error} onRetry={profileQuery.refetch} />
         ) : (
-          <View style={styles.skeleton} accessibilityState={{ busy: true }}>
+          <Loading style={styles.skeleton}>
             <Skeleton width={88} height={88} />
             <Skeleton width="60%" height={24} />
             <Skeleton width="40%" height={16} />
             <Skeleton width="100%" height={64} />
-          </View>
+          </Loading>
         )}
       </Screen>
     );
@@ -263,13 +264,13 @@ function NoPosts({ state, isMe, query }) {
   }
   if (state === 'loading') {
     return (
-      <View style={styles.padded} accessibilityState={{ busy: true }}>
+      <Loading style={styles.padded}>
         <Card>
           <Skeleton width="40%" height={16} />
           <Skeleton width="90%" height={16} />
           <Skeleton width="70%" height={16} />
         </Card>
-      </View>
+      </Loading>
     );
   }
   return (

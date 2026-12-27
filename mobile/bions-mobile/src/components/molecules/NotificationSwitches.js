@@ -4,6 +4,7 @@ import { texts } from '../../i18n/texts';
 import { updateNotificationPreferences } from '../../services/meService';
 import { space, useLanguage } from '../../theme';
 import { errorMessage } from '../../utils/errors';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import Divider from './Divider';
 import InlineError from './InlineError';
@@ -40,9 +41,9 @@ export default function NotificationSwitches({ query, channel }) {
   }
   if (!list) {
     return (
-      <View style={styles.padded}>
+      <Loading style={styles.padded}>
         <Skeleton width="70%" height={18} />
-      </View>
+      </Loading>
     );
   }
 

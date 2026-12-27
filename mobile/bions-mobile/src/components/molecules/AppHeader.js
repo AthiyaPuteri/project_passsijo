@@ -1,8 +1,9 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { texts } from '../../i18n/texts';
 import { headerHeight, minTouchSize, radius, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import PressFace from '../atoms/PressFace';
 
 /**
  * Header layar (frame A2): judul tebal di tengah, tombol kembali di kiri, dan satu aksi di kanan (mis. bintang pantauan).
@@ -29,14 +30,14 @@ export default function AppHeader({
     <View style={styles.bar}>
       <View style={styles.side}>
         {onBack ? (
-          <Pressable
+          <PressFace
             onPress={onBack}
             accessibilityRole="button"
             accessibilityLabel={backLabel ?? texts.back}
             style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
           >
             <Icon name={backIcon} size={24} />
-          </Pressable>
+          </PressFace>
         ) : null}
       </View>
       <View style={styles.title}>
@@ -46,7 +47,7 @@ export default function AppHeader({
       </View>
       <View style={[styles.side, styles.sideRight]}>
         {rightAction ? (
-          <Pressable
+          <PressFace
             onPress={rightAction.onPress}
             disabled={rightAction.disabled}
             accessibilityRole="button"
@@ -68,7 +69,7 @@ export default function AppHeader({
             ) : (
               <Icon name={rightAction.icon} size={24} />
             )}
-          </Pressable>
+          </PressFace>
         ) : null}
       </View>
     </View>

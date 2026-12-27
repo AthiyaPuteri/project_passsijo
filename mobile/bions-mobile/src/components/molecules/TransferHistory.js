@@ -4,6 +4,7 @@ import { space, useTheme } from '../../theme';
 import { formatDayHeading, jakartaDayKey } from '../../utils/datetime';
 import AppText from '../atoms/AppText';
 import Card from '../atoms/Card';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import InlineError from './InlineError';
 import TransferRow from './TransferRow';
@@ -24,10 +25,10 @@ export default function TransferHistory({ query }) {
   let body;
   if (!query.data && query.isLoading) {
     body = [0, 1].map((row) => (
-      <View key={row} style={styles.skeleton}>
+      <Loading key={row} style={styles.skeleton}>
         <Skeleton width={40} height={40} />
         <Skeleton width="60%" height={18} />
-      </View>
+      </Loading>
     ));
   } else if (!query.data && query.error) {
     body = <InlineError title={texts.transferHistoryErrorTitle} error={query.error} onRetry={query.refetch} />;

@@ -26,3 +26,6 @@ jest.mock('@react-native-community/netinfo', () => ({
   __esModule: true,
   default: { configure: () => {}, addEventListener: () => () => {} },
 }));
+
+// Gesture handler memintanya saat dimuat; bagian bawaan (native) itu tidak ada di sini.
+jest.mock('react-native-worklets', () => ({ ...jest.requireActual('react-native-worklets'), getUIRuntimeHolder: undefined }));

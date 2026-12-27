@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import AppHeader from '../components/molecules/AppHeader';
 import { ListBoxBottom, ListBoxLine, ListBoxRow, ListBoxTop } from '../components/molecules/ListBox';
@@ -52,10 +53,10 @@ export default function HelpScreen({ navigation, route }) {
     empty = <InlineError title={texts.supportErrorTitle} error={cases.error} onRetry={cases.refetch} />;
   } else if (!data) {
     empty = (
-      <View style={styles.skeleton}>
+      <Loading style={styles.skeleton}>
         <Skeleton width="70%" height={18} />
         <Skeleton width="50%" height={14} />
-      </View>
+      </Loading>
     );
   } else {
     empty = <EmptyState icon="lifebuoy" title={texts.supportEmptyTitle} body={texts.supportEmptyBody} />;

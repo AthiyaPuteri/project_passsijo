@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import ChipGroup from '../components/molecules/ChipGroup';
 import EmptyState from '../components/molecules/EmptyState';
@@ -168,14 +169,14 @@ export default function MarketTab({
     );
   } else if (!hasData) {
     empty = (
-      <View accessibilityState={{ busy: true }}>
+      <Loading>
         {[0, 1, 2, 3].map((index) => (
           <View key={index} style={styles.skeletonRow}>
             <Skeleton width={72} height={16} />
             <Skeleton width={160} height={14} />
           </View>
         ))}
-      </View>
+      </Loading>
     );
   } else if (shownTerm && (!isWatchlist || source.length > 0)) {
     empty = (

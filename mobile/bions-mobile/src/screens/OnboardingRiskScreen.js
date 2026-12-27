@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import Appear from '../components/atoms/Appear';
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
 import Skeleton from '../components/atoms/Skeleton';
@@ -10,6 +11,7 @@ import RadioRow from '../components/molecules/RadioRow';
 import Screen from '../components/molecules/Screen';
 import StepProgress from '../components/molecules/StepProgress';
 import { useRequest } from '../hooks/useRequest';
+import { useWay } from '../hooks/useWay';
 import { texts } from '../i18n/texts';
 import {
   getQuestionnaire,
@@ -32,6 +34,7 @@ export default function OnboardingRiskScreen({ navigation }) {
   const [tick, setTick] = useState(0);
   const query = useRequest((signal) => getQuestionnaire(signal), 'risk-questionnaire', { reloadKey: tick });
   const [index, setIndex] = useState(0);
+  const way = useWay(index);
   const [answers, setAnswers] = useState({});
   const [failure, setFailure] = useState(null);
   const [isSending, setSending] = useState(false);
@@ -113,7 +116,7 @@ export default function OnboardingRiskScreen({ navigation }) {
     body = <Skeleton width="80%" height={24} />;
   } else {
     body = (
-      <View style={styles.question}>
+      <Appear key={question.id} way={way} style={styles.question}>
         <AppText variant="small" color={colors.ink3}>
           {texts.questionOf(index + 1, questions.length)}
         </AppText>
@@ -135,7 +138,7 @@ export default function OnboardingRiskScreen({ navigation }) {
         <AppText variant="caption" color={colors.ink3}>
           {questionnaire.disclaimer || texts.riskDisclaimer}
         </AppText>
-      </View>
+      </Appear>
     );
   }
 

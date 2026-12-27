@@ -5,6 +5,7 @@ import { minTouchSize, radius, space, useTheme } from '../../theme';
 import { formatPrice } from '../../utils/money';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import PressFace from '../atoms/PressFace';
 import StockLogo from '../atoms/StockLogo';
 import { Change } from './WatchStrip';
 
@@ -90,7 +91,7 @@ export default function StockRow({ item, onPress, watch, market = false, change 
         </View>
       </Pressable>
       {watch ? (
-        <Pressable
+        <PressFace
           onPress={watch.onToggle}
           disabled={watch.isBusy}
           accessibilityRole="button"
@@ -98,16 +99,16 @@ export default function StockRow({ item, onPress, watch, market = false, change 
           accessibilityState={{ selected: watch.isSaved, busy: watch.isBusy }}
           style={({ pressed }) => [styles.star, pressed && styles.starPressed]}
         >
-          {watch.isBusy ? (
-            <ActivityIndicator color={colors.primaryInk} />
-          ) : (
+          {watch.isBusy ? <ActivityIndicator color={colors.primaryInk} /> : null}
+          {/* Tetap terpasang selama menyimpan, supaya bintang kosong bisa berubah menjadi bintang penuh. */}
+          <View style={watch.isBusy && styles.hidden}>
             <Icon
               name={watch.isSaved ? 'star-fill' : 'star'}
               size={24}
               color={watch.isSaved ? colors.orange : colors.ink2}
             />
-          )}
-        </Pressable>
+          </View>
+        </PressFace>
       ) : null}
     </View>
   );
@@ -171,6 +172,9 @@ const makeStyles = (colors) => StyleSheet.create({
     marginRight: space.s8,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  hidden: {
+    display: 'none',
   },
   starPressed: {
     opacity: 0.5,

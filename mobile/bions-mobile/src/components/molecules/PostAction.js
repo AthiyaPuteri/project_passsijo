@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { minTouchSize, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import PressFace from '../atoms/PressFace';
 
 /**
  * Aksi kecil di bawah postingan dan balasan: ikon + teks (Suka, Balas, Laporkan).
@@ -19,7 +20,7 @@ import Icon from '../atoms/Icon';
 export default function PostAction({ icon, iconColor, label, onPress, disabled = false, selected, hint }) {
   const { colors } = useTheme();
   return (
-    <Pressable
+    <PressFace
       onPress={onPress}
       disabled={disabled}
       accessibilityRole="button"
@@ -32,7 +33,7 @@ export default function PostAction({ icon, iconColor, label, onPress, disabled =
       <AppText variant="small" color={colors.ink2}>
         {label}
       </AppText>
-    </Pressable>
+    </PressFace>
   );
 }
 

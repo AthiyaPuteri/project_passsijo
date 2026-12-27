@@ -1,6 +1,7 @@
-import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { cardMargin, radius, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
+import PressFace from '../atoms/PressFace';
 
 /**
  * Chip pilihan tunggal (komponen "Chip", frame I1/I14): tinggi 36, aktif teal/900 dengan teks putih tebal,
@@ -24,7 +25,7 @@ export default function ChipGroup({ label, items, value, onChange, scroll = fals
       {items.map((item) => {
         const isActive = item.key === value;
         return (
-          <Pressable
+          <PressFace
             key={item.key}
             onPress={() => onChange(item.key)}
             hitSlop={4}
@@ -46,7 +47,7 @@ export default function ChipGroup({ label, items, value, onChange, scroll = fals
             >
               {item.label}
             </AppText>
-          </Pressable>
+          </PressFace>
         );
       })}
     </View>
@@ -114,10 +115,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   active: {
     backgroundColor: colors.panel,
-    ...Platform.select({
-      ios: { shadowColor: colors.scrim, shadowOpacity: 0.1, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
-      android: { elevation: 1 },
-    }),
+    boxShadow: `0 1px 3px ${colors.scrim}1A`, // bukan elevation: bayangannya tembus saat isinya memudar masuk
   },
   pressed: {
     opacity: 0.7,
