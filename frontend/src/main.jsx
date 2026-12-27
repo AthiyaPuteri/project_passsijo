@@ -2,6 +2,7 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './app/App.jsx'
 import { ConfigErrorScreen } from './app/ConfigErrorScreen.jsx'
+import { restartRestoredPage } from './app/restartRestoredPage.js'
 import { ConfigError, getConfig } from './config.js'
 import { bootstrapSession } from './services/authRefreshSetup.js'
 import './styles/index.css'
@@ -9,6 +10,7 @@ import './styles/motion.css'
 
 const rootElement = document.getElementById('root')
 if (!rootElement) throw new Error('Root element #root not found')
+restartRestoredPage(rootElement)
 
 async function start() {
   // The mock API (MSW) runs ONLY in a development server (VITE_API_MODE=mock, or no value, like src/config.js) and in
