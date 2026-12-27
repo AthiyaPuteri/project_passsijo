@@ -7,7 +7,7 @@ import { persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { ApiError, configureSession } from '../services/apiClient';
 import * as authService from '../services/authService';
-import { getOrCreateDeviceKey, refreshTokenStorage } from '../services/secureStorage';
+import { forgetDeviceKey, getOrCreateDeviceKey, refreshTokenStorage } from '../services/secureStorage';
 
 const STORAGE_KEY = 'bions.refreshToken';
 /** Refresh yang sedang berjalan: hanya boleh satu. */
@@ -196,7 +196,10 @@ export const useAuthStore = create(persist(immer((set, get) => {
     async login({ username, password, deviceLabel }, signal) {
       set({ notice: null });
       const deviceKey = await getOrCreateDeviceKey();
-      const result = await authService.login({ username, password, deviceKey, deviceLabel }, signal);
+      const result = await authService.login({ username, password, deviceKey, deviceLabel }, signal).catch(async (error) => {
+        if (error.code === 'DEVICE_REVOKED') await forgetDeviceKey();
+        throw error;
+      });
       if (result.status === 'CODE_REQUIRED') return result;
       await startSession(result);
       return null;

@@ -57,3 +57,6 @@ export async function getOrCreateDeviceKey() {
   await SecureStore.setItemAsync(DEVICE_KEY, created, THIS_DEVICE_ONLY);
   return created;
 }
+
+/** Hanya saat server menolak HP ini karena sudah dihapus: percobaan berikutnya memakai key baru dan meminta kode, seperti di web. */
+export const forgetDeviceKey = () => SecureStore.deleteItemAsync(DEVICE_KEY).catch(() => {});

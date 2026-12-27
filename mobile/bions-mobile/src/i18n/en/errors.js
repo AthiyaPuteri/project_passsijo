@@ -41,7 +41,7 @@ export const errorTexts = {
     CODE_CHALLENGE_INVALID: 'The sign-in request was not recognised. Please sign in again.',
     TOO_MANY_CODES: 'You asked for a code too often. Wait a few minutes.',
     CODE_NOT_SENT: 'The code was not sent. Please sign in again.',
-    DEVICE_REVOKED: 'This device was removed from your account',
+    DEVICE_REVOKED: 'This device was removed from your account. Sign in again, and we will ask for a verification code.',
     VERIFICATION_UNAVAILABLE: 'This account has no email address to receive a code',
     VALIDATION_FAILED: 'Check what you entered',
     WATCHLIST_FULL: 'Your watchlist is full (50 stocks at most). Remove a stock first.',

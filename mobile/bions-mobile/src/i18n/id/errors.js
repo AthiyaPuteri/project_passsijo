@@ -39,7 +39,7 @@ export const errorTexts = {
     CODE_CHALLENGE_INVALID: 'Permintaan masuk tidak dikenali. Silakan masuk ulang.',
     TOO_MANY_CODES: 'Terlalu sering meminta kode. Tunggu beberapa menit.',
     CODE_NOT_SENT: 'Kode tidak terkirim. Silakan masuk ulang.',
-    DEVICE_REVOKED: 'Perangkat ini sudah dihapus dari akun Anda',
+    DEVICE_REVOKED: 'Perangkat ini sudah dihapus dari akun Anda. Masuk lagi, dan kami akan meminta kode verifikasi.',
     VERIFICATION_UNAVAILABLE: 'Akun ini belum punya email untuk menerima kode',
     VALIDATION_FAILED: 'Periksa lagi isian Anda',
     WATCHLIST_FULL: 'Pantauan sudah penuh (maksimal 50 saham). Hapus satu saham dulu.',
