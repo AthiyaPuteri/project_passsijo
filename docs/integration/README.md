@@ -2,7 +2,7 @@
 
 This folder records how the database, backend, web and mobile app were joined on one computer. It follows the two deployment guides, [v1.0](../BIONS-Security-Integration-Deployment-Guide-v1.0.md) and [AWS v1.1](../BIONS-Security-Integration-Deployment-Guide-AWS-v1.1.md). No platform is chosen yet, so only the parts that do not need one are done: sections 1, 4 to 8, 10 and 13. Sections 1 and 4 to 8 are the same in both guides. In 10 and 13 the AWS guide adds its own checks (AWS01 to AWS10) and fields, which wait for a platform.
 
-**State on 27 December 2026:** the four parts work together on localhost, and the work is on `main` ([PR 62](https://github.com/wolfdroid/project_passsijo/pull/62)). **The release decision stays "Hold until reviewed"**: one check fails on the phone (S13), and some checks could not run yet.
+**State on 27 December 2026:** the four parts work together on localhost, and backup, restore and going back a version are practised. **The release decision stays "Hold until reviewed"**: one check fails on the phone (S13), and some checks could not run yet.
 
 | File | What it answers |
 | --- | --- |
@@ -23,11 +23,12 @@ This folder records how the database, backend, web and mobile app were joined on
 | Check what is missing on all sides | Done | 27 Dec 2026 |
 | 1. Database | Done | 27 Dec 2026 |
 | 2. Backend | Done | 27 Dec 2026 |
-| 3. Web | Done, except the terms step for new customers (needs an approved text) | 27 Dec 2026 |
+| 3. Web | Done, also in a real browser over HTTPS, except the terms step for new customers (needs an approved text) | 27 Dec 2026 |
 | 4. Mobile | Works in Expo Go on an emulator; not tried on a real phone or in an APK | 27 Dec 2026 |
-| 5. HTTPS gateway and security | Done; all leaked secrets replaced. Still to do: [`HOST` in your own `backend/.env`](05-gateway-and-security.md#the-apis-own-address) | 27 Dec 2026 |
+| 5. HTTPS gateway and security | Done; all leaked secrets replaced. On another computer, check [`HOST` in `backend/.env`](05-gateway-and-security.md#the-apis-own-address) | 27 Dec 2026 |
 | 6. Acceptance S01 to S16 | Partly; see [06-acceptance.md](06-acceptance.md) | 27 Dec 2026 |
-| 7. Platform (hosting, public TLS, backups) | Not started: no platform chosen | |
+| 7. Backup, restore and going back a version, on localhost | Done; see the [runbook](../runbooks/backup-restore.md) | 27 Dec 2026 |
+| 8. Platform (hosting, public TLS, backups outside this computer) | Not started: no platform chosen | |
 
 When you finish more work, add a dated line under "Log" in that step's file and update this table and [06-acceptance.md](06-acceptance.md).
 
@@ -67,7 +68,7 @@ npm --prefix backend run dev
 npm --prefix backend run worker:dev
 ```
 
-The web needs these settings in `frontend/.env.local`, and then `npm --prefix frontend run dev`. Open http://localhost:5173.
+The web needs these settings in `frontend/.env.development.local`, and then `npm --prefix frontend run dev`. Open http://localhost:5173.
 
 ```
 VITE_API_MODE=real
@@ -78,6 +79,8 @@ VITE_ENABLE_ORDER_CANCEL=true
 VITE_ENABLE_RUN_RESET=true
 VITE_ENABLE_TRANSFERS=true
 ```
+
+Do not put them in `frontend/.env.local`: the tests read that file too, and then 17 web tests fail.
 
 **2b. Or like on a server:** everything behind one HTTPS address. Stop the terminals of 2a first.
 
@@ -130,6 +133,8 @@ $env:NODE_EXTRA_CA_CERTS = "$PWD/backend/var/gateway-ca.crt"; npm --prefix backe
 `NODE_EXTRA_CA_CERTS` adds this one authority for Node. Do not switch certificate checks off instead (`curl -k`, `NODE_TLS_REJECT_UNAUTHORIZED=0`): then the check proves nothing about TLS. If you delete the volume `bions_gateway-data`, the gateway makes a new authority and you must copy it again.
 
 Expected: `Acceptance checks passed: 8 of 8` for the first address and `9 of 9` for the gateway.
+
+`restore-check` proves that a backup can be restored, in a separate copy: see the [runbook](../runbooks/backup-restore.md).
 
 ## Names in the guides that differ here
 

@@ -12,18 +12,20 @@
 | Schema equals the definition | `npm run db:check` | PASS: 119 tables |
 | Money, holds and ledger add up | `npm run check:data` | PASS: no problems, also after all test orders of this day |
 | Real Oracle tests | `npm run test:integration` | PASS: 148 of 148 |
+| Backup restored into an empty place, with the private files | See the [runbook](../runbooks/backup-restore.md) | PASS: schema, data, all 11 stored files, and a download by the owner |
 
 ## Rules for the integration
 
 - Only the API and the worker connect to Oracle. The port is open for this computer only; check with `docker port oracle-alp`.
 - `npm run db:build -- --yes` deletes all data in DEV. Run `npm run seed:dev` after it.
+- `npm run seed:market` fills the price history. Run it after a rebuild; without it the charts are almost empty.
 - The integration left test customers with names that start with `uji.` in DEV. They do no harm; a rebuild removes them.
 
 ## Open
 
 | What | When |
 | --- | --- |
-| Backup, and a restore of database and private files into an empty place (S16) | Can be practised on localhost; must be done before real data |
+| Automatic backups, encrypted and outside this computer | With the platform; must be there before real data |
 | Changing tables without losing data | Before the first server with data ([decision 0009](../decisions/0009-production-topology-open.md)) |
 
 ## Log
@@ -31,3 +33,5 @@
 - **27 Dec 2026:** schema, data and integration tests checked before and after the changes.
 - **27 Dec 2026:** the password of `PASSSIJO_DEV` replaced. Schema and data checks pass with the new one.
 - **27 Dec 2026:** the Oracle container made again on the same data, reachable from this computer only, with a new admin password. All schemas are still there, and the schema, data, contract and acceptance checks pass.
+- **27 Dec 2026:** backup made and restored into an empty copy. The first try, with Oracle's export, failed: the `lite` image has no XML library. The check was also run on a copy with one file deleted and one changed, and it failed as it should.
+- **27 Dec 2026:** price history filled; the data check still passes.

@@ -27,6 +27,7 @@ The API runs in production mode here: cookies only over HTTPS, no Swagger page, 
 | SQL injection | Values are always bound, never pasted into SQL | Backend rules and tests |
 | Abuse | Limits on sign-in, posts, uploads and the assistant, and per user on everything else | API tests; live: request 121 in a minute was refused |
 | Web sessions | Access token in memory; refresh token in a cookie that scripts cannot read, only for the sign-in routes and only over HTTPS | Acceptance S02; looked at in the browser |
+| Shared computers | After signing out, Back never shows a private page | Real Chrome; `restartRestoredPage.test.js` |
 | Phone sessions | Refresh token and device key in the phone's secure storage; access token in memory | Mobile tests |
 | New devices and staff | A code by e-mail | Acceptance S03; integration tests |
 | Script injection | Content Security Policy that allows only our own files | 12 pages opened, nothing blocked |
@@ -105,7 +106,7 @@ It must say `127.0.0.1:1521`. If it says `0.0.0.0:1521`, remove the container an
 
 Set `HOST=127.0.0.1` in `backend/.env`. With `0.0.0.0`, everyone on the same Wi-Fi can reach the API; use that only while you test with a phone. This counts for `npm run dev`; the gateway setup ignores it and opens the API for this computer only.
 
-**State: still to do on this computer.** On 27 December 2026 `backend/.env` still says `0.0.0.0`.
+**State: done on this computer on 27 December 2026.** To test with a real phone, set it to `0.0.0.0` again for that time only.
 
 ## Open
 
@@ -121,3 +122,4 @@ Set `HOST=127.0.0.1` in `backend/.env`. With `0.0.0.0`, everyone on the same Wi-
 - **27 Dec 2026:** three leaked secrets replaced and the old ones tested. Found that the Oracle admin password leaked too, and that port 1521 was open to the network.
 - **27 Dec 2026:** both fixed: admin password replaced, container made again for this computer only. The whole chain passed again: 9 of 9 acceptance checks over HTTPS.
 - **27 Dec 2026:** the learning assistant added to this page. Receipt keys looked for in the logs of the API and the gateway: none.
+- **27 Dec 2026:** `HOST` set to `127.0.0.1` on this computer. The web address checked in real Chrome.

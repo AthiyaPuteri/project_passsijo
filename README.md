@@ -6,7 +6,7 @@ BIONS is a paper-trading app (all money and trades are simulated) built on **Ora
 | --- | --- | --- |
 | `database_template/` | The database: 119 `BNS_` tables, sample data, reports, tests (SQL), and the generator that writes them | [`database_template/README.md`](database_template/README.md) (Indonesian) |
 | `backend/` | The API and the background worker (prices, matching, settlement), with a short summary and a check against the developer guide | [`backend/README.md`](backend/README.md), [`backend-summary.md`](backend/backend-summary.md), [`guide-check.md`](backend/guide-check.md) |
-| `docs/` | How to run and test the backend by hand, design decisions, the incident runbook, the localhost integration of all parts, and the log of what was built in each backend slice | [`docs/integration/`](docs/integration/README.md), [`docs/RUN-AND-TEST.md`](docs/RUN-AND-TEST.md), [`docs/decisions/`](docs/decisions/README.md), [`docs/runbooks/incident.md`](docs/runbooks/incident.md), `docs/logs/` (`log.md` is slice A, then `log-b1.md` onward) |
+| `docs/` | How to run and test the backend by hand, design decisions, the runbooks (incident, backup and restore), the localhost integration of all parts, and the log of what was built in each backend slice | [`docs/integration/`](docs/integration/README.md), [`docs/RUN-AND-TEST.md`](docs/RUN-AND-TEST.md), [`docs/decisions/`](docs/decisions/README.md), [`docs/runbooks/incident.md`](docs/runbooks/incident.md), `docs/logs/` (`log.md` is slice A, then `log-b1.md` onward) |
 | `frontend/`, `mobile/` | The web app and the mobile developer guide | [`frontend/README.md`](frontend/README.md) |
 | `infra/` | Docker Compose for running the API, the worker and the web behind one HTTPS address (step 8), and the command that creates the database user | `infra/compose.yml`, `infra/Caddyfile`, `infra/create-database-user.txt` |
 
@@ -172,7 +172,7 @@ npm run lint
 npm test
 ```
 
-`npm test` needs no database. Expected: 350 unit and 171 API tests pass.
+`npm test` needs no database. Expected: 351 unit and 171 API tests pass.
 
 **Oracle tests** run in their own schema, `PASSSIJO_TEST`, never in `PASSSIJO_DEV`: they add users and orders and change shared data such as the calendar and the fee schedule. Create that schema once, with a different password from the DEV one:
 

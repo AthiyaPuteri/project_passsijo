@@ -12,6 +12,7 @@ The browser talks to one address only. In development Vite passes `/api` on to t
 | `frontend-real` in `.claude/launch.json` switches the four write flows on | They were checked, see below |
 | A refused request (`429`) on an order, a cancel or a new run says that nothing was sent | It was shown as "result unclear" |
 | "Data lama" shows only while the market trades | After the close, the last price is simply the last price |
+| A page that the browser brings back from its memory is hidden and loaded again (`src/app/restartRestoredPage.js`) | After signing out, Back could show the portfolio or the settings again |
 
 ## The four write flows on the real backend
 
@@ -32,12 +33,13 @@ Not seen yet: an order that fills, because it was a Sunday. See S10 in [06-accep
 
 | Check | Result |
 | --- | --- |
-| All web tests | PASS: 9,468 in 373 files |
+| All web tests | PASS: 9,469 in 374 files |
 | ESLint, `build:gateway` | PASS |
 | Finished build under its security policy (CSP): signed in and opened 12 pages | PASS: nothing was blocked |
 | Tokens in the browser | PASS: nothing in local or session storage, and cookies that scripts cannot read |
 | Two tabs, and signing out in one of them | PASS |
-| Back button after signing out | PASS: the sign-in page, no private data |
+| Back button after signing out | **FAIL at first**, when the earlier page had been fully loaded. PASS after the fix: twice Back gives the sign-in page, and no private page shows in between |
+| https://localhost in real Chrome | PASS: a deep link, sign-in with a code, 14 pages each fully loaded, sign-out. TLS 1.3, both cookies `Secure`, `HttpOnly` and `SameSite=Strict`, and no address other than `https://localhost` was used |
 | API stopped while the page is open | PASS: "Layanan belum dapat dihubungi", no fake data; works again after a reload |
 | No private value or mock API in the build | PASS |
 
@@ -46,9 +48,11 @@ Not seen yet: an order that fills, because it was a Sunday. See S10 in [06-accep
 | What | Who |
 | --- | --- |
 | **Terms text (W2).** On the real backend, onboarding step 1 stops with a message, because there is no approved text. The draft text is only allowed with mock data | Owner of the legal text |
-| Opening https://localhost in a real browser. The certificate must be accepted by hand first | You, once |
+| Other browsers than Chrome | Before a release |
 | The public site on Vercel still runs on demo data | Needs a hosted backend |
 
 ## Log
 
 - **27 Dec 2026:** the web ran on the real backend for the first time with all write flows on.
+- **27 Dec 2026:** checked in real Chrome over HTTPS, in a temporary profile that trusts only the certificate of the gateway. That showed the problem with Back; it was fixed, and seen failing again with the fix taken out.
+- **27 Dec 2026:** one test (`stockDetail.integration.test.jsx`) failed once on a busy computer, because it did not wait for a button. It waits now.
