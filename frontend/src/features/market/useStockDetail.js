@@ -37,6 +37,7 @@ function chartOf({ longer, base, ranged }) {
  *                                     GET /instruments/{id}/quote            last price, time, freshness, trading status
  *                                     GET /instruments/{id}/bars           the last 30 days up to the SERVER's today: the 1 bln chart, the latest session, and the server's day
  *                                     GET /instruments/{id}/bars?from&to   the longer ranges, counted back from that server day (Batch 10c)
+ *   who, only while the price is old  GET /market/sessions/today             do prices move right now
  *   who + account + run (+ id)        GET /accounts/{id}/positions?paperRunId  the position of this instrument
  *                                     GET /accounts/{id}/performance?paperRunId  its unrealised profit or loss
  *
@@ -46,7 +47,7 @@ function chartOf({ longer, base, ranged }) {
  * range aborts the old read and clears its bars, and a late answer of another range or instrument is dropped. The chart does NOT depend on the quote: the default bars
  * read (no parameters) is answered on the server's clock and names its `to`, the server's day, which the longer ranges count back from; this device's clock is never used.
  * When that day is not known (the default read failed, or did not name it) the longer ranges say so (`unavailable`) and send nothing; 1 bln needs no date. A failed chart
- * is the chart's own: identity, price and position are not affected. No cache, no write; one timer, that marks the price stale when the server's age limit goes by while the page is open.
+ * is the chart's own: identity, price and position are not affected. No cache, no write; two timers: one marks the price stale when the server's age limit goes by while the page is open, one stops trusting the phase when it ends. Neither reads anything.
  *
  * @param {number} instrumentId a valid id (the route has checked it)
  */
@@ -80,6 +81,15 @@ export function useStockDetail(instrumentId) {
     const timer = setTimeout(() => setExpired(quote.data), (quote.data.maxQuoteAgeSeconds - quote.data.ageSeconds) * 1000);
     return () => clearTimeout(timer);
   }, [quote.data]);
+  // Before the opening, in the break and before the close the market takes orders but its prices stand still: an old price is normal then, and does not hold an order back.
+  const isQuoteOld = quote.data !== null && (quote.data.isStale || quote.data === expired);
+  const phase = useReadResource(({ signal }) => market.getMarketPhase({ signal }), { key: 'market:phase', enabled: isQuoteOld, ...who });
+  const [ended, setEnded] = useState(null); // the very phase whose time ran out
+  useEffect(() => {
+    if (!phase.data || phase.data.msToNextPhase === null) return undefined;
+    const timer = setTimeout(() => setEnded(phase.data), phase.data.msToNextPhase);
+    return () => clearTimeout(timer);
+  }, [phase.data]);
   const positions = useReadResource(({ signal }) => dashboard.listPositions({ accountId, paperRunId: runId, signal }), { key: 'market:positions', ...where });
   const performance = useReadResource(({ signal }) => dashboard.getPerformance({ accountId, paperRunId: runId, signal }), { key: 'market:performance', ...where });
 
@@ -93,9 +103,11 @@ export function useStockDetail(instrumentId) {
 
     const read = quote.hasLoaded ? quote.data : null;
     const quoteData = read !== null && read === expired ? { ...read, isStale: true, ageSeconds: read.maxQuoteAgeSeconds } : read;
+    const standsStill = phase.hasLoaded && !phase.isStale && phase.data !== ended && !phase.data.isMatching; // not known = prices move, so an old price holds the order back
+    const retryQuote = () => { quote.refresh(); phase.refresh(); };
     // A quote answers for THIS instrument or not at all (the service refuses an answer about another one).
     const price = quote.hasLoaded
-      ? { status: 'ready', data: quoteData, stale: quote.isStale, retry: quote.refresh, retrying: quote.isLoading }
+      ? { status: 'ready', data: quoteData, stale: quote.isStale, standsStill, retry: retryQuote, retrying: quote.isLoading }
       : quote.error
         ? { status: isMissing(quote.error) ? 'missing' : 'error', error: quote.error, retry: quote.refresh, retrying: quote.isLoading }
         : { status: 'loading' };
@@ -135,5 +147,5 @@ export function useStockDetail(instrumentId) {
       range: { id: rangeId, long: range.long, options: CHART_RANGES, onChange: setRangeId },
       refreshHoldings: () => { positions.refresh(); performance.refresh(); }, // after an order was accepted: the shares that can be sold changed
     };
-  }, [instrument, quote, expired, base, ranged, longer, range, rangeId, watchedIds, positions, performance, instrumentId, ready, language, workspace.accountsStatus, workspace.accountId, workspace.account, workspace.run]);
+  }, [instrument, quote, expired, phase, ended, base, ranged, longer, range, rangeId, watchedIds, positions, performance, instrumentId, ready, language, workspace.accountsStatus, workspace.accountId, workspace.account, workspace.run]);
 }

@@ -1,5 +1,5 @@
 import { http } from 'msw';
-import { BARS_AS_OF, MOCK_TODAY, barsByInstrument, findInstrument, findQuote, indices } from '../data/index.js';
+import { BARS_AS_OF, MOCK_NOW, MOCK_TODAY, barsByInstrument, findInstrument, findQuote, indices } from '../data/index.js';
 import { apiPath, clone, errorResponse, fieldIssue, jsonResponse, notFound, parseId, validationError } from '../http.js';
 import { indexBars } from '../data/indices.js';
 import { marketSummary } from '../data/marketDay.js';
@@ -42,12 +42,26 @@ function readRange(request) {
   return { from, to, inside: (bar) => bar.sessionDate >= from && bar.sessionDate <= to };
 }
 
+const phase = (phaseCode, startsAt, endsAt, acceptsOrders, allowsMatching) => ({ phaseCode, startsAt: `${MOCK_TODAY}T${startsAt}:00Z`, endsAt: `${MOCK_TODAY}T${endsAt}:00Z`, acceptsOrders, allowsMatching });
+const tradingDay = {
+  sessionDate: MOCK_TODAY, isTradingDay: true, currentPhase: 'SESSION_2', asOf: MOCK_NOW,
+  phases: [
+    phase('PRE_OPENING', '01:45', '02:00', true, false),
+    phase('SESSION_1', '02:00', '05:00', true, true),
+    phase('BREAK', '05:00', '06:30', true, false),
+    phase('SESSION_2', '06:30', '08:50', true, true),
+    phase('PRE_CLOSING', '08:50', '09:00', true, false),
+    phase('POST_TRADING', '09:00', '09:15', false, false),
+  ],
+};
+
 /**
  * GET /api/v1/instruments/{id}/quote -> Quote
  * GET /api/v1/instruments/{id}/bars?from&to -> { instrumentId, symbol, synthetic, from, to, asOf, data: [bar] }
  * GET /api/v1/market/indices -> { synthetic, newestMarketSessionDate, asOf, data: [index] }  (the newest level of each)
  * GET /api/v1/market/indices/{id}/bars?from&to -> { indexId, code, name, synthetic, from, to, asOf, data: [bar] }
  * GET /api/v1/market/summary -> the newest trading day of the whole market  (the demo has no other day: `sessionDate` is not read)
+ * GET /api/v1/market/sessions/today -> the phases of the demo's day; its clock stands in the second session
  *
  * Quote and bars have no "empty" state of their own that the contract describes (a missing quote is the
  * documented 404 QUOTE_NOT_FOUND), so only "empty" bars ({ data: [] }) is simulated.
@@ -57,6 +71,8 @@ export const marketHandlers = [
     apiPath('/market/indices'),
     withScenario('market', ({ empty }) => jsonResponse(empty ? { ...clone(indices), data: [] } : clone(indices))),
   ),
+
+  http.get(apiPath('/market/sessions/today'), withScenario('market', () => jsonResponse(clone(tradingDay)))),
 
   http.get(apiPath('/market/summary'), withScenario('market', ({ empty }) => (empty ? notFound('MARKET_SUMMARY_NOT_FOUND', 'There are no prices for this day.') : jsonResponse(clone(marketSummary))))),
 

@@ -44,6 +44,36 @@ describe('the data service of Pasar and Detail saham', () => {
     await expect(make(instrument(2)).api.getInstrument({ instrumentId: 1 })).rejects.toMatchObject({ code: ERROR_CODES.INVALID_RESPONSE });
   });
 
+  describe('getMarketPhase reads GET /market/sessions/today: do prices move right now, on the server\'s clock', () => {
+    const at = (time) => `2026-12-10T${time}.000Z`;
+    const phase = (startsAt, endsAt, allowsMatching) => ({ phaseCode: 'X', startsAt: at(startsAt), endsAt: at(endsAt), acceptsOrders: true, allowsMatching });
+    const day = (asOf, over = {}) => ({ isTradingDay: true, asOf: at(asOf), phases: [phase('01:45:00', '02:00:00', false), phase('02:00:00', '05:00:00', true), phase('05:00:00', '06:30:00', false), phase('06:30:00', '08:50:00', true)], ...over });
+
+    it.each([
+      ['before the first phase', '01:44:59', false, 1000],
+      ['before the opening', '01:45:00', false, 900_000],
+      ['the first moment of a session', '02:00:00', true, 10_800_000],
+      ['the last second of a session', '04:59:59', true, 1000],
+      ['the break', '05:00:00', false, 5_400_000],
+      ['after the last phase', '08:50:00', false, null],
+    ])('%s', async (_name, asOf, isMatching, msToNextPhase) => {
+      const { get, api } = make(day(asOf));
+      expect(await api.getMarketPhase()).toEqual({ isMatching, msToNextPhase });
+      expect(get).toHaveBeenCalledExactlyOnceWith('/market/sessions/today', { signal: undefined, query: undefined });
+    });
+
+    it('a day without trading has no phase', async () => expect(await make(day('04:00:00', { isTradingDay: false, phases: [] })).api.getMarketPhase()).toEqual({ isMatching: false, msToNextPhase: null }));
+
+    it.each([
+      ['no phases', { phases: undefined }],
+      ['no time of the answer', { asOf: undefined }],
+      ['a phase without its hours', { phases: [{ allowsMatching: true }] }],
+      ['a phase that does not say whether prices move', { phases: [{ ...phase('02:00:00', '05:00:00', true), allowsMatching: undefined }] }],
+    ])('refuses %s', async (_name, over) => {
+      await expect(make(day('04:00:00', over)).api.getMarketPhase()).rejects.toMatchObject({ code: ERROR_CODES.INVALID_RESPONSE });
+    });
+  });
+
   it('getBars with no dates sends NO query at all: the contract then means the 30 days up to the server\'s today, and the answer names the dates it used', async () => {
     const body = { instrumentId: 3, symbol: 'TLNK', from: '2026-11-11', to: '2026-12-10', data: [{ sessionDate: '2026-12-10', open: '900.00', high: '910.00', low: '895.00', close: '900.00', previousClose: '900.00', volume: 10, isFinal: false }] };
     const { get, api } = make(body);
@@ -117,6 +147,6 @@ describe('the data service of Pasar and Detail saham', () => {
 
   it('offers reads only', () => {
     const api = createMarketApi({ get: vi.fn() });
-    expect(Object.keys(api).sort()).toEqual(['getBars', 'getIndices', 'getInstrument', 'getQuote', 'listInstruments', 'listWatchlists']);
+    expect(Object.keys(api).sort()).toEqual(['getBars', 'getIndices', 'getInstrument', 'getMarketPhase', 'getQuote', 'listInstruments', 'listWatchlists']);
   });
 });

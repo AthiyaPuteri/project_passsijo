@@ -16,7 +16,7 @@ import { TICKET_MESSAGES } from './messages.js';
  * @param {string} input.lots the lots as typed (canonical whole-number text)
  * @param {{ kind: 'money' | 'text', value: string } | null} input.funds the side's own figure (buying power or sellable shares), null when not known
  * @param {string | null} [input.lastPrice]
- * @param {boolean} [input.isPriceOld] the last price is past the server's age limit. It holds the order back only when it would go out now: after the close every price is old and the order waits in the queue
+ * @param {boolean} [input.isPriceOld] the last price is past the server's age limit although prices move. It holds the order back only when it would go out now, not when it waits in the queue
  * @param {{ name: string, detail: string } | null} [input.account] whose order it is
  * @param {{ status: 'loading' } | { status: 'ready', data: object } | { status: 'refused' | 'failed', message: string }} input.estimate
  */

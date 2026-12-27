@@ -5,7 +5,7 @@ import { normalizePriceSteps } from './priceSteps.js';
 
 /**
  * Pure helpers that turn the untrusted answers of the market endpoints into small, checked shapes (Batch 10b).
- * Source of the contract: backend/docs/openapi.yaml (read only): GET /instruments (page, pageSize, total), GET /instruments/{id}, GET /instruments/{id}/quote.
+ * Source of the contract: backend/docs/openapi.yaml (read only): GET /instruments (page, pageSize, total), GET /instruments/{id}, GET /instruments/{id}/quote, GET /market/sessions/today.
  * Anything the contract does not give is dropped; a field that must be there but is missing or of the wrong kind makes the whole answer unreadable
  * (TypeError), never a guess. Money stays a canonical string; a nullable field stays null (never zero).
  *
@@ -111,6 +111,27 @@ export function normalizeQuote(body) {
     isStale: quote.isStale,
     ageSeconds: wholeOrNull(quote.ageSeconds, 'ageSeconds'),
     maxQuoteAgeSeconds: wholeOrNull(quote.maxQuoteAgeSeconds, 'maxQuoteAgeSeconds'),
+  };
+}
+
+/**
+ * GET /market/sessions/today -> do prices move right now (`isMatching`), and how long until the next phase starts or this one ends (`msToNextPhase`, null when none is left today).
+ * Both on the SERVER's clock (`asOf`). A day without trading has no phases.
+ */
+export function normalizeMarketPhase(body) {
+  const day = object(body, 'trading day');
+  const instant = (value, name) => parseUtcInstant(value)?.getTime() ?? fail(`${name} must be a UTC instant`);
+  if (!Array.isArray(day.phases)) fail('phases must be a list');
+  const now = instant(day.asOf, 'asOf');
+  const phases = day.phases.map((item) => {
+    const phase = object(item, 'phase');
+    if (typeof phase.allowsMatching !== 'boolean') fail('allowsMatching must be true or false');
+    return { startsAt: instant(phase.startsAt, 'startsAt'), endsAt: instant(phase.endsAt, 'endsAt'), allowsMatching: phase.allowsMatching };
+  });
+  const changes = phases.flatMap((phase) => [phase.startsAt, phase.endsAt]).filter((time) => time > now);
+  return {
+    isMatching: phases.some((phase) => phase.allowsMatching && phase.startsAt <= now && now < phase.endsAt),
+    msToNextPhase: changes.length === 0 ? null : Math.min(...changes) - now,
   };
 }
 
