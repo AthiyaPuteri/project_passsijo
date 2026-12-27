@@ -7,11 +7,11 @@ import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
 
 /** Warna teks status; status selalu tertulis, tidak hanya warna. */
-const STATUS_COLOR = { COMPLETED: 'gain', FAILED: 'loss', REQUESTED: 'warning' };
+const STATUS_COLOR = { FAILED: 'loss', REQUESTED: 'warning' };
 
 /**
  * Satu baris riwayat dana virtual (tidak ada frame khusus; susunan mengikuti daftar transaksi wondr):
- * ikon bulat, jenis + jam (tanggal ada di judul kelompok), nominal tebal + status di kanan.
+ * ikon bulat, jenis + jam (tanggal ada di judul kelompok), nominal tebal di kanan, dan status bila belum atau tidak berhasil.
  * Tambah dana bertanda +, tarik dana −; yang gagal tanpa tanda karena kas tidak berubah.
  *
  * @param {object} props
@@ -50,7 +50,7 @@ export default function TransferRow({ transfer }) {
           <AppText variant="caption" color={colors.ink3}>
             {subtitle}
           </AppText>
-          {status ? (
+          {status && transfer.status !== 'COMPLETED' ? (
             <AppText variant="captionStrong" color={colors[STATUS_COLOR[transfer.status]] ?? colors.ink3}>
               {status}
             </AppText>

@@ -61,6 +61,9 @@ export default function PortfolioSummary({ performance, cash, hidden, onToggleHi
     <View style={styles.wrapper}>
       <Card>
         <EquityFigure performance={perf} hidden={hidden} onToggleHidden={onToggleHidden} />
+        <AppText variant="small" color={colors.ink2}>
+          {texts.equityFormula}
+        </AppText>
         <Divider kind="line" />
         {!money && cash.error ? (
           <InlineError title={texts.cashLoadErrorTitle} error={cash.error} onRetry={cash.refetch} />
@@ -95,6 +98,7 @@ export default function PortfolioSummary({ performance, cash, hidden, onToggleHi
         <Group title={texts.pnlTitle}>
           <Row label={texts.unrealizedPnl} {...signedMoney(perf.unrealizedProfitLoss)} hidden={hidden} />
           <Row label={texts.realizedPnl} {...signedMoney(perf.realizedProfitLoss)} hidden={hidden} />
+          <Row label={texts.equityNetCapital} value={formatRupiah(perf.netContributions)} hidden={hidden} />
           <Row label={texts.returnPercent} {...signedFigure(signedPercent(perf.returnPercent))} hidden={hidden} />
           <AppText variant="small" color={colors.ink3}>
             {texts.returnPercentNote}

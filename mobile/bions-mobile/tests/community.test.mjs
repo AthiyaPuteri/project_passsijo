@@ -57,9 +57,9 @@ test('relative time and post time lines follow frame C1/C2 wording', () => {
 });
 
 test('like label shows count and liked state, moderation states only for the author', () => {
-  assert.equal(u.likeLabel({ reactions: { LIKE: 12 }, myReaction: null }), 'Suka (12)');
-  assert.equal(u.likeLabel({ reactions: { LIKE: 8 }, myReaction: 'LIKE' }), 'Disukai (8)');
-  assert.equal(u.likeLabel({ myReaction: null }), 'Suka (0)');
+  assert.equal(u.likeLabel({ reactions: { LIKE: 12 }, myReaction: null }), 'Suka 12');
+  assert.equal(u.likeLabel({ reactions: { LIKE: 8 }, myReaction: 'LIKE' }), 'Disukai 8');
+  assert.equal(u.likeLabel({ myReaction: null }), 'Suka');
   assert.equal(u.postModerationState({ status: 'HELD_FOR_REVIEW' }), 'review');
   assert.equal(u.postModerationState({ status: 'HIDDEN' }), 'hidden');
   assert.equal(u.postModerationState({ status: 'REMOVED' }), 'hidden');
@@ -82,7 +82,6 @@ test('profile check mirrors server handle rules', () => {
   assert.ok(u.checkProfile({ handle: 'admin_budi', displayName: 'Budi' }).handle.includes('resmi'));
   assert.ok(u.checkProfile({ handle: 'mybionsx', displayName: 'Budi' }).handle, 'reserved part anywhere');
   assert.ok(u.checkProfile({ handle: 'budi_1', displayName: '  ' }).displayName);
-  assert.equal(u.suggestHandle('sim.budi'), 'sim_budi');
 });
 
 test('report reasons map to API codes; private data goes as OTHER with detail', () => {
@@ -159,7 +158,7 @@ test('profile store: none → ready after save; held posts tracked and cleared o
 });
 
 test('a post is never re-sent automatically after TOKEN_EXPIRED; a like (PUT) is', async () => {
-  store.set('bions.refreshToken', 'rt0');
+  useAuthStore.setState({ refreshToken: 'rt0' });
   let refreshed = 0;
   fakeFetch((path, init) => {
     if (path === '/auth/refresh') {

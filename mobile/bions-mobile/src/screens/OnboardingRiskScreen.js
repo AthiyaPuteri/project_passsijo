@@ -40,7 +40,12 @@ export default function OnboardingRiskScreen({ navigation }) {
   const indexRef = useRef(0);
   indexRef.current = index;
 
-  // Kembali (tombol atau gestur) mundur satu pertanyaan dulu, baru keluar dari langkah ini.
+  // native-stack tidak bisa membatalkan gestur iOS, jadi gesturnya hanya hidup saat kembali memang keluar dari langkah ini.
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: index === 0 && !isSending });
+  }, [navigation, index, isSending]);
+
+  // Tombol kembali mundur satu pertanyaan dulu, baru keluar dari langkah ini.
   useEffect(
     () =>
       navigation.addListener('beforeRemove', (event) => {
@@ -153,7 +158,7 @@ export default function OnboardingRiskScreen({ navigation }) {
       }
     >
       <StepProgress step={2} total={3} />
-      <AppText variant="title">{texts.riskTitle}</AppText>
+      <AppText variant="section">{texts.riskTitle}</AppText>
       {failure ? <Notice kind="error" title={texts.onboardingFailed} body={errorMessage(failure)} /> : null}
       {body}
     </Screen>

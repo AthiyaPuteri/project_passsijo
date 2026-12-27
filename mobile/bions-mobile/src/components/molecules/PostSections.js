@@ -38,8 +38,6 @@ const makeStyles = (colors) =>
     box: {
       gap: space.s8,
       padding: space.s12,
-      borderLeftWidth: 4,
-      borderLeftColor: colors.primary,
       borderRadius: radius.r8,
       backgroundColor: colors.bg,
     },

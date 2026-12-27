@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Button from '../components/atoms/Button';
+import AgreeRow from '../components/molecules/AgreeRow';
 import AppHeader from '../components/molecules/AppHeader';
 import BottomActionBar from '../components/molecules/BottomActionBar';
 import DetailCard, { DetailRow } from '../components/molecules/DetailCard';
@@ -38,12 +40,13 @@ export default function FundsReviewScreen({ navigation, route }) {
   const userId = useAuthStore((s) => s.user?.userId ?? null);
   const reloadKey = useFocusReload();
   const cash = useCash(accountId, reloadKey);
+  const [isAgreed, setAgreed] = useState(false);
 
   const canSend = accountId != null && paperRunId != null && userId != null;
   const transfer = { accountId, paperRunId, direction, amount };
   const { confirm, isSubmitting, error: sendError } = useGuardedSubmit({
     navigation,
-    isReady: canSend,
+    isReady: canSend && isAgreed,
     owner: { userId, accountId, paperRunId },
     change: 'transfer',
     submit: () => submitTransfer({ transfer, userId }),
@@ -67,12 +70,15 @@ export default function FundsReviewScreen({ navigation, route }) {
       fullWidth
       noBottomInset
       footer={
-        <BottomActionBar stacked reason={isSubmitting ? texts.transferSendingNote : null}>
+        <BottomActionBar
+          stacked
+          reason={isSubmitting ? texts.transferSendingNote : canSend && !isAgreed ? texts.agreeReason : null}
+        >
           <Button
             title={texts.transferSend(direction)}
             loading={isSubmitting}
             loadingTitle={texts.sending}
-            disabled={!canSend}
+            disabled={!canSend || !isAgreed}
             onPress={confirm}
           />
           <Button
@@ -94,7 +100,6 @@ export default function FundsReviewScreen({ navigation, route }) {
       ) : null}
       <View style={styles.details}>
         <DetailCard title={texts.transferDetailSection}>
-          <DetailRow label={texts.amountRow} value={formatRupiah(amount)} strong />
           <DetailRow label={direction === 'TOP_UP' ? texts.toLabel : texts.fromLabel} value={accountLine} />
           <DetailRow
             label={texts.cashNow}
@@ -109,6 +114,12 @@ export default function FundsReviewScreen({ navigation, route }) {
             pending={!cash.data && cash.isLoading}
           />
         </DetailCard>
+        <AgreeRow
+          label={texts.agreeTransfer(direction, formatRupiah(amount))}
+          checked={isAgreed}
+          onChange={setAgreed}
+          disabled={!canSend || isSubmitting}
+        />
       </View>
     </Screen>
   );
@@ -127,5 +138,6 @@ const styles = StyleSheet.create({
     paddingTop: space.s20,
     paddingBottom: space.s24,
     paddingHorizontal: cardMargin,
+    gap: space.s12,
   },
 });

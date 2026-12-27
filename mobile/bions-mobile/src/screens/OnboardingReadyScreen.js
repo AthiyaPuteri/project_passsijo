@@ -8,6 +8,7 @@ import BottomActionBar from '../components/molecules/BottomActionBar';
 import Divider from '../components/molecules/Divider';
 import InfoRow from '../components/molecules/InfoRow';
 import Screen from '../components/molecules/Screen';
+import { useHardwareBack } from '../hooks/useHardwareBack';
 import { texts } from '../i18n/texts';
 import { useAccountStore } from '../store/useAccountStore';
 import { space, useTheme } from '../theme';
@@ -32,6 +33,7 @@ export default function OnboardingReadyScreen({ navigation, route }) {
   }, [loadAccount]);
 
   const goHome = () => navigation.popTo('Main', { screen: 'Home' });
+  useHardwareBack(goHome);
   const cash = startingCash ? formatRupiah(startingCash) : null;
 
   return (
@@ -46,7 +48,7 @@ export default function OnboardingReadyScreen({ navigation, route }) {
       }
     >
       <View style={styles.icon}>
-        <Icon name="check-circle" size={40} color={colors.gain} />
+        <Icon name="check-circle" size={40} color={colors.primaryInk} />
       </View>
       <View style={styles.text} accessibilityLiveRegion="polite">
         <AppText variant="title" accessibilityRole="header">
@@ -55,11 +57,16 @@ export default function OnboardingReadyScreen({ navigation, route }) {
         <AppText color={colors.ink2}>{texts.onboardingReadyBody}</AppText>
       </View>
       <Divider kind="line" />
-      {cash ? <InfoRow label={texts.onboardingStartingCash} value={cash} /> : null}
-      {riskBand ? <InfoRow label={texts.onboardingRiskBand} value={riskBandLabel(riskBand)} /> : null}
-      {run ? (
-        <InfoRow label={texts.runLabel} value={texts.onboardingRunLine(run.runNumber, formatDateWib(run.startedAt))} />
-      ) : null}
+      <View>
+        {cash ? <InfoRow label={texts.onboardingStartingCash} value={cash} /> : null}
+        {riskBand ? <InfoRow label={texts.onboardingRiskBand} value={riskBandLabel(riskBand)} /> : null}
+        {run ? (
+          <InfoRow
+            label={texts.simulationAccount}
+            value={texts.onboardingRunLine(run.runNumber, formatDateWib(run.startedAt))}
+          />
+        ) : null}
+      </View>
       {!cash ? (
         <AppText variant="small" color={colors.ink3}>
           {texts.onboardingExistingNote}
@@ -70,14 +77,14 @@ export default function OnboardingReadyScreen({ navigation, route }) {
 }
 
 const makeStyles = (colors) => StyleSheet.create({
-  /** Frame A5: lingkaran 72 latar gainTint dengan ikon centang. */
+  /** Frame A5: lingkaran 72 latar primarySoft dengan ikon centang. */
   icon: {
     width: 72,
     height: 72,
     borderRadius: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: colors.gainSoft,
+    backgroundColor: colors.primarySoft,
   },
   text: {
     gap: space.s8,

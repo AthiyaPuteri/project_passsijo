@@ -11,6 +11,7 @@
     "expo": "~58.1.5",
     "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.18",
+    "expo-notifications": "~58.1.12",
     "expo-secure-store": "~58.0.4",
     "expo-sharing": "~58.0.25",
     "expo-splash-screen": "~58.0.16",
@@ -44,6 +45,9 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "moduleNameMapper": {
+      "^immer$": "<rootDir>/node_modules/immer/dist/cjs/index.js"
+    },
     "testMatch": [
       "<rootDir>/tests/screens/*.test.jsx"
     ],

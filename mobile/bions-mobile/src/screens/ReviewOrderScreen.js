@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
+import AgreeRow from '../components/molecules/AgreeRow';
 import AppHeader from '../components/molecules/AppHeader';
 import BottomActionBar from '../components/molecules/BottomActionBar';
 import Disclosure from '../components/molecules/Disclosure';
@@ -52,6 +53,8 @@ export default function ReviewOrderScreen({ navigation, route }) {
   const reloadKey = useFocusReload();
   const userId = useAuthStore((s) => s.user?.userId ?? null);
   const [isWhatNextOpen, setWhatNextOpen] = useState(false);
+  /** Total yang disetujui. Bila estimasi baru berbeda, persetujuannya gugur dan harus dicentang lagi. */
+  const [agreedTotal, setAgreedTotal] = useState(null);
 
   const order = useMemo(
     () =>
@@ -65,7 +68,8 @@ export default function ReviewOrderScreen({ navigation, route }) {
   const data = estimate.error ? null : estimate.data;
   const isRunClosed = estimate.error?.code === 'PAPER_RUN_CLOSED';
   const isRefused = isOrderRefusal(estimate.error) && !isRunClosed;
-  const canSend = data != null && userId != null;
+  const canAgree = data != null && userId != null;
+  const isAgreed = canAgree && agreedTotal === data.estimatedTotal;
 
   // Dana yang tersedia sekarang (seperti web): daya beli untuk Beli, saham yang bisa dijual untuk Jual.
   const cash = useCash(isSell ? null : accountId, reloadKey);
@@ -85,7 +89,7 @@ export default function ReviewOrderScreen({ navigation, route }) {
   const intent = { order, userId, symbol, name: name ?? null, lotSize };
   const { confirm, isSubmitting, error: sendError } = useGuardedSubmit({
     navigation,
-    isReady: canSend,
+    isReady: isAgreed,
     owner: { userId, accountId, paperRunId },
     reviewedAt: estimate.updatedAt,
     change: 'order',
@@ -106,6 +110,7 @@ export default function ReviewOrderScreen({ navigation, route }) {
   if (isSubmitting) blockedReason = texts.sendingNote;
   else if (isRefused) blockedReason = texts.issuesReason;
   else if (!data) blockedReason = estimate.error ? null : texts.previewLoading;
+  else if (!isAgreed) blockedReason = texts.agreeReason;
 
   const sendTitle = isSell ? texts.sendSell : texts.sendBuy;
   const lots = Math.floor(quantity / lotSize);
@@ -114,8 +119,7 @@ export default function ReviewOrderScreen({ navigation, route }) {
 
   const header = (
     <AppHeader
-      variant="stack"
-      title={texts.orderTitle(side, symbol)}
+      title={isSell ? texts.reviewSell : texts.reviewBuy}
       onBack={() => navigation.goBack()}
       rightAction={{
         text: texts.edit,
@@ -137,12 +141,12 @@ export default function ReviewOrderScreen({ navigation, route }) {
             <Button title={sendTitle} loading loadingTitle={texts.sending} onPress={confirm} />
           ) : (
             <>
-              <SlideToConfirm title={texts.slideTo(sendTitle)} onConfirm={confirm} disabled={!canSend} />
+              <SlideToConfirm title={texts.slideTo(sendTitle)} onConfirm={confirm} disabled={!isAgreed} />
               <Button
                 variant="link"
                 title={texts.confirmWithoutSlide}
                 accessibilityLabel={texts.confirmLabel(sendTitle)}
-                disabled={!canSend}
+                disabled={!isAgreed}
                 onPress={confirm}
               />
             </>
@@ -201,7 +205,6 @@ export default function ReviewOrderScreen({ navigation, route }) {
         {data?.firstStatus === 'QUEUED' ? (
           <Notice kind="info" title={texts.queuedTitle} body={texts.queuedBody(formatShortDate(data.sessionDate))} />
         ) : null}
-        <Notice kind="info" title={texts.simOrderTitle} body={texts.simOrderBody} />
         {data?.asOf ? (
           <View style={styles.asOf}>
             <AppText variant="caption" color={colors.ink3}>
@@ -209,6 +212,12 @@ export default function ReviewOrderScreen({ navigation, route }) {
             </AppText>
           </View>
         ) : null}
+        <AgreeRow
+          label={texts.agreeOrder(side, formatInteger(lots), symbol)}
+          checked={isAgreed}
+          onChange={(next) => setAgreedTotal(next ? data.estimatedTotal : null)}
+          disabled={!canAgree || isSubmitting}
+        />
       </View>
 
       {data ? (

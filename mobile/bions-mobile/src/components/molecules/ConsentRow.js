@@ -1,13 +1,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { sentences } from '../../i18n/sentences';
 import { texts } from '../../i18n/texts';
-import { minTouchSize, radius, space, useTheme } from '../../theme';
+import { minTouchSize, space, useTheme } from '../../theme';
 import { consentLine, isRequired } from '../../utils/consents';
 import { formatDateWib } from '../../utils/datetime';
 import AppText from '../atoms/AppText';
-import Icon from '../atoms/Icon';
+import CheckBox from '../atoms/CheckBox';
 
 /**
- * Satu kebijakan dengan kotak centang (frame A3): judul, "Wajib"/"Opsional" di kanan, versi, keterangan.
+ * Satu kebijakan dengan kotak centang (frame A3): judul, "Wajib"/"Opsional" di kanan, keterangan, lalu versi.
  * Persetujuan opsional tidak pernah dicentang otomatis.
  *
  * @param {object} props
@@ -29,11 +30,11 @@ export default function ConsentRow({ consent, checked, onChange, disabled = fals
       disabled={disabled}
       accessibilityRole="checkbox"
       accessibilityState={{ checked, disabled }}
-      accessibilityLabel={`${title}, ${required ? texts.consentRequired : texts.consentOptional}. ${line} ${help ?? ''}`}
-      style={({ pressed }) => [styles.row, (pressed || disabled) && styles.dim]}
+      accessibilityLabel={sentences(`${title}, ${required ? texts.consentRequired : texts.consentOptional}`, help, line)}
+      style={({ pressed }) => [styles.row, pressed && styles.dim]}
     >
-      <View style={[styles.box, checked && styles.boxChecked]}>
-        {checked ? <Icon name="check" size={16} color={colors.panel} /> : null}
+      <View style={disabled && styles.dim}>
+        <CheckBox checked={checked} />
       </View>
       <View style={styles.text}>
         <View style={styles.titleRow}>
@@ -44,15 +45,20 @@ export default function ConsentRow({ consent, checked, onChange, disabled = fals
             {required ? texts.consentRequired : texts.consentOptional}
           </AppText>
         </View>
-        <AppText variant="small" color={colors.ink2}>
-          {help ? `${line} ${help}` : line}
+        {help ? (
+          <AppText variant="small" color={colors.ink2}>
+            {help}
+          </AppText>
+        ) : null}
+        <AppText variant="caption" color={colors.ink3}>
+          {line}
         </AppText>
       </View>
     </Pressable>
   );
 }
 
-const makeStyles = (colors) => StyleSheet.create({
+const makeStyles = () => StyleSheet.create({
   /** Frame A3: kotak 24 di kiri, judul 15 tebal, label Wajib/Opsional 12 di kanan, garis antar baris. */
   row: {
     minHeight: minTouchSize,
@@ -62,20 +68,6 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   dim: {
     opacity: 0.6,
-  },
-  box: {
-    width: 24,
-    height: 24,
-    marginTop: space.s4,
-    borderRadius: radius.r8 - 2,
-    borderWidth: 2,
-    borderColor: colors.ink2,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  boxChecked: {
-    borderColor: colors.primary,
-    backgroundColor: colors.primary,
   },
   text: {
     flex: 1,

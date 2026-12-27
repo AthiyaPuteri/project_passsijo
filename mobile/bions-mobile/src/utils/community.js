@@ -188,11 +188,3 @@ export function checkProfile({ handle, displayName }) {
   else if (countChars(name) > 80) issues.displayName = texts.composeBodyTooLong(80);
   return issues;
 }
-
-/** Saran handle dari nama pengguna login: huruf kecil, karakter lain jadi "_". */
-export function suggestHandle(username) {
-  return (username ?? '')
-    .toLowerCase()
-    .replace(/[^a-z0-9_]/g, '_')
-    .slice(0, 30);
-}

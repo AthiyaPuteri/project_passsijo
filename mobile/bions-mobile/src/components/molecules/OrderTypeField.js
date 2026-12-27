@@ -7,7 +7,7 @@ import Icon from '../atoms/Icon';
 import BottomSheet from './BottomSheet';
 
 /**
- * Baris "Jenis order: Limit, berlaku hari ini" dengan tombol info yang membuka lembar penjelasan
+ * Baris "Jenis order: Limit, berlaku hari ini" di ringkasan form order, dengan tombol info yang membuka lembar penjelasan
  * (frame I5, I5b, I12a). Hanya LIMIT + DAY yang didukung.
  *
  * @returns {JSX.Element}
@@ -19,11 +19,9 @@ export default function OrderTypeField() {
     <>
       <View style={styles.row}>
         <View style={styles.flex}>
-          <AppText variant="caption" color={colors.ink3}>
-            {texts.orderTypeLabel}
-          </AppText>
-          <AppText>{texts.orderTypeValue}</AppText>
+          <AppText color={colors.ink3}>{texts.orderTypeLabel}</AppText>
         </View>
+        <AppText align="right">{texts.orderTypeValue}</AppText>
         <Pressable
           onPress={() => setOpen(true)}
           accessibilityRole="button"
@@ -54,11 +52,10 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: space.s8,
+    gap: space.s4,
   },
   flex: {
     flex: 1,
-    gap: space.s4,
   },
   infoButton: {
     width: minTouchSize,

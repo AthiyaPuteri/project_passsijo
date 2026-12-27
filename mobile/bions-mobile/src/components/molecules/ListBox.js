@@ -67,7 +67,7 @@ const makeStyles = (colors) => StyleSheet.create({
     backgroundColor: colors.panel,
   },
   top: {
-    minHeight: space.s16,
+    minHeight: radius.card, // lebih rendah dari sudutnya, sudut ikut mengecil
     borderTopLeftRadius: radius.card,
     borderTopRightRadius: radius.card,
   },
@@ -103,7 +103,7 @@ const makeStyles = (colors) => StyleSheet.create({
     overflow: 'hidden',
   },
   bottom: {
-    height: space.s16,
+    height: radius.card,
     borderBottomLeftRadius: radius.card,
     borderBottomRightRadius: radius.card,
     marginBottom: space.s12,

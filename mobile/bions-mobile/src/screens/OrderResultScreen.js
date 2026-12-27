@@ -8,7 +8,9 @@ import BottomActionBar from '../components/molecules/BottomActionBar';
 import OrderResultDetails from '../components/molecules/OrderResultDetails';
 import ResultHero, { ToneBadge } from '../components/molecules/ResultHero';
 import Screen from '../components/molecules/Screen';
+import { useHardwareBack } from '../hooks/useHardwareBack';
 import { texts } from '../i18n/texts';
+import { leaveFlow } from '../navigation/leaveFlow';
 import { refreshAfter } from '../query/queryClient';
 import { confirmOutcome, submitOrder } from '../services/orderSubmission';
 import { useAccountStore } from '../store/useAccountStore';
@@ -22,6 +24,7 @@ const POLL_MS = 5000;
 const POLL_LIMIT = 24;
 /** Tombol kirim ulang (key sama) baru muncul setelah beberapa kali server belum punya hasil. */
 const RESEND_AFTER = 3;
+const ORDER_FLOW = ['OrderForm', 'ReviewOrder', 'OrderResult'];
 
 /**
  * Hasil order (frame I9/I12c diterima, S7 ditolak, S8b memastikan hasil; guide §12.3).
@@ -105,7 +108,15 @@ export default function OrderResultScreen({ navigation, route }) {
   // Yang ditahan: saham untuk Jual yang diterima, dana dari server untuk Beli.
   let held = formatRupiah(state.order?.reservedCash ?? null);
   if (isSell) held = state.result === 'accepted' ? texts.lotsValue(lots) : null;
-  const backToStock = () => navigation.popTo('StockDetail', { instrumentId: intent.order.instrumentId, symbol });
+  const { instrumentId } = intent.order;
+  const backToStock = () => leaveFlow(navigation, ORDER_FLOW, { name: 'StockDetail', params: { instrumentId, symbol } });
+  useHardwareBack(backToStock);
+  // 'blocked' membahas order SEBELUMNYA; formulir di bawahnya milik order lain, jadi dibuka formulir baru.
+  const editOrder = () => {
+    const form = { name: 'OrderForm', params: { side, instrumentId, symbol } };
+    if (route.params.result === 'blocked') leaveFlow(navigation, ORDER_FLOW, form);
+    else navigation.popTo(form.name, form.params);
+  };
 
   let hero;
   if (state.result === 'accepted' && state.order?.status === 'UNKNOWN') {
@@ -180,7 +191,9 @@ export default function OrderResultScreen({ navigation, route }) {
         {state.order?.orderId ? (
           <Button
             title={texts.viewOrder}
-            onPress={() => navigation.replace('OrderDetail', { orderId: state.order.orderId })}
+            onPress={() =>
+              leaveFlow(navigation, ORDER_FLOW, { name: 'OrderDetail', params: { orderId: state.order.orderId } })
+            }
           />
         ) : null}
         <Button variant="secondary" title={texts.backToStock(symbol)} onPress={backToStock} />
@@ -189,7 +202,7 @@ export default function OrderResultScreen({ navigation, route }) {
   } else if (state.result === 'rejected') {
     actions = (
       <>
-        <Button title={texts.editOrder} onPress={() => navigation.goBack()} />
+        <Button title={texts.editOrder} onPress={editOrder} />
         <Button variant="secondary" title={texts.backToStock(symbol)} onPress={backToStock} />
       </>
     );

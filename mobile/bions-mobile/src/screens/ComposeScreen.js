@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Icon from '../components/atoms/Icon';
 import Input from '../components/atoms/Input';
@@ -11,6 +11,7 @@ import PictureField from '../components/molecules/PictureField';
 import Screen from '../components/molecules/Screen';
 import StockPickerSheet from '../components/molecules/StockPickerSheet';
 import { isFirebaseBackend } from '../firebase/config';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
 import { usePicture } from '../hooks/usePicture';
 import { texts } from '../i18n/texts';
 import { createPost, createReply } from '../services/communityService';
@@ -26,7 +27,7 @@ import { errorMessage, isUncertainSend } from '../utils/errors';
  * - POST tanpa Idempotency-Key: satu ketukan = satu kiriman, tanpa kirim ulang otomatis. Bila jawaban tidak
  *   datang, draf disimpan dan pengguna diminta memeriksa feed/balasan dulu.
  * - Postingan boleh membawa satu gambar. Nomor filenya hanya dikirim setelah gambarnya lolos pemeriksaan keamanan.
- * - Menutup dengan draf berisi meminta konfirmasi (beforeRemove).
+ * - Menutup dengan draf berisi meminta konfirmasi (hooks/useDiscardGuard).
  *
  * @returns {JSX.Element}
  */
@@ -44,22 +45,9 @@ export default function ComposeScreen({ navigation, route }) {
   const [isSending, setSending] = useState(false);
   const [failure, setFailure] = useState(null);
   const lock = useRef(false);
-  const sent = useRef(false);
   const dirty = body.trim() !== '' || disclosure.trim() !== '' || symbols.length > 0 || picture.stage !== 'none';
 
-  useEffect(
-    () =>
-      navigation.addListener('beforeRemove', (event) => {
-        if (sent.current || !dirty) return;
-        event.preventDefault();
-        if (lock.current) return;
-        Alert.alert(texts.composeDiscardTitle, texts.composeDiscardBody, [
-          { text: texts.composeKeep, style: 'cancel' },
-          { text: texts.composeDiscard, style: 'destructive', onPress: () => navigation.dispatch(event.data.action) },
-        ]);
-      }),
-    [navigation, dirty],
-  );
+  const allowLeaving = useDiscardGuard(navigation, dirty, isSending);
 
   async function send() {
     if (lock.current) return;
@@ -74,7 +62,7 @@ export default function ComposeScreen({ navigation, route }) {
     try {
       if (isReply) {
         const reply = await createReply(postId, content);
-        sent.current = true;
+        allowLeaving();
         const toast = reply.status === 'PUBLISHED' ? texts.replySent : texts.replySentInReview;
         navigation.popTo('PostDetail', { postId, toast, repliesPage: 'last' });
       } else {
@@ -83,7 +71,7 @@ export default function ComposeScreen({ navigation, route }) {
           symbols,
           ...(picture.fileId == null ? null : { attachments: [picture.fileId] }),
         });
-        sent.current = true;
+        allowLeaving();
         if (post.status !== 'PUBLISHED') addHeldPost(post.postId);
         const toast = post.status === 'PUBLISHED' ? texts.postSent : texts.postSentInReview;
         navigation.popTo('Main', { screen: 'Community', params: { scope: 'all', page: 1, toast } });
@@ -98,7 +86,7 @@ export default function ComposeScreen({ navigation, route }) {
 
   const uncertain = failure && isUncertainSend(failure);
   const checkTarget = () => {
-    sent.current = true;
+    allowLeaving();
     if (isReply) navigation.popTo('PostDetail', { postId, repliesPage: 'last' });
     else navigation.popTo('Main', { screen: 'Community', params: { scope: 'all', page: 1 } });
   };
@@ -190,12 +178,10 @@ export default function ComposeScreen({ navigation, route }) {
         value={disclosure}
         onChangeText={setDisclosure}
         placeholder={texts.composeDisclosurePlaceholder}
+        hint={texts.composeDisclosureHelp}
         editable={!isSending}
         error={issues.disclosure}
       />
-      <AppText variant="caption" color={colors.ink3}>
-        {texts.composeDisclosureHelp}
-      </AppText>
       <AppText variant="caption" color={colors.ink3}>
         {texts.composeReviewNote}
       </AppText>

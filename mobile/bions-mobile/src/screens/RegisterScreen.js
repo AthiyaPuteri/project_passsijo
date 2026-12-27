@@ -75,7 +75,7 @@ export default function RegisterScreen({ navigation }) {
         onChangeText={setUsername}
         editable={!isSubmitting && !registered.current}
         autoCapitalize="none"
-        placeholder={texts.registerUsernameHelp}
+        hint={texts.registerUsernameHelp}
         error={issues.username}
       />
       <Input
@@ -83,7 +83,7 @@ export default function RegisterScreen({ navigation }) {
         value={email}
         onChangeText={setEmail}
         autoCapitalize="none"
-        placeholder={texts.registerEmailHelp}
+        placeholder={texts.registerEmailExample}
         editable={!isSubmitting}
         error={issues.email}
       />

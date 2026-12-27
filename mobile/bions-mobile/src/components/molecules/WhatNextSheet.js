@@ -23,7 +23,7 @@ export default function WhatNextSheet({ visible, onClose, steps }) {
     <BottomSheet visible={visible} onClose={onClose} title={texts.whatNextSheetTitle}>
       <View style={styles.list}>
         {steps.map((step, index) => (
-          <View key={step.text} style={styles.step} accessible accessibilityLabel={`${step.text} ${step.when}`}>
+          <View key={step.text} style={styles.step} accessible accessibilityLabel={`${step.text}. ${step.when}`}>
             <Icon name={STEP_ICONS[index] ?? 'check-circle'} size={20} color={colors.ink} />
             <View style={styles.text}>
               <AppText>{step.text}</AppText>

@@ -3,9 +3,10 @@ import { texts } from '../../i18n/texts';
 import { largeTextRow, radius, space, useTheme } from '../../theme';
 import { formatRupiah } from '../../utils/money';
 import AppText from '../atoms/AppText';
+import OrderTypeField from './OrderTypeField';
 
 /**
- * Ringkasan form order (frame I5/I12a "Ringkasan", S6): daya beli (Beli) atau saham yang bisa dijual
+ * Ringkasan form order (frame I5/I12a "Ringkasan", S6): jenis order, daya beli (Beli) atau saham yang bisa dijual
  * (Jual), nilai order, estimasi biaya.
  * Biaya tidak dihitung di app (tarif tidak boleh di-hardcode, guide §13.4); angkanya ada di Tinjau.
  *
@@ -23,6 +24,7 @@ export default function OrderSummary({ side = 'BUY', buyingPower, sellableText, 
   return (
     <View style={styles.wrapper}>
       <View style={styles.card}>
+        <OrderTypeField />
         {isSell ? (
           <Row label={texts.sellableLabel} value={sellableText ?? texts.notAvailable} />
         ) : (

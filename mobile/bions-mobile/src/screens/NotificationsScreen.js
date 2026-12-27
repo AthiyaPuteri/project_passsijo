@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
+import Button from '../components/atoms/Button';
 import Skeleton from '../components/atoms/Skeleton';
 import AppHeader from '../components/molecules/AppHeader';
 import { ListBoxLine, ListBoxRow } from '../components/molecules/ListBox';
@@ -13,6 +14,7 @@ import Pager from '../components/molecules/Pager';
 import Screen from '../components/molecules/Screen';
 import StaleNotice from '../components/molecules/StaleNotice';
 import Toast from '../components/molecules/Toast';
+import { isFirebaseBackend } from '../firebase/config';
 import { useFocusReload } from '../hooks/useFocusReload';
 import { NOTIFICATION_PAGE_SIZE, useNotificationPage } from '../hooks/useNotifications';
 import { texts } from '../i18n/texts';
@@ -29,7 +31,7 @@ import { notificationTarget } from '../utils/notifications';
  * - Ketuk notifikasi dengan tautan yang dikenal → buka layar tujuan, yang memuat ulang datanya sendiri
  *   dari server (mis. Detail order). Tautan lain tidak dibuka (guide §6.3: hanya rute yang diizinkan).
  * - Tombol centang di header: POST /notifications/read-all, lalu muat ulang.
- * - Tidak ada notifikasi push; catatan di bawah daftar mengatakannya.
+ * - Catatan di bawah daftar: notifikasi order di HP diatur di Pengaturan, atau belum tersedia (backend BIONS).
  *
  * @param {object} props
  * @param {any} props.navigation
@@ -82,13 +84,14 @@ export default function NotificationsScreen({ navigation, route }) {
       if (item.deepLink) setToast(texts.notificationNoTarget);
       return;
     }
+    // popTo untuk tab: `navigate` menumpuk layar tab kedua di atas yang sudah ada.
     if (target.route === 'orderDetail') navigation.navigate('OrderDetail', { orderId: target.orderId });
     if (target.route === 'researchDetail') navigation.navigate('ResearchDetail', { documentId: target.documentId });
-    if (target.route === 'portfolio') navigation.navigate('Main', { screen: 'Invest', params: { tab: 'portfolio' } });
+    if (target.route === 'portfolio') navigation.popTo('Main', { screen: 'Invest', params: { tab: 'portfolio' } });
     if (target.route === 'orders') {
-      navigation.navigate('Main', { screen: 'Invest', params: { tab: 'orders', filter: 'all' } });
+      navigation.popTo('Main', { screen: 'Invest', params: { tab: 'orders', filter: 'all' } });
     }
-    if (target.route === 'home') navigation.navigate('Main', { screen: 'Home' });
+    if (target.route === 'home') navigation.popTo('Main', { screen: 'Home' });
     if (target.route === 'postDetail') navigation.navigate('PostDetail', { postId: target.postId });
     if (target.route === 'documents') navigation.navigate('Documents', { documentId: target.documentId });
     if (target.route === 'supportCase') navigation.navigate('SupportCase', { caseId: target.caseId });
@@ -110,17 +113,7 @@ export default function NotificationsScreen({ navigation, route }) {
   };
 
   const header = (
-    <AppHeader
-      variant="stack"
-      title={texts.notificationsTitle}
-      onBack={() => navigation.goBack()}
-      rightAction={{
-        icon: 'check',
-        label: texts.markAllRead,
-        onPress: markAll,
-        disabled: !hasUnread || isMarkingAll,
-      }}
-    />
+    <AppHeader title={texts.notificationsTitle} onBack={() => navigation.goBack()} />
   );
 
   const listHeader = (
@@ -131,6 +124,11 @@ export default function NotificationsScreen({ navigation, route }) {
         {failure ? <Notice kind="error" title={texts.notificationActionFailed} body={failure} /> : null}
         {data && list.error ? (
           <StaleNotice updatedAt={list.updatedAt} error={list.error} onRetry={list.refetch} />
+        ) : null}
+        {hasUnread ? (
+          <View style={styles.markAll}>
+            <Button variant="link" title={texts.markAllRead} onPress={markAll} disabled={isMarkingAll} />
+          </View>
         ) : null}
       </View>
     </View>
@@ -174,7 +172,7 @@ export default function NotificationsScreen({ navigation, route }) {
       ) : null}
       <View style={styles.note}>
         <AppText variant="caption" color={colors.ink3}>
-          {texts.pushUnavailable}
+          {isFirebaseBackend ? texts.orderNoticesWhere : texts.pushUnavailable}
         </AppText>
       </View>
     </View>
@@ -217,6 +215,9 @@ const styles = StyleSheet.create({
     gap: space.s12,
     paddingVertical: space.s8,
     paddingHorizontal: cardMargin,
+  },
+  markAll: {
+    alignItems: 'flex-end',
   },
   padded: {
     paddingHorizontal: cardMargin,

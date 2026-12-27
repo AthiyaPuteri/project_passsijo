@@ -30,7 +30,6 @@ export default function HomePositions({ holdings, hidden, onSelect, onSeeAll }) 
   return (
     <SectionCard
       title={texts.positionsTitle}
-      pillar={{ tone: 'invest', label: texts.pillarInvest }}
       linkLabel={texts.positionsOpen}
       onPressLink={onSeeAll}
     >

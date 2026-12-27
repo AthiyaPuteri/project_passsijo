@@ -22,8 +22,8 @@ test('runSince with and without a date', () => {
 test('run labels without a number never invent one', () => {
   assert.equal(texts.accountLine('Akun Simulasi Budi', 3), 'Akun Simulasi Budi, Run 3');
   assert.equal(texts.accountLine('Akun Simulasi Budi', null), 'Akun Simulasi Budi, Run');
-  assert.match(texts.ordersNote(null), /order run aktif\./);
-  assert.equal(texts.transferDoneBody(3), 'Kas run 3 sudah diperbarui oleh server.');
+  assert.equal(texts.transferDoneBody(3), 'Kas run 3 sudah diperbarui');
+  assert.equal(texts.transferDoneBody(null), 'Kas run aktif sudah diperbarui');
 });
 
 test('account store keeps run start time and resets it on logout', async () => {

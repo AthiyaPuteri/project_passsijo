@@ -11,7 +11,7 @@ Guide v1.3 §15.4. Selama pengembangan app tetap dijalankan lewat Expo Go; APK h
 | Versi | `1.0.0`, `versionCode` 1 | `versionCode` di sini hanya nilai awal; setelah build pertama, EAS yang mencatat dan menaikkannya (`appVersionSource: remote`). |
 | Ikon dan gambar pembuka | `assets/icon.png`, `android-icon-*.png`, `splash-icon*.png` | Gambar pembuka punya versi terang dan gelap. Expo Go tidak menampilkannya. |
 
-Izin Android yang diminta: internet, getar, tampil di atas app lain, dan penyimpanan (hanya Android 12 ke bawah). Semuanya bawaan Expo; tidak ada lokasi, kontak, atau SMS.
+Izin Android: internet, getar, notifikasi (ditanyakan saat pengguna menyalakan "Notifikasi order di HP"), dan jalan setelah HP dinyalakan ulang (supaya jadwal notifikasi tidak hilang). Izin penyimpanan dan tampil di atas app lain dimatikan di `app.json`; tidak ada lokasi, kontak, atau SMS.
 
 ## 2. Profil build (`eas.json`)
 

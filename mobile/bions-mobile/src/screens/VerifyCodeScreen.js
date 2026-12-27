@@ -67,7 +67,7 @@ export default function VerifyCodeScreen({ navigation, route }) {
 
   return (
     <Screen title={texts.verifyHeader} onBack={requestNewCode} card>
-      <AppText variant="title">{texts.verifyTitle}</AppText>
+      <AppText variant="section">{texts.verifyTitle}</AppText>
       <AppText color={colors.ink2}>{texts.verifyBody(challenge.sentTo)}</AppText>
 
       {isOver ? null : (

@@ -160,7 +160,7 @@ Tidak tercantum di MVP guide, tapi endpoint ada dan lonceng di Beranda sudah men
 
 1. Daftar notifikasi; yang belum dibaca diberi latar + teks tebal.
 2. Membuka notifikasi menandai dibaca dan memuat ulang targetnya dari server (mis. Detail order).
-3. Catatan bawah: "Notifikasi push belum tersedia."
+3. Catatan bawah: notifikasi order di HP diatur di Pengaturan (mode Firebase), atau "belum tersedia" (backend BIONS).
 
 Bila tidak disetujui: lonceng tetap memberi pesan "segera hadir".
 
@@ -276,7 +276,7 @@ FlatList untuk daftar, tidak ada hex di luar `theme/`. Endpoint di bawah sudah a
 1. A8: daftar kasus (Menunggu, Dibalas, Ditutup), detail kasus + kirim pesan, buat kasus baru.
 2. A9: "Sembunyikan saldo" (disimpan di server lewat `GET|PUT /me/preferences`, berlaku di semua perangkat; saldo
    Beranda dan Portofolio selalu mulai tertutup dan tertutup lagi saat app tidak aktif, dibuka dengan tombol mata),
-   saklar notifikasi per kategori, "Notifikasi push: belum tersedia", Perangkat tepercaya + cabut perangkat.
+   saklar notifikasi per kategori, "Notifikasi order di HP" (sejak 27 Des, mode Firebase), Perangkat tepercaya + cabut perangkat.
 3. Persetujuan dan privasi: daftar persetujuan + versi, opsi email ringkasan riset.
 4. Tautan notifikasi `/support/cases/{id}` dan `/settings/devices`.
 
@@ -371,7 +371,7 @@ Mode dev memakai proyek Firebase (`src/firebase/`), build produksi tetap memakai
 - Logo saham dan bilah lot; Detail saham lebih ringkas: keadaan sesi, empat fakta periode grafik, aturan yang dilipat di
   tempatnya, dan dua petak ke Riset dan Komunitas.
 - Daftar pengikut dan mengikuti; daftar syarat kata sandi saat mendaftar; kalimat bantuan lebih pendek.
-- Asisten belajar AI (`POST /ai/education/questions`), dibuka dari Beranda dan Riset. Percakapan hanya di memori.
+- Asisten belajar AI (`POST /ai/education/questions`), dibuka dari tombol melayang di kelima tab. Percakapan hanya di memori.
 - Mode Firebase: kode saham BNSA, BMDK, TLNK, PNGN seperti demo web (data lama DEMO-A sampai DEMO-D dibaca dengan kode
   baru), dan asisten hanya menjawab pertanyaan contoh, tanpa AI.
 - Tidak dibuat: pita Pantauan yang berjalan sendiri dan gambar di halaman masuk (web menyembunyikannya di lebar HP).
@@ -450,7 +450,7 @@ Daftar ini mencatat bagian desain atau guide yang tidak muncul di mobile, besert
 | A10 | Persetujuan, kebijakan privasi | Kebijakan privasi berjenis NOTICE dan teksnya dari server. | Hanya persetujuan yang relevan ditampilkan (syarat layanan, email ringkasan, analitik); wondr/AI disembunyikan. |
 | A11 | Persetujuan (A3), tautan "Baca dokumen" | `textUri` kebijakan berupa alamat simulasi (`sim://policy/...`) yang tidak bisa dibuka HP. | Hanya versi kebijakan yang ditampilkan; tautan tidak dibuat. |
 | A12 | Form order, pilihan cepat "Maks" (beli) | Tarif biaya tidak boleh di-hardcode (guide §13.4), jadi "Maks" dihitung dari daya beli ÷ (harga × lembar per lot) tanpa biaya. | Teks bantuan menyebut "belum termasuk biaya"; bila dana kurang setelah biaya, Tinjau (estimasi server) yang menolak. |
-| A5 | Notifikasi push | Push belum ada di backend/app. | Layar Notifikasi memuat ulang saat dibuka; catatan "push belum tersedia". |
+| A5 | Notifikasi push | Pengirim push (FCM) belum ada di backend. | Mode Firebase: notifikasi order dijadwalkan di HP (`docs/FIREBASE.md` §4). Backend BIONS: layar Notifikasi memuat ulang saat dibuka; catatan "belum tersedia". |
 | A6 | Performa portofolio | `returnPercent` adalah imbal hasil sederhana (laba bersih ÷ dana yang disetor), tanpa bobot waktu; null bila sebagian saham belum punya harga. | Ditampilkan di Portofolio dengan keterangan cara hitungnya; null → "Belum tersedia". |
 | A7 | Login | Tidak ada endpoint pemulihan akun / lupa kata sandi di OpenAPI. | Tidak ada tautan "Lupa kata sandi". |
 
@@ -482,7 +482,7 @@ Daftar ini mencatat bagian desain atau guide yang tidak muncul di mobile, besert
 | C9 | Reaksi "Berguna" (USEFUL) | Backend mendukung; app hanya memakai Suka (desain hanya Suka). |
 | C10 | Menulis topik, judul, dan tesis di postingan | Tidak ada di desain C4; tidak dibuat. Yang ditulis di web sudah ditampilkan (Tahap 24). Melampirkan satu gambar **selesai 23 Des** (Tahap 28), hanya di postingan baru, bukan di balasan. |
 | C11 | Sunting postingan | Belum dibuat. Lapor dan suka balasan **selesai 23 Des** (Tahap 24); blokir profil **selesai 23 Des** (Tahap 25). |
-| C12 | Notifikasi push dan email per kategori | Baris push nonaktif ("belum tersedia"); email tampil hanya bila server menyatakan `deliveryAvailable`. |
+| C12 | Notifikasi push dan email per kategori | Hanya notifikasi order, dan hanya di mode Firebase; dengan backend BIONS nonaktif ("belum tersedia"). Email tampil hanya bila server menyatakan `deliveryAvailable`. |
 | C13 | Commit | Selesai: kode masuk lewat PR #31 (branch `feat/mobile-expo-app`). |
 | C14 | Foto profil dan pilihan sampul | Backend tidak menyimpan foto, jadi yang tampil inisial, sama seperti web. Sampul bisa disimpan di server (`coverCode`), tetapi web dan app belum punya pilihannya. Melaporkan profil juga tidak ada di backend; yang bisa dilaporkan postingan dan balasannya. |
 | C15 | Gambar di mode Firebase | Paket gratis dipakai tanpa penyimpanan file, jadi di mode dev tombol gambar diganti keterangan. |

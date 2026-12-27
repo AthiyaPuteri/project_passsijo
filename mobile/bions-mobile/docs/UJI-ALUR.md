@@ -40,20 +40,25 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 | 4b | Di web, buat daftar pantauan kedua dan isi satu saham. Di HP: Pasar → Pantauan saya | Chip kedua daftar muncul; bintang hanya mengubah daftar yang dibuka | |
 | 4c | Simpan saham yang sama di dua daftar, lalu tekan bintangnya di Detail saham | Muncul pesan "Ada di beberapa daftar" dengan tombol Buka Pantauan | |
 | 5 | Beli → isi harga → Berikutnya → isi lot → Tinjau | Berikutnya memindahkan kursor ke lot; estimasi dari `GET /orders/estimate`; "Sisa daya beli" = daya beli dikurangi dana ditahan | |
-| 6 | Geser tombol sampai ujung | Hasil "Order diterima" (atau QUEUED di luar jam bursa) | |
+| 5a | Di Tinjau, geser sebelum mencentang persetujuan | Geser dan "Konfirmasi tanpa menggeser" tidak bisa dipakai; alasannya tertulis | |
+| 6 | Centang persetujuan di akhir rincian, lalu geser tombol sampai ujung | Hasil "Order diterima" (atau QUEUED di luar jam bursa) | |
 | 6a | Ulangi, tetapi lepas geseran di tengah; lalu tekan "Konfirmasi tanpa menggeser" | Geseran yang dilepas kembali ke awal dan tidak mengirim; tautan mengirim satu order | |
+| 6b | Setelah order diterima, tekan tombol kembali Android; ulangi lewat "Lihat detail order" lalu kembali | Halaman saham terbuka; formulir yang sudah dikirim tidak muncul lagi | |
 | 7 | Buka Detail order → Batal sisa | Status berubah hanya setelah server mengonfirmasi | |
 | 8 | Investasi → Order | Order tadi muncul dengan status nyata; jumlah di Terbuka/Selesai untuk seluruh run | |
 | 8a | Biarkan daftar atau Detail order terbuka saat ada order terbuka | Status berubah sendiri dalam beberapa detik, tanpa tarik ke bawah | |
 | 8b | Gulir daftar order ke bawah, lalu tekan tab Order atau Investasi lagi | Daftar kembali ke atas; begitu juga di Pasar dan Portofolio | |
 | 9 | Investasi → Portofolio → Jual | Batas jumlah = saham yang bisa dijual | |
-| 10 | Profil → Dana virtual → Tambah dana → Tinjau → Kirim | Berhasil; kas di Beranda bertambah | |
+| 10 | Profil → Dana virtual → Tambah dana → Tinjau → centang persetujuan → Kirim, lalu kembali | Berhasil; kas di Beranda bertambah; isian jumlah di Dana virtual kosong | |
 | 11 | Riset → buka satu riset → buka PDF | Lembar bagikan/buka HP muncul | |
 | 11a | Riset → pilih jenis "Edukasi", lalu jenis yang kosong | Daftar mengikuti jenis; yang kosong bertuliskan "Belum ada riset jenis ini" | |
 | 12 | Komunitas: tekan pensil atau kotak "Bagikan ide" | Pertama kali: diminta membuat profil komunitas (handle) | |
 | 13 | Tulis postingan (isi + pengungkapan kepentingan) → Posting | Kembali ke feed dengan toast; bila ditinjau moderator, label "Menunggu tinjauan" | |
 | 13a | (Backend asli) Tulis postingan → Tambah gambar → pilih foto → tunggu "Gambar siap dikirim" → Posting | Tombol Posting belum mengirim selama gambar diperiksa; gambar tampil di postingan | |
 | 13b | (Mode Firebase) Tulis postingan | Tidak ada tombol gambar; ada keterangan mengapa | |
+| 13c | Isi sebagian Tulis postingan, Kirim pertanyaan, atau Edit profil, lalu tekan kembali | Ditanya "Buang draf?"; "Lanjut menulis" mempertahankan isinya | |
+| 13d | (Mode Firebase, jam bursa) Pengaturan → nyalakan "Notifikasi order di HP" → izinkan → beli dengan harga batas atas → tutup app | Izin baru ditanyakan saat saklar dinyalakan; notifikasi "Order … terisi" muncul. Di APK: mengetuknya membuka Detail order (Expo Go belum bisa) | |
+| 13e | Tolak izinnya | Saklar tetap mati, ada penjelasan dan "Buka pengaturan HP" | |
 | 14 | Buka postingan orang lain → Suka → Ikuti → Tulis balasan | Jumlah suka dari server; tombol jadi "Mengikuti"; balasan muncul | |
 | 14a | Buka postingan dari web yang punya judul, gambar, dan sponsor | Semua tampil, dengan label "Disponsori oleh …" juga di Beranda | |
 | 14b | Buka postingan dengan lebih dari 10 balasan → Berikutnya → Suka dan Laporkan satu balasan | Halaman berganti; jumlah suka bertambah; toast laporan terlihat | |
@@ -61,12 +66,12 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 | 14c2 | Di halaman itu: ketuk angka Pengikut, lalu Mengikuti | Daftar orang terbuka, terbaru dulu; Ikuti bisa ditekan dari daftar | |
 | 14d | Di halaman itu: Blokir → konfirmasi → tarik ke bawah untuk memuat ulang → Buka blokir | Postingannya disembunyikan (juga di feed); setelah Buka blokir tampil lagi, tetapi tidak saling mengikuti | |
 | 14e | Tab Profil → Lihat profil → Edit profil, ganti nama pengguna komunitas | Postingan saya tampil; setelah disimpan halaman memakai nama pengguna yang baru | |
-| 14f | Beranda atau Riset → Tanya asisten → pilih pertanyaan contoh | Jawaban tampil dengan sumber yang bisa dibuka; di mode Firebase tertulis "jawaban contoh" | |
-| 15 | Titik tiga → Laporkan → pilih alasan | Toast "Laporan terkirim. Terima kasih, …" | |
+| 14f | Tombol asisten di pojok kanan bawah tab mana pun → pilih pertanyaan contoh | Jawaban tampil dengan sumber yang bisa dibuka; di mode Firebase tertulis bahwa jawabannya sudah ditulis | |
+| 15 | Laporkan di kartu postingan → pilih alasan | Toast "Laporan terkirim. Terima kasih, …" | |
 | 16 | Tab Diikuti | Hanya postingan dari yang diikuti | |
 | 17 | Profil → Dokumen | Daftar dokumen; filter jalan; dokumen Siap bisa dibuka | |
 | 18 | Dokumen → Minta laporan bulan lalu | Status Menunggu lalu Siap (atau pesan periode belum selesai) | |
-| 19 | Profil → Bantuan → Buat kasus → kirim pesan | Kasus baru terbuka; pesan muncul | |
+| 19 | Profil → Bantuan → Kirim pertanyaan → kirim pesan | Pertanyaan baru terbuka; pesan muncul | |
 | 20 | Profil → Pengaturan → Sembunyikan saldo | Saldo Beranda dan Portofolio tertutup lagi setiap pindah layar; tetap tersimpan setelah login ulang | |
 | 20a | Profil → Tampilan → Gelap, lalu English | Semua layar, bilah status, dan lembar langsung berganti; tetap sama setelah login ulang | |
 | 20b | Pengaturan → Ukuran teks → Terbesar | Teks membesar dan tidak terpotong | |
@@ -76,7 +81,7 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 | 21 | Pengaturan → saklar notifikasi | Saklar terkunci tidak bisa diubah; perubahan tersimpan | |
 | 22 | Pengaturan → Perangkat → cabut perangkat lain | Konfirmasi, lalu perangkat hilang dari daftar | |
 | 23 | Profil → Persetujuan → ubah persetujuan opsional | Tersimpan; syarat layanan tidak bisa dicabut dari app | |
-| 24 | Notifikasi → tap setiap jenis | Membuka layar yang sesuai (order, dokumen, postingan, kasus, perangkat) | |
+| 24 | Notifikasi → tap setiap jenis | Membuka layar yang sesuai (order, dokumen, postingan, pertanyaan, perangkat) | |
 | 25 | Profil → Keluar | Konfirmasi, lalu langsung kembali ke Login | |
 | 25a | Matikan Wi-Fi HP, lalu Profil → Keluar | Langsung ke Login, dengan pesan bahwa server belum memastikan sesi lama berakhir | |
 

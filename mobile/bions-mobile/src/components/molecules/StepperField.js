@@ -31,7 +31,7 @@ const STEP_SIZE = 40;
  * @param {boolean} [props.editable=true]
  * @param {import('react').Ref<TextInput>} [props.inputRef]
  * @param {{ label: string, hint: string, onPress: () => void }} [props.next] Pindah ke isian berikutnya: tombol
- *   keyboard dan tombol di layar (keyboard angka iPhone tidak punya tombol itu).
+ *   keyboard dan, selama kolom ini diisi, tombol di layar (keyboard angka iPhone tidak punya tombol itu).
  * @returns {JSX.Element}
  */
 export default function StepperField({
@@ -100,7 +100,9 @@ export default function StepperField({
           <View style={styles.chips}>
             <PresetChips label={presetsLabel} items={presets} disabled={!editable} />
           </View>
-          <Button variant="link" title={next.label} accessibilityLabel={next.hint} onPress={next.onPress} />
+          {isFocused ? (
+            <Button variant="link" title={next.label} accessibilityLabel={next.hint} onPress={next.onPress} />
+          ) : null}
         </View>
       ) : (
         <PresetChips label={presetsLabel} items={presets} disabled={!editable} />
@@ -185,6 +187,7 @@ const makeStyles = (colors) => StyleSheet.create({
     opacity: 0.5,
   },
   chipsRow: {
+    minHeight: minTouchSize, // tidak bergeser saat tombolnya muncul
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s8,

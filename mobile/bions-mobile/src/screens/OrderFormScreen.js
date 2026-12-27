@@ -8,7 +8,6 @@ import LastPriceBox from '../components/molecules/LastPriceBox';
 import Notice from '../components/molecules/Notice';
 import OrderEntryCard from '../components/molecules/OrderEntryCard';
 import OrderSummary from '../components/molecules/OrderSummary';
-import OrderTypeField from '../components/molecules/OrderTypeField';
 import Screen from '../components/molecules/Screen';
 import SideSwitch from '../components/molecules/SideSwitch';
 import { useFocusReload } from '../hooks/useFocusReload';
@@ -196,8 +195,6 @@ export default function OrderFormScreen({ navigation, route }) {
         {!isSuspended && isHalted ? <Notice kind="warning" title={texts.haltedTitle} body={texts.haltedBody} /> : null}
 
         <LastPriceBox lastPrice={lastPrice} observedAt={lastQuote?.observedAt ?? null} isOld={isQuoteOld} />
-
-        <OrderTypeField />
 
         <OrderEntryCard
           side={side}

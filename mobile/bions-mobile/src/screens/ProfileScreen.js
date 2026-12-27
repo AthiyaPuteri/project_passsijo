@@ -23,7 +23,7 @@ import { texts } from '../i18n/texts';
 import { useAccountStore } from '../store/useAccountStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { useCommunityStore } from '../store/useCommunityStore';
-import { cardMargin, radius, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, radius, space, useTheme } from '../theme';
 import { maskEmail, maskUsername } from '../utils/credentialMask';
 import { formatDateWib } from '../utils/datetime';
 
@@ -141,27 +141,33 @@ export default function ProfileScreen({ navigation }) {
             {profileStatus === 'none' ? (
               <Button title={texts.createProfile} onPress={() => navigation.navigate('CommunityProfile')} />
             ) : null}
-            <Divider kind="line" />
-            <AppText variant="small" color={colors.ink2}>
-              {texts.username}
-            </AppText>
-            <MaskedValue value={user?.username ?? ''} mask={maskUsername} label={texts.username} />
-            {user?.email ? (
-              <>
+            <View style={styles.credentials}>
+              <Divider kind="line" />
+              <View>
                 <AppText variant="small" color={colors.ink2}>
-                  {texts.emailLabel}
+                  {texts.username}
                 </AppText>
-                <View style={styles.email}>
-                  <MaskedValue value={user.email} mask={maskEmail} label={texts.emailLabel} />
-                  {hasVerification ? (
-                    <Badge
-                      tone={user.emailVerified ? 'gain' : 'warning'}
-                      label={user.emailVerified ? texts.emailVerified : texts.emailUnverified}
-                    />
-                  ) : null}
+                <MaskedValue value={user?.username ?? ''} mask={maskUsername} label={texts.username} />
+              </View>
+              {user?.email ? (
+                <View>
+                  <AppText variant="small" color={colors.ink2}>
+                    {texts.emailLabel}
+                  </AppText>
+                  <View style={styles.email}>
+                    <MaskedValue value={user.email} mask={maskEmail} label={texts.emailLabel} />
+                    {hasVerification ? (
+                      <View>
+                        <Badge
+                          tone={user.emailVerified ? 'gain' : 'warning'}
+                          label={user.emailVerified ? texts.emailVerified : texts.emailUnverified}
+                        />
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
-              </>
-            ) : null}
+              ) : null}
+            </View>
           </View>
         </Card>
 
@@ -245,6 +251,7 @@ const makeStyles = (colors) =>
     sections: {
       gap: space.s12,
       paddingTop: space.s12,
+      paddingBottom: assistantClearance - space.s32,
       paddingHorizontal: cardMargin,
     },
     identity: {
@@ -264,6 +271,10 @@ const makeStyles = (colors) =>
       flexDirection: 'row',
       gap: space.s12,
       paddingVertical: space.s4,
+    },
+    credentials: {
+      gap: space.s16,
+      paddingTop: space.s8,
     },
     email: {
       flexDirection: 'row',

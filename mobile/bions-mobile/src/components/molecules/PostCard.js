@@ -167,7 +167,7 @@ export default function PostCard({
         <View style={styles.actions}>
           <PostAction
             icon={liked ? 'heart-fill' : 'heart'}
-            iconColor={liked ? colors.loss : colors.ink2}
+            iconColor={liked ? colors.primaryInk : colors.ink2}
             label={likeLabel(post)}
             onPress={onLike}
             disabled={likeBusy}

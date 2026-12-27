@@ -59,6 +59,7 @@ export default function DocumentsScreen({ navigation, route }) {
   const [failure, setFailure] = useState(null);
   const [isRequesting, setRequesting] = useState(false);
   const polls = useRef(0);
+  const downloading = useRef(null);
   const month = lastFinishedMonth();
 
   useEffect(() => {
@@ -75,12 +76,17 @@ export default function DocumentsScreen({ navigation, route }) {
     return () => clearTimeout(timer);
   }, [hasPending, list.isLoading, list.updatedAt]);
 
+  // Dokumen berisi data pribadi: unduhan yang ditinggal tidak boleh tersimpan atau terbuka setelah keluar.
+  useEffect(() => () => downloading.current?.abort(), []);
+
   async function download(doc) {
     if (busyId) return;
     setBusyId(doc.documentId);
+    downloading.current = new AbortController();
     try {
-      await openDocumentPdf(doc, documentTitle(doc));
+      await openDocumentPdf(doc, documentTitle(doc), downloading.current.signal);
     } catch (error) {
+      if (error.name === 'AbortError') return;
       Alert.alert(texts.researchDownloadFailed, errorMessage(error));
     } finally {
       setBusyId(null);
@@ -190,9 +196,11 @@ export default function DocumentsScreen({ navigation, route }) {
                   onChange={(next) => navigation.setParams({ page: next })}
                 />
               ) : null}
-              <AppText variant="caption" color={colors.ink3}>
-                {texts.docNote}
-              </AppText>
+              {data?.data.length ? (
+                <AppText variant="caption" color={colors.ink3}>
+                  {texts.docNote}
+                </AppText>
+              ) : null}
               {failure ? <Notice kind="error" title={texts.docStatementFailed} body={errorMessage(failure)} /> : null}
               <Button
                 variant="secondary"

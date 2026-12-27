@@ -1,0 +1,147 @@
+/** Beli dari halaman saham sampai hasilnya: dua kali setuju, tidak bisa kembali saat mengirim, dan formulir tidak terbuka lagi. */
+import { useState } from 'react';
+import { AppState, Text } from 'react-native';
+import { NavigationContainer, StackActions, useNavigationContainerRef } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { act, screen, userEvent } from '@testing-library/react-native';
+import { queryClient } from '../../src/query/queryClient';
+import OrderResultScreen from '../../src/screens/OrderResultScreen';
+import ReviewOrderScreen from '../../src/screens/ReviewOrderScreen';
+import { useAccountStore } from '../../src/store/useAccountStore';
+import { useAuthStore } from '../../src/store/useAuthStore';
+import { watchAndroidBack } from './support/androidBack';
+import { fakeServer } from './support/fakeServer';
+import { renderInApp } from './support/renderInApp';
+
+// Geserannya butuh kode native. Yang diuji tombol "tanpa menggeser", yang memanggil fungsi kirim yang sama.
+jest.mock('../../src/components/molecules/SlideToConfirm', () => () => null);
+
+const Stack = createNativeStackNavigator();
+const STOCK = { instrumentId: 5, symbol: 'BNSA' };
+const AGREE = { name: 'Saya setuju membeli 2 lot BNSA dengan uang virtual' };
+const DETAIL = { name: 'Lihat detail order' };
+const SEND = { name: 'Konfirmasi: kirim order beli' };
+const placed = {
+  orderId: 88, status: 'OPEN', side: 'BUY', symbol: 'BNSA', quantity: 200, limitPrice: '5500.00', reservedCash: '1101650.00',
+  createdAt: '2026-12-23T04:00:00.000Z',
+};
+const estimate = {
+  grossValue: '1100000.00', estimatedFees: '1650.00', estimatedTotal: '1101650.00', firstStatus: 'OPEN',
+  sessionDate: '2026-12-23', asOf: '2026-12-23T04:00:00.000Z', expiresAt: '2026-12-23T08:50:00.000Z',
+};
+let nav;
+let forms = 0;
+
+/** Persetujuan kedua (baru bisa dicentang setelah estimasinya datang), lalu kirim. */
+async function agreeAndSend(user) {
+  await user.press(await screen.findByRole('checkbox', { ...AGREE, disabled: false }));
+  await user.press(screen.getByRole('button', SEND));
+}
+
+const Name = ({ route }) => <Text>{`layar ${route.name}`}</Text>;
+/** Formulir dengan nomor instansinya, untuk membedakan formulir baru dari yang lama. */
+const Form = ({ route }) => <Text>{`formulir ${route.params.symbol} ${useState(() => (forms += 1))[0]}`}</Text>;
+
+/** Tumpukan yang sama dengan app: dari halaman saham (atau dari portofolio, tanpa halaman saham). */
+function OrderFlow({ below }) {
+  nav = useNavigationContainerRef();
+  const review = {
+    name: 'ReviewOrder',
+    params: { side: 'BUY', ...STOCK, name: 'BNI', quantity: 200, limitPrice: '5500.00', lotSize: 100 },
+  };
+  const routes = [{ name: 'Main' }, ...below, { name: 'OrderForm', params: { side: 'BUY', ...STOCK } }, review];
+  return (
+    <NavigationContainer ref={nav} initialState={{ index: routes.length - 1, routes }}>
+      <Stack.Navigator screenOptions={{ headerShown: false }}>
+        <Stack.Screen name="OrderForm" component={Form} />
+        {['Main', 'StockDetail', 'OrderDetail'].map((name) => (
+          <Stack.Screen key={name} name={name} component={Name} />
+        ))}
+        <Stack.Screen name="ReviewOrder" component={ReviewOrderScreen} />
+        <Stack.Screen name="OrderResult" component={OrderResultScreen} />
+      </Stack.Navigator>
+    </NavigationContainer>
+  );
+}
+
+const stack = () => nav.getRootState().routes.map((route) => route.name);
+
+beforeEach(() => {
+  AppState.currentState = 'active';
+  useAuthStore.setState({ status: 'signedIn', user: { userId: 7 } });
+  useAccountStore.setState({
+    status: 'ready', activeAccountId: 1, activePaperRunId: 11, activeRunNumber: 1, accountLabel: 'Akun simulasi utama',
+  });
+});
+
+afterEach(() => {
+  queryClient.clear();
+  jest.restoreAllMocks();
+});
+
+const reads = { '/orders/estimate': estimate, '/cash': { buyingPower: '5000000.00' } };
+
+test('tanpa centang tidak ada yang terkirim', async () => {
+  const server = fakeServer({ reads });
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={[{ name: 'StockDetail', params: STOCK }]} />);
+  expect(await screen.findByText('Centang persetujuan di akhir rincian untuk mengirim')).toBeOnTheScreen();
+  const send = screen.getByRole('button', SEND);
+  expect(send).toBeDisabled();
+  await user.press(send);
+  await user.press(await screen.findByRole('checkbox', { ...AGREE, disabled: false }));
+  expect(screen.getByRole('button', SEND)).toBeEnabled();
+  await user.press(screen.getByRole('checkbox', AGREE));
+  expect(screen.getByRole('button', SEND)).toBeDisabled();
+  expect(server.sent).toHaveLength(0);
+});
+
+test.each([
+  ['halaman saham', [{ name: 'StockDetail', params: STOCK }]],
+  ['portofolio', []],
+])('beli dari %s: kembali ditahan saat mengirim, lalu tidak membuka formulir lagi', async (_from, below) => {
+  let answer;
+  const server = fakeServer({ reads, writes: [{ status: 201, body: placed }] });
+  const respond = globalThis.fetch.getMockImplementation();
+  globalThis.fetch.mockImplementation(async (url, init) => {
+    if (init.method !== 'GET') await new Promise((resolve) => (answer = resolve));
+    return respond(url, init);
+  });
+  const pressBack = watchAndroidBack();
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={below} />);
+  await agreeAndSend(user);
+
+  await pressBack();
+  expect(stack().at(-1)).toBe('ReviewOrder');
+  await act(async () => answer());
+
+  expect(await screen.findByRole('button', DETAIL)).toBeOnTheScreen();
+  expect(server.sent).toHaveLength(1);
+  await pressBack();
+  expect(stack()).toEqual(['Main', 'StockDetail']);
+});
+
+test('"Ubah order" untuk order SEBELUMNYA membuka formulir baru, bukan formulir saham lain yang masih terisi', async () => {
+  fakeServer({ reads: { ...reads, '/requests/key-a': { outcome: 'REJECTED', httpStatus: 409, response: { error: { code: 'INSUFFICIENT_BUYING_POWER' } } } } });
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={[{ name: 'StockDetail', params: STOCK }]} />);
+  const order = { accountId: 1, paperRunId: 11, instrumentId: 9, side: 'BUY', orderType: 'LIMIT', quantity: 100, limitPrice: '4000.00', timeInForce: 'DAY' };
+  await act(async () => nav.dispatch(StackActions.replace('OrderResult', {
+    result: 'blocked', error: null, order: null,
+    intent: { idempotencyKey: 'key-a', userId: 7, order, symbol: 'BMDK', name: null, lotSize: 100, sentAt: '2026-12-23T04:00:00.000Z' },
+  })));
+  const before = forms;
+  await user.press(await screen.findByRole('button', { name: 'Ubah order' }));
+  expect(await screen.findByText(`formulir BMDK ${before + 1}`)).toBeOnTheScreen();
+  expect(stack()).toEqual(['Main', 'StockDetail', 'OrderForm']);
+});
+
+test('"Lihat order" membuang formulir dari tumpukan', async () => {
+  fakeServer({ reads, writes: [{ status: 201, body: placed }] });
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={[{ name: 'StockDetail', params: STOCK }]} />);
+  await agreeAndSend(user);
+  await user.press(await screen.findByRole('button', DETAIL));
+  expect(stack()).toEqual(['Main', 'StockDetail', 'OrderDetail']);
+});

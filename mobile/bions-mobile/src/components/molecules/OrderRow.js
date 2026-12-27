@@ -8,15 +8,14 @@ import { formatPrice, formatRupiah } from '../../utils/money';
 import { fillProgress, formatLots, OPEN_STATUSES, orderValue } from '../../utils/orders';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import LotBar from '../atoms/LotBar';
 import OrderStatusBadge from '../atoms/OrderStatusBadge';
 import StockLogo from '../atoms/StockLogo';
-import FillProgress from './FillProgress';
 
 /**
- * Kartu daftar order (frame I14). Kiri: "Beli BNSA" (jingga) atau "Jual BNSA" (hijau) seperti di web,
- * "1 lot · limit 6.150,00", jam kirim.
- * Kanan: nilai order (limit × jumlah, BigInt) dan badge status (ikon + teks). Terisi sebagian →
- * bilah progres; Ditolak → alasan di baris merah. Order selesai memakai teks lebih redup supaya order
+ * Kartu daftar order (frame I14), dengan rincian yang sama seperti baris order di Beranda: "Beli BNSA" dan nilai order
+ * (limit × jumlah, BigInt), "1 lot, limit 6.150,00", bilah lot, lalu lot terisi dengan jam kirim dan badge status
+ * (ikon + teks). Ditolak → alasan di baris merah. Order selesai memakai teks lebih redup supaya order
  * yang masih berjalan menonjol. Ditekan membuka Detail order. Tanggal ada di judul kelompok.
  *
  * @param {object} props
@@ -28,16 +27,13 @@ function OrderRow({ order, onPress }) {
   const { colors, ripple, styles } = useTheme(makeStyles);
   const isCompact = useUiStore((s) => s.prefs.compactRows);
   const isOpen = OPEN_STATUSES.includes(order.status);
-  const sideColor = order.side === 'SELL' ? colors.primaryInk : colors.orangeInk;
   const sideLabel = texts.orderSide(order.side);
-  const line = texts.orderLotsLine(formatLots(order.quantity), formatPrice(order.limitPrice) ?? texts.notAvailable);
+  const line = texts.orderLine(formatLots(order.quantity), formatPrice(order.limitPrice) ?? texts.notAvailable);
   const value = formatRupiah(orderValue(order.limitPrice, order.quantity));
   const sentIso = order.submittedAt ?? order.queuedAt ?? null;
   const time = sentIso ? formatTimeWib(sentIso) : '';
-  const progress =
-    order.status === 'PARTIALLY_FILLED' && order.filledQuantity > 0
-      ? fillProgress(order.quantity, order.filledQuantity)
-      : null;
+  const progress = fillProgress(order.quantity, order.filledQuantity);
+  const filled = texts.fillProgress(progress.filledLots, progress.totalLots);
   const reason = order.status === 'REJECTED' ? texts.orderReason[order.terminalReasonCode] : null;
   const mainColor = isOpen ? colors.ink : colors.ink2;
 
@@ -46,14 +42,14 @@ function OrderRow({ order, onPress }) {
       android_ripple={ripple}
       onPress={() => onPress(order)}
       accessibilityRole="button"
-      accessibilityLabel={[`${sideLabel} ${order.symbol}`, line, value, reason, time].filter(Boolean).join(', ')}
+      accessibilityLabel={[`${sideLabel} ${order.symbol}`, line, value, filled, reason, time].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.card, isCompact && styles.compact, pressed && styles.pressed]}
     >
       <View style={styles.main}>
         <View style={styles.row}>
           <View style={styles.identity}>
             <StockLogo symbol={order.symbol} size={24} />
-            <AppText variant="bodyStrong" color={sideColor}>
+            <AppText variant="bodyStrong" color={mainColor}>
               {`${sideLabel} ${order.symbol}`}
             </AppText>
           </View>
@@ -64,20 +60,14 @@ function OrderRow({ order, onPress }) {
         <AppText variant="small" color={colors.ink3}>
           {line}
         </AppText>
+        <LotBar progress={progress} />
         <View style={styles.row}>
-          {time ? (
-            <View style={styles.time}>
-              <Icon name="clock" size={14} color={colors.ink3} />
-              <AppText variant="caption" color={colors.ink3}>
-                {time}
-              </AppText>
-            </View>
-          ) : null}
+          <AppText variant="caption" color={colors.ink3}>
+            {[filled, time].filter(Boolean).join(' · ')}
+          </AppText>
           <OrderStatusBadge status={order.status} />
         </View>
       </View>
-
-      {progress ? <FillProgress progress={progress} /> : null}
 
       {reason ? (
         <View style={styles.reason}>
@@ -131,11 +121,6 @@ const makeStyles = (colors) => StyleSheet.create({
     flex: 1,
   },
   reason: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s4,
-  },
-  time: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: space.s4,

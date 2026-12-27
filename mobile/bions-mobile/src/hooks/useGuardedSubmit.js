@@ -13,7 +13,8 @@ import { useAuthStore } from '../store/useAuthStore';
  * - kunci sinkron dipasang sebelum menunggu apa pun, dan tidak dilepas lagi setelah server menjawab pasti;
  * - offline, app tidak di depan, pemilik berganti, atau tinjauan terlalu lama: ditolak sebelum ada request;
  * - tidak diulang otomatis dan tidak diantrekan (queryClient: mutations).
- * Selama menunggu server, keluar dari layar (tombol kembali, gestur, Android back) ditahan.
+ * Selama menunggu server, keluar dari layar (tombol kembali, gestur, Android back) ditahan. Gestur iOS dimatikan lewat opsi
+ * layar, karena native-stack tidak bisa membatalkannya di tengah jalan.
  *
  * @template T
  * @param {object} options
@@ -34,6 +35,10 @@ export function useGuardedSubmit({ navigation, isReady, owner, reviewedAt = null
   const latest = useRef({});
   latest.current = { isReady, owner, reviewedAt, change, submit, onOutcome, onStale };
   const { mutateAsync, isPending } = useMutation({ mutationFn: () => latest.current.submit() });
+
+  useEffect(() => {
+    navigation.setOptions({ gestureEnabled: !isPending });
+  }, [navigation, isPending]);
 
   useEffect(
     () =>

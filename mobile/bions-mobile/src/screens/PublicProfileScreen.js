@@ -126,20 +126,22 @@ export default function PublicProfileScreen({ navigation, route }) {
     );
   } else {
     buttons = (
-      <>
+      <View style={styles.buttons}>
         <Button
+          flex
           variant={relation.following ? 'secondary' : 'primary'}
           title={relation.following ? texts.profileUnfollow : texts.follow}
           onPress={() => change(follow, !relation.following)}
           loading={busy === 'follow'}
         />
         <Button
-          variant="link"
+          flex
+          variant="secondary"
           title={texts.profileBlock}
           onPress={() => setBlockOpen(true)}
           disabled={busy !== null}
         />
-      </>
+      </View>
     );
   }
 
@@ -168,10 +170,7 @@ export default function PublicProfileScreen({ navigation, route }) {
           postsTop.current = nativeEvent.layout.y;
         }}
       >
-        <SectionHeader
-          title={texts.communityPosts}
-          meta={isReady ? texts.communityPostCount(posts.data.total) : undefined}
-        />
+        <SectionHeader title={texts.communityPosts} />
         {isReady && posts.error ? (
           <View style={styles.padded}>
             <StaleNotice updatedAt={posts.updatedAt} error={posts.error} onRetry={posts.refetch} />
@@ -288,6 +287,10 @@ function PostGap() {
 }
 
 const styles = StyleSheet.create({
+  buttons: {
+    flexDirection: 'row',
+    gap: space.s12,
+  },
   skeleton: {
     gap: space.s12,
   },

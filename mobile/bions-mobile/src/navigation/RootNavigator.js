@@ -32,6 +32,7 @@ import LoginScreen from '../screens/LoginScreen';
 import StockDetailScreen from '../screens/StockDetailScreen';
 import SessionScreen from '../screens/SessionScreen';
 import VerifyCodeScreen from '../screens/VerifyCodeScreen';
+import { useOrderNoticeTap } from '../hooks/useOrderNotices';
 import { usePrivacyGuard } from '../hooks/usePrivacyGuard';
 import { useAuthStore } from '../store/useAuthStore';
 import { useLanguage } from '../theme';
@@ -48,6 +49,7 @@ export default function RootNavigator() {
   const status = useAuthStore((s) => s.status);
   const restore = useAuthStore((s) => s.restore);
   usePrivacyGuard();
+  useOrderNoticeTap();
 
   useEffect(() => {
     restore();
@@ -64,7 +66,8 @@ export default function RootNavigator() {
           <Stack.Screen name="OrderForm" component={OrderFormScreen} options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="ReviewOrder" component={ReviewOrderScreen} />
           <Stack.Screen name="OrderResult" component={OrderResultScreen} options={{ gestureEnabled: false }} />
-          <Stack.Screen name="OrderDetail" component={OrderDetailScreen} />
+          {/* getId: notifikasi order lain membuka layar baru, bukan mengganti isi detail yang sedang terbuka. */}
+          <Stack.Screen name="OrderDetail" component={OrderDetailScreen} getId={({ params }) => String(params?.orderId)} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
           <Stack.Screen name="ResearchDetail" component={ResearchDetailScreen} />
           <Stack.Screen name="Funds" component={FundsScreen} />
@@ -75,7 +78,7 @@ export default function RootNavigator() {
           <Stack.Screen name="CommunityProfile" component={CommunityProfileScreen} />
           <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
           <Stack.Screen name="FollowList" component={FollowListScreen} />
-          <Stack.Screen name="Assistant" component={AssistantScreen} />
+          <Stack.Screen name="Assistant" component={AssistantScreen} options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="Documents" component={DocumentsScreen} />
           <Stack.Screen name="Help" component={HelpScreen} />
           <Stack.Screen name="SupportCase" component={SupportCaseScreen} />

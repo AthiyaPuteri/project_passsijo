@@ -1,5 +1,7 @@
 export { ThemeProvider, useLanguage, useTheme } from './ThemeProvider';
 export {
+  assistantButtonSize,
+  assistantClearance,
   cardMargin,
   codeBoxHeight,
   headerHeight,

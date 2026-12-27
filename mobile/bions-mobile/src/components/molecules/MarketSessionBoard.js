@@ -48,24 +48,19 @@ export default function MarketSessionBoard({ session }) {
   let caption = null;
   if (state.kind === 'open') {
     title = texts.sessionOpen;
-    side = texts.sessionClosesAt(closes);
-    caption = texts.sessionTimeLeft(formatDuration(state.minutesLeft));
+    side = texts.sessionTimeLeft(formatDuration(state.minutesLeft));
   } else if (state.kind === 'break') {
     title = texts.sessionBreak;
     side = texts.sessionResumesAt(formatTimeWib(state.resumesAt));
-    caption = texts.sessionResumesIn(formatDuration(state.minutesLeft));
   } else if (state.kind === 'before') {
     title = texts.sessionBefore;
-    side = texts.sessionOpensAt(opens);
-    caption = texts.sessionStartsIn(formatDuration(state.minutesLeft));
+    side = texts.sessionStartsIn(formatDuration(state.minutesLeft));
   } else if (state.kind === 'after') {
     title = texts.sessionAfter;
-    side = texts.sessionClosedAt(closes);
   } else if (state.kind === 'holiday') {
     title = texts.sessionHoliday;
     caption = texts.sessionHolidayBody;
   }
-  const captionColor = !hasDay ? colors.ink2 : state.kind === 'open' ? colors.gain : colors.warning;
   const percent = Math.round(state.progress / 10);
 
   return (
@@ -83,7 +78,7 @@ export default function MarketSessionBoard({ session }) {
       </View>
 
       {caption ? (
-        <AppText variant={hasDay ? 'captionStrong' : 'small'} color={captionColor}>
+        <AppText variant="small" color={colors.ink2}>
           {caption}
         </AppText>
       ) : null}

@@ -6,10 +6,10 @@ import Skeleton from '../components/atoms/Skeleton';
 import EmptyState from '../components/molecules/EmptyState';
 import InlineError from '../components/molecules/InlineError';
 import AppBar from '../components/molecules/AppBar';
+import ChipGroup from '../components/molecules/ChipGroup';
 import Card from '../components/atoms/Card';
 import PageHero from '../components/molecules/PageHero';
 import SectionHeader from '../components/molecules/SectionHeader';
-import SegmentedControl from '../components/molecules/SegmentedControl';
 import Pager from '../components/molecules/Pager';
 import PostCard from '../components/molecules/PostCard';
 import ReportSheet from '../components/molecules/ReportSheet';
@@ -23,7 +23,8 @@ import { usePostActions } from '../hooks/usePostActions';
 import { usePostLinks } from '../hooks/usePostLinks';
 import { texts } from '../i18n/texts';
 import { useCommunityStore } from '../store/useCommunityStore';
-import { cardMargin, radius, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, radius, space, useTheme } from '../theme';
+import { formatInteger } from '../utils/money';
 
 /**
  * Tab Komunitas, dengan susunan seperti di web: panel judul, kartu tulis postingan, lalu "Postingan" dengan pilihan
@@ -83,10 +84,10 @@ export default function CommunityScreen({ navigation, route }) {
         <View style={styles.heading}>
           <SectionHeader
             title={texts.communityPosts}
-            meta={data ? texts.communityPostCount(data.page.total) : undefined}
+            meta={data ? formatInteger(data.page.total) : undefined}
           />
         </View>
-        <SegmentedControl
+        <ChipGroup
           label={texts.communityFilterLabel}
           items={[
             { key: 'all', label: texts.communityLatest },
@@ -248,7 +249,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   note: {
     paddingTop: space.s12,
-    paddingBottom: space.s32,
+    paddingBottom: assistantClearance,
     paddingHorizontal: space.s20,
   },
 });

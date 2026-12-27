@@ -8,6 +8,7 @@
  * - Isi cache milik satu sesi: dibuang saat keluar, sesi berakhir, atau pengguna berganti (guide §8.4).
  */
 import { QueryClient } from '@tanstack/react-query';
+import { deleteSavedPdfs } from '../services/pdfFile';
 import { useAuthStore } from '../store/useAuthStore';
 
 export const FRESH_MS = 30_000;
@@ -45,6 +46,7 @@ useAuthStore.subscribe((state, previous) => {
   const hasLeft = previous.status === 'signedIn' && state.status !== 'signedIn';
   const isOther = previous.user != null && state.user?.userId !== previous.user.userId;
   if (hasLeft || isOther) queryClient.clear();
+  if (state.status === 'signedOut' && previous.status !== 'signedOut') deleteSavedPdfs();
 });
 
 /** Data yang berubah setelah order dikirim atau dibatalkan, dan setelah dana virtual ditambah atau ditarik. */

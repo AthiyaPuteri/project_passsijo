@@ -7,7 +7,7 @@ import DetailCard, { DetailRow } from './DetailCard';
 /**
  * Rincian layar Hasil order (frame I9, I12c, S7, S8b), dalam kartu yang sama dengan Tinjau order:
  * 1) "Rincian order" ditutup Nilai order (harga limit x jumlah lembar, tanpa biaya);
- * 2) "Status permintaan": yang ditahan server, waktu kirim, dan cara pemeriksaan bila hasil belum pasti.
+ * 2) "Status permintaan": yang ditahan, waktu kirim, dan cara pemeriksaan bila hasil belum pasti.
  *
  * @param {object} props
  * @param {'BUY'|'SELL'} props.side
@@ -50,7 +50,7 @@ export default function OrderResultDetails({
       </DetailCard>
       <DetailCard title={texts.statusSection}>
         {held ? (
-          <DetailRow label={side === 'SELL' ? texts.sharesHeld : texts.heldByServer} value={held} strong />
+          <DetailRow label={side === 'SELL' ? texts.sharesHeld : texts.heldShort} value={held} strong />
         ) : null}
         <DetailRow label={texts.sentAt} value={sentAt} />
         {checking ? <DetailRow label={texts.checking} value={checking} /> : null}

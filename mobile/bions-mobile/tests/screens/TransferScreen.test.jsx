@@ -9,6 +9,7 @@ import FundsReviewScreen from '../../src/screens/FundsReviewScreen';
 import FundsScreen from '../../src/screens/FundsScreen';
 import { useAccountStore } from '../../src/store/useAccountStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
+import { watchAndroidBack } from './support/androidBack';
 import { fakeServer } from './support/fakeServer';
 import { renderInApp } from './support/renderInApp';
 
@@ -35,6 +36,13 @@ const done = {
   completedAt: '2026-12-23T04:00:00.000Z', createdAt: '2026-12-23T04:00:00.000Z',
 };
 const SEND = { name: 'Tarik dana virtual' };
+const AGREE = { name: 'Saya setuju menarik Rp100.000,00 uang virtual' };
+/** Persetujuan kedua, lalu kirim. */
+async function agreeAndSend(user) {
+  expect(await screen.findByRole('button', SEND)).toBeDisabled();
+  await user.press(await screen.findByRole('checkbox', { ...AGREE, disabled: false }));
+  await user.press(screen.getByRole('button', SEND));
+}
 
 beforeEach(() => {
   AppState.currentState = 'active'; // app sedang dibuka; selain itu pengiriman ditahan (query/sendGuard)
@@ -65,7 +73,7 @@ test('jumlah di atas kas yang bisa ditarik ditolak di layar, tanpa permintaan ke
 
   await review(user, '900000');
 
-  expect(screen.getByText('Kas yang bisa ditarik hanya Rp500.000,00.')).toBeOnTheScreen();
+  expect(screen.getByText('Kas yang bisa ditarik hanya Rp500.000,00')).toBeOnTheScreen();
   expect(screen.getByRole('button', { name: 'Tinjau tarik dana' })).toBeDisabled();
   expect(screen.queryByRole('button', SEND)).toBeNull();
   expect(server.sent).toHaveLength(0);
@@ -77,12 +85,13 @@ test('server sibuk: pesannya tampil, tombol tetap bisa dipakai, dan kiriman ulan
     reads: { '/cash': cashOf('5000000.00'), '/transfers': { data: [] } },
     writes: [{ status: 503, body: { error: { code: 'DATABASE_BUSY', message: 'busy' } } }, { status: 201, body: done }],
   });
+  const pressBack = watchAndroidBack();
   const user = userEvent.setup();
   await renderInApp(<FundsFlow />);
   await screen.findByText('Bisa ditarik Rp5.000.000,00');
   await review(user, '100000');
 
-  await user.press(await screen.findByRole('button', SEND));
+  await agreeAndSend(user);
 
   expect(await screen.findByText('Transfer belum terkirim')).toBeOnTheScreen();
   expect(screen.getByRole('button', SEND)).toBeEnabled();
@@ -93,6 +102,10 @@ test('server sibuk: pesannya tampil, tombol tetap bisa dipakai, dan kiriman ulan
   expect(await screen.findByText('−Rp100.000,00')).toBeOnTheScreen();
   expect(server.sent).toHaveLength(2);
   expect(server.sent[1]).toEqual(server.sent[0]);
+
+  // Kembali ke Dana virtual: jumlah yang sudah dikirim tidak tertinggal di isiannya.
+  await pressBack();
+  expect(await screen.findByLabelText('Jumlah uang virtual')).toHaveDisplayValue('');
 });
 
 test('sambungan putus saat mengirim: app memeriksa hasilnya dan tidak mengirim lagi', async () => {
@@ -105,7 +118,7 @@ test('sambungan putus saat mengirim: app memeriksa hasilnya dan tidak mengirim l
   await screen.findByText('Bisa ditarik Rp5.000.000,00');
   await review(user, '100000');
 
-  await user.press(await screen.findByRole('button', SEND));
+  await agreeAndSend(user);
 
   expect(await screen.findByText('Memastikan hasil transfer')).toBeOnTheScreen();
   expect(await screen.findByRole('button', { name: 'Periksa status sekarang' })).toBeOnTheScreen();

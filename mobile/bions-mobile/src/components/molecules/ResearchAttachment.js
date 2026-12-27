@@ -39,13 +39,15 @@ export default function ResearchAttachment({ versionNo, file, isBusy, onOpen }) 
           {isBusy ? texts.researchDownloading : status}
         </AppText>
       </View>
-      <View style={styles.button}>
-        {isBusy ? (
-          <ActivityIndicator color={colors.primaryInk} />
-        ) : (
-          <Icon name="download-simple" size={24} color={isReady ? colors.primaryInk : colors.ink3} />
-        )}
-      </View>
+      {isReady ? (
+        <View style={styles.button}>
+          {isBusy ? (
+            <ActivityIndicator color={colors.primaryInk} />
+          ) : (
+            <Icon name="download-simple" size={24} color={colors.primaryInk} />
+          )}
+        </View>
+      ) : null}
     </Pressable>
   );
 }

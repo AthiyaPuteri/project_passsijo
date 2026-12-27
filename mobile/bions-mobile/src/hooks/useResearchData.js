@@ -5,7 +5,7 @@ import { useRequest } from './useRequest';
 /** Satu halaman daftar riset (frame L1). */
 export const RESEARCH_PAGE_SIZE = 20;
 /** Riset di kartu "Riset terbaru" Beranda. */
-const LATEST_COUNT = 3;
+const LATEST_COUNT = 2;
 /** Kode saham di riset dicocokkan dengan satu halaman besar /instruments, supaya tidak mencari per kode. */
 const INSTRUMENT_LOOKUP_SIZE = 100;
 

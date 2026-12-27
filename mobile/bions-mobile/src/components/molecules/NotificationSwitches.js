@@ -16,7 +16,7 @@ const ORDER = ['ORDER', 'SETTLEMENT', 'CASH', 'COMMUNITY', 'RESEARCH', 'SUPPORT'
 /**
  * Saklar notifikasi satu saluran (frame A9 "Notifikasi di aplikasi"). Setiap perubahan langsung disimpan
  * (PUT, aman diulang); saklar terkunci sampai server menjawab, lalu daftar dari jawaban server dipakai.
- * Pemberitahuan wajib (`locked`) tidak bisa dimatikan.
+ * Pemberitahuan wajib (`locked`) tidak bisa dimatikan, jadi tidak punya saklar; layarnya menyebutkannya.
  *
  * @param {object} props
  * @param {{ data: import('../../services/meService').NotificationPreference[]|null, error: any, refetch: () => void }} props.query
@@ -47,7 +47,7 @@ export default function NotificationSwitches({ query, channel }) {
   }
 
   const rows = list
-    .filter((item) => item.channel === channel && (channel === 'IN_APP' || item.deliveryAvailable))
+    .filter((item) => item.channel === channel && !item.locked && (channel === 'IN_APP' || item.deliveryAvailable))
     .sort((a, b) => ORDER.indexOf(a.category) - ORDER.indexOf(b.category));
   if (!rows.length) return null;
 
@@ -72,18 +72,16 @@ export default function NotificationSwitches({ query, channel }) {
         </View>
       ) : null}
       {rows.map((item, index) => {
-        let subtitle = texts.notifCategoryHelp[item.category];
-        if (item.locked) subtitle = texts.settingsLocked;
-        else if (item.requiresConsent && !item.consentGiven) subtitle = texts.settingsNeedsConsent;
+        const needsConsent = item.requiresConsent && !item.consentGiven;
         return (
           <Fragment key={`${item.category}:${item.channel}`}>
             {index > 0 ? <Divider kind="inset" /> : null}
             <SwitchRow
               title={texts.notifCategories[item.category] ?? item.category}
-              subtitle={subtitle}
+              subtitle={needsConsent ? texts.settingsNeedsConsent : texts.notifCategoryHelp[item.category]}
               value={item.enabled}
               onValueChange={(next) => change(item, next)}
-              disabled={item.locked || savingKey !== null}
+              disabled={savingKey !== null}
             />
           </Fragment>
         );

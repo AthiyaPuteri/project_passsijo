@@ -113,7 +113,7 @@ async function seedPrivate(call, now, name) {
     for (const instrumentId of [1, 2, 3]) await call('POST', `/watchlists/${watchlistId}/items`, { instrumentId });
   }
   if ((await call('GET', '/support/cases')).total === 0) {
-    await call('POST', '/support/cases', { subject: 'Kapan dana hasil jual bisa ditarik?', category: 'TRANSFER', message: 'Saya baru menjual saham simulasi. Kapan uangnya bisa ditarik?' }, { now: now - DAY });
+    await call('POST', '/support/cases', { subject: 'Kapan dana hasil jual bisa ditarik?', category: 'FUNDING', message: 'Saya baru menjual saham simulasi. Kapan uangnya bisa ditarik?' }, { now: now - DAY });
   }
 }
 
@@ -140,7 +140,7 @@ export async function seed({ password, now = Date.now(), log = console.log }) {
   for (const [name, displayName, bio] of PEOPLE) {
     const call = await enter(name, password);
     people[name] = call;
-    await call('PUT', '/me/profile', { handle: name, displayName, bio });
+    await call('PUT', '/me/profile', { handle: name, displayName, bio }, { now: now - 30 * DAY });
     const isNew = await seedAccount(call, now, { isTrader: name === 'raka_demo' });
     if (name === 'raka_demo') await seedTrading(call, now);
     await seedPrivate(call, now, name);

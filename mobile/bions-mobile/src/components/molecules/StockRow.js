@@ -6,6 +6,7 @@ import { formatPrice } from '../../utils/money';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
 import StockLogo from '../atoms/StockLogo';
+import { Change } from './WatchStrip';
 
 /**
  * Baris saham (komponen "Pantau=Tanpa/Ya", tinggi 68). Dipakai di Pasar dan pemilih saham.
@@ -23,14 +24,13 @@ import StockLogo from '../atoms/StockLogo';
  * @returns {JSX.Element}
  */
 export default function StockRow({ item, onPress, watch, market = false, change = null, isDelayed = false }) {
-  const { colors, ripple, styles } = useTheme(makeStyles);
+  const { colors, ripple, styles, layoutScale } = useTheme(makeStyles);
   const isCompact = useUiStore((s) => s.prefs.compactRows);
   const price = formatPrice(item.quote?.lastPrice);
   const tradingStatus = item.quote?.tradingStatus;
   const isPaused =
     market && (item.status === 'SUSPENDED' || tradingStatus === 'SUSPENDED' || tradingStatus === 'HALTED');
   const pausedLabel = isPaused ? texts.tradingStatus[tradingStatus === 'HALTED' ? 'HALTED' : 'SUSPENDED'] : null;
-  const changeColor = change?.sign === 1 ? colors.gain : change?.sign === -1 ? colors.loss : colors.ink3;
   const label = [
     item.symbol,
     item.name,
@@ -58,7 +58,7 @@ export default function StockRow({ item, onPress, watch, market = false, change 
         <StockLogo symbol={item.symbol} size={isCompact ? 24 : 40} />
         <View style={[styles.identity, isCompact && styles.tight]}>
           <View style={styles.symbolRow}>
-            <AppText variant="label" numberOfLines={1}>
+            <AppText variant="bodyStrong" numberOfLines={1}>
               {item.symbol}
             </AppText>
             {pausedLabel ? (
@@ -69,7 +69,7 @@ export default function StockRow({ item, onPress, watch, market = false, change 
               </View>
             ) : null}
           </View>
-          <AppText variant="small" color={colors.ink3} numberOfLines={2}>
+          <AppText variant="small" color={colors.ink3} numberOfLines={layoutScale > 1.1 ? 2 : 1}>
             {item.name}
           </AppText>
         </View>
@@ -86,11 +86,7 @@ export default function StockRow({ item, onPress, watch, market = false, change 
               {texts.priceNotAvailable}
             </AppText>
           )}
-          {change ? (
-            <AppText variant="captionStrong" color={changeColor} align="right" tabular>
-              {change.percent}
-            </AppText>
-          ) : null}
+          {change ? <Change change={change} /> : null}
         </View>
       </Pressable>
       {watch ? (

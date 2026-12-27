@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { texts as en } from '../src/i18n/en/app.js';
 import { texts as id } from '../src/i18n/id/app.js';
 import { getLanguage, setLanguage } from '../src/i18n/language.js';
+import { sentences } from '../src/i18n/sentences.js';
 import { texts } from '../src/i18n/texts.js';
 
 const ROOT = fileURLToPath(new URL('../', import.meta.url));
@@ -34,6 +35,36 @@ test('no text is empty', () => {
   };
   walk(id, 'id');
   walk(en, 'en');
+});
+
+// Teks satu kalimat yang tetap bertitik: satu dari beberapa kalimat yang tampil bersama.
+const RUNNING_TEXT = ['simulationPointPrice', 'simulationPointOrder', 'orderTypeBody', 'orderTypeDetail', 'orderTypeOnly'];
+
+test('a text of one sentence ends without a full stop, as on the web', () => {
+  const wrong = [];
+  const walk = (a, b, path) => {
+    for (const key of Object.keys(a)) {
+      const said = [a[key], b[key]];
+      if (a[key] && typeof a[key] === 'object') walk(a[key], b[key], `${path}${key}.`);
+      else if (
+        said.every((text) => typeof text === 'string') &&
+        !RUNNING_TEXT.includes(key) &&
+        said.some((text) => /[^.]\.$/.test(text)) &&
+        !said.some((text) => /[.!?…]["”)]?\s+["“(]?[A-Z{0-9]/.test(text))
+      ) {
+        wrong.push(path + key);
+      }
+    }
+  };
+  walk(id, en, '');
+  assert.deepEqual(wrong, []);
+});
+
+test('joined texts get the full stops they need between them, and one text alone gets none', () => {
+  assert.equal(sentences('Kode salah'), 'Kode salah');
+  assert.equal(sentences('Kode salah', null, ''), 'Kode salah');
+  assert.equal(sentences('Kode salah', 'Sisa percobaan: 2'), 'Kode salah. Sisa percobaan: 2.');
+  assert.equal(sentences('Yakin?', 'Coba lagi. Lalu tunggu.'), 'Yakin? Coba lagi. Lalu tunggu.');
 });
 
 test('every text the code uses exists', () => {

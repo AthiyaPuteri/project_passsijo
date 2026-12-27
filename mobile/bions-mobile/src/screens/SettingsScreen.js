@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
+import AppText from '../components/atoms/AppText';
 import DisplaySettings from '../components/molecules/DisplaySettings';
 import Divider from '../components/molecules/Divider';
 import InlineError from '../components/molecules/InlineError';
@@ -10,23 +11,25 @@ import Screen from '../components/molecules/Screen';
 import PageIntro from '../components/molecules/PageIntro';
 import SectionCard from '../components/molecules/SectionCard';
 import SwitchRow from '../components/molecules/SwitchRow';
+import { isFirebaseBackend } from '../firebase/config';
 import { useDevices, useNotificationPreferences } from '../hooks/useAccountData';
 import { useFocusReload } from '../hooks/useFocusReload';
+import { useOrderNotices } from '../hooks/useOrderNotices';
 import { texts } from '../i18n/texts';
 import { usePreferencesStore } from '../store/usePreferencesStore';
 import { useUiStore } from '../store/useUiStore';
-import { space, useLanguage } from '../theme';
+import { space, useTheme } from '../theme';
 import { errorMessage } from '../utils/errors';
 
 /**
  * Pengaturan (frame A9), satu kartu per kelompok. Hanya pengaturan yang benar-benar ada di server; keterbatasan ditulis
- * jujur (push belum tersedia). Tema, bahasa, ukuran teks, dan Sembunyikan saldo disimpan di akun
- * (PUT /me/preferences), bukan hanya di perangkat. Baris ringkas hanya untuk HP ini (useUiStore).
+ * jujur (notifikasi order di HP baru ada di mode Firebase). Tema, bahasa, ukuran teks, dan Sembunyikan saldo disimpan di akun
+ * (PUT /me/preferences), bukan hanya di perangkat. Baris ringkas dan notifikasi order di HP hanya untuk HP ini (useUiStore).
  *
  * @returns {JSX.Element}
  */
 export default function SettingsScreen({ navigation }) {
-  useLanguage();
+  const { colors } = useTheme();
   const reloadKey = useFocusReload();
   const prefStatus = usePreferencesStore((s) => s.status);
   const hideBalances = usePreferencesStore((s) => s.hideBalances);
@@ -37,6 +40,7 @@ export default function SettingsScreen({ navigation }) {
   const setCompactRows = useUiStore((s) => s.setCompactRows);
   const notif = useNotificationPreferences(reloadKey);
   const devices = useDevices(reloadKey);
+  const orderNotices = useOrderNotices();
   const [isSaving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
@@ -57,7 +61,7 @@ export default function SettingsScreen({ navigation }) {
     }
   }
 
-  const hasEmail = (notif.data ?? []).some((item) => item.channel === 'EMAIL' && item.deliveryAvailable);
+  const hasEmail = (notif.data ?? []).some((item) => item.channel === 'EMAIL' && item.deliveryAvailable && !item.locked);
   const deviceCount = devices.data?.length ?? 0;
   const deviceLine = devices.data
     ? texts.settingsDevicesLine(deviceCount)
@@ -103,12 +107,28 @@ export default function SettingsScreen({ navigation }) {
           <NotificationSwitches query={notif} channel="IN_APP" />
           <Divider kind="inset" />
           <SwitchRow
-            title={texts.settingsPush}
-            subtitle={texts.settingsPushUnavailable}
-            value={false}
-            onValueChange={() => {}}
-            disabled
+            title={texts.orderNotices}
+            subtitle={isFirebaseBackend ? texts.orderNoticesHelp : texts.orderNoticesUnavailable}
+            value={isFirebaseBackend && orderNotices.isOn}
+            onValueChange={orderNotices.toggle}
+            disabled={!isFirebaseBackend}
           />
+          {isFirebaseBackend && orderNotices.isBlocked ? (
+            <View style={styles.padded}>
+              <Notice
+                kind="warning"
+                title={texts.orderNoticesBlocked}
+                action={{ label: texts.openPhoneSettings, onPress: () => Linking.openSettings() }}
+              />
+            </View>
+          ) : null}
+          {notif.data?.some((item) => item.locked) ? (
+            <View style={styles.padded}>
+              <AppText variant="caption" color={colors.ink3}>
+                {texts.settingsLocked}
+              </AppText>
+            </View>
+          ) : null}
         </SectionCard>
 
         {hasEmail ? (

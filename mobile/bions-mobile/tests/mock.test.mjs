@@ -20,8 +20,7 @@ let n = 0;
 const rotate = () => reply(200, { accessToken: `a${++n}`, refreshToken: `rt${n}`, user: {} });
 const signIn = () => {
   calls = [];
-  store.set('bions.refreshToken', 'rt0');
-  useAuthStore.setState({ status: 'signedIn', accessToken: 'old', user: { username: 'u' } });
+  useAuthStore.setState({ status: 'signedIn', accessToken: 'old', refreshToken: 'rt0', user: { username: 'u' } });
 };
 const base = {
   '/auth/refresh': rotate,

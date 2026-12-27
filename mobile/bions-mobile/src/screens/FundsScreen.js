@@ -151,7 +151,6 @@ export default function FundsScreen({ navigation, route }) {
         {cash.data && cash.error ? (
           <StaleNotice updatedAt={cash.updatedAt} error={cash.error} onRetry={cash.refetch} />
         ) : null}
-        <Notice kind="info" title={texts.virtualMoneyTitle} body={texts.virtualMoneyBody} />
         <TransferHistory query={history} />
       </View>
     </Screen>

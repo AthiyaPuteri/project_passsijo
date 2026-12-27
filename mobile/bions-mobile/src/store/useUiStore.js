@@ -1,6 +1,7 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
-import { readCompactRows, saveCompactRows } from '../services/displayStorage';
+import { displayStorage } from '../services/secureStorage';
 import { useAuthStore } from './useAuthStore';
 import { usePreferencesStore } from './usePreferencesStore';
 
@@ -12,13 +13,14 @@ import { usePreferencesStore } from './usePreferencesStore';
  *   app tidak aktif (hooks/usePrivacyGuard), saat keluar atau berganti pengguna, dan saat pengaturan "Sembunyikan
  *   saldo" dinyalakan. Jawaban server yang datang belakangan tidak pernah membuka saldo.
  * - `prefs.compactRows`: baris daftar lebih rapat. Diingat di HP, juga setelah keluar.
+ * - `prefs.orderNotices`: beri tahu di HP saat order terisi atau berakhir (store/orderNotices). Diingat di HP.
  *
  * Ambil satu nilai per selector, mis. `useUiStore((s) => s.balanceVisible)`.
  */
 export const useUiStore = create(
-  immer((set) => ({
+  persist(immer((set) => ({
     balanceVisible: false,
-    prefs: { compactRows: readCompactRows() },
+    prefs: { compactRows: false, orderNotices: false },
 
     toggleBalance: () =>
       set((state) => {
@@ -29,13 +31,24 @@ export const useUiStore = create(
         state.balanceVisible = false;
       }),
     /** @param {boolean} compactRows */
-    setCompactRows: (compactRows) => {
+    setCompactRows: (compactRows) =>
       set((state) => {
         state.prefs.compactRows = compactRows;
-      });
-      saveCompactRows(compactRows);
-    },
-  })),
+      }),
+    /** @param {boolean} orderNotices */
+    setOrderNotices: (orderNotices) =>
+      set((state) => {
+        state.prefs.orderNotices = orderNotices;
+      }),
+  })), {
+    name: 'bions.compactRows',
+    storage: displayStorage,
+    partialize: ({ prefs }) => ({ prefs }),
+    merge: (saved, current) => ({
+      ...current,
+      prefs: { compactRows: saved?.prefs?.compactRows === true, orderNotices: saved?.prefs?.orderNotices === true },
+    }),
+  }),
 );
 
 const { hideBalance } = useUiStore.getState();

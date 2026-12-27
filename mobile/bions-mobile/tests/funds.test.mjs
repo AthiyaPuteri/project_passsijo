@@ -37,7 +37,7 @@ test('checkTransfer: required, zero, valid string amount, withdraw limited by wi
   assert.deepEqual(ok, { amount: '999999999999.00', issue: null, isValid: true });
   const over = checkTransfer({ direction: 'WITHDRAW', amountDigits: '5000001', withdrawableCash: '5000000.50' });
   assert.equal(over.issue.code, 'INSUFFICIENT_FUNDS');
-  assert.equal(transferIssueMessage(over.issue), 'Kas yang bisa ditarik hanya Rp5.000.000,50.');
+  assert.equal(transferIssueMessage(over.issue), 'Kas yang bisa ditarik hanya Rp5.000.000,50');
   assert.equal(
     checkTransfer({ direction: 'WITHDRAW', amountDigits: '5000000', withdrawableCash: '5000000.50' }).isValid,
     true,
@@ -67,7 +67,7 @@ test('server refusals have Indonesian messages with the details', () => {
     'Batas tambah dana virtual Rp100.000.000,00 per hari. Hari ini sudah terpakai Rp99.500.000,00.',
   );
   const funds = { code: 'INSUFFICIENT_FUNDS', status: 409, details: { requested: '9.00', available: '1.00' } };
-  assert.equal(transferErrorMessage(funds), 'Kas yang bisa ditarik hanya Rp1,00.');
+  assert.equal(transferErrorMessage(funds), 'Kas yang bisa ditarik hanya Rp1,00');
   assert.match(transferErrorMessage({ code: 'SERVICE_PAUSED', status: 503 }), /dana virtual sedang dihentikan/);
 });
 

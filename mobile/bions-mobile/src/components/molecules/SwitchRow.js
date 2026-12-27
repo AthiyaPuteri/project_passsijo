@@ -15,7 +15,7 @@ import AppText from '../atoms/AppText';
  * @returns {JSX.Element}
  */
 export default function SwitchRow({ title, subtitle, value, onValueChange, disabled = false }) {
-  const { colors, styles } = useTheme(makeStyles);
+  const { colors } = useTheme();
   return (
     <View style={styles.row}>
       <View style={styles.text}>
@@ -39,7 +39,7 @@ export default function SwitchRow({ title, subtitle, value, onValueChange, disab
   );
 }
 
-const makeStyles = (colors) => StyleSheet.create({
+const styles = StyleSheet.create({
   /** Frame A9: baris 12/20 (min 56), jarak 16. */
   row: {
     minHeight: 56,
@@ -48,7 +48,6 @@ const makeStyles = (colors) => StyleSheet.create({
     gap: space.s16,
     paddingVertical: space.s12,
     paddingHorizontal: space.s20,
-    backgroundColor: colors.panel,
   },
   text: {
     flex: 1,

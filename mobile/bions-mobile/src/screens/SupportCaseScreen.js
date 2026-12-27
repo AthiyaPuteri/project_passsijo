@@ -127,7 +127,7 @@ export default function SupportCaseScreen({ navigation, route }) {
             ) : null}
             <AppText variant="heading">{item.subject}</AppText>
             <AppText variant="small" color={colors.ink3}>
-              {texts.supportCaseMeta(item.caseNumber, texts.supportCategories[item.category] ?? item.category)}
+              {texts.supportCaseMeta(item.caseNumber, texts.supportCategories[item.category] ?? texts.supportCategories.OTHER)}
             </AppText>
             <StatusPill label={status.label} tone={status.tone} icon={status.icon} />
           </View>

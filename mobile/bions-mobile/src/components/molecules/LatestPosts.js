@@ -26,7 +26,6 @@ export default function LatestPosts({ query, onOpen, onSeeAll }) {
   return (
     <SectionCard
       title={texts.communityLatestTitle}
-      pillar={{ tone: 'connect', label: texts.pillarConnect }}
       linkLabel={texts.communityOpen}
       onPressLink={onSeeAll}
     >

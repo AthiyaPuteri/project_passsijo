@@ -105,6 +105,17 @@ export function advance(user, now) {
   return changed;
 }
 
+/** Pemberitahuan yang akan muncul setelah `now` bila order terbuka dibiarkan. `user` tidak diubah. */
+export function upcomingNotices(user, now) {
+  const future = JSON.parse(JSON.stringify(user));
+  const ends = (user.orders ?? []).filter((order) => OPEN.includes(order.status)).map((order) => closesAt(order.sessionDate));
+  if (ends.length === 0) return [];
+  advance(future, Math.max(...ends));
+  return future.notifications
+    .filter((item) => Date.parse(item.createdAt) > now)
+    .map(({ title, body, deepLink, createdAt }) => ({ title, body, deepLink, createdAt }));
+}
+
 // -------------------------------------------------------------------------------------------- kas, posisi, kinerja
 
 const filledOrders = (user) =>
@@ -177,6 +188,12 @@ export const positionsView = (user, now) =>
     averageCost: item.quantity > 0 ? fromCents(item.cost / BigInt(item.quantity)) : null, pendingSettlements: item.pending,
   }));
 
+/** Dibulatkan setengah menjauhi nol, sama dengan simpleReturnPercent di server (portfolio/valuation.rules.js). */
+export const returnPercent = (profit, contributions) =>
+  contributions > 0n
+    ? fromCents((profit * 20000n + (profit < 0n ? -contributions : contributions)) / (2n * contributions))
+    : null;
+
 export function performanceView(user, now) {
   const cash = cashOf(user, now);
   const { holdings, realized } = holdingsOf(user, now);
@@ -195,7 +212,7 @@ export function performanceView(user, now) {
     unsettledSellReceivables: fromCents(cash.receivables), unsettledBuyPayables: fromCents(cash.payables),
     marketValue: fromCents(marketValue), totalEquity: fromCents(equity), netContributions: fromCents(cash.contributions),
     netProfitLoss: fromCents(profit), realizedProfitLoss: fromCents(realized), unrealizedProfitLoss: fromCents(marketValue - cost),
-    returnPercent: cash.contributions > 0n ? fromCents((profit * 10000n) / cash.contributions) : null,
+    returnPercent: returnPercent(profit, cash.contributions),
     holdings: rows.map(({ item, quote, value }) => ({
       instrumentId: item.instrumentId, symbol: item.symbol, totalQuantity: item.quantity, settledQuantity: item.settled,
       price: quote.lastPrice, priceAsOf: quote.observedAt, isStale: false, marketValue: fromCents(value),

@@ -3,7 +3,7 @@ import { radius, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
 
 /**
- * Pilihan segmen (komponen "Tambah atau tarik", frame I17): latar sunken, padding 4, segmen aktif putih
+ * Pilihan segmen (komponen "Tambah atau tarik", frame I17): kapsul bergaris, padding 4, segmen aktif putih
  * dengan teks tebal. Segmen 40 + bingkai 4 = 48 (file v2: 36; dinaikkan untuk area tekan). Pada teks besar, empat
  * pilihan menjadi dua baris supaya tulisannya tidak keluar dari segmen.
  *
@@ -58,7 +58,7 @@ const makeStyles = (colors) => StyleSheet.create({
     flexDirection: 'row',
     gap: space.s4,
     padding: space.s4,
-    borderRadius: radius.r12,
+    borderRadius: radius.card,
     borderWidth: 1,
     borderColor: colors.line,
     backgroundColor: colors.bg,
@@ -66,7 +66,7 @@ const makeStyles = (colors) => StyleSheet.create({
   segment: {
     flex: 1,
     minHeight: 40,
-    borderRadius: radius.r8,
+    borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
   },

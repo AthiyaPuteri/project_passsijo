@@ -54,5 +54,6 @@ const makeStyles = () =>
       flexWrap: 'wrap',
       alignItems: 'center',
       gap: space.s4,
+      marginVertical: -space.s12, // tombolnya setinggi 48; teksnya tetap dekat dengan labelnya
     },
   });

@@ -15,9 +15,7 @@ const makeTones = (colors) => ({
   /** Sisi order: Beli jingga, Jual hijau, sama dengan daftar order di web. */
   buy: { bg: colors.orangeSoft, fg: colors.orangeInk },
   sell: { bg: colors.primarySoft, fg: colors.primaryInk },
-  /** Tag kartu Beranda. */
-  invest: { bg: colors.pillarInvest, fg: colors.ink },
-  learn: { bg: colors.pillarLearn, fg: colors.ink },
+  /** Topik postingan. */
   connect: { bg: colors.pillarConnect, fg: colors.ink },
 });
 
@@ -31,7 +29,7 @@ const makeTones = (colors) => ({
  * @param {string} props.label Teks label, mis. "Simulasi" atau "Antre".
  * @param {keyof ReturnType<typeof makeTones>} [props.tone='neutral'] Warna latar dan teks.
  * @param {string} [props.icon] Nama ikon 14 dp.
- * @param {boolean} [props.pill=false] Bentuk kapsul, untuk tag pilar di judul kartu.
+ * @param {boolean} [props.pill=false] Bentuk kapsul, untuk topik postingan.
  * @param {string} [props.accessibilityLabel]
  * @returns {JSX.Element}
  */

@@ -48,10 +48,10 @@ test('tick violation suggests nearest valid prices (frame S6)', () => {
 
 test('price outside today range, buying power, and max value', () => {
   const out = checkBuyOrder({ ...base, priceDigits: '6450', lotsDigits: '1' });
-  assert.equal(orderIssueMessage(out.priceIssue), 'Harga harus di rentang 4.280–6.420.');
+  assert.equal(orderIssueMessage(out.priceIssue), 'Harga harus di rentang 4.280–6.420');
   const bp = checkBuyOrder({ ...base, priceDigits: '5500', lotsDigits: '10' });
   assert.equal(bp.lotsIssue.code, 'INSUFFICIENT_BUYING_POWER');
-  assert.equal(orderIssueMessage(bp.lotsIssue), 'Nilai order Rp5.500.000,00 melebihi daya beli Rp4.992.500,00.');
+  assert.equal(orderIssueMessage(bp.lotsIssue), 'Nilai order Rp5.500.000,00 melebihi daya beli Rp4.992.500,00');
   const max = checkBuyOrder({ ...base, buyingPower: null, priceDigits: '100000', lotsDigits: '100001' });
   assert.equal(max.lotsIssue.code, 'ORDER_VALUE_TOO_LARGE');
   const noChecks = checkBuyOrder({ ...base, limits: null, buyingPower: null, priceDigits: '9000', lotsDigits: '10' });
@@ -105,10 +105,10 @@ test('price limits only apply until the close of their own session', () => {
 });
 
 test('server issue codes map to Indonesian messages', () => {
-  assert.equal(orderIssueMessage({ code: 'INVALID_PRICE_STEP', priceStep: '25.00' }), 'Harga harus kelipatan 25.');
+  assert.equal(orderIssueMessage({ code: 'INVALID_PRICE_STEP', priceStep: '25.00' }), 'Harga harus kelipatan 25');
   assert.equal(
     orderIssueMessage({ code: 'PRICE_OUTSIDE_LIMIT', lowerLimit: '4280.00', upperLimit: '6420.00' }),
-    'Harga harus di rentang 4.280–6.420.',
+    'Harga harus di rentang 4.280–6.420',
   );
   for (const code of [
     'INVALID_LOT_MULTIPLE',
@@ -140,7 +140,7 @@ test('server issue details (real backend shape) map to messages', () => {
   ];
   assert.deepEqual(
     issues.map((item) => orderIssueMessage({ ...item, code: item.issue })),
-    ['Jumlah harus kelipatan 1 lot (100 lembar).', 'Harga harus kelipatan 25.'],
+    ['Jumlah harus kelipatan 1 lot (100 lembar)', 'Harga harus kelipatan 25'],
   );
 });
 

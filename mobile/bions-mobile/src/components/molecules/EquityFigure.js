@@ -1,7 +1,6 @@
-import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { texts } from '../../i18n/texts';
-import { minTouchSize, space, useTheme } from '../../theme';
+import { minTouchSize, radius, space, useTheme } from '../../theme';
 import { formatWhenWib } from '../../utils/datetime';
 import { moneySign } from '../../utils/money';
 import AppText from '../atoms/AppText';
@@ -11,8 +10,9 @@ import MoneyText from '../atoms/MoneyText';
 import DoubleTapArea from './DoubleTapArea';
 
 /**
- * Angka total ekuitas dengan laba/rugi sejak run dimulai, seperti di kartu "Total ekuitas" web. Dipakai Beranda dan
- * Portofolio. Tombol mata menutup semua nilai rupiah; tombol ⓘ membuka rumus dan waktu hitungnya.
+ * Bagian atas kartu "Total ekuitas" (Beranda dan Portofolio), hijau tua seperti di web: total, laba/rugi run dalam
+ * kapsul, dan jam hitungnya. Menutupi padding Card tempatnya berdiri. Tombol mata menutup semua nilai rupiah; selama
+ * tertutup, kapsulnya juga tidak menyebut untung atau rugi.
  *
  * @param {object} props
  * @param {import('../../services/accountService').Performance} props.performance
@@ -21,28 +21,19 @@ import DoubleTapArea from './DoubleTapArea';
  * @returns {JSX.Element}
  */
 export default function EquityFigure({ performance, hidden, onToggleHidden }) {
-  const { colors, layoutScale } = useTheme();
+  const { colors, styles, layoutScale } = useTheme(makeStyles);
   // Dengan teks besar, jumlah puluhan juta ke atas tidak muat memakai ukuran judul halaman.
   const variant = layoutScale > 1.25 ? 'heading' : layoutScale > 1.1 ? 'figure' : 'page';
-  const [showFormula, setShowFormula] = useState(false);
   const sign = moneySign(performance.netProfitLoss);
-  const signColor = sign === 1 ? colors.gain : sign === -1 ? colors.loss : colors.ink;
-  const when = performance.asOf ? texts.asOf(formatWhenWib(performance.asOf, (time) => time)) : null;
+  const shownSign = hidden ? 0 : sign;
+  // Hari ini cukup jamnya ("Per 21.11 WIB"); hari lain lengkap dengan tanggal.
+  const when = performance.asOf ? formatWhenWib(performance.asOf, (time) => time) : null;
   return (
-    <View style={styles.wrapper}>
+    <View style={styles.head}>
       <View style={styles.row}>
-        <AppText color={colors.ink2}>{texts.totalEquity}</AppText>
-        <Pressable
-          onPress={() => setShowFormula((open) => !open)}
-          hitSlop={(minTouchSize - 18) / 2}
-          accessibilityRole="button"
-          accessibilityLabel={texts.equityInfoLabel}
-          accessibilityState={{ expanded: showFormula }}
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Icon name="info" size={18} color={colors.ink3} />
-        </Pressable>
-        <View style={styles.flex} />
+        <View style={styles.flex}>
+          <AppText color={colors.navInk}>{texts.totalEquity}</AppText>
+        </View>
         <Pressable
           onPress={onToggleHidden}
           hitSlop={(minTouchSize - 24) / 2}
@@ -50,34 +41,52 @@ export default function EquityFigure({ performance, hidden, onToggleHidden }) {
           accessibilityLabel={hidden ? texts.showBalance : texts.hideBalance}
           style={({ pressed }) => pressed && styles.pressed}
         >
-          <Icon name={hidden ? 'eye-slash' : 'eye'} size={24} color={colors.ink2} />
+          <Icon name={hidden ? 'eye-slash' : 'eye'} size={24} color={colors.navInk} />
         </Pressable>
       </View>
-      <DoubleTapArea onDoubleTap={onToggleHidden} style={styles.wrapper}>
-        <MoneyText value={performance.totalEquity} variant={variant} hidden={hidden} />
+      <DoubleTapArea onDoubleTap={onToggleHidden} style={styles.figures}>
+        <MoneyText
+          value={performance.totalEquity}
+          variant={variant}
+          color={colors.onDeep}
+          hiddenColor={colors.onDeep}
+          hidden={hidden}
+        />
         {performance.valuationComplete === false ? (
-          <AppText variant="small" color={colors.ink3}>
+          <AppText variant="small" color={colors.navInk}>
             {texts.valuationIncomplete}
           </AppText>
         ) : null}
-        {sign !== null ? (
-          <View style={styles.profit}>
-            <MoneyText
-              value={performance.netProfitLoss}
-              variant="bodyStrong"
-              color={signColor}
-              signed
-              hidden={hidden}
-            />
-            <AppText color={colors.ink2}>{texts.equityNet}</AppText>
-          </View>
-        ) : null}
+        <View style={styles.foot}>
+          {sign !== null ? (
+            <View style={styles.pill}>
+              {shownSign !== 0 ? (
+                <Icon
+                  name={shownSign === 1 ? 'caret-up-fill' : 'caret-down-fill'}
+                  size={14}
+                  color={shownSign === 1 ? colors.sim : colors.onDeep}
+                />
+              ) : null}
+              <AppText variant="small" color={colors.navInk}>
+                {texts.profitLabel(shownSign)}
+              </AppText>
+              <MoneyText
+                value={performance.netProfitLoss}
+                variant="small"
+                color={shownSign === 1 ? colors.sim : colors.onDeep}
+                hiddenColor={colors.onDeep}
+                signed
+                hidden={hidden}
+              />
+            </View>
+          ) : null}
+          {when ? (
+            <AppText variant="small" color={colors.navInk}>
+              {texts.asOf(when)}
+            </AppText>
+          ) : null}
+        </View>
       </DoubleTapArea>
-      {showFormula ? (
-        <AppText variant="small" color={colors.ink2}>
-          {[texts.equityFormula, when].filter(Boolean).join('. ')}
-        </AppText>
-      ) : null}
       {performance.valuationStale ? (
         <Badge tone="warning" icon="clock-counter-clockwise" label={texts.valuationStale} />
       ) : null}
@@ -85,25 +94,46 @@ export default function EquityFigure({ performance, hidden, onToggleHidden }) {
   );
 }
 
-const styles = StyleSheet.create({
-  wrapper: {
-    gap: space.s8,
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s8,
-  },
-  flex: {
-    flex: 1,
-  },
-  profit: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'baseline',
-    columnGap: space.s8,
-  },
-  pressed: {
-    opacity: 0.6,
-  },
-});
+const makeStyles = (colors) =>
+  StyleSheet.create({
+    /** Margin negatif sebesar padding Card, supaya warnanya sampai ke tepi kartu. */
+    head: {
+      gap: space.s8,
+      margin: -space.s20,
+      marginBottom: space.s4,
+      padding: space.s20,
+      borderTopLeftRadius: radius.card,
+      borderTopRightRadius: radius.card,
+      backgroundColor: colors.tealDeep,
+    },
+    row: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.s8,
+    },
+    flex: {
+      flex: 1,
+    },
+    figures: {
+      gap: space.s8,
+    },
+    foot: {
+      flexDirection: 'row',
+      flexWrap: 'wrap',
+      alignItems: 'center',
+      justifyContent: 'space-between',
+      gap: space.s8,
+    },
+    pill: {
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: space.s8,
+      paddingVertical: space.s4,
+      paddingHorizontal: space.s12,
+      borderRadius: radius.pill,
+      backgroundColor: colors.navActive,
+    },
+    pressed: {
+      opacity: 0.6,
+    },
+  });

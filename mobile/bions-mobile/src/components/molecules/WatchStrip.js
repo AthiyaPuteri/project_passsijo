@@ -39,7 +39,7 @@ export default function WatchStrip({ query, items, changeOf, onSelect, onManage 
   } else {
     content = items.map((item) => {
       const change = changeOf(item);
-      const price = formatPrice(item.quote?.lastPrice, { cents: false }) ?? texts.priceNotAvailable;
+      const price = formatPrice(item.quote?.lastPrice) ?? texts.priceNotAvailable;
       return (
         <Pressable
           key={item.instrumentId}
@@ -86,7 +86,7 @@ export default function WatchStrip({ query, items, changeOf, onSelect, onManage 
 }
 
 /** Persen harian: ikon arah dan tanda, tidak hanya warna. */
-function Change({ change }) {
+export function Change({ change }) {
   const { colors, styles } = useTheme(makeStyles);
   const color = change.sign === 1 ? colors.gain : change.sign === -1 ? colors.loss : colors.ink2;
   return (

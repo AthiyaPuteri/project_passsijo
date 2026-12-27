@@ -43,9 +43,9 @@ export default function DisplaySwitcher() {
                 accessibilityRole="radio"
                 accessibilityLabel={item.name}
                 accessibilityState={{ selected: isActive }}
-                style={({ pressed }) => [styles.button, pressed && styles.pressed]}
+                style={({ pressed }) => [styles.button, isActive && styles.active, pressed && styles.pressed]}
               >
-                <AppText variant={isActive ? 'label' : 'small'} color={isActive ? colors.ink : colors.ink2}>
+                <AppText variant={isActive ? 'label' : 'small'} color={isActive ? colors.primaryInk : colors.ink2}>
                   {item.short}
                 </AppText>
               </Pressable>
@@ -107,6 +107,10 @@ const makeStyles = (colors) =>
       minHeight: minTouchSize,
       alignItems: 'center',
       justifyContent: 'center',
+    },
+    active: {
+      borderRadius: radius.pill,
+      backgroundColor: colors.primarySoft,
     },
     pressed: {
       opacity: 0.6,
