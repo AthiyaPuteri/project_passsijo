@@ -3,7 +3,8 @@
  *
  * The database template ships only one or two daily bars per stock, so the stock charts
  * (1 bln ... 1 thn) and the index charts are nearly empty after `db:build`. This script adds,
- * for dataset MARKET_DATASET_ID, from the first trading day of 2025 up to the last closed session:
+ * first the EXTRA_STOCKS (the template has six stocks), then for dataset MARKET_DATASET_ID, from the
+ * first trading day of 2025 (or the day a stock was listed) up to the last closed session:
  * - one final daily bar per stock per trading day (open, high, low, close, previous close, limits,
  *   volume, frequency, turnover), on valid price steps and inside the daily price limits;
  * - one closing quote per stock per trading day, so the newest price is the newest close and the
@@ -42,6 +43,39 @@ const PROFILE = {
   SURY: { sigma: 0.026, volume: 31_000_000, startFactor: 1.25, endFactor: 0.86 },
   DGTL: { sigma: 0.035, volume: 9_000_000, startFactor: 1.9, endFactor: 1 },
 };
+
+/**
+ * More made-up companies, so the market looks like a market: big and small, calm and wild, rising
+ * and falling, two of them listed later. `price` is the price halfway the period, in rupiah.
+ */
+const EXTRA_STOCKS = [
+  { symbol: 'BSYN', name: 'PT Bank Syariah Amanah Nusa Tbk (SIM)', sector: 'SIM-FIN-BANK', shares: 46_000_000_000, sigma: 0.018, volume: 34_000_000, price: 2640, startFactor: 0.82, endFactor: 1.12 },
+  { symbol: 'BDGC', name: 'PT Bank Digital Cakrawala Tbk (SIM)', sector: 'SIM-FIN-BANK', board: 'SIM-DEV', shares: 13_800_000_000, listed: '2025-07-08', sigma: 0.038, volume: 88_000_000, price: 186, startFactor: 0.72, endFactor: 1.35 },
+  { symbol: 'SEHT', name: 'PT Sehat Nusantara Medika Tbk (SIM)', sector: 'SIM-HEALTH', shares: 14_500_000_000, sigma: 0.015, volume: 12_000_000, price: 2350, startFactor: 0.78, endFactor: 1.21 },
+  { symbol: 'FRMA', name: 'PT Farma Husada Sejati Tbk (SIM)', sector: 'SIM-HEALTH', shares: 46_800_000_000, sigma: 0.012, volume: 28_000_000, price: 1280, startFactor: 1.18, endFactor: 0.97 },
+  { symbol: 'TMBG', name: 'PT Tambang Bara Khatulistiwa Tbk (SIM)', sector: 'SIM-ENE', shares: 11_200_000_000, sigma: 0.024, volume: 19_000_000, price: 8900, startFactor: 1.34, endFactor: 0.88 },
+  { symbol: 'LMNS', name: 'PT Listrik Mandiri Nusantara Tbk (SIM)', sector: 'SIM-ENE', shares: 40_000_000_000, sigma: 0.012, volume: 25_000_000, price: 1015, startFactor: 0.93, endFactor: 1.09 },
+  { symbol: 'LGMR', name: 'PT Logam Mulia Rimba Tbk (SIM)', sector: 'SIM-BASIC', shares: 24_000_000_000, sigma: 0.026, volume: 52_000_000, price: 3450, startFactor: 0.46, endFactor: 1.38 },
+  { symbol: 'SMNC', name: 'PT Semen Cakra Nusa Tbk (SIM)', sector: 'SIM-BASIC', shares: 6_700_000_000, sigma: 0.015, volume: 8_200_000, price: 3180, startFactor: 1.31, endFactor: 0.83 },
+  { symbol: 'KPSB', name: 'PT Kelapa Sawit Borneo Tbk (SIM)', sector: 'SIM-CONS', shares: 15_800_000_000, sigma: 0.019, volume: 16_000_000, price: 1640, startFactor: 0.88, endFactor: 1.17 },
+  { symbol: 'RTLM', name: 'PT Retel Maju Sejahtera Tbk (SIM)', sector: 'SIM-CONS', shares: 41_500_000_000, sigma: 0.014, volume: 31_000_000, price: 2780, startFactor: 1.08, endFactor: 0.91 },
+  { symbol: 'OTKB', name: 'PT Otomotif Karya Bersama Tbk (SIM)', sector: 'SIM-CYC', shares: 40_400_000_000, sigma: 0.013, volume: 36_000_000, price: 5150, startFactor: 0.95, endFactor: 1.05 },
+  { symbol: 'HTWN', name: 'PT Hotel Wisata Nirwana Tbk (SIM)', sector: 'SIM-CYC', board: 'SIM-DEV', shares: 9_600_000_000, sigma: 0.032, volume: 47_000_000, price: 98, startFactor: 0.66, endFactor: 1.52 },
+  { symbol: 'GRYA', name: 'PT Griya Kencana Properti Tbk (SIM)', sector: 'SIM-PROP', shares: 48_100_000_000, sigma: 0.021, volume: 58_000_000, price: 412, startFactor: 1.22, endFactor: 0.86 },
+  { symbol: 'JLTN', name: 'PT Jalan Tol Lintas Nusa Tbk (SIM)', sector: 'SIM-INFRA', shares: 7_250_000_000, sigma: 0.012, volume: 9_100_000, price: 4480, startFactor: 0.97, endFactor: 1.06 },
+  { symbol: 'KRGO', name: 'PT Kargo Lintas Samudra Tbk (SIM)', sector: 'SIM-TRANS', shares: 12_600_000_000, sigma: 0.024, volume: 41_000_000, price: 640, startFactor: 0.7, endFactor: 1.24 },
+  { symbol: 'MPLS', name: 'PT Media Pulsa Kreatif Tbk (SIM)', sector: 'SIM-TECH', board: 'SIM-DEV', shares: 5_400_000_000, listed: '2026-02-10', sigma: 0.036, volume: 39_000_000, price: 1350, startFactor: 0.63, endFactor: 0.81 },
+];
+/** Sectors the template does not have yet. */
+const EXTRA_SECTORS = {
+  'SIM-HEALTH': 'Kesehatan',
+  'SIM-BASIC': 'Barang Baku',
+  'SIM-CYC': 'Barang Konsumen Non-Primer',
+  'SIM-PROP': 'Properti & Real Estat',
+  'SIM-INFRA': 'Infrastruktur',
+  'SIM-TRANS': 'Transportasi & Logistik',
+};
+for (const stock of EXTRA_STOCKS) PROFILE[stock.symbol] = stock;
 const DEFAULT_PROFILE = { sigma: 0.018, volume: 10_000_000, startFactor: 1, endFactor: 1 };
 /** Index level of today when the dataset has no index bar yet. */
 const DEFAULT_INDEX_CLOSE = { SIMCOMP: 7250, SIMBANK: 1530, SIM30: 975 };
@@ -74,6 +108,57 @@ const clamp = (value, low, high) => (value < low ? low : value > high ? high : v
 
 async function rows(connection, sql, binds = {}) {
   return (await connection.execute(sql, binds)).rows;
+}
+
+/** Adds the EXTRA_STOCKS that are not there yet, with the trading rules of the first stock. Returns how many. */
+async function addStocks(connection, venueId) {
+  for (const [code, name] of Object.entries(EXTRA_SECTORS)) {
+    await connection.execute(
+      `INSERT INTO bns_sector (code, name, classification_scheme, scheme_version)
+       SELECT :code, :name, 'SIM-SECTOR', '1' FROM dual WHERE NOT EXISTS (SELECT 1 FROM bns_sector WHERE code = :code)`,
+      { code, name },
+    );
+  }
+  let added = 0;
+  for (const { symbol, name, sector, board = 'SIM-MAIN', shares, listed = '2025-01-01' } of EXTRA_STOCKS) {
+    const result = await connection.execute(
+      `INSERT INTO bns_instrument (venue_id, symbol, name, asset_type, currency, status)
+       SELECT :venueId, :symbol, :name, 'EQUITY', 'IDR', 'ACTIVE' FROM dual
+        WHERE NOT EXISTS (SELECT 1 FROM bns_instrument WHERE venue_id = :venueId AND symbol = :symbol)`,
+      { venueId, symbol, name },
+    );
+    if (result.rowsAffected === 0) continue;
+    added += 1;
+    const key = { venueId, symbol, listed };
+    const id = '(SELECT instrument_id FROM bns_instrument WHERE venue_id = :venueId AND symbol = :symbol)';
+    const from = "TO_DATE(:listed, 'YYYY-MM-DD')";
+    await connection.execute(
+      `INSERT INTO bns_instrument_rule (instrument_id, effective_from, lot_size, price_step_rules, settlement_days, price_limit_method, price_limit_parameters, rule_source_reference)
+       SELECT ${id}, CAST(${from} AS TIMESTAMP) - INTERVAL '7' HOUR, lot_size, price_step_rules, settlement_days, price_limit_method, price_limit_parameters, rule_source_reference
+         FROM bns_instrument_rule WHERE instrument_id = (SELECT MIN(instrument_id) FROM bns_instrument WHERE venue_id = :venueId) AND effective_to IS NULL`,
+      key,
+    );
+    await connection.execute(
+      `INSERT INTO bns_instrument_sector_assignment (instrument_id, sector_id, valid_from, source_reference)
+       SELECT ${id}, sector_id, ${from}, 'SIM-SECTOR v1' FROM bns_sector WHERE code = :sector`,
+      { ...key, sector },
+    );
+    await connection.execute(
+      `INSERT INTO bns_instrument_board_assignment (instrument_id, board_id, valid_from, source_reference)
+       SELECT ${id}, board_id, ${from}, 'SIM board list v1' FROM bns_listing_board WHERE code = :board`,
+      { ...key, board },
+    );
+    // Every stock is in the composite index; banks also in the bank index, the main board also in SIM30.
+    const indices = ['SIMCOMP', ...(sector === 'SIM-FIN-BANK' ? ['SIMBANK'] : []), ...(board === 'SIM-MAIN' ? ['SIM30'] : [])];
+    for (const index of indices) {
+      await connection.execute(
+        `INSERT INTO bns_index_constituent (index_id, instrument_id, index_shares, valid_from)
+         SELECT index_id, ${id}, :shares, ${from} FROM bns_market_index WHERE code = :index_code`,
+        { ...key, shares, index_code: index },
+      );
+    }
+  }
+  return added;
 }
 
 async function loadState(connection, datasetId, venueId) {
@@ -160,7 +245,7 @@ function anchorsFor(instrument, days, state) {
 /** Closes for every day: a random walk in log price that passes exactly through the anchors (Brownian bridge). */
 function closePath(symbol, count, anchors, profile) {
   const known = [...anchors.entries()].sort((a, b) => a[0] - b[0]);
-  if (known.length === 0) known.push([Math.floor(count / 2), 1000n * RUPIAH]);
+  if (known.length === 0) known.push([Math.floor(count / 2), BigInt(profile.price ?? 1000) * RUPIAH]);
   const points = [...known];
   if (points[0][0] !== 0) points.unshift([0, BigInt(Math.round(Number(points[0][1]) * profile.startFactor))]);
   const last = points[points.length - 1];
@@ -189,7 +274,7 @@ function buildStock(instrument, sessions, state, datasetId) {
     .filter((s) => s.INSTRUMENT_ID === instrument.INSTRUMENT_ID)
     .map((s) => ({ from: s.STARTS_AT, to: s.ENDS_AT }));
   const isSuspended = (day) => suspended.some((s) => s.from <= day.CLOSES_AT && (s.to === null || s.to > day.CLOSES_AT));
-  const days = sessions.filter((day) => !isSuspended(day)).map((day) => ({ ...day, d: day.D }));
+  const days = sessions.filter((day) => day.D >= (profile.listed ?? START_DATE) && !isSuspended(day)).map((day) => ({ ...day, d: day.D }));
   if (days.length === 0) return { bars: [], quotes: [], updates: [], closes: new Map() };
 
   const raw = closePath(symbol, days.length, anchorsFor(instrument, days, state), profile);
@@ -315,6 +400,7 @@ async function main() {
   const db = await createDatabase(config.db, createSilentLogger());
   try {
     const summary = await db.withTransaction(async (connection) => {
+      const stocks = await addStocks(connection, venueId);
       const state = await loadState(connection, datasetId, venueId);
       if (state.sessions.length === 0) throw new Error('No closed trading session since 2025 in the calendar.');
 
@@ -360,10 +446,10 @@ async function main() {
           indexBars,
         );
       }
-      return { days: state.sessions.length, bars: bars.length, updated: updates.length, quotes: quotes.length, indexBars: indexBars.length, from: state.sessions[0].D, to: state.sessions[state.sessions.length - 1].D };
+      return { stocks, days: state.sessions.length, bars: bars.length, updated: updates.length, quotes: quotes.length, indexBars: indexBars.length, from: state.sessions[0].D, to: state.sessions[state.sessions.length - 1].D };
     });
     console.log(
-      `Market history ${summary.from} .. ${summary.to} (${summary.days} trading days): ${summary.bars} daily bars added, ${summary.updated} completed, ` +
+      `Market history ${summary.from} .. ${summary.to} (${summary.days} trading days): ${summary.stocks} stocks added, ${summary.bars} daily bars added, ${summary.updated} completed, ` +
         `${summary.quotes} closing quotes, ${summary.indexBars} index levels.`,
     );
   } finally {

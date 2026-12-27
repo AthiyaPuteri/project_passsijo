@@ -208,7 +208,7 @@ async function main() {
     equal((await orders(web)).length, 1, 'orders in the browser');
     const after = await cash(web);
     equal(await cash(phone).then((view) => view.buyingPower), after.buyingPower, 'buying power on both');
-    equal(Number(before.buyingPower) - Number(after.buyingPower), Number(copies[0].body.reservedCash), 'one hold');
+    equal((Number(before.buyingPower) - Number(after.buyingPower)).toFixed(2), copies[0].body.reservedCash, 'one hold');
   });
 
   await check('S08', 'a lost reply is found again with the same key, and there is no second order', async () => {
