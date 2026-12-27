@@ -1,0 +1,65 @@
+# What was missing
+
+Checked on 27 December 2026 on `main` (commit `0c102f67`), before anything was changed. Every side was compared with the guides and then really run together.
+
+State words: **Fixed** (done and tested), **Decision** (someone must choose), **Later** (needs a platform, a phone or another day), **Known** (left as it is on purpose).
+
+## Database
+
+| # | Gap | State |
+| --- | --- | --- |
+| D1 | Nothing was missing in the schema: 119 tables, checked against the generator's definition | None |
+| D2 | The DEV price history is almost empty; the last prices are from 23 December | Known. `npm run seed:market` fills it |
+| D3 | No backup, and a restore was never tried (S16) | Later |
+| D4 | The Oracle admin password (`sys` and `system`) was once committed to this public repo | Fixed on 27 December 2026: replaced, and the old one is refused. See [05](05-gateway-and-security.md#replace-the-leaked-secrets) |
+| D5 | On this computer the container `oracle-alp` opened port 1521 to the whole network, because it was made with an older command | Fixed on 27 December 2026: made again, for this computer only. See [05](05-gateway-and-security.md#close-the-database-port) |
+
+## Backend
+
+| # | Gap | State |
+| --- | --- | --- |
+| B1 | One signed-in user could send unlimited requests: only sign-in, posts, uploads and the assistant had a limit | Fixed: 120 changes and 1,200 reads a minute per user |
+| B2 | No test for a database that saves an order but loses the answer (S09, decision D04) | Fixed: both outcomes tested |
+| B3 | `.env.example` opened the API to the whole network (`HOST=0.0.0.0`) | Fixed in the example. **Your own `backend/.env` still says `0.0.0.0`** |
+| B4 | A portfolio was marked "old data" every evening and weekend, because the last price is always old then | Fixed: only while the market trades |
+| B5 | Three secrets in `backend/.env` were once committed to this public repo: `DB_PASSWORD`, `JWT_SECRET_HEX`, `DEV_DEMO_PASSWORD` | Fixed on 27 December 2026: replaced, and the old ones are refused. See [05](05-gateway-and-security.md#replace-the-leaked-secrets) |
+| B6 | No password recovery, and staff sign in with an e-mailed code instead of a passkey | Known (decision D05) |
+| B7 | 37 warnings from `npm audit` in development tools (9 high). None in what runs on the server | Known: no fix without breaking changes |
+
+## Web
+
+| # | Gap | State |
+| --- | --- | --- |
+| W1 | Ordering, cancelling, a new run and transfers were switched off, because they had never been tried on the real backend | Fixed: tried and switched on for localhost. The default stays off |
+| W2 | **A new customer cannot get past the first onboarding step on the real backend**: there is no approved terms text (decision of 22 December 2026: draft text only with mock data) | **Decision** |
+| W3 | After an order was refused with "too many requests", the web said the result was unclear | Fixed: it says nothing was sent |
+| W4 | "Data lama" showed on every stock when the market was closed | Fixed |
+| W5 | No production build that talks to the real backend | Fixed: `build:gateway` |
+| W6 | The guide wants "Simulasi — menggunakan uang virtual" on every screen; the web does not show it | Known: removed by the owner on 22 December 2026 |
+
+## Mobile
+
+| # | Gap | State |
+| --- | --- | --- |
+| M1 | A phone that was removed from the account could never sign in again, because it kept its old device key | Fixed: the next sign-in asks for a new code |
+| M2 | **With balances visible, Android's app switcher shows them** (S13). The app hides them, but Android takes its picture first | Open: needs native code, so an installed app |
+| M3 | The app was never tried as an APK, on a real phone, or on an iPhone | Later |
+| M4 | The test build (`preview`) may use Firebase instead of the BIONS backend | Known: chosen in `mobile/bions-mobile/docs/BUILD.md` |
+| M5 | The Firebase code is inside every build, also when it is not used | Known. The project's key and id are not in the backend build |
+| M6 | The phone records that the terms were accepted without showing a text | **Decision**, together with W2 |
+| M7 | 7 warnings from `npm audit` in packages of the app (2 high) | Known: no fix without breaking changes |
+| M8 | No real push notifications from the backend | Known: "not now" |
+
+Features the web has and the phone does not: hiding balances on the Dana and order screens, PDF or research on a post, choosing a cover, naming devices, making and deleting watchlists, index history, starting a new run, community topics, post history, most cited, cash activity. The staff area is only on the web by design.
+
+## Between the parts
+
+| # | Gap | State |
+| --- | --- | --- |
+| X1 | No single HTTPS address like on a server, so cookies, headers and caching could not be checked | Fixed: the gateway in `infra/` |
+| X2 | No automatic check with a browser and a phone at the same time | Fixed: `npm run test:acceptance` |
+| X3 | No hosting, public certificate, image registry, monitoring or rollback | Later, with the platform |
+
+## Already in place
+
+These controls from the guides were checked and needed no work: strict input checks on every route, exact list of allowed web addresses, private answers never cached, passwords and refresh tokens stored only as hashes, a refresh token that works once, sign-in codes for new devices and for staff, orders that cannot be sent twice, orders that never fill on an old price, file scanning before anyone can open a file, a container that does not run as root, a secret scan, and automatic checks on GitHub for all parts.
