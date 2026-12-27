@@ -1,0 +1,52 @@
+# The gateway: one HTTPS address for the web build and the API, the way a server will run it.
+# Used by the `web` service in compose.yml. On a server, set SITE_ADDRESS to the real name and
+# Caddy fetches a certificate by itself; for localhost it signs one with its own local authority.
+{$SITE_ADDRESS:localhost} {
+	root * /srv
+	encode
+	header {
+		X-Content-Type-Options nosniff
+		# 0 on this computer: the API's own one-year value would push every http://localhost to HTTPS too.
+		>Strict-Transport-Security "max-age={$HSTS_SECONDS:0}"
+		-Server
+		-Via
+	}
+
+	# The whole address goes to the API, which answers errors as JSON. Health checks and docs stay inside.
+	handle /api/* {
+		reverse_proxy {$API_UPSTREAM:api:3000}
+	}
+
+	# A missing file is a 404, never the web page.
+	handle /assets/* {
+		header Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	@private path /health* /docs* /metrics*
+	handle @private {
+		respond 404
+	}
+
+	# Every other address is a page of the web app. Keep these headers equal to frontend/vercel.json.
+	handle {
+		header {
+			Cache-Control no-cache
+			Content-Security-Policy "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			X-Frame-Options DENY
+			Referrer-Policy same-origin
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		}
+		try_files {path} /index.html
+		file_server
+	}
+
+	handle_errors {
+		header {
+			X-Content-Type-Options nosniff
+			-Cache-Control
+			-Server
+		}
+		respond "{err.status_code} {err.status_text}"
+	}
+}
