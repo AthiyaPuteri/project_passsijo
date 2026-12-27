@@ -43,6 +43,7 @@ describe('classifySubmissionFailure: only what the contract establishes is defin
     [api(409, 'IDEMPOTENCY_KEY_REUSED'), 'REJECTED', 'KEY_CONFLICT'],
     [api(503, 'SERVICE_PAUSED', { retryAfterSeconds: 10 }), 'REJECTED', 'UNAVAILABLE_NOW'],
     [api(503, 'DATABASE_BUSY', { retryAfterSeconds: 2 }), 'REJECTED', 'UNAVAILABLE_NOW'],
+    [api(429, 'TOO_MANY_REQUESTS', { retryAfterSeconds: 30 }), 'REJECTED', 'UNAVAILABLE_NOW'],
     [api(503, 'SETTLEMENT_CALENDAR_MISSING'), 'REJECTED', 'UNAVAILABLE_NOW'],
   ])('%#: status %s -> %s (%s)', (error, kind, category) => {
     expect(classifySubmissionFailure(error)).toMatchObject({ kind, category, status: error.status, code: error.code });
@@ -59,7 +60,7 @@ describe('classifySubmissionFailure: only what the contract establishes is defin
   });
   it.each([
     ['an unknown 409 code', api(409, 'SOMETHING_NEW')], ['an unknown 503 code', api(503, 'SOMETHING_NEW')], ['a plain 500', api(500, 'INTERNAL_ERROR')], ['a 403 (not in the contract of this route)', api(403, 'FORBIDDEN')],
-    ['a 429', api(429, 'TOO_MANY_REQUESTS')], ['an unknown 404', api(404, 'NOT_THERE')], ['a 502 page', api(502, ERROR_CODES.NON_JSON_ERROR_RESPONSE)], ['a 200-range oddity', api(204, 'X')],
+    ['an unknown 404', api(404, 'NOT_THERE')], ['a 502 page', api(502, ERROR_CODES.NON_JSON_ERROR_RESPONSE)], ['a 200-range oddity', api(204, 'X')],
   ])('%s is OUTCOME_UNCERTAIN("UNRECOGNIZED"): an unfamiliar answer is never made a definite failure', (_name, error) => {
     expect(classifySubmissionFailure(error)).toMatchObject({ kind: 'OUTCOME_UNCERTAIN', reason: 'UNRECOGNIZED' });
   });

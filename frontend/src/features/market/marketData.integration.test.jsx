@@ -368,6 +368,14 @@ describe('prices of the rows', () => {
     expect(await within(await rows.findByRole('row', { name: /BNSA/ })).findByText('Data lama')).toBeInTheDocument();
     expect(within(rows.getByRole('row', { name: /BMDK/ })).getByText('Dihentikan sementara')).toBeInTheDocument();
   });
+
+  it('after the close every price is old for the server; the list does not call the last price of the day old', async () => {
+    server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ instrumentId: 1, symbol: 'BNSA', observedAt: '2026-12-10T07:05:00Z', lastPrice: '5500.00', tradingStatus: 'CLOSED', isStale: true, ageSeconds: 90000, maxQuoteAgeSeconds: 15 })));
+    renderApp('/app/market', { user: CUSTOMER });
+    const row = within(await within(await table()).findByRole('row', { name: /BNSA/ }));
+    expect(await row.findByText('5.500,00')).toBeInTheDocument();
+    expect(row.queryByText('Data lama')).not.toBeInTheDocument();
+  });
 });
 
 describe('session safety and access', () => {

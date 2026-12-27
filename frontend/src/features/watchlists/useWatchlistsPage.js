@@ -4,6 +4,7 @@ import { useLanguage } from '../../i18n/index.js';
 import { translate } from '../../i18n/translate.js';
 import { getMarketApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
+import { isPriceOld } from '../../utils/priceChange.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
 import { WATCHLIST_MESSAGES } from './messages.js';
 import { useWatchlistLists } from './useWatchlistLists.js';
@@ -54,7 +55,7 @@ export function useWatchlistsPage() {
         name: item.name,
         last: item.quote ? item.quote.lastPrice : null,
         observedAt: item.quote ? item.quote.observedAt : null,
-        stale: item.quote ? item.quote.isStale : false,
+        stale: isPriceOld(item.quote),
         suspended: statusWord(item.status, language),
       })),
     })) ?? null;

@@ -55,7 +55,7 @@ Salin `.env.example` ke `.env.local` bila perlu mengubah nilai. Nilai `VITE_*` m
 | `VITE_APP_ENV` | `development`, `test`, `staging`, `production` (alias `dev`, `prod`). Wajib di build produksi | `development` (dev) |
 | `VITE_ENABLE_AI` | Menampilkan asisten belajar AI (tombol bulat di sudut halaman pelanggan; di layar kecil lewat Menu). Nilai: `true`, `false`, `1`, `0` | `false` |
 | `VITE_ENABLE_PUSH` | Feature flag push. Nilai: `true`, `false`, `1`, `0` | `false` |
-| `VITE_ENABLE_ORDER_SUBMISSION` | Saklar pengiriman order pelanggan (Review, Kirim, dan layanan `POST /orders`; Batch 17b-PM). **Mati bila kosong, di semua mode.** Nyalakan hanya di mock development atau setelah kontrak order terverifikasi di backend nyata. Nilai: `true`, `false`, `1`, `0` | `false` |
+| `VITE_ENABLE_ORDER_SUBMISSION` | Saklar pengiriman order pelanggan (Review, Kirim, dan layanan `POST /orders`; Batch 17b-PM). **Mati bila kosong, di semua mode.** Nyalakan di mock development, atau di backend yang sudah dicoba: localhost sudah (27 Desember 2026, `docs/integration/03-web.md` di akar repo). Nilai: `true`, `false`, `1`, `0` | `false` |
 | `VITE_DEV_PROXY_TARGET` | Target proxy `/api` saat dev (opsional) | `http://localhost:3000` |
 
 ### Proxy development

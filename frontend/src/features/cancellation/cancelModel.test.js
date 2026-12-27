@@ -96,6 +96,7 @@ describe('classifyCancelFailure: what a failed POST means (as data; anything unk
     [404, 'ORDER_NOT_FOUND', 'NOT_FOUND'],
     [400, 'VALIDATION_FAILED', 'INPUT'],
     [503, 'DATABASE_BUSY', 'UNAVAILABLE_NOW'],
+    [429, 'TOO_MANY_REQUESTS', 'UNAVAILABLE_NOW'],
     [503, 'SERVICE_UNAVAILABLE', 'UNAVAILABLE_NOW'],
     [409, 'ORDER_STATUS_UNCERTAIN', 'UNAVAILABLE_NOW'],
   ])('%s %s is REJECTED (%s)', (status, code, category) => {
@@ -126,8 +127,8 @@ describe('classifyCancelFailure: what a failed POST means (as data; anything unk
     expect(classifyCancelFailure(err(null, ERROR_CODES.REQUEST_ABORTED))).toMatchObject({ kind: 'REJECTED', category: 'NOT_SENT' });
   });
 
-  it('anything not listed is OUTCOME_UNCERTAIN UNRECOGNIZED: a 500, a 429, an unfamiliar 409, a 404 with another code, a plain Error', () => {
-    for (const failure of [err(500, 'INTERNAL_ERROR'), err(429, 'RATE_LIMITED'), err(409, 'SOMETHING_NEW'), err(404, 'PAPER_RUN_NOT_FOUND'), new Error('x'), 'text', null]) {
+  it('anything not listed is OUTCOME_UNCERTAIN UNRECOGNIZED: a 500, an unfamiliar 409, a 404 with another code, a plain Error', () => {
+    for (const failure of [err(500, 'INTERNAL_ERROR'), err(409, 'SOMETHING_NEW'), err(404, 'PAPER_RUN_NOT_FOUND'), new Error('x'), 'text', null]) {
       expect(classifyCancelFailure(failure)).toMatchObject({ kind: 'OUTCOME_UNCERTAIN', reason: 'UNRECOGNIZED' });
     }
   });

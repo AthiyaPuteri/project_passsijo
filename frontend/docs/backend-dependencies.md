@@ -4,8 +4,8 @@
 **Project:** BIONS Frontend
 **Status:** Frontend-first development
 **Scope:** Authentication & Session Management (Batch 8) dan audit integrasi seluruh frontend–backend (§9)
-**Backend Integration:** PARTIAL — diuji manual dengan backend nyata di komputer lokal (17 Desember 2026); belum ada backend yang di-hosting
-**Last updated:** 21 Desember 2026 (audit integrasi frontend–backend, §9)
+**Backend Integration:** Tersambung di localhost (27 Desember 2026, §9.7); belum ada backend yang di-hosting
+**Last updated:** 27 Desember 2026 (integrasi localhost, §9.7)
 
 ---
 
@@ -31,7 +31,7 @@ Pengujian dan perubahan backend akan dilakukan pada tahap integrasi tersendiri.
 
 ### BE-01 — Logout Cookie Ownership (B-4)
 
-**Status:** OPEN (diperiksa ulang di kode 21 Desember 2026: masih terjadi)
+**Status:** SELESAI (21 Desember 2026, INTG-04 di §9.5; tes `frontendGaps.test.js` di backend). Uraian di bawah mencatat keadaan sebelumnya.
 **Prioritas:** HIGH
 **Kategori:** Backend Security
 
@@ -111,10 +111,10 @@ Perilaku refresh cookie pada setiap kategori kegagalan telah diverifikasi dan ko
 | BE-04 | Device Verification | Backend harus memvalidasi challenge, OTP, expiration, dan attemptsLeft. | PARTIALLY VERIFIED (17 Des 2026): challenge dengan kode benar → 200; `attemptsLeft` tampil; challenge terikat cookie perangkat (tanpa cookie: 401 `CODE_CHALLENGE_INVALID`, diamati lewat API); 429 `TOO_MANY_CODES` setelah 5 kode per 15 menit (lewat API). Belum diuji: kode salah, kode kedaluwarsa, dan tampilan 429 di UI |
 | BE-05 | Identity Verification | `GET /me` harus mengembalikan identitas dan role sesuai kontrak. | VERIFIED (17 Des 2026): `GET /me` 200 setelah masuk; customer dan staf masuk ke area masing-masing |
 | BE-06 | Session Bootstrap | Refresh cookie harus mendukung pemulihan sesi setelah browser reload. | VERIFIED secara lokal (17 Des 2026): setiap muat ulang halaman memanggil `POST /auth/refresh` (200) lalu `GET /me`. Hanya dengan origin yang sama lewat proxy Vite; lintas domain belum (BE-09, BE-10) |
-| BE-07 | Refresh Rotation | Rotasi refresh token harus konsisten ketika digunakan dari browser. | PARTIALLY VERIFIED: refresh berurutan berkali-kali berhasil (17 Des 2026); dua tab bersamaan (INT-09) belum diuji |
+| BE-07 | Refresh Rotation | Rotasi refresh token harus konsisten ketika digunakan dari browser. | PARTIALLY VERIFIED: refresh berurutan berkali-kali berhasil (17 Des 2026); dua tab bersamaan (INT-09) berhasil di backend nyata lokal (27 Des 2026) |
 | BE-08 | Session Revocation | Logout harus menghasilkan pencabutan sesi sesuai kontrak. | PARTIALLY VERIFIED: logout 204, lalu refresh berikutnya 401 `REFRESH_TOKEN_INVALID` (17 Des 2026); access token langsung ditolak setelah logout menurut tes backend (lihat FE-BE-05) |
 | BE-09 | Cookie Attributes | HttpOnly, Secure, SameSite, Path, dan atribut cookie lainnya harus sesuai deployment. | CHECKED IN CODE (21 Des 2026): refresh dan device cookie `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` hanya di production. **Strict berarti frontend dan API harus berada di situs yang sama** (§9.1) |
-| BE-10 | CORS & Origin | Browser harus dapat menggunakan endpoint autentikasi pada origin frontend yang diizinkan. | NOT VERIFIED: semua uji memakai proxy Vite (origin sama). Backend memakai `cors({ origin: CORS_ORIGINS, credentials: true })` |
+| BE-10 | CORS & Origin | Browser harus dapat menggunakan endpoint autentikasi pada origin frontend yang diizinkan. | VERIFIED secara lokal (27 Des 2026): origin asing ditolak saat masuk dan refresh, lewat proxy Vite dan lewat gateway HTTPS. Backend memakai `cors({ origin: CORS_ORIGINS, credentials: true })` |
 | BE-11 | Authorization | Backend harus memvalidasi role dan hak akses secara independen dari frontend. | PARTIALLY VERIFIED: rute moderasi staf dipakai dengan akun moderator (lewat API, 17 Des 2026); penolakan customer di rute staf belum diuji dari browser |
 | BE-12 | Error Contract | HTTP status dan application error code harus sesuai OpenAPI. | PARTIALLY VERIFIED (17 Des 2026): kode error auth, pasar, dan komunitas yang ditemui sesuai harapan frontend (§9.4); satu selisih: `field` item daftar bernama `symbols.0`, sudah ditangani frontend |
 
@@ -361,7 +361,7 @@ Batch 11a hanya visual (fixture mock, kini dipindah ke `src/test/ordersFixtures.
 | ORD-10 | "Status diperbarui otomatis selama ada order terbuka" | tidak ada push/SSE di OpenAPI; polling GET biasa | IMPLEMENTED (11c, FE polling) | Kalimat ditampilkan di Daftar Order HANYA saat polling aktif (ada order tidak final di halaman). Lihat ORD-19..24. |
 | ORD-11 | "Berlaku sampai … hari ini" | `Order.expiresAt` | READY IN OPENAPI | Ditampilkan sebagai tanggal dan jam (tanpa kata "hari ini": butuh jam referensi). |
 | ORD-12 | Batalkan sisa | `POST /orders/{orderId}/cancel` (`expectedVersion` opsional, `Idempotency-Key`) | DEFERRED ke Batch 15 | Tombol digambar nonaktif dengan alasan; tanpa dialog dan tanpa request. Dialog konfirmasi FigCraft s39 dan hasil s40 ("Dibatalkan sebagian" + pesan) = Batch 15 (pesan dan label status sudah ada sebagai tampilan). |
-| ORD-13 | Kirim order / tiket order | `POST /orders` | CONNECTED (14e, mock) — **DIGERBANGKAN (17b-PM): mati kecuali `VITE_ENABLE_ORDER_SUBMISSION=true`; belum diverifikasi terhadap backend nyata** | Dari tiket di Detail saham; hasilnya membuka `/app/orders/{id}`. |
+| ORD-13 | Kirim order / tiket order | `POST /orders` | CONNECTED (14e, mock) — **DIGERBANGKAN (17b-PM): mati kecuali `VITE_ENABLE_ORDER_SUBMISSION=true`; terverifikasi di backend nyata lokal 27 Des 2026 (§9.7)** | Dari tiket di Detail saham; hasilnya membuka `/app/orders/{id}`. |
 | ORD-14 | Akun dan run di hero ("Akun simulasi utama, Run 2, aktif sejak 1 Des 2026") | `GET /accounts` | 11b | Kotak hanya informasi; Account Selector tetap backlog Batch 9. |
 | ORD-15 | Keterbatasan mock | n/a | KETERBATASAN MOCK | Dataset mock `orders.js` (11 order, id 1..11) tidak memiliki events, fills, atau reservation, dan id/isinya berbeda dari prototipe (1042/1031/1019/987). Fixture 11a bersifat presentasional dan terpisah; 11b harus memutuskan perluasan mock dengan bentuk yang sudah terverifikasi (ORD-02). Handler bisnis MSW belum menegakkan Bearer (DASH-18/MKT-16). |
 | ORD-16 | Kepemilikan dan isolasi akun/run | list: `accountId` (wajib) dan `paperRunId`; detail: tanpa keduanya | PARTIAL | Order milik pengguna dan terikat pada akun dan paper run (field pada `Order`). List dapat difilter akun+run lewat query; detail tidak, sehingga FE memverifikasi dari jawaban (ORD-02). Backend memeriksa kepemilikan run (`findOwnedRun`) dan 404 untuk order orang lain (bukti kode + OpenAPI). Mock MSW tidak menegakkan Bearer dan route detailnya mengembalikan order mana pun (diuji: FE tetap menyembunyikan order di luar konteks); keandalan jaminan backend perlu diverifikasi di Batch 22. |
@@ -713,7 +713,7 @@ Ringkasnya (27 Desember 2026): setiap layar pelanggan di desain sudah punya hala
 
 #### b. Disambungkan ke layar (27 Desember 2026)
 
-Semua baris di bawah ini sebelumnya "Belum tersedia" atau hanya baca. Mock (MSW) punya endpoint yang sama; ke backend nyata belum dicoba.
+Semua baris di bawah ini sebelumnya "Belum tersedia" atau hanya baca. Mock (MSW) punya endpoint yang sama. Yang sudah dicoba ke backend nyata ada di 9.7.
 
 | ID | Layar sekarang | Endpoint |
 |---|---|---|
@@ -738,10 +738,10 @@ Semua baris di bawah ini sebelumnya "Belum tersedia" atau hanya baca. Mock (MSW)
 | CUS-04 | Masuk lewat BIONS, akun asli dan pindah mode | Keputusan dan backend |
 | Staf | Memberi peran dan membuat akun staf | Endpoint di backend. Sekarang lewat perintah `npm run staff:create`. |
 
-#### d. Sudah dibangun, dimatikan, belum dicoba ke backend nyata
+#### d. Sudah dibangun, mati secara bawaan
 
-- Mengirim order, membatalkan order, dan memulai run baru dimatikan kecuali `VITE_ENABLE_ORDER_SUBMISSION`, `VITE_ENABLE_ORDER_CANCEL` dan `VITE_ENABLE_RUN_RESET` bernilai `true`. Hanya `.env.demo` (demo Netlify) yang menyalakannya.
-- `POST /orders`, `POST /orders/{id}/cancel`, `POST /accounts/{id}/runs` dan `POST /uploads` baru diuji dengan mock (9.4).
+- Mengirim order, membatalkan order, memulai run baru, dan transfer dana dimatikan kecuali `VITE_ENABLE_ORDER_SUBMISSION`, `VITE_ENABLE_ORDER_CANCEL`, `VITE_ENABLE_RUN_RESET` dan `VITE_ENABLE_TRANSFERS` bernilai `true`. Yang menyalakannya: `.env.demo` (demo), `.env.gateway`, dan `frontend-real` di `.claude/launch.json`.
+- Keempatnya sudah dicoba ke backend nyata pada 27 Desember 2026 (9.7). `POST /uploads` dari layar web belum.
 
 #### e. Penghalang memakai backend nyata
 
@@ -750,3 +750,18 @@ INTG-01 (belum ada backend yang di-hosting), INTG-02 (cookie refresh tidak terki
 #### f. Belum dipakai, dan memang tidak dibutuhkan layar saat ini
 
 `GET/PUT/DELETE /me/push-registration` (untuk aplikasi mobile), `POST /me/deep-links/check` (alasannya di `utils/deepLink.js`), `GET /applications/{applicationId}`, `GET /documents/{documentId}` dan `GET /uploads/{fileId}`.
+
+### 9.7 Integrasi localhost (27 Desember 2026)
+
+Web dijalankan di backend nyata di satu komputer: lewat proxy Vite, dan sebagai build jadi di belakang gateway HTTPS (`infra/`). Hasil lengkapnya ada di `docs/integration/` di akar repo (bahasa Inggris).
+
+| Yang dicoba | Hasil |
+|---|---|
+| Daftar, kode email, masuk, muat ulang, dua tab, keluar, mengeluarkan perangkat | Berhasil |
+| Kirim order, batal, run baru, isi dan tarik dana, termasuk saat balasannya hilang | Berhasil, tanpa duplikat |
+| Dua belas halaman dengan aturan keamanan (CSP) seperti di server | Berhasil, tidak ada yang diblokir |
+| API dimatikan saat halaman terbuka | Pesan jelas, tanpa data palsu |
+| Persetujuan syarat pelanggan baru | Tertahan: belum ada teks yang disetujui |
+| Order terisi pada jam bursa, unggah gambar dari layar, konsol staf | Belum dicoba |
+
+Yang masih terbuka dari 9.1: INTG-01 (hosting). INTG-02 terjawab bila web dan API memakai satu alamat, seperti di gateway.

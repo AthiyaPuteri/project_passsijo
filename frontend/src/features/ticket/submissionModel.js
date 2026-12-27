@@ -128,7 +128,7 @@ export function classifySubmissionFailure(error) {
   if (status === 400) return rejected('INPUT', code, error);
   if (status === 404 && NOT_FOUND.has(code)) return rejected('CONTEXT', code, error);
   if (status === 409 && CONFLICT.has(code)) return rejected(CONFLICT.get(code), code, error);
-  if (status === 503 && UNAVAILABLE_NOW.has(code)) return rejected('UNAVAILABLE_NOW', code, error);
+  if (status === 429 || (status === 503 && UNAVAILABLE_NOW.has(code))) return rejected('UNAVAILABLE_NOW', code, error); // 429: refused before the route, so nothing was made
   return uncertain('UNRECOGNIZED', code ?? null, error);
 }
 

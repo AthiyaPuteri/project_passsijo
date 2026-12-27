@@ -28,6 +28,7 @@ dist-ssr
 .env.*
 !.env.example
 !.env.demo
+!.env.gateway
 
 # Test output
 coverage

@@ -4,7 +4,7 @@
     {
       "name": "frontend-real",
       "runtimeExecutable": "cmd",
-      "runtimeArgs": ["/c", "cd frontend && set VITE_API_MODE=real&& set VITE_API_BASE_URL=/api/v1&& set VITE_APP_ENV=development&& npx vite --port 5173 --strictPort"],
+      "runtimeArgs": ["/c", "cd frontend && set VITE_API_MODE=real&& set VITE_API_BASE_URL=/api/v1&& set VITE_APP_ENV=development&& set VITE_ENABLE_ORDER_SUBMISSION=true&& set VITE_ENABLE_ORDER_CANCEL=true&& set VITE_ENABLE_RUN_RESET=true&& set VITE_ENABLE_TRANSFERS=true&& npx vite --port 5173 --strictPort"],
       "port": 5173
     },
     {

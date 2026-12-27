@@ -6,6 +6,7 @@ import { useAuthStore } from '../../stores/useAuthStore.js';
 import { buildHero } from '../dashboard/dashboardModel.js';
 import { useLanguage } from '../../i18n/index.js';
 import { translate } from '../../i18n/translate.js';
+import { isPriceOld } from '../../utils/priceChange.js';
 import { MARKET_MESSAGES } from './messages.js';
 import { useWatchedIds } from './pantauanContext.js';
 import { useWorkspaceAccount } from './useWorkspaceAccount.js';
@@ -87,7 +88,7 @@ export function useMarketPage(page, q = '') {
           name: item.name,
           last: quote ? quote.lastPrice : null,
           observedAt: quote ? quote.observedAt : null,
-          stale: quote ? quote.isStale : false,
+          stale: isPriceOld(quote),
           previous: item.latestDay?.previousClose ?? null,
           high: item.latestDay?.high ?? null,
           low: item.latestDay?.low ?? null,

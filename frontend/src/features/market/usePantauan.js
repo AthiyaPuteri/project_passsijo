@@ -4,6 +4,7 @@ import { getMarketApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { useLanguage } from '../../i18n/index.js';
 import { translate } from '../../i18n/translate.js';
+import { isPriceOld } from '../../utils/priceChange.js';
 import { MARKET_MESSAGES } from './messages.js';
 
 /** How many instruments the strip draws; the rest are counted ("dan N lainnya") and are on the Pantauan page (a later batch). The contract allows 50 per list and 10 lists. */
@@ -42,7 +43,7 @@ export function usePantauan() {
       name: item.name,
       last: item.quote ? item.quote.lastPrice : null,
       observedAt: item.quote ? item.quote.observedAt : null,
-      stale: item.quote ? item.quote.isStale : false,
+      stale: isPriceOld(item.quote),
       suspended: Object.hasOwn(SUSPENDED_KEY, item.status) ? translate(MARKET_MESSAGES, language, SUSPENDED_KEY[item.status]) : null,
     }));
     const stale = lists.isStale;
