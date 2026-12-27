@@ -26,8 +26,8 @@ export const ORDER_DETAIL_PREVIEW = Object.freeze({
     }),
     funds: Object.freeze({ held: '2754125.00', used: '1101650.00', remaining: '1652475.00', usedLabel: 'Terpakai untuk 2 lot terisi', remainingLabel: 'Masih ditahan untuk 3 lot' }),
     fills: Object.freeze([
-      Object.freeze({ id: 1, executedAt: '2026-12-10T07:08:00Z', quantity: 100, price: '5500.00' }),
-      Object.freeze({ id: 2, executedAt: '2026-12-10T07:11:00Z', quantity: 100, price: '5500.00' }),
+      Object.freeze({ id: 1, executedAt: '2026-12-10T07:08:00Z', quantity: 100, price: '5500.00', value: '550000.00', fees: '825.00', settlement: { status: 'PENDING', date: '2026-12-14' } }),
+      Object.freeze({ id: 2, executedAt: '2026-12-10T07:11:00Z', quantity: 100, price: '5500.00', value: '550000.00', fees: '825.00', settlement: { status: 'PENDING', date: '2026-12-14' } }),
     ]),
     events: Object.freeze([
       Object.freeze({ id: 5, occurredAt: '2026-12-10T07:11:00Z', text: 'Terisi 1 lot di 5.500,00' }),

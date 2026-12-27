@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isCanonicalMoney, minorToMoney, moneyToMinor } from '../../utils/money.js';
+import { RESEARCH_DOCUMENTS } from './researchDocuments.js';
 import { isValidBusinessDate, parseUtcInstant } from '../../utils/dates.js';
 import {
   ACCOUNT_ID,
@@ -24,9 +25,15 @@ import {
   runs,
   user,
 } from './index.js';
+import { returnPercentOf } from '../transferLedger.js';
 import { normalizePriceSteps, priceStepAt } from '../../utils/priceSteps.js';
+import { feed, replies } from './community.js';
+import { documents } from './documents.js';
 import { TICK_SIZES } from './instruments.js';
+import { notifications } from './notifications.js';
 import { priceLimitsFor } from './priceRules.js';
+import { research } from './research.js';
+import { DEMO_SUPPORT_CASES } from './support.js';
 
 const everything = { user, accounts, runs, instruments, quotes, barsByInstrument, orders, positionsByRun, cashByRun, performanceByRun };
 
@@ -462,9 +469,9 @@ describe('the ledger: cash, positions and performance agree with the orders (exa
     expect(minorToMoney(1000n * m('5000.00') + fee(1000n * m('5000.00')))).toBe('5007500.00');
   });
 
-  it('returnPercent is null (the contract: not available until a method is approved), never 0', () => {
-    for (const p of Object.values(performanceByRun)) expect(p.returnPercent).toBeNull();
-    expect(freshPerformance(ACTIVE_RUN_ID).returnPercent).toBeNull();
+  it('returnPercent is the simple return of the contract: net profit or loss over what was paid in', () => {
+    for (const p of [...Object.values(performanceByRun), freshPerformance(ACTIVE_RUN_ID)]) expect(p.returnPercent).toBe(returnPercentOf(p));
+    expect(returnPercentOf({ netProfitLoss: '-5.00', netContributions: '1000.00' })).toBe('-0.50');
   });
 
   it('the "empty" states of cash and performance are a consistent fresh run', () => {
@@ -483,6 +490,29 @@ describe('the ledger: cash, positions and performance agree with the orders (exa
     expect(p.missingPriceInstrumentIds).toEqual([]);
     expect(p.method).toBe('VAL-1.0');
   });
+});
+
+it('a notification that names an order, document, case, post or research names one that exists', () => {
+  const ids = {
+    orders: orders.map((item) => item.orderId),
+    documents: documents.map((item) => item.documentId),
+    'support/cases': DEMO_SUPPORT_CASES.map((item) => item.caseId),
+    posts: [...feed, ...replies].map((item) => item.postId),
+    research: research.map((item) => item.documentId),
+  };
+  const missing = notifications.filter(({ deepLink }) => {
+    const [, kind, id] = /^\/(.+)\/(\d+)$/.exec(deepLink ?? '') ?? [];
+    return ids[kind] && !ids[kind].includes(Number(id));
+  });
+  expect(missing.map((item) => item.deepLink)).toEqual([]);
+});
+
+it('research that a post cites exists, in that version and under that title', () => {
+  for (const link of [...feed, ...replies].flatMap((post) => post.researchLinks).filter((item) => item.available)) {
+    const document = RESEARCH_DOCUMENTS.find((item) => item.documentId === link.documentId);
+    expect(document?.title).toBe(link.title);
+    expect(document.versions.some((version) => version.versionNo === link.versionNo)).toBe(true);
+  }
 });
 
 describe('the dataset can not be changed by accident', () => {

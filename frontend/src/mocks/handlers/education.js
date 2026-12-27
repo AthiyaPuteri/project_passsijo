@@ -2,6 +2,7 @@ import { http } from 'msw';
 import { apiPath, errorResponse, fieldIssue, jsonResponse, validationError } from '../http.js';
 import { publishedLessons, TRUSTED_HOSTS } from '../researchStaffState.js';
 import { withScenario } from '../scenarios.js';
+import { readAssistant } from '../staffConsoleState.js';
 import { authenticateBearer } from './bearer.js';
 import { authenticateStaff } from './staffGate.js';
 
@@ -143,6 +144,7 @@ export const educationHandlers = [
     withScenario('education', async ({ request }) => {
       const auth = authenticateBearer(request);
       if (auth.response) return auth.response;
+      if (!readAssistant().enabled) return errorResponse({ status: 503, code: 'CAPABILITY_DISABLED', message: 'The learning assistant is switched off for now.' });
       const body = await request.json().catch(() => null);
       if (body === null) return errorResponse({ status: 400, code: 'MALFORMED_JSON', message: 'The request body is not valid JSON.' });
       const { question, language = 'id', history = [], ...unknown } = body;

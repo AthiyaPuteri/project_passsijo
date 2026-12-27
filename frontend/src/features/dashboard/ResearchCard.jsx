@@ -18,7 +18,7 @@ export function ResearchCard({ section, onAskAssistant }) {
   const t = useT(DASHBOARD_MESSAGES);
   return (
     <Panel labelledBy="riset-title" busy={section.status === 'loading'}>
-      <PanelHeader id="riset-title" title={t('research.title')} pillar="learn" pillarLabel="LEARN" action={<DashboardLink to="/app/research">{t('research.all')}</DashboardLink>} />
+      <PanelHeader id="riset-title" title={t('research.title')} action={<DashboardLink to="/app/research">{t('research.all')}</DashboardLink>} />
       <SectionView section={section} loadingLabel={t('research.loading')} emptyTitle={t('research.empty')} placeholderClass="min-h-[140px]" skeleton={{ shape: 'text', rows: 2 }}>
         {(research) => (
           <ul className="mo-rows mt-4">

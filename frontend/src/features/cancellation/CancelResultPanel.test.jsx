@@ -13,7 +13,7 @@ const FORBIDDEN = /dana (yang )?(dilepas|kembali|dikembalikan)|dilepas|dikembali
 describe('CancelResultPanel (FigCraft s40 and the states the design does not have), Batch 15b: what each state says', () => {
   it('CANCELED: "dikonfirmasi server", what was cancelled and that the fills stay, from the order the server answered with', () => {
     show('canceled');
-    expect(screen.getByRole('heading', { level: 2, name: 'Pembatalan berhasil dikonfirmasi server.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Pembatalan berhasil dikonfirmasi server' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Sisa 3 lot sudah dibatalkan. 2 lot yang sudah terisi tetap berlaku.');
     expect(screen.getByText('Nomor order').nextSibling).toHaveTextContent('1042');
     expect(screen.getByText('Dibatalkan')).toBeInTheDocument(); // the contract status CANCELED, always worded "Dibatalkan" (Batch 11b), never "Dibatalkan sebagian"
@@ -29,8 +29,8 @@ describe('CancelResultPanel (FigCraft s40 and the states the design does not hav
 
   it('CANCELED by a recheck says it was confirmed by a recheck; money and settlement are not mentioned, only a pointer to the Portofolio', () => {
     show('canceled-recovered');
-    expect(screen.getByRole('status')).toHaveTextContent('Status ini dipastikan lewat pemeriksaan ulang.');
-    expect(screen.getByText('Kas dan daya beli terbaru dapat dilihat di Portofolio.')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Status ini dipastikan lewat pemeriksaan ulang');
+    expect(screen.getByText('Kas dan daya beli terbaru dapat dilihat di Portofolio')).toBeInTheDocument();
   });
 
   it('a replayed answer is said to be the stored answer of the same request: no second cancellation', () => {
@@ -42,7 +42,7 @@ describe('CancelResultPanel (FigCraft s40 and the states the design does not hav
   it('a cancelled order whose filled quantity the server did not give does not guess a remainder', () => {
     const { cancellation } = cancelPreviewOf('canceled');
     render(<CancelResultPanel cancellation={{ ...cancellation, outcome: { ...cancellation.outcome, order: { ...cancellation.outcome.order, filledQuantity: null } } }} lotSize={100} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Order ini sudah dibatalkan.');
+    expect(screen.getByRole('status')).toHaveTextContent('Order ini sudah dibatalkan');
     expect(screen.queryByText('Terisi')).not.toBeInTheDocument();
   });
 
@@ -67,7 +67,7 @@ describe('CancelResultPanel (FigCraft s40 and the states the design does not hav
     expect(screen.getByRole('status')).toHaveTextContent('Saat diperiksa, order berstatus "Dibatalkan" (versi 6).');
     expect(screen.getByRole('status')).toHaveTextContent('Itu belum menunjukkan apa yang terjadi pada permintaan ini.');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('belum pasti'); // still uncertain, never a success heading
-    expect(screen.queryByText('Pembatalan berhasil dikonfirmasi server.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Pembatalan berhasil dikonfirmasi server')).not.toBeInTheDocument();
   });
 
   it('RECOVERING: says nothing new is sent; the check button is aria-disabled and aria-busy (NOT disabled) and its click does nothing', async () => {
@@ -118,7 +118,7 @@ describe('CancelResultPanel (FigCraft s40 and the states the design does not hav
   it('AUTH_REQUIRED: the sign-in ended before the cancellation was processed', () => {
     show('auth');
     expect(screen.getByRole('heading', { level: 2, name: 'Perlu masuk lagi' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Sesi masuk berakhir sebelum pembatalan diproses.');
+    expect(screen.getByRole('status')).toHaveTextContent('Sesi masuk berakhir sebelum pembatalan diproses');
     expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeInTheDocument();
   });
 
@@ -127,7 +127,7 @@ describe('CancelResultPanel (FigCraft s40 and the states the design does not hav
     const onOpenOrders = vi.fn();
     show('unavailable', { onOpenOrders });
     expect(screen.getByRole('heading', { level: 2, name: 'Status pembatalan sebelumnya tidak dapat diperiksa' })).toBeInTheDocument();
-    expect(screen.getByText('Periksa status order di Daftar order sebelum membatalkan lagi.')).toBeInTheDocument();
+    expect(screen.getByText('Periksa status order di Daftar order sebelum membatalkan lagi')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Buka Daftar order' }));
     expect(onOpenOrders).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /coba lagi|periksa status/i })).not.toBeInTheDocument();

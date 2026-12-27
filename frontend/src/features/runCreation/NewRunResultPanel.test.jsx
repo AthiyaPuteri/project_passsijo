@@ -13,14 +13,14 @@ const FORBIDDEN = /hapus|menghapus|reset seluruh|dihapus|dikembalikan|dilepas|re
 describe('NewRunResultPanel (FigCraft s42 blocked state, and the states the design does not have), Batch 15c: what each state says', () => {
   it('CREATED: "dikonfirmasi server", the old run closed with its history kept, the new run, and ONLY the server\'s own figures (start time, starting cash "menurut server", rules version)', () => {
     show('created');
-    expect(screen.getByRole('heading', { level: 2, name: 'Run baru dikonfirmasi server.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Run baru dikonfirmasi server' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Run 2 sudah ditutup dan riwayatnya tetap tersimpan. Run 3 dimulai.');
     expect(screen.getByText('Run yang ditutup').nextSibling).toHaveTextContent('Run 2');
     expect(screen.getByText('Run baru').nextSibling).toHaveTextContent('Run 3');
     expect(screen.getByText('Dimulai')).toBeInTheDocument();
     expect(screen.getByText('Modal awal (menurut server)')).toBeInTheDocument();
     expect(screen.getByText('Versi aturan').nextSibling).toHaveTextContent('SIM-RULES-1.2');
-    expect(screen.getByText('Kas, posisi, dan kinerja run baru dibaca dari server; angkanya tidak dihitung di layar ini.')).toBeInTheDocument();
+    expect(screen.getByText('Kas, posisi, dan kinerja run baru dibaca dari server; angkanya tidak dihitung di layar ini')).toBeInTheDocument();
   });
 
   it('CREATED with only the identities the server must give: no start time, no starting cash, no rules version is drawn (null is not zero, and nothing is made up)', () => {
@@ -45,7 +45,7 @@ describe('NewRunResultPanel (FigCraft s42 blocked state, and the states the desi
 
   it('CREATED by a recheck says it was confirmed by a recheck; a replayed answer says it is the stored answer: no third run', () => {
     show('created-recovered');
-    expect(screen.getByRole('status')).toHaveTextContent('Status ini dipastikan lewat pemeriksaan ulang.');
+    expect(screen.getByRole('status')).toHaveTextContent('Status ini dipastikan lewat pemeriksaan ulang');
     const { runState } = newRunPreviewOf('created');
     render(<NewRunResultPanel runState={{ ...runState, outcome: { ...runState.outcome, replayed: true } }} />);
     expect(screen.getAllByRole('status').at(-1)).toHaveTextContent('tidak ada run ketiga');
@@ -72,7 +72,7 @@ describe('NewRunResultPanel (FigCraft s42 blocked state, and the states the desi
     expect(screen.getByRole('status')).toHaveTextContent('Saat diperiksa, run aktif akun ini adalah Run 3.');
     expect(screen.getByRole('status')).toHaveTextContent('Itu belum menunjukkan apakah permintaan ini yang memulainya.');
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('belum pasti');
-    expect(screen.queryByText('Run baru dikonfirmasi server.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Run baru dikonfirmasi server')).not.toBeInTheDocument();
   });
 
   it('RECOVERING: says nothing new is sent; the check button is aria-disabled and aria-busy (NOT disabled) and its click does nothing', async () => {
@@ -119,7 +119,7 @@ describe('NewRunResultPanel (FigCraft s42 blocked state, and the states the desi
   it('AUTH_REQUIRED: the sign-in ended before the request was processed', () => {
     show('auth');
     expect(screen.getByRole('heading', { level: 2, name: 'Perlu masuk lagi' })).toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Sesi masuk berakhir sebelum permintaan diproses.');
+    expect(screen.getByRole('status')).toHaveTextContent('Sesi masuk berakhir sebelum permintaan diproses');
     expect(screen.getByRole('button', { name: 'Coba lagi' })).toBeInTheDocument();
   });
 
@@ -128,7 +128,7 @@ describe('NewRunResultPanel (FigCraft s42 blocked state, and the states the desi
     const onOpenOrders = vi.fn();
     show('unavailable', { onOpenOrders });
     expect(screen.getByRole('heading', { level: 2, name: 'Status run baru sebelumnya tidak dapat diperiksa' })).toBeInTheDocument();
-    expect(screen.getByText('Periksa Portofolio untuk run yang aktif sebelum memulai run baru lagi.')).toBeInTheDocument();
+    expect(screen.getByText('Periksa Portofolio untuk run yang aktif sebelum memulai run baru lagi')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Buka Portofolio' }));
     expect(onOpenOrders).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /coba lagi|periksa status/i })).not.toBeInTheDocument();

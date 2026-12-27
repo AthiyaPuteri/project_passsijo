@@ -1,9 +1,9 @@
 import { useState } from 'react';
-import { EmptyState, ErrorState, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
+import { Breadcrumb, EmptyState, ErrorState, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { POST_PAD, PostCard } from '../profile/PostCard.jsx';
 import { PostSection } from '../profile/PostSection.jsx';
-import { ReportDialog } from '../profile/ProfileDialogs.jsx';
+import { DeleteDialog, ReportDialog } from '../profile/ProfileDialogs.jsx';
 import { ProfileLink, TEXT_LINK } from '../profile/ProfileLink.jsx';
 import { COMMUNITY_PATH, postPath } from '../profile/profileLinks.js';
 import { canEdit, describeReadError, formatCount } from '../profile/profileModel.js';
@@ -31,16 +31,16 @@ function WithoutPost({ post }) {
   const gone = post.status === 'gone';
   return (
     <div className="flex flex-col gap-6">
-      <h1 id={TITLE_ID} tabIndex={-1} className="text-page font-bold text-ink outline-none">{t(gone ? 'popup.gone' : 'detail.title')}</h1>
+      <h1 id={TITLE_ID} tabIndex={-1} className="text-page font-bold text-ink outline-none">{t(post.deleted ? 'deleted.title' : gone ? 'popup.gone' : 'detail.title')}</h1>
       {post.status === 'loading' ? <LoadingState label={t('loadingPost')} shape="text" rows={5} /> : null}
       {post.status === 'error' ? <ErrorState title={t('postError')} message={describeReadError(post.error, language)} requestId={post.error?.requestId ?? null} onRetry={post.retry} retrying={post.retrying} /> : null}
-      {gone ? <EmptyState title={t('goneTitle')} description={t('detail.goneText')} action={<Back />} /> : null}
+      {gone ? <EmptyState title={t(post.deleted ? 'deleted.title' : 'goneTitle')} description={t(post.deleted ? 'deleted.text' : 'detail.goneText')} action={<Back />} /> : null}
     </div>
   );
 }
 
 /** The replies, oldest first, with the form for a new one below them, and the form of one that is being changed in its place. */
-function Replies({ post, me, replies, actions, onPageChange, onReport }) {
+function Replies({ post, me, replies, actions, onPageChange, onReport, onDelete }) {
   const t = useT(COMMUNITY_MESSAGES);
   const language = useLanguage();
   const [editing, setEditing] = useState(null); // the id of one of my replies
@@ -89,6 +89,7 @@ function Replies({ post, me, replies, actions, onPageChange, onReport }) {
             message={actions.messages[`post:${reply.postId}`]}
             onReact={me.status === 'none' ? null : actions.react}
             onReport={onReport}
+            onDelete={(own) => { setDone(null); onDelete(own); }}
             onEdit={() => { setDone(null); setEditing(reply.postId); }}
           />
         )
@@ -99,7 +100,7 @@ function Replies({ post, me, replies, actions, onPageChange, onReport }) {
         <div className="mt-6 border-t border-line pt-6">
           {me.status === 'loading' ? <LoadingState embedded label={t('loadingMe')} shape="text" rows={3} /> : null}
           {me.status === 'none' ? <ProfileNeeded what="reply" /> : null}
-          {me.status === 'ready' || me.status === 'error' ? <ReplyForm reply={null} saving={actions.pending.reply === true} onSend={send} about={post.symbols} /> : null}
+          {me.status === 'ready' || me.status === 'error' ? <ReplyForm reply={null} saving={actions.pending.reply === true} onSend={send} keepAs={`reply:${post.postId}`} about={post.symbols} /> : null}
         </div>
       ) : null}
     </PostSection>
@@ -124,6 +125,7 @@ function Replies({ post, me, replies, actions, onPageChange, onReport }) {
 export function PostDetailPage({ post: section, replies, me, topics, stocks, actions, editing, onEditingChange, onPageChange, history = null }) {
   const t = useT(COMMUNITY_MESSAGES);
   const [reported, setReported] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [saved, setSaved] = useState(null);
   if (section.status !== 'ready') return <Reveal status={section.status}><WithoutPost post={section} /></Reveal>; // the same region as the post below, so a slow post comes in once
 
@@ -146,14 +148,18 @@ export function PostDetailPage({ post: section, replies, me, topics, stocks, act
     actions.clearMessages(); // an old failure does not belong to the dialog that opens now
     setReported(target);
   };
+  const askDelete = (target) => {
+    actions.clearMessages();
+    setDeleting(target);
+  };
   const form = { saving: actions.pending[`edit:${post.postId}`] === true, onSend: save, onCancel: closeForm };
   const postForm = { ...form, onUpload: actions.upload };
+  const title = t(isReply ? 'popup.titleReply' : 'popup.title', { name: post.authorName });
 
   return (
     <Reveal status={section.status} className="flex flex-col gap-6">
-      <h1 id={TITLE_ID} tabIndex={-1} className="break-words text-page font-bold text-ink outline-none">
-        <ProfileLink to={COMMUNITY_PATH} className="mo-link focus-ring inline-flex min-h-11 items-center rounded-sm"><span className="mo-link-text">{t('title')}</span></ProfileLink> / {t(isReply ? 'popup.titleReply' : 'popup.title', { name: post.authorName })}
-      </h1>
+      <h1 id={TITLE_ID} tabIndex={-1} className="sr-only">{title}</h1>
+      <Breadcrumb current={title}><ProfileLink to={COMMUNITY_PATH}>{t('title')}</ProfileLink></Breadcrumb>
       {section.stale ? <StaleNotice onRefresh={section.retry} refreshing={section.retrying} /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-golden">
         <div className="flex min-w-0 flex-col gap-6">
@@ -170,11 +176,12 @@ export function PostDetailPage({ post: section, replies, me, topics, stocks, act
                 message={actions.messages[`post:${post.postId}`]}
                 onReact={me.status === 'none' ? null : actions.react}
                 onReport={report}
+                onDelete={askDelete}
                 onEdit={() => { setSaved(null); onEditingChange(true); }}
               />
             )}
           </section>
-          {isReply ? null : <Replies post={post} me={me} replies={replies} actions={actions} onPageChange={onPageChange} onReport={report} />}
+          {isReply ? null : <Replies post={post} me={me} replies={replies} actions={actions} onPageChange={onPageChange} onReport={report} onDelete={askDelete} />}
         </div>
         <div className="flex min-w-0 flex-col gap-6">
           <AuthorCard post={post} />
@@ -182,6 +189,7 @@ export function PostDetailPage({ post: section, replies, me, topics, stocks, act
           {post.edited ? history : null}
         </div>
       </div>
+      {deleting ? <DeleteDialog post={deleting} actions={actions} onClose={() => setDeleting(null)} returnFocusId={TITLE_ID} /> : null}
       {reported ? <ReportDialog post={reported} pending={actions.pending.report === true} message={actions.messages.report} onReport={actions.report} onClose={() => setReported(null)} returnFocusId={TITLE_ID} /> : null}
     </Reveal>
   );

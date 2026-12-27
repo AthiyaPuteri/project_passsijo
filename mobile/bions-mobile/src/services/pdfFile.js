@@ -18,6 +18,15 @@ export async function ensureSharing() {
   if (!(await Sharing.isAvailableAsync())) throw new ApiError({ code: 'SHARING_UNAVAILABLE' });
 }
 
+/** Laporan akun berisi data pribadi: PDF yang pernah dibuka dihapus dari HP saat keluar. */
+export function deleteSavedPdfs() {
+  try {
+    for (const item of Paths.cache.list()) if (item.uri.endsWith('.pdf')) item.delete();
+  } catch {
+    // Cache yang tidak bisa dibaca tidak boleh membatalkan keluar; sistem juga membersihkannya sendiri.
+  }
+}
+
 /**
  * @param {{ bytes: Uint8Array, sha256?: string|null, fileName: string, dialogTitle: string }} input
  *   fileName hanya huruf, angka, "-" dan "." (dibuat app, bukan dari header server).

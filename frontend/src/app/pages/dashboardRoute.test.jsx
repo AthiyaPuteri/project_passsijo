@@ -75,14 +75,14 @@ describe('/app, the customer Beranda (Batch 9a/9b), behind the route guard', () 
     const user = userEvent.setup();
     renderApp('/app', { user: CUSTOMER });
     await dashboard();
-    await user.click(screen.getByRole('link', { name: 'Jelajahi pasar' }));
+    await user.click(screen.getByRole('link', { name: 'Buka Pasar' }));
     expect(currentLocation()).toBe('/app/market');
     expect(screen.getByRole('heading', { level: 1, name: 'Pasar' })).toBeInTheDocument();
   });
 
   it('every link of the Beranda lands on a page of the app, never on "Halaman tidak ditemukan"', async () => {
     const user = userEvent.setup();
-    const paths = ['/app/funding', '/app/portfolio', '/app/orders', '/app/research', '/app/community', '/app/research/101', '/app/community/posts/201'];
+    const paths = ['/app/market', '/app/portfolio', '/app/orders', '/app/research', '/app/community', '/app/research/101', '/app/community/posts/201'];
     for (const path of paths) {
       renderApp('/app', { user: CUSTOMER });
       await dashboard();

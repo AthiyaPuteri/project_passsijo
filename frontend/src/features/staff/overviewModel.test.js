@@ -29,22 +29,22 @@ describe('`total` is the number of all rows of the filter, never the length of t
     expect(sectionOf(model, 'support').next.item).toEqual({
       title: 'SUP-20261201-ABC123 · Order belum terisi',
       meta: [
-        { icon: 'priority-high', label: 'Prioritas', value: 'Mendesak' },
+        { icon: 'priority-high', label: 'Prioritas', value: 'Prioritas Mendesak' },
         { icon: 'schedule', label: 'Batas balasan pertama', value: 'Balas sebelum 22 Des 2026, 11.30 WIB' },
       ],
     });
   });
 
   it('Moderation: the total of the queue (1.250 is written the Indonesian way), the author and the open reports of the first revision', () => {
-    const item = { postRevisionId: 3, authorHandle: 'penulis_a', postStatus: 'HELD_FOR_REVIEW', openReports: 2, waitingSince: '2026-12-21T01:00:00Z' };
+    const item = { postRevisionId: 3, postId: 212, revisionNo: 2, authorHandle: 'penulis_a', postStatus: 'HELD_FOR_REVIEW', openReports: 2, waitingSince: '2026-12-21T01:00:00Z' };
     const model = describeDashboard({ ...none, moderation: ready(page([item], 1250)) });
     expect(figure(model, 'moderation', 'revisions').value).toBe('1.250');
-    expect(sectionOf(model, 'moderation').next.item.title).toBe('#3 oleh penulis_a');
+    expect(sectionOf(model, 'moderation').next.item.title).toBe('#212, revisi 2 oleh @penulis_a');
     expect(sectionOf(model, 'moderation').next.item.meta.slice(0, 2).map((fact) => [fact.label, fact.value])).toEqual([['Status postingan', 'Ditahan untuk ditinjau'], ['Laporan terbuka', '2 laporan terbuka']]);
   });
 
   it('a revision without `postStatus` has no such fact and no guess (the field is optional here)', () => {
-    const item = { postRevisionId: 4, authorHandle: 'penulis_b', openReports: 0, waitingSince: '2026-12-21T01:00:00Z' };
+    const item = { postRevisionId: 4, postId: 213, revisionNo: 1, authorHandle: 'penulis_b', openReports: 0, waitingSince: '2026-12-21T01:00:00Z' };
     const meta = sectionOf(describeDashboard({ ...none, moderation: ready(page([item], 1)) }), 'moderation').next.item.meta.filter(Boolean);
     expect(meta.map((fact) => fact.label)).toEqual(['Laporan terbuka', 'Menunggu sejak']);
     expect(meta.map((fact) => fact.value).join(' ')).not.toMatch(/undefined|tidak dikenal/);
@@ -52,14 +52,14 @@ describe('`total` is the number of all rows of the filter, never the length of t
 
   it('Research: each document status has its own total (Draf, Tayang = APPROVED, Ditarik)', () => {
     const model = describeDashboard({ ...none, draft: ready(page([], 6)), published: ready(page([], 11)), withdrawn: ready(page([], 2)) });
-    expect(sectionOf(model, 'research').metrics.map((metric) => [metric.label, metric.value])).toEqual([['Dokumen Draf', '6'], ['Dokumen Tayang', '11'], ['Dokumen Ditarik', '2']]);
+    expect(sectionOf(model, 'research').metrics.map((metric) => [metric.label, metric.value])).toEqual([['Dokumen draf', '6'], ['Dokumen tayang', '11'], ['Dokumen ditarik', '2']]);
   });
 });
 
 describe('Operations and service controls', () => {
   it('the counts of the status read, the attention count with an unknown code counted but never worded as a guess', () => {
     const model = describeDashboard({ ...none, opsStatus: ready(status({ attention: ['OUTBOX_BACKLOG'], unknownAttention: ['NEW_CODE'] })) });
-    expect(sectionOf(model, 'serviceStatus').metrics.map((metric) => [metric.label, metric.value])).toEqual([['Perlu Perhatian', '2'], ['Tugas Gagal Permanen', '12'], ['Menunggu Diproses', '3']]);
+    expect(sectionOf(model, 'serviceStatus').metrics.map((metric) => [metric.label, metric.value])).toEqual([['Perlu perhatian', '2'], ['Tugas gagal permanen', '12'], ['Menunggu diproses', '3']]);
     expect(figure(model, 'serviceStatus', 'attention').tone).toBe('attention');
     expect(model.attention.line.text).toContain('antrean kirim tertunda');
     expect(model.attention.line.text).toContain('belum dikenal');
@@ -67,8 +67,8 @@ describe('Operations and service controls', () => {
   });
 
   it('SECURITY_OPS adds the data check that the same status read answers; other grants do not get it', () => {
-    expect(sectionOf(describeDashboard({ ...none, opsStatus: ready(status()) }, { securityOps: true }), 'serviceStatus').metrics.map((metric) => metric.label)).toContain('Pelanggaran Validasi Data');
-    expect(sectionOf(describeDashboard({ ...none, opsStatus: ready(status()) }), 'serviceStatus').metrics.map((metric) => metric.label)).not.toContain('Pelanggaran Validasi Data');
+    expect(sectionOf(describeDashboard({ ...none, opsStatus: ready(status()) }, { securityOps: true }), 'serviceStatus').metrics.map((metric) => metric.label)).toContain('Pelanggaran validasi data');
+    expect(sectionOf(describeDashboard({ ...none, opsStatus: ready(status()) }), 'serviceStatus').metrics.map((metric) => metric.label)).not.toContain('Pelanggaran validasi data');
   });
 
   it('nothing needs attention: said with the time, tone none', () => {
@@ -106,7 +106,7 @@ describe('queue and data health (TRADING_OPS) comes from the status answer only'
       ['Harga pasar terbaru', '8 detik lalu'],
       ['Koneksi database terpakai', '3 dari 10'],
     ]);
-    expect(health.note).toMatch(/^Keadaan saat ini per .*, bukan riwayat\.$/);
+    expect(health.note).toMatch(/^Keadaan saat ini per .*, bukan riwayat$/);
   });
   it('an age the server does not give is said so, never a zero; other grants have no such list', () => {
     const quiet = { ...full, outbox: { ...full.outbox, oldestDueAgeSeconds: null }, market: { newestQuoteAgeSeconds: null } };
@@ -118,8 +118,8 @@ describe('queue and data health (TRADING_OPS) comes from the status answer only'
   });
   it('SECURITY_OPS without TRADING_OPS gets the pool as a metric; with TRADING_OPS it is in the health list instead', () => {
     const pool = (grants) => sectionOf(describeDashboard({ ...none, opsStatus: ready(full) }, { securityOps: true, grants }), 'serviceStatus').metrics.map((metric) => metric.label);
-    expect(pool(['SECURITY_OPS'])).toContain('Koneksi Database Terpakai');
-    expect(pool(['SECURITY_OPS', 'TRADING_OPS'])).not.toContain('Koneksi Database Terpakai');
+    expect(pool(['SECURITY_OPS'])).toContain('Koneksi database terpakai');
+    expect(pool(['SECURITY_OPS', 'TRADING_OPS'])).not.toContain('Koneksi database terpakai');
   });
 });
 
@@ -169,8 +169,8 @@ describe('loading, empty and error never look like a figure', () => {
 describe('English, when the language is given', () => {
   it('the figures, the next case, the services and the roles', () => {
     const model = describeDashboard({ ...none, supportMine: ready(page([], 1250)), supportQueue: ready(page([kase], 1)) }, { grants: ['ADMIN'] }, 'en');
-    expect(figure(model, 'support', 'mine')).toMatchObject({ label: 'My Cases', value: '1,250' });
-    expect(sectionOf(model, 'support').next.item.meta.map((fact) => fact.value)).toEqual(['Urgent', 'Reply before 22 Dec 2026, 11:30 WIB']);
+    expect(figure(model, 'support', 'mine')).toMatchObject({ label: 'My cases', value: '1,250' });
+    expect(sectionOf(model, 'support').next.item.meta.map((fact) => fact.value)).toEqual(['Urgent priority', 'Reply before 22 Dec 2026, 11:30 WIB']);
     expect(model.roles).toEqual(['Admin (not full access)']);
     expect(describeAttentionLine(status({ attention: ['OUTBOX_BACKLOG'] }), 'en').text).not.toMatch(/antrean|perhatian/);
     expect(formatDateLine(new Date('2026-12-22T03:00:00Z'), 'en')).toMatch(/^Tuesday,? 22 December 2026$/);

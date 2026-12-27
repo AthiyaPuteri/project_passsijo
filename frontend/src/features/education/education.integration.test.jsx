@@ -125,7 +125,7 @@ describe('asking', () => {
 
   it('a question that is too short is refused here, next to the field, and nothing is sent', async () => {
     await askFor('a');
-    expect(screen.getByText('Tulis minimal 2 karakter.')).toBeInTheDocument();
+    expect(screen.getByText('Tulis minimal 2 karakter')).toBeInTheDocument();
     expect(input()).toHaveFocus();
     expect(bodies).toEqual([]);
   });

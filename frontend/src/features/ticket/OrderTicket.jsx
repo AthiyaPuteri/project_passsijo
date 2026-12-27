@@ -1,9 +1,9 @@
 import { useId, useState } from 'react';
-import { Button, MoneyText, StatusBadge } from '../../components/index.js';
+import { BalanceToggle, Button, MoneyText, StatusBadge } from '../../components/index.js';
 import { SideSelector } from './SideSelector.jsx';
 import { TicketField } from './TicketField.jsx';
 import { TicketRow } from './TicketRow.jsx';
-import { useT } from '../../i18n/index.js';
+import { sentences, useT } from '../../i18n/index.js';
 import { TICKET_MESSAGES } from './messages.js';
 
 
@@ -20,7 +20,7 @@ function NotAvailable() {
 /** The side's own figure: money (buying power), a text (sellable shares), or why it is not known, with a retry of that one read when it failed. */
 function FundsFigure({ funds }) {
   const t = useT(TICKET_MESSAGES);
-  if (funds.status === 'ready') return funds.kind === 'money' ? <MoneyText value={funds.value} /> : <span>{funds.value}</span>;
+  if (funds.status === 'ready') return funds.kind === 'money' ? <span className="inline-flex items-center gap-2"><MoneyText value={funds.value} /><BalanceToggle /></span> : <span>{funds.value}</span>;
   if (funds.status === 'loading') return <span className="font-normal text-ink-2">{t('loading')}</span>;
   return (
     <span className="flex flex-col items-end gap-2 font-normal text-ink-2">
@@ -53,7 +53,7 @@ function MaxPick({ max }) {
  *   quantity, the price-rule hint, and the two footnotes. Every one is a string shown as given.
  *
  * With `ticket` the two fields accept text; a field shows its own error or the server's refusal of its value; the value and the fees are the server's, after a review of exactly these values ("Saat ditinjau" before it);
- * under the lots field, "Maks. dana" (BUY) or "Maks. dimiliki" (SELL) writes the most whole lots that figure covers, with a sentence that says how many (`ticket.max`; BUY leaves the fees to the review);
+ * the − and + of a field write the next price on its step (an empty price starts at the last price) or one lot less or more; under the lots field, "Maks. dana" (BUY) or "Maks. dimiliki" (SELL) writes the most whole lots that figure covers, with a sentence that says how many (`ticket.max`; BUY leaves the fees to the review);
  * the third line is the side's own figure (buying power for BUY, sellable shares for SELL; "Belum tersedia" when it is not known, never zero). The button at the end opens the review, or, while an earlier order of this account
  * and run is not closed, the state of THAT order: no second order can be started before it.
  * Without `ticket` it is the static 13a look (disabled), which the page uses when it is given no ticket.
@@ -76,7 +76,7 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
   const word = t(buy ? 'word.BUY' : 'word.SELL');
   const explained = !ticket || ticket.review.gated || ticket.requirements.length > 0 || ticket.notes.length > 0; // the box above the fields: only when there is something to say
   const promised = Boolean(ticket) && !ticket.review.gated && !ticket.pending;
-  const lotHint = lotSize === null ? t('ticket.lotUnknown') : `${t('ticket.lot', { size: lotSize })}${figures?.lotExample ? ` ${figures.lotExample}` : ''}`;
+  const lotHint = lotSize === null ? t('ticket.lotUnknown') : sentences(t('ticket.lot', { size: lotSize }), figures?.lotExample);
 
   return (
     <section aria-labelledby="order-panel-title" className="min-w-0 rounded-card bg-panel p-5 sm:p-8">
@@ -93,7 +93,7 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
             <div>
               <p className="font-bold text-ink">{t('ticket.missing')}</p>
               <ul className="mt-1 list-disc pl-5">
-                {ticket.requirements.map((item) => <li key={item}>{item}</li>)}
+                {ticket.requirements.map((item) => <li key={item}>{item}<span className="sr-only">.</span></li>)}
               </ul>
             </div>
           ) : null}
@@ -109,6 +109,7 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
           value={ticket ? ticket.price.text : figures?.price ?? ''}
           onChange={ticket?.price.onChange}
           disabled={ticket ? ticket.price.disabled : true}
+          steps={ticket?.price.steps}
           placeholder={t('ticket.empty')}
           reasonId={explained ? reasonId : undefined}
         />
@@ -120,6 +121,7 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
             value={ticket ? ticket.lots.text : figures?.lots ?? ''}
             onChange={ticket?.lots.onChange}
             disabled={ticket ? ticket.lots.disabled : true}
+            steps={ticket?.lots.steps}
             placeholder={t('ticket.empty')}
             reasonId={explained ? reasonId : undefined}
             inputMode="numeric"
@@ -130,8 +132,8 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
 
       <dl className="m-0 mt-5 flex flex-col gap-3 border-t border-line pt-5 text-body">
         <TicketRow label={t('ticket.type')}>{t('orderType')}</TicketRow>
-        <TicketRow label={t('ticket.value')}>{ticket && !ticket.figures ? <OnReview /> : <MoneyText value={(ticket ? ticket.figures.value : figures?.estimate) ?? null} className="font-bold" />}</TicketRow>
-        <TicketRow label={t('ticket.fees')}>{ticket ? (ticket.figures ? <MoneyText value={ticket.figures.fees} /> : <OnReview />) : figures?.feeNote ?? <NotAvailable />}</TicketRow>
+        <TicketRow label={t('ticket.value')}>{ticket && !ticket.figures ? <OnReview /> : <MoneyText value={(ticket ? ticket.figures.value : figures?.estimate) ?? null} isPrice className="font-bold" />}</TicketRow>
+        <TicketRow label={t('ticket.fees')}>{ticket ? (ticket.figures ? <MoneyText value={ticket.figures.fees} isPrice /> : <OnReview />) : figures?.feeNote ?? <NotAvailable />}</TicketRow>
         {ticket ? (
           <TicketRow label={t(buy ? 'buyingPower' : 'sellable')}>
             <FundsFigure funds={ticket.funds} />

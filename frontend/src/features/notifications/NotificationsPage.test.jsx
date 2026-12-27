@@ -39,7 +39,7 @@ describe('NotificationItem (presentation)', () => {
     const [bad, none] = items({ deepLink: 'javascript:alert(1)' }, { notificationId: 2, deepLink: null });
     render(<ul><NotificationItem item={bad} busy={false} onMarkRead={vi.fn()} /><NotificationItem item={none} busy={false} onMarkRead={vi.fn()} /></ul>);
     expect(screen.queryByRole('link')).toBeNull();
-    expect(screen.getAllByText('Tujuan tidak tersedia di aplikasi ini.')).toHaveLength(1);
+    expect(screen.getAllByText('Tujuan tidak tersedia di aplikasi ini')).toHaveLength(1);
   });
 
   it('draws markup as text', () => {
@@ -77,7 +77,7 @@ describe('NotificationPanel (presentation)', () => {
     await userEvent.setup().click(screen.getByRole('button', { name: 'Coba lagi' }));
     expect(retry).toHaveBeenCalled();
     rerender(<NotificationPanel section={section({ status: 'empty', items: [], unreadCount: 0 })} actions={actions()} onNavigate={vi.fn()} />);
-    expect(screen.getByText('Belum ada notifikasi.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada notifikasi')).toBeInTheDocument();
   });
 
   it('always has the way to the full page, and following it calls onNavigate', async () => {
@@ -126,7 +126,7 @@ describe('NotificationsPage (presentation: derived from s44 and s24; draws what 
     expect(retry).toHaveBeenCalled();
     const p = page(view({ status: 'empty', reason: 'filtered', data: { rows: [], page: 1, pageCount: 1, total: 0, from: 0, to: 0 }, unreadCount: 0, error: null, retry: vi.fn(), retrying: false }), { unreadOnly: true, invalidFilter: true });
     rerender(<NotificationsPage {...p} />);
-    expect(screen.getByText('Tidak ada notifikasi yang belum dibaca.')).toBeInTheDocument();
+    expect(screen.getByText('Tidak ada notifikasi yang belum dibaca')).toBeInTheDocument();
     expect(screen.getByText(/Filter pada alamat tidak dikenal/)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Tampilkan semua notifikasi' }));
     expect(p.onFilterChange).toHaveBeenCalledWith(false);

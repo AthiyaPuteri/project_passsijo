@@ -1,5 +1,5 @@
 import { formatIDR, isCanonicalMoney, moneyToMinor, parseMoneyInput } from '../../utils/money.js';
-import { isOnPriceStep, priceStepAt } from '../../utils/priceSteps.js';
+import { isOnPriceStep, neighbourPrice, priceStepAt } from '../../utils/priceSteps.js';
 
 /**
  * The rules of the order ticket as PURE functions: no React, no request, no store, no clock. Everything here is what the API contract (openapi.yaml) states, and nothing else.
@@ -23,7 +23,7 @@ export const SIDES = Object.freeze(['BUY', 'SELL']);
  * 2^53 - 1: a bigger quantity could not be sent without changing its value. BigInt keeps the arithmetic exact here, but it is no proof that the server accepts such a number (TKT-19), so an amount above
  * this limit is refused. The server's own ceiling is unknown and may be lower.
  */
-import { translate } from '../../i18n/translate.js';
+import { sentences, translate } from '../../i18n/translate.js';
 import { TICKET_MESSAGES } from './messages.js';
 
 const sayIn = (language) => (key, values) => translate(TICKET_MESSAGES, language, key, values);
@@ -53,10 +53,11 @@ export function parseLots(text, language = 'id') {
  * This checks the SHAPE of a price only: its step is checked by evaluateTicket, today's limits by the server.
  * @returns {{ state: 'empty' } | { state: 'invalid', error: string } | { state: 'valid', price: string }} `price` is canonical Money
  */
-export function parseLimitPrice(text, language = 'id') {
+export function parseLimitPrice(input, language = 'id') {
   const say = sayIn(language);
+  const text = input.trim(); // spaces around a pasted price change nothing
   if (text === '') return { state: 'empty' };
-  // Batch 13d: the shared money reader trims the ends of its input; a ticket does not repair what was typed (the lots field refuses spaces the same way), so any whitespace is refused with its reason.
+  // A space INSIDE it could change the amount ("5 500"), so that is refused with its reason, never repaired.
   if (/\s/.test(text)) return { state: 'invalid', error: say('price.spaces') };
   if (text.length > MAX_PRICE_DIGITS + 4) return { state: 'invalid', error: say('price.tooLong') };
   const parsed = parseMoneyInput(text);
@@ -111,6 +112,26 @@ export function maxLotsOf({ side, price, lotSize, buyingPower = null, sellable =
   if (lots < 1n) return { state: 'none' };
   const ceiling = MAX_ORDER_SHARES / size < MAX_FIELD_LOTS ? MAX_ORDER_SHARES / size : MAX_FIELD_LOTS;
   return { state: 'ready', lots: String(lots < ceiling ? lots : ceiling) };
+}
+
+/**
+ * What the − and + of the price field write: the next price on a step, and in an empty field the last price as a place to start. Null = the button has nothing to write (no known step, no price above zero, unreadable text).
+ * @param {{ text: string, steps: object[] | null, lastPrice: string | null, direction: 1 | -1 }} input
+ */
+export function stepPriceText({ text, steps, lastPrice, direction }) {
+  const typed = parseLimitPrice(text);
+  const next = typed.state === 'empty' ? steps && lastPrice : typed.state === 'valid' ? neighbourPrice(typed.price, steps, direction) : null;
+  if (!next || parseLimitPrice(priceText(next)).state !== 'valid') return null;
+  return priceText(next);
+}
+const priceText = (price) => groupDigits(price.split('.')[0]) + (price.endsWith('.00') ? '' : `,${price.slice(-2)}`);
+
+/** The same for the lots field: one lot more or less, never under one. */
+export function stepLotsText({ text, direction }) {
+  const typed = parseLots(text);
+  if (typed.state === 'invalid') return null;
+  const next = String(BigInt(typed.state === 'empty' ? 0 : typed.lots) + BigInt(direction));
+  return parseLots(next).state === 'valid' ? next : null;
 }
 
 /**
@@ -176,7 +197,7 @@ export function evaluateTicket({ side, priceText, lotsText, instrument, quote, s
 
   // Today's limits only while the session runs: an order after the close belongs to the next trading day, which has its own limits.
   const range = tradability.state === 'tradable' && today?.lowerLimit && today?.upperLimit ? say('hint.range', { low: formatIDR(today.lowerLimit), high: formatIDR(today.upperLimit) }) : null;
-  const reading = price.state === 'valid' ? say('hint.reading', { price: formatIDR(price.price) }) + (step !== null ? say('hint.step', { step: formatIDR(step) }) : '') : say('hint.write');
+  const reading = price.state === 'valid' ? [say('hint.reading', { price: formatIDR(price.price) }), step !== null && say('hint.step', { step: formatIDR(step) })] : [say('hint.write')];
 
   return {
     price,
@@ -188,7 +209,7 @@ export function evaluateTicket({ side, priceText, lotsText, instrument, quote, s
     requirements,
     notes,
     reviewEligible: fieldsValid && instrument !== null && tradability.state !== 'blocked' && workspaceKnown,
-    priceHint: range === null ? reading : `${reading} ${range}`,
+    priceHint: sentences(...reading, range),
     sharesReading: shares !== null ? say('hint.shares', { lots: lots.lots, shares: groupDigits(shares) }) : null,
   };
 }

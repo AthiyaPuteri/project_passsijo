@@ -25,7 +25,7 @@ const INFO_HEIGHT = 64;
  * warna rugi dan lilin penuh, jadi arahnya tidak hanya dibedakan warna. Kurang dari 2 hari → pesan "Riwayat harga
  * belum tersedia" (frame S5), bukan kurva karangan.
  *
- * Sentuh/geser grafik → garis penanda + keterangan hari itu di baris atas. Pilihan disimpan per tanggal: tetap ada
+ * Sentuh/geser grafik → garis penanda + keterangan hari itu di bawah grafik. Pilihan disimpan per tanggal: tetap ada
  * saat jenis grafik, tema, atau bahasa berganti, dan hilang bila periodenya tidak memuat tanggal itu. Tanpa library
  * gesture: memakai responder bawaan React Native. Pembaca layar: role "adjustable", geser atas/bawah untuk pindah hari.
  *
@@ -103,7 +103,6 @@ export default function PriceChart({
 
   return (
     <View>
-      <DayInfo day={day} />
       <View
         style={styles.box}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
@@ -196,6 +195,7 @@ export default function PriceChart({
         ) : null}
       </View>
       <Legend kind={kind} isUp={layout.isUp} hasLast={Boolean(lastPrice)} />
+      <DayInfo day={day} />
     </View>
   );
 }
@@ -326,7 +326,7 @@ const styles = StyleSheet.create({
   /** Tinggi tetap supaya grafik tidak melompat saat disentuh. */
   info: {
     minHeight: INFO_HEIGHT,
-    justifyContent: 'center',
+    paddingTop: space.s8,
     gap: 2,
   },
   touch: {

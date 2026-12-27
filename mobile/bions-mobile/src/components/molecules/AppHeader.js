@@ -5,10 +5,7 @@ import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
 
 /**
- * Header layar. Dua gaya dari file v2:
- * - `center` (frame A2): judul tebal di tengah.
- * - `stack` ("Navigasi/Header tumpuk", frame I3): judul semi-bold rata kiri setelah tombol kembali,
- *   dengan aksi ikon di kanan (mis. bintang pantauan).
+ * Header layar (frame A2): judul tebal di tengah, tombol kembali di kiri, dan satu aksi di kanan (mis. bintang pantauan).
  * Dipakai sebagai pengganti header bawaan navigator supaya label Simulasi berada di atas header.
  *
  * @param {object} props
@@ -16,7 +13,6 @@ import Icon from '../atoms/Icon';
  * @param {() => void} [props.onBack] Bila ada, tampilkan tombol kembali.
  * @param {'caret-left'|'x'} [props.backIcon='caret-left'] `x` untuk layar tugas seperti form order (frame I5).
  * @param {string} [props.backLabel=texts.back] Label pembaca layar tombol kembali.
- * @param {'center'|'stack'} [props.variant='center']
  * @param {{ icon?: string, text?: string, label: string, onPress: () => void, disabled?: boolean, primary?: boolean }} [props.rightAction]
  *   Ikon, atau teks tautan (mis. "Ubah" di frame I7). `primary`: kapsul oranye kecil (frame C4 "Posting").
  * @returns {JSX.Element}
@@ -26,14 +22,12 @@ export default function AppHeader({
   onBack,
   backIcon = 'caret-left',
   backLabel,
-  variant = 'center',
   rightAction,
 }) {
   const { colors, styles } = useTheme(makeStyles);
-  const isStack = variant === 'stack';
   return (
-    <View style={[styles.bar, isStack && styles.stackBar]}>
-      <View style={isStack ? null : styles.side}>
+    <View style={styles.bar}>
+      <View style={styles.side}>
         {onBack ? (
           <Pressable
             onPress={onBack}
@@ -46,16 +40,11 @@ export default function AppHeader({
         ) : null}
       </View>
       <View style={styles.title}>
-        <AppText
-          variant={isStack ? 'sectionTitle' : 'headerTitle'}
-          align={isStack ? 'left' : 'center'}
-          maxScale={1.25}
-          fit
-        >
+        <AppText variant="headerTitle" align="center" maxScale={1.25} fit>
           {title}
         </AppText>
       </View>
-      <View style={isStack ? null : [styles.side, styles.sideRight]}>
+      <View style={[styles.side, styles.sideRight]}>
         {rightAction ? (
           <Pressable
             onPress={rightAction.onPress}
@@ -93,9 +82,6 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'center',
     backgroundColor: colors.panel,
     paddingHorizontal: space.s4,
-  },
-  stackBar: {
-    gap: space.s4,
   },
   /** Lebar minimum sama di kiri dan kanan supaya judul di tengah; kapsul "Posting" boleh lebih lebar. */
   side: {

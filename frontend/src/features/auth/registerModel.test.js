@@ -18,7 +18,7 @@ describe('the messages for what the client found wrong', () => {
     const messages = describeFormProblems({ username: 'Budi', email: 'nope', password: '' });
     expect(messages.username).toMatch(/huruf kecil, angka, titik, atau garis bawah/);
     expect(messages.email).toMatch(/alamat email yang lengkap/);
-    expect(messages.password).toBe('Sandi wajib diisi.');
+    expect(messages.password).toBe('Sandi wajib diisi');
   });
   it('makes no promise about the minimum length of a password (D-02)', () => {
     const everything = JSON.stringify([REGISTER_COPY, describeFormProblems({ username: '', email: '', password: 'a'.repeat(80) })]);
@@ -29,7 +29,7 @@ describe('the messages for what the client found wrong', () => {
 
 describe('the copy invents no consent and no legal text (D-03, D-04)', () => {
   it('the agreement names the two documents (as links the form fills in) and shows none of their text', () => {
-    expect(REGISTER_COPY.agree).toBe('Saya menyetujui {terms} dan {privacy}.');
+    expect(REGISTER_COPY.agree).toBe('Saya menyetujui {terms} dan {privacy}');
     const { agree, ...rest } = REGISTER_COPY;
     expect(agree).toBeTruthy();
     expect(JSON.stringify(rest)).not.toMatch(/Saya (sudah membaca|menyetujui)|Baca syarat|Baca kebijakan|Syarat penggunaan|Kebijakan privasi/);
@@ -105,7 +105,7 @@ describe('the handoff to the sign-in page', () => {
   it('carries a valid username and a notice for a created account', () => {
     expect(readRegistrationHandoff({ registered: true, username: 'budi.sim_01' })).toEqual({
       username: 'budi.sim_01',
-      notice: expect.objectContaining({ tone: 'info', title: 'Akun Anda sudah dibuat.' }),
+      notice: expect.objectContaining({ tone: 'info', title: 'Akun Anda sudah dibuat' }),
     });
   });
   it('after an uncertain registration it warns and still carries the username', () => {

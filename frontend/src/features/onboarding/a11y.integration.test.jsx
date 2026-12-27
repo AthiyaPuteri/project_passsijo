@@ -94,7 +94,7 @@ describe('the risk questionnaire with the keyboard only', () => {
     open('/onboarding');
     await screen.findByText('Pertanyaan 1 dari 5', {}, FIRST_RENDER_WAIT);
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
-    expect(screen.getByText('Pilih satu jawaban untuk melanjutkan.')).toBeInTheDocument();
+    expect(screen.getByText('Pilih satu jawaban untuk melanjutkan')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kembali' })).toBeDisabled();
     expect(screen.getByRole('group', { name: 'Apa tujuan utama Anda berlatih berinvestasi?' })).toBeInTheDocument();
   });

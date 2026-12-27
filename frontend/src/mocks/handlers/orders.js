@@ -10,8 +10,8 @@ import { resolveScope } from './scope.js';
 import { tradingScopeOf } from './tradingScope.js';
 
 /**
- * GET /api/v1/orders?accountId&paperRunId&status&page&pageSize
- *   -> { data, page, pageSize, total, paperRunId }, newest first
+ * GET /api/v1/orders?accountId&paperRunId&status|group&page&pageSize
+ *   -> { data, page, pageSize, total, paperRunId, counts }, newest first
  * GET /api/v1/orders/estimate?<the order's fields> -> OrderEstimate
  * GET /api/v1/orders/{orderId} -> OrderDetail (orderDetail.js)
  * POST /api/v1/orders (Idempotency-Key) -> 201 Order with what it holds
@@ -38,9 +38,16 @@ export const orderHandlers = [
         return validationError([fieldIssue('query', 'status', 'INVALID_VALUE', `status must be one of ${ORDER_STATUSES.join(', ')}.`)]);
       }
 
-      const visible = empty ? [] : ordersOfRun(scope.run.paperRunId).filter((order) => order.accountId === scope.accountId && (status === null || order.status === status));
+      const group = search.get('group');
+      if (group !== null && (status !== null || !['OPEN', 'FINISHED'].includes(group))) {
+        return validationError([fieldIssue('query', 'group', 'INVALID_VALUE', 'group must be OPEN or FINISHED, and not together with status.')]);
+      }
+
+      const all = empty ? [] : ordersOfRun(scope.run.paperRunId).filter((order) => order.accountId === scope.accountId);
+      const finished = (order) => ['FILLED', 'CANCELED', 'REJECTED', 'EXPIRED'].includes(order.status);
+      const visible = all.filter((order) => (status === null || order.status === status) && (group === null || finished(order) === (group === 'FINISHED')));
       visible.sort((a, b) => b.orderId - a.orderId); // newest first
-      return jsonResponse({ ...paginate(clone(visible), pagination), paperRunId: scope.run.paperRunId });
+      return jsonResponse({ ...paginate(clone(visible), pagination), paperRunId: scope.run.paperRunId, counts: { all: all.length, open: all.filter((order) => !finished(order)).length, finished: all.filter(finished).length } });
     }),
   ),
 

@@ -90,6 +90,25 @@ async function readerVersion(document, version) {
 
 const withAuthors = async (document, version) => ({ ...(await readerVersion(document, version)), authors: clone(version.authors), tradingIdeas: [] });
 
+const listItem = async (document) => ({
+  documentId: document.documentId,
+  title: document.title,
+  publisher: document.publisher,
+  documentType: document.documentType,
+  accessClass: document.accessClass,
+  symbols: [...document.symbols],
+  currentVersion: await readerVersion(document, currentOf(document)),
+});
+
+/** What this reader may read and posts link to, most linked first. @param {Map<number, number>} counts documentId -> posts */
+export async function listMostCitedFor(reader, counts, limit) {
+  const cited = documents
+    .filter((document) => counts.has(document.documentId) && mayRead(document, reader) && currentOf(document) !== null)
+    .sort((a, b) => counts.get(b.documentId) - counts.get(a.documentId) || b.documentId - a.documentId)
+    .slice(0, limit);
+  return Promise.all(cited.map(async (document) => ({ ...(await listItem(document)), citations: counts.get(document.documentId) })));
+}
+
 /** @returns {Promise<{ data: object[], total: number }>} one page of what this reader may read */
 export async function listResearchFor(reader, { documentType, symbol, page, pageSize }) {
   const readable = documents
@@ -98,15 +117,7 @@ export async function listResearchFor(reader, { documentType, symbol, page, page
     .filter((document) => symbol === null || document.symbols.includes(symbol))
     .sort((a, b) => Date.parse(currentOf(b).publishedAt) - Date.parse(currentOf(a).publishedAt) || b.documentId - a.documentId);
   const start = (page - 1) * pageSize;
-  const data = await Promise.all(readable.slice(start, start + pageSize).map(async (document) => ({
-    documentId: document.documentId,
-    title: document.title,
-    publisher: document.publisher,
-    documentType: document.documentType,
-    accessClass: document.accessClass,
-    symbols: [...document.symbols],
-    currentVersion: await readerVersion(document, currentOf(document)),
-  })));
+  const data = await Promise.all(readable.slice(start, start + pageSize).map(listItem));
   return { data, total: readable.length };
 }
 

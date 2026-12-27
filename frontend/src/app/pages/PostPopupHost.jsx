@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { useEffect, useRef, useState } from 'react';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { HeldSymbolsContext } from '../../features/community/affiliation.js';
 import { describeSent } from '../../features/community/communityModel.js';
 import { COMMUNITY_MESSAGES } from '../../features/community/messages.js';
@@ -7,6 +7,7 @@ import { PostEditPopup } from '../../features/community/PostEditPopup.jsx';
 import { PostPopup } from '../../features/community/PostPopup.jsx';
 import { usePostDetail } from '../../features/community/usePostDetail.js';
 import { useHeldSymbols } from '../../features/community/useHeldSymbols.js';
+import { GuardScope } from '../../hooks/leaveGuard.js';
 import { PostOpenerContext } from '../../features/profile/profileLinks.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
@@ -15,10 +16,18 @@ import { parseRouteId } from '../../utils/identifiers.js';
 /** What is open over a list is part of the address: a post with its replies (`?balasan=203`), one of my posts being changed (`?ubah=203`). Back closes it, a refresh opens it again. Each id is checked like a route id. */
 export const POPUP_PARAM = 'balasan';
 export const EDIT_PARAM = 'ubah';
+const OPENED_HERE = { state: { popup: true } };
 
-function Popup({ postId, onClose }) {
+function Popup({ postId, version, onClose }) {
   const [page, setPage] = useState(1);
   const data = usePostDetail({ postId, page, editing: false });
+  const { retry } = data.post;
+  const shown = useRef(version);
+  useEffect(() => {
+    if (shown.current === version) return;
+    shown.current = version;
+    retry();
+  }, [version, retry]);
   return <PostPopup {...data} onPageChange={setPage} onClose={onClose} />;
 }
 
@@ -49,8 +58,10 @@ function Saved({ post, onClose }) {
  */
 export function PostPopupHost({ onClosed, children }) {
   const [params, setParams] = useSearchParams();
+  const { state } = useLocation();
+  const navigate = useNavigate();
   const [saved, setSaved] = useState(null); // the post a closed edit saved
-  const [version, setVersion] = useState(0); // a saved edit reads the post under it again
+  const [version, setVersion] = useState(0); // a saved edit reads the post under it again; the popup stays, with the reply that is typed or sent in it
   const generation = useAuthStore((state) => state.generation);
   const held = useHeldSymbols(); // the affiliation of a new post or reply starts from it (features/community/affiliation.js)
   const postId = parseRouteId(params.get(POPUP_PARAM));
@@ -64,15 +75,16 @@ export function PostPopupHost({ onClosed, children }) {
   const opener = {
     open: (post) => {
       setSaved(null);
-      change(POPUP_PARAM, post.postId);
+      change(POPUP_PARAM, post.postId, OPENED_HERE);
     },
     edit: (post) => {
       setSaved(null);
-      change(EDIT_PARAM, post.postId);
+      change(EDIT_PARAM, post.postId, OPENED_HERE);
     },
   };
   const close = (name) => () => {
-    change(name, null, { replace: true });
+    if (state?.popup) navigate(-1); // closing is going back, so the list is not in the history twice
+    else change(name, null, { replace: true }); // the address was opened with the popup in it
     onClosed?.();
   };
   const closeEdit = close(EDIT_PARAM);
@@ -80,19 +92,23 @@ export function PostPopupHost({ onClosed, children }) {
     <HeldSymbolsContext.Provider value={held}>
     <PostOpenerContext.Provider value={opener}>
       {children}
-      {postId === null ? null : <Popup key={`${generation}:${postId}:${version}`} postId={postId} onClose={close(POPUP_PARAM)} />}
-      {editId === null ? null : (
-        <EditPopup
-          key={`${generation}:${editId}`}
-          postId={editId}
-          onClose={closeEdit}
-          onSaved={(post) => {
-            closeEdit();
-            setVersion((value) => value + 1);
-            setSaved(post);
-          }}
-        />
-      )}
+      <GuardScope.Provider value={POPUP_PARAM}>
+        {postId === null ? null : <Popup key={`${generation}:${postId}`} postId={postId} version={version} onClose={close(POPUP_PARAM)} />}
+      </GuardScope.Provider>
+      <GuardScope.Provider value={EDIT_PARAM}>
+        {editId === null ? null : (
+          <EditPopup
+            key={`${generation}:${editId}`}
+            postId={editId}
+            onClose={closeEdit}
+            onSaved={(post) => {
+              closeEdit();
+              setVersion((value) => value + 1);
+              setSaved(post);
+            }}
+          />
+        )}
+      </GuardScope.Provider>
       {saved ? <Saved post={saved} onClose={() => setSaved(null)} /> : null}
     </PostOpenerContext.Provider>
     </HeldSymbolsContext.Provider>

@@ -37,8 +37,10 @@ export const empty = (over = {}) => ({ status: 'empty', data: null, stale: false
 export function sections(over = {}) {
   return {
     hero: ready(buildHero(account)),
-    equity: ready(buildEquity({ performance, cash: { buyingPower: "4992500.00" }, run: account.activeRun })),
+    equity: ready(buildEquity({ performance, cash: { buyingPower: '4892500.00', reservedForBuyOrders: '100000.00' }, run: account.activeRun })),
     index: ready(buildIndex({ indices })),
+    indexHistory: ready([{ date: '2026-02-26', close: '1230.0000' }, { date: '2026-02-27', close: '1228.5200' }, { date: '2026-03-02', close: '1248.3700' }]),
+    marketSummary: ready({ sessionDate: '2026-12-10', advancers: 2, decliners: 1, unchanged: 1, volume: 2941700, frequency: 1131, value: '9915254000.00' }),
     positions: ready(buildPositions({ positions, performance, instruments })),
     orders: ready(buildOrders({ orders, instruments })),
     research: ready(buildResearch(research)),

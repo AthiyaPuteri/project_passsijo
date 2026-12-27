@@ -1,5 +1,7 @@
 // @vitest-environment node
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { apiPath } from '../mocks/http.js';
 import { server } from '../mocks/server.js';
 import { resetAuthStoreForTests, useAuthStore } from '../stores/useAuthStore.js';
 import { CUSTOMER, sessionOf } from '../test/authFixtures.js';
@@ -59,6 +61,26 @@ describe('the allowed operations', () => {
   });
 });
 
+describe('the changes of lists, devices, settings and statements (against the handlers of the demo)', () => {
+  it('each one is sent once and its answer is read', async () => {
+    const { writer } = world();
+    const send = async (method, path, body) => (await writer.request(method, path, { ...(body ? { body } : {}), generation: generation() })).data;
+    expect(await send('DELETE', '/watchlists/1')).toEqual({ deleted: true });
+    expect((await send('PATCH', '/me/devices/2', { label: 'Ponsel lama' })).label).toBe('Ponsel lama');
+    expect(await send('PUT', '/me/notification-preferences', { preferences: [{ category: 'COMMUNITY', channel: 'EMAIL', enabled: true }] })).toHaveLength(24);
+    expect((await send('POST', '/me/consents', { purposeCode: 'PORTFOLIO_AI', version: 1, action: 'GRANT' })).permitted).toBe(true);
+    expect(await send('PUT', '/me/preferences', { theme: 'DARK', hideBalances: true })).toMatchObject({ theme: 'DARK', hideBalances: true, languageCode: 'id' });
+    expect(await send('POST', '/accounts/1/statements', { month: '2026-11', paperRunId: 1 })).toEqual({ documentId: 3, alreadyThere: true });
+  });
+
+  it('an answer that does not show the change is INVALID_RESPONSE, and an uncertain outcome', async () => {
+    const { writer } = world();
+    server.use(http.put(apiPath('/me/preferences'), () => HttpResponse.json({ languageCode: 'id', theme: 'LIGHT', hideBalances: false, compactLayout: false, updatedAt: null })));
+    const { error } = await settle(writer.request('PUT', '/me/preferences', { body: { theme: 'DARK' }, generation: generation() }));
+    expect(error).toMatchObject({ code: ERROR_CODES.INVALID_RESPONSE, outcomeUncertain: true });
+  });
+});
+
 describe('what is refused before anything is sent', () => {
   const g = () => ({ generation: generation() });
   const cases = [
@@ -69,11 +91,15 @@ describe('what is refused before anything is sent', () => {
     ['paper run creation, short path', 'POST', '/runs', { body: {} }],
     ['funding', 'POST', '/accounts/1/funding', { body: {} }],
     ['a transfer', 'POST', '/transfers', { body: {} }],
-    ['a statement request (deferred, K7)', 'POST', '/accounts/1/statements', { body: {} }],
-    ['preferences (deferred, K5, K6)', 'PUT', '/me/notification-preferences', { body: {} }],
-    ['a device rename (deferred)', 'PATCH', '/me/devices/2', { body: { label: 'x' } }],
-    ['deleting a whole watchlist (no screen)', 'DELETE', '/watchlists/5', {}],
-    ['a consent', 'POST', '/me/consents', { body: {} }],
+    ['a statement for a month that is none', 'POST', '/accounts/1/statements', { body: { month: '2026-13', paperRunId: 1 } }],
+    ['a statement without its run', 'POST', '/accounts/1/statements', { body: { month: '2026-11' } }],
+    ['an empty list of switches', 'PUT', '/me/notification-preferences', { body: { preferences: [] } }],
+    ['a switch of an unknown kind', 'PUT', '/me/notification-preferences', { body: { preferences: [{ category: 'X', channel: 'EMAIL', enabled: true }] } }],
+    ['a device name over 60 characters', 'PATCH', '/me/devices/2', { body: { label: 'x'.repeat(61) } }],
+    ['accepting the terms from here', 'POST', '/me/consents', { body: { purposeCode: 'TERMS_ACCEPTANCE', version: 2, action: 'ACCEPT' } }],
+    ['a consent that is neither given nor withdrawn', 'POST', '/me/consents', { body: { purposeCode: 'PORTFOLIO_AI', version: 1, action: 'DECLINE' } }],
+    ['no preference at all', 'PUT', '/me/preferences', { body: {} }],
+    ['an unknown preference', 'PUT', '/me/preferences', { body: { theme: 'DARK', textScale: 1 } }],
     ['sign-out', 'POST', '/auth/logout', {}],
     ['a refresh', 'POST', '/auth/refresh', {}],
     ['an unknown path', 'POST', '/watchlists/5/rename', {}],

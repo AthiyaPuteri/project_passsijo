@@ -3,12 +3,16 @@ import { Alert, Pressable, StyleSheet } from 'react-native';
 import { useAuthorRelation } from '../../hooks/useCommunityData';
 import { texts } from '../../i18n/texts';
 import { setFollow } from '../../services/communityService';
-import { minTouchSize, space, useTheme } from '../../theme';
+import { minTouchSize, radius, space, useTheme } from '../../theme';
 import { errorMessage } from '../../utils/errors';
 import AppText from '../atoms/AppText';
 
+/** Tinggi yang terlihat; area tekan diperluas ke 48 lewat hitSlop. */
+const HEIGHT = 36;
+const HIT_SLOP = (minTouchSize - HEIGHT) / 2;
+
 /**
- * Tombol teks "Ikuti" / "Mengikuti" (frame C1/C2) untuk penulis postingan.
+ * Tombol bergaris "Ikuti" / "Mengikuti" untuk penulis postingan.
  * Status awal dari GET /profiles/{handle}; setelah ditekan, status dari jawaban PUT/DELETE /follow
  * (tanpa optimistic update). Tidak tampil sampai status diketahui, atau bila saya memblokir penulis.
  *
@@ -22,7 +26,7 @@ import AppText from '../atoms/AppText';
  * @returns {JSX.Element | null}
  */
 export default function FollowButton({ author, enabled, needsProfile = false, known, reloadKey, onNeedProfile }) {
-  const { colors } = useTheme();
+  const { colors, styles } = useTheme(makeStyles);
   const relationQuery = useAuthorRelation(author.handle, enabled && !needsProfile && !known, reloadKey);
   const [relation, setRelation] = useState(known ?? null);
   const [isBusy, setBusy] = useState(false);
@@ -34,6 +38,7 @@ export default function FollowButton({ author, enabled, needsProfile = false, kn
     return (
       <Pressable
         onPress={onNeedProfile}
+        hitSlop={HIT_SLOP}
         accessibilityRole="button"
         accessibilityLabel={texts.follow}
         accessibilityHint={texts.followHint(author.displayName)}
@@ -66,6 +71,7 @@ export default function FollowButton({ author, enabled, needsProfile = false, kn
   return (
     <Pressable
       onPress={toggle}
+      hitSlop={HIT_SLOP}
       disabled={isBusy}
       accessibilityRole="button"
       accessibilityLabel={following ? texts.following : texts.follow}
@@ -73,20 +79,21 @@ export default function FollowButton({ author, enabled, needsProfile = false, kn
       accessibilityState={{ selected: following, disabled: isBusy }}
       style={({ pressed }) => [styles.button, (pressed || isBusy) && styles.pressed]}
     >
-      <AppText variant="small" color={following ? colors.ink3 : colors.ink}>
+      <AppText variant="small" color={following ? colors.ink2 : colors.ink}>
         {following ? texts.following : texts.follow}
       </AppText>
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const makeStyles = (colors) => StyleSheet.create({
   button: {
-    minHeight: minTouchSize,
-    minWidth: minTouchSize,
+    minHeight: HEIGHT,
     justifyContent: 'center',
-    alignItems: 'flex-end',
-    paddingLeft: space.s8,
+    paddingHorizontal: space.s16,
+    borderWidth: 1,
+    borderColor: colors.ink3,
+    borderRadius: radius.pill,
   },
   pressed: {
     opacity: 0.5,

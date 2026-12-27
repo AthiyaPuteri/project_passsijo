@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Skeleton from '../components/atoms/Skeleton';
@@ -7,29 +7,25 @@ import EmptyState from '../components/molecules/EmptyState';
 import InfoNote from '../components/molecules/InfoNote';
 import InlineError from '../components/molecules/InlineError';
 import OrderRow from '../components/molecules/OrderRow';
-import OrdersOpenStrip from '../components/molecules/OrdersOpenStrip';
 import PageHero from '../components/molecules/PageHero';
 import Pager from '../components/molecules/Pager';
 import StaleNotice from '../components/molecules/StaleNotice';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { ORDER_PAGE_SIZE, useOrderList } from '../hooks/useInvestData';
-import { useCash } from '../hooks/useOrderData';
 import { texts } from '../i18n/texts';
 import { useAccountStore } from '../store/useAccountStore';
-import { useUiStore } from '../store/useUiStore';
 import { useScrollToTop } from '../hooks/useScrollToTop';
 import { useShownAccount } from '../hooks/useShownAccount';
-import { cardMargin, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, space, useTheme } from '../theme';
 import { formatDayHeading } from '../utils/datetime';
-import { canStillChange, groupOrdersByDay, orderCounts, ordersProgress } from '../utils/orders';
+import { canStillChange, groupOrdersByDay, orderCounts } from '../utils/orders';
 
 /**
  * Bagian Order di tab Investasi (frame I14 Daftar order, S9 Order kosong).
  * Data: GET /orders?accountId&paperRunId&group (run aktif, terbaru dulu, berpaginasi). Saringan Terbuka/Selesai
  * dan jumlahnya dari server, jadi berlaku untuk seluruh run, bukan hanya halaman yang dimuat.
- * Tanggal settle per order tidak ada di daftar; tampil di Detail order. Tampilan: chip saring dengan jumlah,
- * strip order terbuka (+ dana ditahan dari /cash), kartu order dikelompokkan per tanggal WIB.
- * Selama ada order terbuka, daftar dimuat ulang otomatis; dana ditahan ikut dimuat ulang bila ada order yang berubah.
+ * Tanggal settle per order tidak ada di daftar; tampil di Detail order. Tampilan: chip saring dengan jumlah, lalu
+ * kartu order dikelompokkan per tanggal WIB. Selama ada order terbuka, daftar dimuat ulang otomatis.
  *
  * @param {object} props
  * @param {any} props.navigation
@@ -46,14 +42,11 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
   const accountStatus = useAccountStore((s) => s.status);
   const accountId = useAccountStore((s) => s.activeAccountId);
   const paperRunId = useAccountStore((s) => s.activePaperRunId);
-  const runNumber = useAccountStore((s) => s.activeRunNumber);
   const accountError = useAccountStore((s) => s.error);
   const loadAccount = useAccountStore((s) => s.load);
 
   const [pullTick, setPullTick] = useState(0);
   const orders = useOrderList(accountId, paperRunId, filter, page, reloadKey + pullTick);
-  const cash = useCash(accountId, reloadKey + pullTick);
-  const isRevealed = useUiStore((s) => s.balanceVisible);
   const shownAccount = useShownAccount();
   const filters = [
     { key: 'all', label: texts.filterAll },
@@ -66,16 +59,6 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
   const data = loaded?.filter === filter ? loaded : null;
   const hasOpenOrders = loaded?.counts?.open > 0 || Boolean(data?.data.some(canStillChange));
   useAutoRefresh(orders, hasOpenOrders);
-
-  const view = `${filter}:${data?.page}`;
-  const progress = ordersProgress(data?.data);
-  const last = useRef({ view: null, progress: null });
-  const reloadCash = cash.refreshQuietly;
-  useEffect(() => {
-    if (progress == null) return;
-    if (last.current.view === view && last.current.progress !== progress) reloadCash();
-    last.current = { view, progress };
-  }, [view, progress, reloadCash]);
 
   // Halaman ini sudah tidak ada (mis. order terbuka berkurang): kembali ke halaman 1.
   const isPastEnd = data != null && page > 1 && data.page === page && data.data.length === 0 && data.total > 0;
@@ -112,13 +95,6 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
         value={filter}
         onChange={(key) => onChangeParams({ filter: key, orderPage: 1 })}
       />
-      {counts?.open > 0 && filter !== 'open' ? (
-        <OrdersOpenStrip
-          openCount={counts.open}
-          held={isRevealed ? (cash.data?.reservedForBuyOrders ?? null) : null}
-          onPress={() => onChangeParams({ filter: 'open', orderPage: 1 })}
-        />
-      ) : null}
       {data && orders.error ? (
         <StaleNotice updatedAt={orders.updatedAt} error={orders.error} onRetry={orders.refetch} />
       ) : null}
@@ -179,15 +155,9 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
         total={data.total}
         onChange={(next) => onChangeParams({ orderPage: next })}
       />
-      {paperRunId != null ? (
+      {hasOpenOrders ? (
         <View style={styles.note}>
-          <InfoNote
-            text={
-              hasOpenOrders
-                ? `${texts.ordersNote(runNumber)} ${texts.ordersAutoRefresh}`
-                : texts.ordersNote(runNumber)
-            }
-          />
+          <InfoNote text={texts.ordersAutoRefresh} />
         </View>
       ) : null}
     </View>
@@ -199,6 +169,7 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
       data={data ? rows : []}
       keyExtractor={(item) => item.key}
       style={styles.list}
+      contentContainerStyle={styles.content}
       renderItem={({ item }) =>
         item.type === 'day' ? (
           <View style={styles.day} accessibilityRole="header">
@@ -233,6 +204,9 @@ const makeStyles = (colors) => StyleSheet.create({
   list: {
     backgroundColor: colors.bg,
   },
+  content: {
+    paddingBottom: assistantClearance,
+  },
   header: {
     gap: space.s12,
     paddingTop: space.s12,
@@ -260,7 +234,6 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   note: {
     paddingTop: space.s8,
-    paddingBottom: space.s32,
     paddingHorizontal: cardMargin,
   },
 });

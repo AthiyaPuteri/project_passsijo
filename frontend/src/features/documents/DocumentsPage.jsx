@@ -2,10 +2,11 @@ import { InlineNotice } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { DOCUMENT_MESSAGES } from './messages.js';
 import { DocumentListCard } from './DocumentListCard.jsx';
+import { StatementRequest } from './StatementRequest.jsx';
 
 /**
- * The customer "Dokumen" page (FigCraft s24), as presentation: the title, a sentence, the account box (information only), the result of the last download in words, and the list. It draws the
- * state of each read it is given and fetches nothing, writes nothing and decides nothing about who may see it. Asking for a monthly statement (POST /accounts/{id}/statements) is deferred.
+ * The customer "Dokumen" page (FigCraft s24), as presentation: the title, a sentence, the account box (information only), the statement that can be asked for, what the last request and download did in words, and the list. It draws the
+ * state of each read it is given and fetches nothing, writes nothing and decides nothing about who may see it.
  *
  * @param {object} props
  * @param {{ name: string, detail: string } | null} props.hero
@@ -14,10 +15,11 @@ import { DocumentListCard } from './DocumentListCard.jsx';
  * @param {string | null} props.type
  * @param {boolean} [props.invalidType] the address held a type this screen does not know; it was ignored, and this says so
  * @param {{ busyId: number | null, notice: { tone: string, text: string } | null, download: (row: object) => void, clearNotice: () => void }} props.downloads
+ * @param {{ months: object[], busy: boolean, notice: { tone: string, text: string } | null, request: (month: object) => void, clearNotice: () => void }} props.statements the finished months; with none the request is not drawn
  * @param {(page: number) => void} props.onPageChange
  * @param {(type: string | null) => void} props.onTypeChange
  */
-export function DocumentsPage({ hero, list, page, type, invalidType = false, downloads, onPageChange, onTypeChange }) {
+export function DocumentsPage({ hero, list, page, type, invalidType = false, downloads, statements, onPageChange, onTypeChange }) {
   const t = useT(DOCUMENT_MESSAGES);
   return (
     <div className="flex flex-col gap-6">
@@ -34,6 +36,8 @@ export function DocumentsPage({ hero, list, page, type, invalidType = false, dow
         ) : null}
       </header>
       {invalidType ? <p role="status" className="rounded-card bg-warning-soft px-5 py-4 text-label text-warning sm:px-8">{t('invalidType')}</p> : null}
+      {statements.months.length > 0 ? <StatementRequest months={statements.months} busy={statements.busy} onRequest={statements.request} /> : null}
+      {statements.notice ? <InlineNotice tone={statements.notice.tone} onDismiss={statements.clearNotice}>{statements.notice.text}</InlineNotice> : null}
       {downloads.notice ? <InlineNotice tone={downloads.notice.tone} onDismiss={downloads.clearNotice}>{downloads.notice.text}</InlineNotice> : null}
       <DocumentListCard section={list} page={page} type={type} busyId={downloads.busyId} onPageChange={onPageChange} onTypeChange={onTypeChange} onDownload={downloads.download} />
     </div>

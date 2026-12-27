@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
+import { useNavigate, useParams, useSearchParams } from 'react-router';
 import { MarketLinkContext } from '../../features/market/marketLinks.js';
 import { StockDetailPage } from '../../features/market/StockDetailPage.jsx';
 import { useStockDetail } from '../../features/market/useStockDetail.js';
@@ -7,9 +7,11 @@ import { OrderDialogs } from '../../features/ticket/OrderDialogs.jsx';
 import { useOrderTicket } from '../../features/ticket/useOrderTicket.js';
 import { useWatchlistToggle } from '../../features/watchlists/useWatchlistToggle.js';
 import { parseRouteId } from '../../utils/identifiers.js';
+import { BalancePrivacy } from '../BalancePrivacy.jsx';
+import { ReturnLink } from '../ReturnLink.jsx';
 import { NotFoundPage } from './NotFoundPage.jsx';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ReturnLink {...props} />;
 
 // The development preview of the order REVIEW dialog (Batch 13c) with illustrative data, at /app/market/1?reviewPreview=buy|sell|queued|loading|refused|failed. It exists ONLY in a development server in mock mode: both
 // conditions are build-time constants in a build (DEV is false, the mode is "real"), so the bundler removes the preview and its fixture; `inMockMode()` is read again at render. The customer's own review is OrderDialogs.jsx.
@@ -52,8 +54,10 @@ function Detail({ instrumentId }) {
   const navigate = useNavigate();
   return (
     <MarketLinkContext.Provider value={renderLink}>
-      <StockDetailPage instrument={data.instrument} quote={data.quote} position={data.position} chart={data.chart} range={data.range} reference={data.reference} watched={data.watched} watchlist={watchlist} ticket={ticket} />
-      <OrderDialogs ticket={ticket} symbol={data.instrument.status === 'ready' ? data.instrument.data.symbol : ''} onOpenOrder={(orderId) => navigate(`/app/orders/${orderId}`)} onOpenOrders={() => navigate('/app/orders')} />
+      <BalancePrivacy>
+        <StockDetailPage instrument={data.instrument} quote={data.quote} position={data.position} chart={data.chart} range={data.range} reference={data.reference} watched={data.watched} watchlist={watchlist} ticket={ticket} />
+        <OrderDialogs ticket={ticket} symbol={data.instrument.status === 'ready' ? data.instrument.data.symbol : ''} onOpenOrder={(orderId) => navigate(`/app/orders/${orderId}`)} onOpenOrders={() => navigate('/app/orders')} />
+      </BalancePrivacy>
       {showPreview ? <Suspense fallback={null}><Preview.Component variant={variant} onClose={() => setParams({})} /></Suspense> : null}
       {showCancel ? <Suspense fallback={null}><CancelPreview.Component key={cancelVariant} variant={cancelVariant} onClose={() => setParams({})} /></Suspense> : null}
       {showRun ? <Suspense fallback={null}><RunPreview.Component key={runVariant} variant={runVariant} onClose={() => setParams({})} /></Suspense> : null}

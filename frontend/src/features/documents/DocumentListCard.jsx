@@ -9,7 +9,7 @@ import { DOCUMENT_TABS } from './documentModel.js';
 
 
 /**
- * The "Dokumen" card (FigCraft s24): the type tabs (Semua, Konfirmasi transaksi, Laporan bulanan), the note that every PDF page says SIMULASI, and the table of ONE page of documents with
+ * The "Dokumen" card (FigCraft s24): the type tabs (Semua, Konfirmasi, Laporan: short enough for one row on a phone), the note that every PDF page says SIMULASI, and the table of ONE page of documents with
  * Dokumen / Run / Dibuat / Status / Aksi. It draws the state of the read it is given and fetches nothing: "Unduh PDF" only calls `onDownload` for a row that is ready (status GENERATED); a
  * document that is being made or that failed says so and has no button. FigCraft also draws a row "Tersedia 1 Jan 2027" for a month that has not ended: the contract lists no such document, so
  * none is drawn (and nothing is invented). Paging is the server's. On a phone each row is stacked (roles written out, as in OrderListCard).
@@ -65,8 +65,8 @@ export function DocumentListCard({ section, page, type, busyId, onPageChange, on
         {section.status === 'ready' ? (
           <>
             {section.stale ? <p role="status" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{t('stale')}</p> : null}
-            <div role="region" aria-label={t('table.region')} tabIndex={0} className="focus-ring relative mt-6 rounded-sm md:overflow-x-auto">
-              <table role="table" className="w-full border-collapse text-body max-md:block md:min-w-[720px]">
+            <div role="region" aria-label={t('table.region')} className="relative mt-6 md:overflow-x-auto">
+              <table role="table" className="w-full border-collapse text-body max-md:block">
                 <caption className="sr-only">{t('table.caption')}</caption>
                 <thead role="rowgroup" className="max-md:sr-only">
                   <tr role="row" className="bg-bg text-label text-ink-2">
@@ -107,10 +107,10 @@ export function DocumentListCard({ section, page, type, busyId, onPageChange, on
         <p role="status" className="text-label text-ink-2">
           {section.status === 'ready' ? t('pages.status', { from: data.from, to: data.to, total: data.total, page: data.page, pages: data.pageCount }) : busy ? t('pages.loading', { page }) : ''}
         </p>
-        <div className="flex flex-wrap gap-3" role="group" aria-label={t('pages.group')}>
+        {(data?.pageCount ?? page) > 1 ? <div className="flex flex-wrap gap-3" role="group" aria-label={t('pages.group')}>
           <Button variant="secondary" disabled={section.status !== 'ready' || data.page <= 1} onClick={() => go(data.page - 1)}>{t('pages.prev')}</Button>
           <Button variant="secondary" disabled={section.status !== 'ready' || data.page >= data.pageCount} onClick={() => go(data.page + 1)}>{t('pages.next')}</Button>
-        </div>
+        </div> : null}
       </div>
     </Card>
   );

@@ -1,14 +1,12 @@
 /** Teks Asisten belajar AI, dengan kalimat yang sama seperti di web. Digabung di app.js. */
 export const assistantTexts = {
   assistantTitle: 'Asisten belajar AI',
-  assistantText: 'Tanya dasar investasi dan aturan simulator. Jawabannya lengkap dengan sumber.',
-  assistantOpen: 'Tanya asisten',
   assistantLead:
-    'Hai! Tanya saja soal simulator BIONS dan materi belajar kami. AI hanya menjawab dari materi yang sudah disetujui, lengkap dengan sumbernya.',
+    'Tanya saja soal simulator BIONS dan materi belajar kami. AI hanya menjawab dari materi yang sudah disetujui, lengkap dengan sumbernya.',
   assistantQuestion: 'Pertanyaan Anda',
   assistantPrivacy:
     'Jangan tulis sandi, nomor rekening, atau data pribadi. Percakapan ini diproses oleh layanan AI Google (Gemini).',
-  assistantTooShort: 'Tulis minimal 2 karakter.',
+  assistantTooShort: 'Tulis minimal 2 karakter',
   assistantAsk: 'Tanya',
   assistantAsking: 'Mencari jawaban…',
   assistantSamplesTitle: 'Pertanyaan contoh',

@@ -14,14 +14,16 @@ const importsOf = (file) => [...read(file).matchAll(/(?:from|import)\s*\(?\s*['"
 const sources = walk(src).map(rel).filter((file) => /\.jsx?$/.test(file) && !/\.test\./.test(file) && !file.startsWith('src/mocks/') && !file.startsWith('src/test/'));
 const WRITE_FILES = ['src/services/accountWritePolicy.js', 'src/services/accountWriteTransport.js', 'src/services/accountWriteApi.js', 'src/services/accountWriteSetup.js', 'src/services/deviceApi.js', 'src/utils/deviceContract.js'];
 
+const WRITE_HOOKS = ['src/app/usePreferenceSync.js', 'src/features/documents/useStatementRequest.js', 'src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/settings/useSettingChanges.js', 'src/features/watchlists/useWatchlistWrites.js'];
+
 describe('Batch 17a boundaries (non-trading writes)', () => {
-  it('only accountWriteSetup.js composes the write API; since Batch 17b ONE hook of the watchlist feature (useWatchlistWrites.js) since Batch 17c ONE hook of the notification feature (useNotificationWrites.js) and since Batch 17d ONE hook of the settings feature (useDeviceManagement.js) import it, and nothing else in the application', () => {
-    expect(sources.filter((file) => importsOf(file).some((i) => /accountWriteSetup/.test(i))).sort()).toEqual(['src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/watchlists/useWatchlistWrites.js']);
+  it('only accountWriteSetup.js composes the write API, and one hook per kind of change uses it', () => {
+    expect(sources.filter((file) => importsOf(file).some((i) => /accountWriteSetup/.test(i))).sort()).toEqual(WRITE_HOOKS);
     expect(sources.filter((file) => importsOf(file).some((i) => /accountWrite(Api|Transport|Policy)/.test(i)) && file !== 'src/services/accountWriteSetup.js' && !/^src\/services\/accountWrite/.test(file))).toEqual([]);
   });
 
   it('the pure files import only the error helpers and the contract helpers: no store, no HTTP client, no auth service, no read transport', () => {
-    expect(importsOf('src/services/accountWritePolicy.js')).toEqual(['../utils/identifiers.js']);
+    expect(importsOf('src/services/accountWritePolicy.js')).toEqual(['../utils/deviceContract.js', '../utils/documentContract.js', '../utils/identifiers.js', '../utils/settingsContract.js']);
     expect(importsOf('src/services/accountWriteTransport.js').sort()).toEqual(['./accountWritePolicy.js', './appError.js']);
     expect(importsOf('src/services/accountWriteApi.js').sort()).toEqual(['../utils/deviceContract.js', './appError.js']);
     expect(importsOf('src/services/deviceApi.js').sort()).toEqual(['../utils/deviceContract.js', './appError.js']);
@@ -44,17 +46,15 @@ describe('Batch 17a boundaries (non-trading writes)', () => {
     }
   });
 
-  it('the transport sends every write with replay never and bearer, and calls only the transport verbs post and delete', () => {
+  it('the transport sends every write with replay never and bearer, and takes the verb from the allowlist', () => {
     const text = read('src/services/accountWriteTransport.js');
     expect(text).toMatch(/auth: 'bearer', replay: 'never', generation/);
     expect(text.match(/transport\.(get|put|patch|request)\b/g)).toBeNull();
   });
 
-  it('the allowlist names no trading, run, funding or authentication path, and no PUT or PATCH', () => {
+  it('the allowlist names no trading, run, funding or authentication path', () => {
     const text = read('src/services/accountWritePolicy.js');
-    expect(text).not.toMatch(/\/orders|\/runs|\/cancel|\/funding|\/transfers|\/auth\b|\/paper|\/statements|\/preferences|\/consents|push-registration/);
-    expect(text).not.toMatch(/method: '(PUT|PATCH)'/);
-    expect([...text.matchAll(/method: '([A-Z]+)'/g)].map((m) => m[1]).every((m) => m === 'POST' || m === 'DELETE')).toBe(true);
+    expect(text).not.toMatch(/\/orders|\/runs|\/cancel|\/funding|\/transfers|\/auth\b|\/paper|push-registration/);
   });
 
   it('the read transport was not widened: it still offers get only and does not know the write files', () => {
@@ -64,7 +64,7 @@ describe('Batch 17a boundaries (non-trading writes)', () => {
   });
 
   it('no presentation, page, route or other hook reaches the write files, the device service or the test mock (the one hook above is the only way in)', () => {
-    for (const file of sources.filter((f) => /^src\/(components|features|hooks|app)\//.test(f) && f !== 'src/features/watchlists/useWatchlistWrites.js' && f !== 'src/features/notifications/useNotificationWrites.js' && f !== 'src/features/settings/useDeviceManagement.js')) {
+    for (const file of sources.filter((f) => /^src\/(components|features|hooks|app)\//.test(f) && !WRITE_HOOKS.includes(f))) {
       // Batch 17d: settingsModel.js may import the PURE device rule (utils/deviceContract.js: no network, no write) to say which device can be removed; it may not reach the write files or the device service
       const pattern = file === 'src/features/settings/settingsModel.js' ? /accountWrite|deviceApi/ : /accountWrite|deviceApi|deviceContract/;
       expect(importsOf(file).filter((i) => pattern.test(i)), file).toEqual([]);

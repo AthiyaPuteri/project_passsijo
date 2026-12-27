@@ -23,9 +23,9 @@ const n = (id, minutesAgo, type, category, title, body, deepLink, unread) => ({
 });
 
 export const notifications = deepFreeze([
-  n(23, 6, 'ORDER_FILLED', 'ORDER', 'Order BNSA terisi sebagian', 'Order 7 terisi 200 lembar. Sisanya masih menunggu di antrean simulasi.', '/orders/7', true),
+  n(23, 6, 'ORDER_FILLED', 'ORDER', 'Order BMDK terisi sebagian', 'Order 7 terisi 200 lembar. Sisanya masih menunggu di antrean simulasi.', '/orders/7', true),
   n(22, 38, 'DOCUMENT_READY', 'ACCOUNT', 'Konfirmasi transaksi siap diunduh', 'Dokumen konfirmasi untuk order 3 sudah siap di halaman Dokumen.', '/documents/4', true),
-  n(21, 95, 'COMMUNITY_REPLY', 'COMMUNITY', 'Ada balasan untuk postingan Anda', 'Seseorang membalas postingan Anda tentang saham simulasi.', '/posts/3', true),
+  n(21, 95, 'COMMUNITY_REPLY', 'COMMUNITY', 'Ada balasan untuk postingan Anda', 'Seseorang membalas postingan Anda tentang saham simulasi.', '/posts/204', true),
   n(20, 180, 'SUPPORT_REPLY', 'SUPPORT', 'Tim bantuan membalas kasus Anda', 'Kasus bantuan Anda mendapat balasan baru.', '/support/cases/2', true),
   n(19, 310, 'ORDER_EXPIRED', 'ORDER', 'Order BMDK kedaluwarsa', 'Order 4 tidak terisi sampai akhir sesi dan kedaluwarsa.', '/orders/4', true),
   n(18, 480, 'SETTLEMENT_COMPLETED', 'CASH', 'Penyelesaian transaksi selesai', 'Saham dari order 3 sudah selesai diselesaikan (T+2) di run simulasi aktif.', '/portfolio', true),
@@ -35,8 +35,8 @@ export const notifications = deepFreeze([
   n(14, 1700, 'ACCOUNT_NOTICE', 'ACCOUNT', 'Ringkasan akun', 'Ringkasan akun simulasi Anda tersedia.', '/accounts/1', true),
   n(13, 2200, 'ORDER_FILLED', 'ORDER', 'Order BNSA terisi', 'Order 3 terisi penuh 1000 lembar.', '/orders/3', false),
   n(12, 2600, 'DOCUMENT_READY', 'ACCOUNT', 'Laporan bulanan siap', 'Laporan bulanan November 2026 sudah siap diunduh.', '/documents/3', false),
-  n(11, 3100, 'SECURITY_NOTICE', 'SECURITY', 'Tips keamanan akun', 'Jangan bagikan kode masuk Anda kepada siapa pun.', '/security', false),
-  n(10, 3700, 'COMMUNITY_REPLY', 'COMMUNITY', 'Balasan baru di komunitas', 'Seseorang menyukai dan membalas komentar Anda.', '/posts/1', false),
+  n(11, 2800, 'SECURITY_NOTICE', 'SECURITY', 'Tips keamanan akun', 'Jangan bagikan kode masuk Anda kepada siapa pun.', '/security', false),
+  n(10, 2944, 'COMMUNITY_REPLY', 'COMMUNITY', 'Balasan baru di komunitas', 'Seseorang menyukai dan membalas komentar Anda.', '/posts/203', false),
   n(9, 4300, 'MARKETING_TIP', 'MARKETING', 'Belajar membaca grafik harian', 'Pelajari dasar membaca grafik harga di pasar simulasi.', null, false),
   n(8, 5100, 'ORDER_EXPIRED', 'ORDER', 'Order TLNK ditolak', 'Order 5 ditolak oleh simulasi.', '/orders/5', false),
   n(7, 6000, 'SETTLEMENT_COMPLETED', 'CASH', 'Penyelesaian selesai', 'Penyelesaian transaksi run sebelumnya selesai.', '/orders', false),

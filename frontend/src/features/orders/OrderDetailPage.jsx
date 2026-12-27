@@ -1,3 +1,4 @@
+import { Breadcrumb } from '../../components/index.js';
 import { OrderEventsCard } from './OrderEventsCard.jsx';
 import { OrderFillsCard } from './OrderFillsCard.jsx';
 import { OrderFundsCard } from './OrderFundsCard.jsx';
@@ -19,18 +20,18 @@ import { ORDERS_MESSAGES } from './messages.js';
  *   orderType?: string, timeInForce?: string, submittedAt: string | null, expiresAt: string | null }} props.order
  * @param {object | null} props.funds see OrderFundsCard
  * @param {object[] | null} props.fills see OrderFillsCard
+ * @param {object | null} props.totals see OrderFillsCard
  * @param {object[] | null} props.events see OrderEventsCard
  */
-export function OrderDetailPage({ order, cancelAction = null, funds = null, fills = null, events = null }) {
+export function OrderDetailPage({ order, cancelAction = null, funds = null, fills = null, totals = null, events = null }) {
   const t = useT(ORDERS_MESSAGES);
   const language = useLanguage();
   const rest = remainingQuantity(order.filledQuantity, order.quantity);
   const canceledRest = order.status === 'CANCELED' && order.filledQuantity > 0 && rest !== null && rest > 0;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page font-bold text-ink">
-        <OrderLink to="/app/orders" className="mo-link focus-ring inline-flex min-h-11 items-center rounded-sm"><span className="mo-link-text">{t('detail.crumb')}</span></OrderLink> / {formatOrderNumber(order.id)}
-      </h1>
+      <h1 className="sr-only">{t('detail.titleOf', { number: formatOrderNumber(order.id) })}</h1>
+      <Breadcrumb current={formatOrderNumber(order.id)}><OrderLink to="/app/orders">{t('detail.crumb')}</OrderLink></Breadcrumb>
       <OrderHeaderCard order={order} cancelAction={cancelAction} />
       {canceledRest ? (
         <p role="status" className="rounded-card bg-primary-soft px-5 py-4 text-body text-primary-ink sm:px-8">
@@ -42,7 +43,7 @@ export function OrderDetailPage({ order, cancelAction = null, funds = null, fill
         <OrderFundsCard funds={funds} lotSize={order.lotSize} />
       </div>
       <div className="grid gap-6 lg:grid-cols-golden">
-        <OrderFillsCard fills={fills} lotSize={order.lotSize} />
+        <OrderFillsCard fills={fills} lotSize={order.lotSize} totals={totals} />
         <OrderEventsCard events={events} />
       </div>
     </div>

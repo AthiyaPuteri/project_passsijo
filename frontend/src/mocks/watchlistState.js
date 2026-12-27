@@ -62,6 +62,14 @@ export function createWatchlist(name, userId = null) {
   return { list: clone(list) };
 }
 
+/** The list and its items. @returns {boolean} false when it is not a list of this customer */
+export function deleteWatchlist(watchlistId, userId = null) {
+  const lists = listsOf(userId);
+  const index = lists.findIndex((entry) => entry.watchlistId === watchlistId);
+  if (index >= 0) lists.splice(index, 1);
+  return index >= 0;
+}
+
 /** @returns {{ item: object, created: boolean } | { missing: 'WATCHLIST_NOT_FOUND' | 'INSTRUMENT_NOT_FOUND' } | { conflict: 'WATCHLIST_FULL' }} */
 export function addWatchlistItem(watchlistId, instrumentId, userId = null) {
   const list = listsOf(userId).find((entry) => entry.watchlistId === watchlistId);

@@ -68,14 +68,10 @@ const makeStyles = (colors) => StyleSheet.create({
     alignItems: 'flex-start',
     gap: space.s12,
     paddingVertical: space.s16,
-    paddingLeft: space.s16,
-    paddingRight: space.s20,
-    borderLeftWidth: 4,
-    borderLeftColor: colors.panel,
+    paddingHorizontal: space.s20,
     backgroundColor: colors.panel,
   },
   unread: {
-    borderLeftColor: colors.brandTeal,
     backgroundColor: colors.primarySoft,
   },
   pressed: {

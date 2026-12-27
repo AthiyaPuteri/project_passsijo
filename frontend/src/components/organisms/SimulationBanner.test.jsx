@@ -7,14 +7,14 @@ describe('SimulationBanner', () => {
   it('shows the app wording by default', () => {
     render(<SimulationBanner />);
     expect(screen.getByRole('note')).toHaveTextContent(
-      'Mode simulasi: semua saldo, harga, dan order memakai uang virtual.',
+      'Mode simulasi: semua saldo, harga, dan order memakai uang virtual',
     );
   });
 
   it('shows the public wording for login screens', () => {
     render(<SimulationBanner variant="public" />);
     expect(screen.getByRole('note')).toHaveTextContent(
-      'BIONS adalah tempat latihan: semua saldo, harga, dan order memakai uang virtual.',
+      'BIONS adalah tempat latihan: semua saldo, harga, dan order memakai uang virtual',
     );
   });
 
@@ -60,7 +60,7 @@ describe('SimulationBanner', () => {
   it('uses the app wording and warns for an unknown variant', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     render(<SimulationBanner variant="staff" />);
-    expect(screen.getByRole('note')).toHaveTextContent('Mode simulasi: semua saldo, harga, dan order memakai uang virtual.');
+    expect(screen.getByRole('note')).toHaveTextContent('Mode simulasi: semua saldo, harga, dan order memakai uang virtual');
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('SimulationBanner: unknown variant "staff"'));
   });
 

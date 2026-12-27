@@ -112,7 +112,7 @@ describe('the Pantauan strip draws the state of its one read', () => {
   it('error: a safe sentence (never the server text) and one retry, which is a real 44 px button', async () => {
     const retry = vi.fn();
     show({ status: 'error', data: null, error: Object.assign(new Error('raw server text'), { status: 500 }), retry });
-    expect(within(strip()).getByText('Pantauan belum dapat dimuat.')).toBeInTheDocument();
+    expect(within(strip()).getByText('Pantauan belum dapat dimuat')).toBeInTheDocument();
     expect(strip().textContent).not.toMatch(/raw server text/);
     const button = within(strip()).getByRole('button', { name: 'Coba lagi' });
     expect(button.className).toMatch(/min-h-11/);
@@ -127,7 +127,7 @@ describe('the Pantauan strip draws the state of its one read', () => {
 
   it('empty: says so, shows nothing invented, and still offers "Kelola pantauan"', () => {
     show({ status: 'empty', data: null });
-    expect(within(strip()).getByText('Belum ada saham di pantauan.')).toBeInTheDocument();
+    expect(within(strip()).getByText('Belum ada saham di pantauan')).toBeInTheDocument();
     expect(within(strip()).queryByRole('list')).not.toBeInTheDocument();
     expect(within(strip()).getByRole('link', { name: 'Kelola pantauan' })).toBeInTheDocument();
   });

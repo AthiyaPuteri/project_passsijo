@@ -46,6 +46,9 @@ const light = {
   proposalSoft: '#F0EAFB',
 
   tealDeep: '#004B4C',
+  /** Di atas `tealDeep`: teks pendukung, dan kapsul laba/rugi. */
+  navInk: '#C7D7D8',
+  navActive: '#1A5D5E',
   brandTeal: '#00A9AC',
   orange: '#F26522',
   orangeInk: '#B3420E',

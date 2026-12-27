@@ -97,7 +97,7 @@ describe('a confirmed exit (HTTP 204)', () => {
     expect(hits(paths.logout)[0].authorization).toMatch(/^Bearer /);
     expect(currentLocation()).toBe('/login');
     expect(rememberedPage()).toBeNull(); // the next person at this browser does not see or get the last page
-    const notice = screen.getByText('Anda sudah keluar.').closest('[role="status"]');
+    const notice = screen.getByText('Anda sudah keluar').closest('[role="status"]');
     expect(notice).toHaveTextContent(ORDERS_NOTE);
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(); // not an expired session
     noPrivateDom();
@@ -112,7 +112,7 @@ describe('a confirmed exit (HTTP 204)', () => {
     await exitStaff(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
     expect(sequence()).toEqual([paths.refresh, paths.me, paths.logout]);
-    expect(screen.getByText('Anda sudah keluar.')).toBeInTheDocument();
+    expect(screen.getByText('Anda sudah keluar')).toBeInTheDocument();
     noPrivateDom();
     expect(store().status).toBe('anonymous');
   });
@@ -183,7 +183,7 @@ describe('an exit the server did not simply confirm', () => {
     await screen.findByRole('heading', { level: 1, name: 'Masuk' });
     const notice = screen.getByText(/Server belum mengonfirmasi bahwa sesi telah berakhir/).closest('[role="status"]');
     expect(notice).toHaveTextContent('Anda sudah keluar dari aplikasi.');
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
     expect(store()).toMatchObject({ status: 'anonymous', accessToken: null, sessionNotice: { kind: 'signOutUnconfirmed' } });
     expect(hits(paths.logout)).toHaveLength(1);
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
@@ -362,7 +362,7 @@ describe('concurrency', () => {
     expect(store()).toMatchObject({ status: 'authenticated', accessToken: 'token-of-the-new-session', user: { userId: STAFF.userId }, sessionNotice: null });
     expect(screen.queryByText(/Keluar belum|Anda masih masuk/)).not.toBeInTheDocument(); // (the role guard's own "no access" screen is about the new user)
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
   });
 
   it('a session that ends while the exit is waiting for the lock: no request, no message, no navigation by the screen', async () => {

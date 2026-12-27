@@ -4,6 +4,7 @@
  * AsyncStorage: tidak ada dependensi baru). Isinya bukan rahasia.
  */
 import * as SecureStore from 'expo-secure-store';
+import { THIS_DEVICE_ONLY } from './secureStorage';
 
 /**
  * @template {{ idempotencyKey: string, userId: number }} T
@@ -40,7 +41,7 @@ export function createPendingStorage({ prefix, legacyKey, isValid }) {
 
     /** @param {T} pending */
     async save(pending) {
-      await SecureStore.setItemAsync(slot(pending.userId), JSON.stringify(pending));
+      await SecureStore.setItemAsync(slot(pending.userId), JSON.stringify(pending), THIS_DEVICE_ONLY);
       if (await read(legacyKey, pending.userId)) await SecureStore.deleteItemAsync(legacyKey);
     },
 

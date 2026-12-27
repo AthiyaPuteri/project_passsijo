@@ -9,6 +9,11 @@ import { readStaffGrants } from './staffPermissions.js';
  *   read the service controls                    TRADING_OPS, AI_OPS, SECURITY_OPS, ADMIN
  *   switch a service                             SECURITY_OPS or ADMIN: all six; TRADING_OPS: ORDER_SUBMISSION, SIMULATED_TRANSFERS, MARKET_DATA; AI_OPS: AI
  *   replay a dead outbox event                   TRADING_OPS, ADMIN   (SECURITY_OPS may LOOK at the queue but not replay it)
+ *   see who holds which role                     SECURITY_OPS, ADMIN
+ *   revoke the role of another staff member      ADMIN   (SECURITY_OPS passes the route, but the service refuses it for staff; nobody revokes their own)
+ *   open an account, suspend or reinstate it,
+ *   sign it out everywhere                       SECURITY_OPS, ADMIN   (a staff account: ADMIN only; never the own account or a SYSTEM one)
+ *   the learning assistant (switch, approve)     AI_OPS, ADMIN
  *
  * Being allowed to read is never being allowed to write, and ADMIN is not an all-domain superuser (it has no moderation or research). A user with several grants has the union of what each one allows.
  */
@@ -26,6 +31,10 @@ const holds = (user, grants, now) => {
 export const canReadOpsStatus = (user, now = Date.now()) => holds(user, OPS_READ_STATUS_GRANTS, now);
 export const canReadDeadOutbox = (user, now = Date.now()) => holds(user, OPS_READ_OUTBOX_GRANTS, now);
 export const canReadServiceControls = (user, now = Date.now()) => holds(user, OPS_READ_CONTROLS_GRANTS, now);
+export const canReadRoleGrants = (user, now = Date.now()) => holds(user, ['SECURITY_OPS', 'ADMIN'], now);
+export const canRevokeRole = (user, holderId, now = Date.now()) => holds(user, ['ADMIN'], now) && user.userId !== holderId;
+export const canChangeAccount = (user, target, now = Date.now()) => target.role !== 'SYSTEM' && user?.userId !== target.userId && holds(user, target.role === 'STAFF' ? ['ADMIN'] : ['SECURITY_OPS', 'ADMIN'], now);
+export const canRunAssistant = (user, now = Date.now()) => holds(user, ['AI_OPS', 'ADMIN'], now);
 export const canReplayOutbox = (user, now = Date.now()) => holds(user, OPS_REPLAY_GRANTS, now);
 
 /** True when this user may switch THIS service. An unknown service is never allowed. */

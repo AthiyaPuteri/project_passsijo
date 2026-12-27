@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAccountWriteApi } from '../../services/accountWriteSetup.js';
 import { useLanguage } from '../../i18n/index.js';
-import { translate } from '../../i18n/translate.js';
+import { sentences, translate } from '../../i18n/translate.js';
 import { ERROR_CODES } from '../../services/appError.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { usePantauanRefresh } from '../market/pantauanContext.js';
@@ -24,7 +24,7 @@ const generationNow = () => useAuthStore.getState().generation;
  *
  * @param {{ refresh: () => unknown, readFresh: (signal?: AbortSignal) => Promise<object[]> }} lists from useWatchlistLists
  * @returns {{ busy: null | { kind: string, watchlistId?: number, instrumentId?: number }, notice: null | { tone: string, text: string, recheck: boolean }, clearNotice: () => void,
- *   addToList: Function, removeFromList: Function, createDefaultList: Function, addToTargetOrCreate: Function, recheck: () => void }}
+ *   createList: Function, deleteList: Function, addToList: Function, removeFromList: Function, createDefaultList: Function, addToTargetOrCreate: Function, recheck: () => void }}
  */
 export function useWatchlistWrites({ refresh, readFresh }) {
   const api = getAccountWriteApi();
@@ -57,13 +57,17 @@ export function useWatchlistWrites({ refresh, readFresh }) {
       }
       if (generationNow() !== generation) return { outcome: 'session-changed', notice: null };
       if (kind === 'create') return { outcome: 'uncertain', notice: { tone: 'uncertain', recheck: true, text: say('unsure.create') } };
+      if (kind === 'delete') {
+        const gone = fresh !== null && !fresh.some((list) => list.watchlistId === watchlistId);
+        return gone ? { outcome: 'verified', notice: { tone: 'success', recheck: false, text: say('verified.delete', named) } } : { outcome: 'uncertain', notice: { tone: 'uncertain', recheck: true, text: say('unsure.delete', named) } };
+      }
       const seen = membershipIn(fresh, watchlistId, ids.instrumentId);
       if (kind === 'add' && seen === 'present') return { outcome: 'verified', notice: { tone: 'success', recheck: false, text: say('verified.add', named) } };
       if (kind === 'remove' && seen === 'absent') return { outcome: 'verified', notice: { tone: 'success', recheck: false, text: say('verified.remove', named) } };
       return { outcome: 'uncertain', notice: { tone: 'uncertain', recheck: true, text: say(kind === 'add' ? 'unsure.add' : 'unsure.remove', named) } };
     }
-    const lead = ctx.created ? say('lead.created', { list: ctx.created.name, symbol }) : '';
-    return { outcome: 'failed', notice: { tone: 'error', recheck: false, text: `${lead}${describeWriteError(error, kind, language)}` } };
+    const lead = ctx.created ? say('lead.created', { list: ctx.created.name, symbol }) : null;
+    return { outcome: 'failed', notice: { tone: 'error', recheck: false, text: sentences(lead, describeWriteError(error, kind, language)) } };
   }, [readFresh, say, language]);
 
   const perform = useCallback(async (kind, ids, work) => {
@@ -103,7 +107,18 @@ export function useWatchlistWrites({ refresh, readFresh }) {
     return { outcome: 'removed', notice: { tone: 'success', recheck: false, text: say('removed', { symbol: ids.symbol, list: ids.listName }) } };
   }), [api, perform, say]);
 
-  /** The user pressed "Buat daftar Pantauan Utama": the only place a list is made without an instrument. */
+  /** "Daftar baru": a list with the name the user typed. */
+  const createList = useCallback((name) => perform('create', {}, async ({ generation }) => {
+    await api.createWatchlist({ name, generation });
+    return { outcome: 'created', notice: { tone: 'success', recheck: false, text: say('made.created', { list: name }) } };
+  }), [api, perform, say]);
+
+  const deleteList = useCallback((ids) => perform('delete', ids, async ({ generation }) => {
+    await api.deleteWatchlist({ watchlistId: ids.watchlistId, generation });
+    return { outcome: 'deleted', notice: { tone: 'success', recheck: false, text: say('deleted', { list: ids.listName }) } };
+  }), [api, perform, say]);
+
+  /** The user pressed "Buat daftar Pantauan Utama": the first list, with the name every screen knows. */
   const createDefaultList = useCallback(() => perform('create', {}, async ({ generation }) => {
     const made = await api.createDefaultWatchlist({ userInitiated: true, generation });
     const name = made.watchlist.name;
@@ -136,5 +151,5 @@ export function useWatchlistWrites({ refresh, readFresh }) {
     refreshPantauan?.();
   }, [refresh, refreshPantauan]);
 
-  return { busy, notice, clearNotice: () => setNotice(null), addToList, removeFromList, createDefaultList, addToTargetOrCreate, recheck };
+  return { busy, notice, clearNotice: () => setNotice(null), createList, deleteList, addToList, removeFromList, createDefaultList, addToTargetOrCreate, recheck };
 }

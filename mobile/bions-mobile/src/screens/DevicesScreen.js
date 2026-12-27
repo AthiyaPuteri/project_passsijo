@@ -8,6 +8,7 @@ import StatusPill from '../components/atoms/StatusPill';
 import AppHeader from '../components/molecules/AppHeader';
 import { ListBoxBottom, ListBoxLine, ListBoxRow, ListBoxTop } from '../components/molecules/ListBox';
 import InlineError from '../components/molecules/InlineError';
+import PageIntro from '../components/molecules/PageIntro';
 import Screen from '../components/molecules/Screen';
 import StaleNotice from '../components/molecules/StaleNotice';
 import Toast from '../components/molecules/Toast';
@@ -18,13 +19,13 @@ import { texts } from '../i18n/texts';
 import { revokeDevice } from '../services/meService';
 import { useAuthStore } from '../store/useAuthStore';
 import { space, useTheme } from '../theme';
-import { formatDateTimeWib } from '../utils/datetime';
+import { formatDateWib } from '../utils/datetime';
 import { errorMessage } from '../utils/errors';
 
 /**
  * Perangkat tepercaya (frame A9 "Keamanan"; tautan notifikasi /settings/devices). Hapus perangkat yang bukan
- * milik Anda: sesinya berakhir dan masuk dari perangkat itu ditolak. Menghapus perangkat ini juga mengakhiri
- * sesi di sini, jadi pengguna diminta konfirmasi dengan kalimat yang berbeda.
+ * milik Anda: sesinya berakhir dan masuk dari perangkat itu ditolak. Perangkat ini
+ * sendiri tidak punya tombol Hapus: untuk itu ada Keluar.
  *
  * @returns {JSX.Element}
  */
@@ -59,7 +60,7 @@ export default function DevicesScreen({ navigation }) {
   const confirm = (device) =>
     Alert.alert(
       texts.deviceRemoveTitle,
-      device.current ? wording.deviceRemoveCurrentBody : wording.deviceRemoveBody(device.label ?? texts.deviceUnnamed),
+      wording.deviceRemoveBody(device.label ?? texts.deviceUnnamed),
       [
         { text: texts.cancel, style: 'cancel' },
         { text: texts.deviceRemove, style: 'destructive', onPress: () => revoke(device) },
@@ -82,14 +83,12 @@ export default function DevicesScreen({ navigation }) {
         ItemSeparatorComponent={ListBoxLine}
         ListHeaderComponent={
           <View>
+            <PageIntro text={wording.devicesIntro} />
             <View style={styles.top}>
               {toast ? <Toast message={toast} onHide={() => setToast(null)} /> : null}
               {devices.data && devices.error ? (
                 <StaleNotice updatedAt={devices.updatedAt} error={devices.error} onRetry={devices.refetch} />
               ) : null}
-              <AppText variant="small" color={colors.ink2}>
-                {wording.devicesIntro}
-              </AppText>
             </View>
             {devices.data?.length ? <ListBoxTop /> : null}
           </View>
@@ -103,20 +102,22 @@ export default function DevicesScreen({ navigation }) {
               <View style={layoutScale > 1.1 ? styles.textLarge : styles.text}>
                 <AppText variant="bodyStrong">{item.label ?? texts.deviceUnnamed}</AppText>
                 <AppText variant="small" color={colors.ink3}>
-                  {item.lastSeenAt ? texts.deviceLastSeen(formatDateTimeWib(item.lastSeenAt)) : texts.deviceNeverSeen}
+                  {item.lastSeenAt ? texts.deviceLastSeen(formatDateWib(item.lastSeenAt)) : texts.deviceNeverSeen}
                 </AppText>
                 {item.current ? <StatusPill label={texts.deviceCurrent} tone="process" icon="check-circle" /> : null}
                 {item.status === 'PENDING' ? (
                   <StatusPill label={texts.devicePending} tone="waiting" icon="clock" />
                 ) : null}
               </View>
-              <Button
-                variant="danger"
-                title={texts.deviceRemove}
-                onPress={() => confirm(item)}
-                loading={busyId === item.deviceId}
-                disabled={busyId !== null}
-              />
+              {item.current ? null : (
+                <Button
+                  variant="secondary"
+                  title={texts.deviceRemove}
+                  onPress={() => confirm(item)}
+                  loading={busyId === item.deviceId}
+                  disabled={busyId !== null}
+                />
+              )}
             </View>
           </ListBoxRow>
         )}
@@ -127,7 +128,8 @@ export default function DevicesScreen({ navigation }) {
 
 const styles = StyleSheet.create({
   top: {
-    padding: space.s20,
+    paddingVertical: space.s8,
+    paddingHorizontal: space.s20,
     gap: space.s12,
   },
   padded: {

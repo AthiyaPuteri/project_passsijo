@@ -85,7 +85,7 @@ describe('Pasar reads what the contract offers, through the authenticated read t
     }
     expect(within(list()).getByText('Menampilkan 1–4 dari 4 saham, halaman 1 dari 1')).toBeInTheDocument();
     expect(await screen.findByText('1.248,37')).toBeInTheDocument(); // SIMCOMP
-    expect(document.body.textContent).not.toMatch(/SIMBANK|SIM30|DEMO-E|DEMO-G|dari 25 saham|12\.480/); // the prototype's rows and totals
+    expect(document.body.textContent).not.toMatch(/SIMBANK|SIM30|DEMO-E|DEMO-G|dari 25 saham/); // the prototype's rows and totals
     expect(await screen.findByText('Akun simulasi utama')).toBeInTheDocument();
   });
 
@@ -98,18 +98,19 @@ describe('Pasar reads what the contract offers, through the authenticated read t
       'GET /instruments/1/quote', 'GET /instruments/2/quote', 'GET /instruments/3/quote', 'GET /instruments/4/quote',
       'GET /instruments?page=1&pageSize=10',
       'GET /market/indices',
+      'GET /me/preferences', // the layout: theme and language follow the account
     ]);
     for (const request of dataRequests()) expect(request.authorization, request.path).toBe(currentBearer());
     expect(dataRequests().filter((request) => request.method !== 'GET')).toEqual([]); // no business mutation
     expect(dataRequests().filter((request) => /bars|orders|watchlists|positions|performance/.test(request.path))).toEqual([]); // history is 10c, watchlists 10d
   });
 
-  it('the change, high, low and volume are not in the contract: no column is drawn for them, and no figure from the prototype; the star comes from the watchlist read', async () => {
+  it('the change, high, low and volume (in lots) come with the list (latestDay); without them no column is drawn; the star comes from the watchlist read', async () => {
     renderApp('/app/market', { user: CUSTOMER });
     const row = await within(await table()).findByRole('row', { name: /BNSA/ });
     await within(row).findByText('5.500,00');
-    expect(within(await table()).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Saham', 'Harga terakhir', 'Pantau']);
-    expect(row.textContent).not.toMatch(/5\.525|5\.300|2,80/);
+    expect(within(await table()).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Saham', 'Harga terakhir', 'Perubahan', 'Tertinggi', 'Terendah', 'Volume (lot)', 'Pantau']);
+    for (const text of ['+2,80%', '5.525,00', '5.300,00', '12.480']) expect(within(row).getByText(text)).toBeInTheDocument();
     expect(await within(row).findByText('Ada di pantauan')).toBeInTheDocument(); // BNSA is on the mock Pantauan
   });
 
@@ -121,7 +122,24 @@ describe('Pasar reads what the contract offers, through the authenticated read t
     expect(list().textContent).toMatch(/Harga sintetis/);
   });
 
-  it('no request carries a search or filter parameter (the list has no search)', async () => {
+  it('a search is the server\'s: it is in the address and in the one list request, cleaned to what the contract takes; no match offers the whole list', async () => {
+    const { router } = renderApp('/app/market', { user: CUSTOMER });
+    const user = userEvent.setup();
+    await within(await table()).findByText('3.120,00');
+    await user.type(screen.getByRole('searchbox', { name: 'Cari saham' }), 'bank%{Enter}');
+    await waitFor(async () => expect(await rowCount()).toBe(2));
+    expect(currentLocation(router)).toBe('/app/market?q=bank');
+    expect(listRequests().at(-1).search).toBe('?page=1&pageSize=10&q=bank');
+    expect(screen.getByRole('searchbox', { name: 'Cari saham' })).toHaveValue('bank');
+    await user.clear(screen.getByRole('searchbox', { name: 'Cari saham' }));
+    await waitFor(async () => expect(await rowCount()).toBe(4));
+    await user.type(screen.getByRole('searchbox', { name: 'Cari saham' }), 'zzz{Enter}');
+    await user.click(await screen.findByRole('button', { name: 'Tampilkan semua saham' }));
+    await waitFor(async () => expect(await rowCount()).toBe(4));
+    expect(currentLocation(router)).toBe('/app/market');
+  });
+
+  it('without a search no request carries a search or filter parameter', async () => {
     renderApp('/app/market', { user: CUSTOMER });
     await within(await table()).findByText('3.120,00');
     expect(await rowCount()).toBe(4);
@@ -164,7 +182,7 @@ describe('server paging', () => {
     const { unmount } = renderApp('/app/market', { user: CUSTOMER });
     expect(await rowCount()).toBe(10);
     expect(within(list()).getByText(/halaman 1 dari 1/)).toBeInTheDocument();
-    expect(within(list()).getByRole('button', { name: 'Berikutnya' })).toBeDisabled();
+    expect(within(list()).queryByRole('button', { name: 'Berikutnya' })).not.toBeInTheDocument();
     unmount();
     catalogue(11);
     renderApp('/app/market', { user: CUSTOMER });
@@ -196,9 +214,9 @@ describe('server paging', () => {
   it('a page beyond the last says so and offers the first page; it is not an empty catalogue', async () => {
     catalogue(25);
     renderApp('/app/market?page=99', { user: CUSTOMER });
-    expect(await within(list()).findByText('Halaman ini tidak berisi saham.')).toBeInTheDocument();
-    expect(within(list()).getByText('Daftar hanya sampai halaman 3.')).toBeInTheDocument();
-    expect(within(list()).queryByText('Belum ada saham yang dapat ditampilkan.')).not.toBeInTheDocument();
+    expect(await within(list()).findByText('Halaman ini tidak berisi saham')).toBeInTheDocument();
+    expect(within(list()).getByText('Daftar hanya sampai halaman 3')).toBeInTheDocument();
+    expect(within(list()).queryByText('Belum ada saham yang dapat ditampilkan')).not.toBeInTheDocument();
     expect(dataRequests().filter((request) => /quote$/.test(request.path))).toEqual([]); // nothing to price
     await userEvent.setup().click(within(list()).getByRole('button', { name: 'Ke halaman pertama' }));
     expect(await rowCount()).toBe(10);
@@ -243,10 +261,10 @@ describe('states of the list', () => {
   it('an empty catalogue is said as such (not as a page beyond the last), and no price is asked for', async () => {
     setScenario({ name: 'empty', domains: ['instruments'] });
     renderApp('/app/market', { user: CUSTOMER });
-    expect(await within(list()).findByText('Belum ada saham yang dapat ditampilkan.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Belum ada saham yang dapat ditampilkan')).toBeInTheDocument();
     expect(within(list()).queryByRole('table')).not.toBeInTheDocument();
     expect(dataRequests().filter((request) => /quote$/.test(request.path))).toEqual([]);
-    expect(within(list()).queryByText('Halaman ini tidak berisi saham.')).not.toBeInTheDocument();
+    expect(within(list()).queryByText('Halaman ini tidak berisi saham')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Pasar' })).toBeInTheDocument();
   });
 
@@ -285,7 +303,7 @@ describe('states of the list', () => {
   it('no indices from the server is said in words', async () => {
     setScenario({ name: 'empty', domains: ['market'] });
     renderApp('/app/market', { user: CUSTOMER });
-    expect(await screen.findByText('Belum ada indeks untuk ditampilkan.')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada indeks untuk ditampilkan')).toBeInTheDocument();
     expect(await rowCount()).toBe(4);
   });
 });
@@ -298,7 +316,7 @@ describe('prices of the rows', () => {
     const rows = within(await table());
     await within(await rows.findByRole('row', { name: /BNSA/ })).findByText('5.500,00');
     await within(rows.getByRole('row', { name: /TLNK/ })).findByText('900,00');
-    expect(await within(list()).findByText('Harga 1 saham di halaman ini belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Harga 1 saham di halaman ini belum dapat dimuat')).toBeInTheDocument();
     const broken = rows.getByRole('row', { name: /BMDK/ });
     expect(within(broken).queryByText('1.250,00')).not.toBeInTheDocument();
     expect(within(broken).getAllByText('Belum tersedia').length).toBeGreaterThan(0);
@@ -313,7 +331,7 @@ describe('prices of the rows', () => {
     renderApp('/app/market', { user: CUSTOMER });
     const row = await within(await table()).findByRole('row', { name: /TLNK/ });
     await within(await within(await table()).findByRole('row', { name: /BNSA/ })).findByText('5.500,00');
-    expect(row.textContent).not.toMatch(/900|0,00/);
+    expect(within(row).getAllByRole('cell')[0].textContent).not.toMatch(/\d/);
     expect(within(row).getAllByText('Belum tersedia').length).toBeGreaterThan(0);
     expect(screen.queryByText(/belum dapat dimuat\./)).not.toBeInTheDocument(); // not a failure: asking again would not help
     expect(within(list()).queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument();
@@ -325,7 +343,7 @@ describe('prices of the rows', () => {
     await within(await within(await table()).findByRole('row', { name: /BNSA/ })).findByText('5.500,00');
     const row = within(await table()).getByRole('row', { name: /PNGN/ });
     expect(row.textContent).not.toMatch(/\b0,00|3\.120/);
-    expect(await within(list()).findByText('Harga 1 saham di halaman ini belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Harga 1 saham di halaman ini belum dapat dimuat')).toBeInTheDocument();
   });
 
   it('a quote that answers for ANOTHER instrument is refused: its price never appears under this name', async () => {

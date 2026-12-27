@@ -26,7 +26,7 @@ export const DESTRUCTIVE_ACTIONS = Object.freeze(['HIDE', 'REMOVE', 'RESTRICT'])
 export function flagEvidence(evidence, language) {
   const say = wordsIn(MODERATION_MESSAGES, language);
   const parts = [];
-  if (evidence.field) parts.push(say('ev.field', { value: evidence.field }));
+  if (evidence.field) parts.push(say('ev.field', { value: Object.hasOwn(MODERATION_MESSAGES.id, `text.${evidence.field}`) ? say(`text.${evidence.field}`) : evidence.field }));
   if (evidence.phrase) parts.push(say('ev.phrase', { value: evidence.phrase }));
   if (evidence.linkHost) parts.push(say('ev.link', { value: evidence.linkHost }));
   return parts.length > 0 ? parts.join(', ') : say('ev.noEvidence');
@@ -106,7 +106,7 @@ export function checkDecisionDraft(draft, language) {
 export function describeDecisionEffect(action, revision, language) {
   const plan = consequenceOf(action, revision);
   if (plan.postAfter === null) return wordsIn(MODERATION_MESSAGES, language)('effect.same');
-  return wordsIn(MODERATION_MESSAGES, language)('effect.change', { from: statusWord(revision.post.status, language), to: statusWord(plan.postAfter, language) });
+  return wordsIn(MODERATION_MESSAGES, language)('effect.change', { to: statusWord(plan.postAfter, language) });
 }
 
 /** The lines of a confirmation: what the decision does to the post, to the reports and to the author, in words. */

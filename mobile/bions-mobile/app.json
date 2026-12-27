@@ -12,6 +12,12 @@
     "android": {
       "package": "com.passsijo.bions",
       "versionCode": 1,
+      "allowBackup": false,
+      "blockedPermissions": [
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW"
+      ],
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -21,6 +27,7 @@
     "plugins": [
       "expo-secure-store",
       "expo-sharing",
+      ["expo-notifications", { "icon": "./assets/android-icon-monochrome.png" }],
       [
         "expo-splash-screen",
         {

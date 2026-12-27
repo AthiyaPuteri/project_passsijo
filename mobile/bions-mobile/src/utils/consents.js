@@ -1,3 +1,4 @@
+import { sentences } from '../i18n/sentences';
 import { texts } from '../i18n/texts';
 
 /**
@@ -30,8 +31,8 @@ export function consentAction(consent, on) {
   return consent.allowedActions?.includes(wanted) ? wanted : null;
 }
 
-/** "Versi 3, terbit 1 Des 2026." + status bila perlu diputuskan ulang. */
+/** "Versi 3, terbit 1 Des 2026" + status bila perlu diputuskan ulang. */
 export function consentLine(consent, publishedDate) {
   const line = texts.consentVersion(consent.version, publishedDate);
-  return consent.status === 'OUTDATED' ? `${line} ${texts.consentOutdated}` : line;
+  return consent.status === 'OUTDATED' ? sentences(line, texts.consentOutdated) : line;
 }

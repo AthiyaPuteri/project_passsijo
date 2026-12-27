@@ -1,15 +1,15 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { readRequestContext, useRequestContext } from '../../hooks/requestContext.js';
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { getMarketApi, getPortfolioApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { buildHero, describeSectionError } from '../dashboard/dashboardModel.js';
 import { useWorkspaceAccount } from '../market/useWorkspaceAccount.js';
-import { buildAllocation, buildEquity, buildHoldings, buildRun } from './portfolioModel.js';
+import { buildAllocation, buildEquity, buildHoldings, buildLedger, buildRun } from './portfolioModel.js';
 import { useLanguage } from '../../i18n/index.js';
 
 const authContextNow = () => `auth:${useAuthStore.getState().generation}`;
-const UNAVAILABLE = Object.freeze({ status: 'unavailable', data: null });
+const LEDGER_PAGE_SIZE = 5;
 
 /** The state of one read as a card section: loading, error (a safe sentence and its retry) or ready with the data. */
 function sectionOf(read, build, language) {
@@ -47,6 +47,9 @@ export function usePortfolio() {
   const performance = useReadResource(({ signal }) => api.getPerformance({ accountId, paperRunId: runId, signal }), { key: 'portfolio:performance', enabled: ready, ...scoped });
   const cash = useReadResource(({ signal }) => api.getCash({ accountId, paperRunId: runId, signal }), { key: 'portfolio:cash', enabled: ready, ...scoped });
   const positions = useReadResource(({ signal }) => api.listPositions({ accountId, paperRunId: runId, signal }), { key: 'portfolio:positions', enabled: ready, ...scoped });
+  const [turned, setTurned] = useState({ runId: null, page: 1 });
+  const ledgerPage = turned.runId === runId ? turned.page : 1; // another run starts at its newest page
+  const activity = useReadResource(({ signal }) => api.listCashActivity({ accountId, paperRunId: runId, page: ledgerPage, pageSize: LEDGER_PAGE_SIZE, signal }), { key: `portfolio:activity:${ledgerPage}`, enabled: ready, ...scoped });
   const runs = useReadResource(({ signal }) => api.getAccountRuns({ accountId, signal }), { key: 'portfolio:runs', enabled: ready, ...scoped });
   const lots = useReadResource(({ signal }) => marketApi.listInstruments({ page: 1, pageSize: 100, signal }), { key: 'portfolio:lots', context: authContext, getContext: authContextNow });
 
@@ -72,6 +75,6 @@ export function usePortfolio() {
     const holdings = sectionOf(positions, (answer) => buildHoldings({ positions: answer.positions, performance: perf, lotSizes, language }), language);
     if (holdings.status === 'ready') holdings.reload = () => Promise.all([positions.refresh(), performance.refresh()]);
     const run = { status: 'ready', data: buildRun({ run: workspace.run, runs: runs.hasLoaded ? runs.data.runs : null, performance: perf, language }) };
-    return { status: 'ready', account, equity, allocation: sectionOf(performance, (data) => buildAllocation(data, language), language), holdings, run, ledger: UNAVAILABLE };
-  }, [workspace.account, workspace.run, workspace.accountsStatus, workspace.accountId, workspace.retryAccounts, ready, performance, cash, positions, runs, lots, language]);
+    return { status: 'ready', account, equity, allocation: sectionOf(performance, (data) => buildAllocation(data, language), language), holdings, run, ledger: { ...sectionOf(activity, (answer) => buildLedger(answer, language), language), onPageChange: (page) => setTurned({ runId, page }) } };
+  }, [workspace.account, workspace.run, workspace.accountsStatus, workspace.accountId, workspace.retryAccounts, ready, runId, performance, cash, positions, activity, runs, lots, language]);
 }

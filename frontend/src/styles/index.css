@@ -213,6 +213,17 @@
   }
 }
 
+/* The deep teal as the background of a part of a card: the same colour names, with values that can be read on it in both themes, so what stands in it (an amount, the eye button) needs no variant. */
+@utility deep-surface {
+  --color-ink: var(--color-on-deep);
+  --color-ink-2: var(--color-nav-ink);
+  --color-bg: var(--color-nav-active);
+  --color-primary: var(--color-on-deep);
+  --color-gain: var(--color-sim);
+  --color-loss: var(--color-on-deep);
+  background-color: var(--color-teal-deep);
+}
+
 /* Focus ring for pill buttons and links: 3px, outside, no blur (FigCraft). */
 @utility focus-ring {
   &:focus-visible {

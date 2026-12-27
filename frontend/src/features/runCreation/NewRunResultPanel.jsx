@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Button, DetailRow, MoneyText, Timestamp } from '../../components/index.js';
-import { useT } from '../../i18n/index.js';
+import { sentences, useT } from '../../i18n/index.js';
 import { NEW_RUN_MESSAGES } from './messages.js';
 
 
@@ -136,7 +136,7 @@ export function NewRunResultPanel({ runState, nameOf = () => 'Run', unavailable 
     actions = <Button aria-disabled="true" aria-busy="true" className="!bg-action-disabled !text-ink-2 cursor-progress hover:!bg-action-disabled">{t('starting')}</Button>;
   } else if (status === 'REJECTED') {
     title = t('rejected.title');
-    message = t(REJECTED.includes(outcome?.category) ? `rejected.${outcome.category}` : 'rejected.other') + (outcome?.recovered ? t('recheck') : '');
+    message = sentences(t(REJECTED.includes(outcome?.category) ? `rejected.${outcome.category}` : 'rejected.other'), outcome?.recovered && t('recheck'));
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><AskedRows request={request} nameOf={nameOf} /></dl>;
     actions = (
       <>

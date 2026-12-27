@@ -8,7 +8,7 @@ import Badge from '../atoms/Badge';
 import PostAction from './PostAction';
 
 /**
- * Satu balasan (frame C2): avatar (ketuk untuk membuka profilnya), "Nama, 1 jam lalu" tebal, isi, kepentingan penulis, lalu Suka · Laporkan.
+ * Satu balasan (frame C2): avatar (ketuk untuk membuka profilnya), nama tebal dengan waktunya, isi, kepentingan penulis, lalu Suka · Laporkan.
  * Balasan yang disembunyikan moderator tampil sebagai keterangan, bukan isinya (lingkaran abu-abu).
  * Balasan saya yang masih ditinjau diberi keterangan amber dan belum punya aksi; balasan sendiri tidak bisa dilaporkan.
  *
@@ -53,7 +53,12 @@ export default function ReplyRow({ reply, onLike, likeBusy = false, onReport, on
       </Pressable>
       <View style={styles.text}>
         <View style={styles.copy} accessible>
-          <AppText variant="label">{`${name}, ${when}`}</AppText>
+          <View style={styles.byline}>
+            <AppText variant="label">{name}</AppText>
+            <AppText variant="caption" color={colors.ink3}>
+              {when}
+            </AppText>
+          </View>
           {badge ? <Badge label={badge} tone="active" /> : null}
           <AppText variant="small">{reply.content.body}</AppText>
           {reply.content.conflictDisclosure ? (
@@ -71,7 +76,7 @@ export default function ReplyRow({ reply, onLike, likeBusy = false, onReport, on
           <View style={styles.actions}>
             <PostAction
               icon={liked ? 'heart-fill' : 'heart'}
-              iconColor={liked ? colors.loss : colors.ink2}
+              iconColor={liked ? colors.primaryInk : colors.ink2}
               label={likeLabel(reply)}
               hint={texts.postLikeHint}
               onPress={onLike}
@@ -115,6 +120,12 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   copy: {
     gap: space.s4,
+  },
+  byline: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: space.s8,
   },
   actions: {
     flexDirection: 'row',

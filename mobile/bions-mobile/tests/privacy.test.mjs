@@ -5,7 +5,7 @@ process.env.EXPO_PUBLIC_API_BASE_URL = 'http://api.test';
 const { useAuthStore } = await import('../src/store/useAuthStore.js');
 const { usePreferencesStore } = await import('../src/store/usePreferencesStore.js');
 const { useUiStore } = await import('../src/store/useUiStore.js');
-const { readCompactRows } = await import('../src/services/displayStorage.js');
+const { store: device } = await import('./support/stub-secure-store.mjs');
 
 const realFetch = globalThis.fetch;
 const isRevealed = () => useUiStore.getState().balanceVisible;
@@ -71,7 +71,7 @@ test('compact rows stay on this phone: nothing is sent, and signing out keeps th
   useUiStore.getState().setCompactRows(true);
   assert.equal(useUiStore.getState().prefs.compactRows, true);
   assert.equal(before.prefs.compactRows, false, 'Immer publishes a new object and leaves the old one alone');
-  assert.equal(readCompactRows(), true);
+  assert.deepEqual(JSON.parse(device.get('bions.compactRows')).state, { prefs: { compactRows: true, orderNotices: false } }, 'the open balance is not kept');
   useAuthStore.setState({ status: 'signedOut', user: null, accessToken: null });
   assert.equal(useUiStore.getState().prefs.compactRows, true);
   assert.deepEqual(calls, []);

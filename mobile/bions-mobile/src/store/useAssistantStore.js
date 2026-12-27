@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { immer } from 'zustand/middleware/immer';
 import { getLanguage } from '../i18n/language';
 import { askQuestion } from '../services/educationService';
 import { useAuthStore } from './useAuthStore';
@@ -9,7 +10,7 @@ import { useAuthStore } from './useAuthStore';
  */
 let controller = null;
 
-export const useAssistantStore = create((set, get) => ({
+export const useAssistantStore = create(immer((set, get) => ({
   /** @type {Array<{ question: string, answer?: import('../services/educationService').EducationAnswer, error?: any }>} */
   turns: [],
   isAsking: false,
@@ -23,9 +24,15 @@ export const useAssistantStore = create((set, get) => ({
     const finish = (result) => {
       if (current !== controller) return;
       controller = null;
-      set({ turns: [...earlier, { question, ...result }], isAsking: false });
+      set((state) => {
+        Object.assign(state.turns.at(-1), result);
+        state.isAsking = false;
+      });
     };
-    set({ turns: [...earlier, { question }], isAsking: true });
+    set((state) => {
+      state.turns.push({ question });
+      state.isAsking = true;
+    });
     const history = earlier
       .filter((turn) => turn.answer?.answer)
       .map((turn) => ({ question: turn.question, answer: turn.answer.answer }));
@@ -43,7 +50,7 @@ export const useAssistantStore = create((set, get) => ({
     controller = null;
     set({ turns: [], isAsking: false });
   },
-}));
+})));
 
 useAuthStore.subscribe((state, previous) => {
   if (previous.status === 'signedIn' && state.status !== 'signedIn') useAssistantStore.getState().reset();

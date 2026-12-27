@@ -1,5 +1,5 @@
 import { translate } from '../../i18n/translate.js';
-import { formatBusinessDate, formatInstant } from '../../utils/dates.js';
+import { formatBusinessDate, formatInstant, jakartaDay } from '../../utils/dates.js';
 import { runName } from '../../utils/runs.js';
 import { DOCUMENT_MESSAGES } from './messages.js';
 
@@ -20,6 +20,38 @@ export const DOCUMENT_TABS = Object.freeze([
 export function monthLabel(month, language = 'id') {
   const [year, number] = month.split('-');
   return `${wordsOf(language)(`month.${Number(number)}`)} ${year}`;
+}
+
+const MONTHS_OFFERED = 12;
+
+/**
+ * The statements that can be asked for: every month a run was active in, as soon as it is over in Asia/Jakarta (the rule of the backend), the newest first and at most a year of them.
+ * @param {{ paperRunId: number, runNumber: number | null, startedAt: string, endedAt: string | null }[]} runs
+ * @param {Date} now
+ */
+export function statementMonths(runs, now, language = 'id') {
+  const thisMonth = jakartaDay(now).slice(0, 7);
+  const options = runs.flatMap((run) => {
+    const last = run.endedAt === null ? thisMonth : jakartaDay(run.endedAt).slice(0, 7);
+    const months = [];
+    for (let month = jakartaDay(run.startedAt).slice(0, 7); month <= last && month < thisMonth; month = nextMonth(month)) months.push(month);
+    return months.map((month) => ({ id: `${run.paperRunId}:${month}`, paperRunId: run.paperRunId, month, label: monthLabel(month, language), run: runName(run) }));
+  });
+  return options.sort((a, b) => b.month.localeCompare(a.month) || b.paperRunId - a.paperRunId).slice(0, MONTHS_OFFERED);
+}
+
+function nextMonth(month) {
+  const [year, number] = month.split('-').map(Number);
+  return number === 12 ? `${year + 1}-01` : `${year}-${String(number + 1).padStart(2, '0')}`;
+}
+
+/** Words for a statement that could not be asked for. Never the server's text. */
+export function describeRequestError(error, language = 'id') {
+  const say = wordsOf(language);
+  if (error?.outcomeUncertain) return { tone: 'uncertain', text: say('request.unsure') };
+  if (['PERIOD_NOT_FINISHED', 'PERIOD_OUTSIDE_RUN'].includes(error?.code)) return { tone: 'error', text: say(`request.${error.code}`) };
+  if (error?.status === 429) return { tone: 'error', text: say('download.429') };
+  return { tone: 'error', text: say('request.failed') };
 }
 
 const STATUS = {
@@ -53,7 +85,7 @@ export function describeDocument(document, runNumbers = new Map(), language = 'i
     title = say('monthly', { month: monthLabel(document.period.month, language) });
     subtitle = say('period', { from: formatBusinessDate(document.period.start, { language }), to: formatBusinessDate(document.period.end, { language }) });
   } else {
-    title = say('tab.TRADE_CONFIRMATION');
+    title = say('title.TRADE_CONFIRMATION');
     subtitle = document.orderId === null ? null : say('order', { id: document.orderId });
   }
   if (document.versionNo > 1) subtitle = `${subtitle ? `${subtitle}, ` : ''}${say('version', { no: document.versionNo })}`;

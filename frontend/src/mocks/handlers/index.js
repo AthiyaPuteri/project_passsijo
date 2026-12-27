@@ -12,6 +12,7 @@ import { onboardingHandlers } from './onboarding.js';
 import { orderHandlers } from './orders.js';
 import { ownershipHandlers } from './ownership.js';
 import { staffHandlers } from './staff.js';
+import { staffConsoleHandlers } from './staffConsole.js';
 import { staffOpsHandlers } from './staffOps.js';
 import { staffModerationHandlers } from './staffModeration.js';
 import { staffResearchHandlers } from './staffResearch.js';
@@ -37,10 +38,10 @@ import { watchlistHandlers } from './watchlists.js';
  *   /market/indices, /research, /feed   (Batch 9b: what the customer Beranda reads)
  *   /me/profile, /profiles/{handle}, /profiles/{handle}/posts, /followers, /following, and what a customer changes there   (handlers/community.js)
  *   GET /watchlists   (Batch 10d: the Pantauan strip)
- *   POST /watchlists, POST /watchlists/{id}/items, DELETE /watchlists/{id}/items/{instrumentId}   (Batch 17b: non-trading writes, in memory; handlers/watchlists.js)
- *   GET /accounts/{id}/documents, GET /documents/{id}/download   (Batch 17b: reading only; handlers/documents.js)
+ *   POST /watchlists, POST /watchlists/{id}/items, DELETE /watchlists/{id}, DELETE /watchlists/{id}/items/{instrumentId}   (Batch 17b: non-trading writes, in memory; handlers/watchlists.js)
+ *   GET /accounts/{id}/documents, GET /documents/{id}/download, POST /accounts/{id}/statements   (handlers/documents.js)
  *   GET /notifications, POST /notifications/{id}/read, POST /notifications/read-all   (Batch 17c: non-trading, in memory; handlers/notifications.js)
- *   GET /me/devices, POST /me/devices/{id}/revoke, GET /me/notification-preferences   (Batch 17d: Settings; non-trading, devices in memory; handlers/settings.js)
+ *   GET /me/devices, PATCH /me/devices/{id}, POST /me/devices/{id}/revoke, GET and PUT /me/notification-preferences, GET and PUT /me/preferences   (Settings; non-trading, in memory; handlers/settings.js)
  *   GET and POST /me/consents   (Batch 18c: per user, in memory; handlers/consents.js)
  *   GET /risk-questionnaire, GET and POST /risk-assessments, GET and POST /applications, GET /applications/{id}   (Batch 18d: per user, in memory; handlers/onboarding.js)
  *   GET and POST /accounts/{id}/transfers   (virtual top-ups and withdrawals, in memory; handlers/transfers.js)
@@ -73,6 +74,7 @@ export const handlers = [
   ...educationHandlers,
   ...staffHandlers,
   ...staffOpsHandlers,
+  ...staffConsoleHandlers,
   ...staffSupportHandlers,
   ...staffModerationHandlers,
   ...staffResearchHandlers,

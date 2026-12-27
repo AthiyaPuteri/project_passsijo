@@ -126,12 +126,12 @@ describe('/app/support: the page (FigCraft s45) and the list', () => {
     expect(topic).toBeEnabled();
     expect([...topic.options].map((option) => option.textContent)).toEqual(['Pilih topik', 'Akun', 'Order dan perdagangan', 'Dana virtual', 'Masalah teknis', 'Asisten AI', 'Komunitas', 'Lainnya']);
     expect(within(form).getByRole('textbox', { name: /Pesan/ })).toHaveValue('');
-    expect(screen.getByText('Jangan tulis sandi, kode verifikasi, atau nomor rekening bank di pesan.')).toBeInTheDocument();
+    expect(screen.getByText('Jangan tulis sandi, kode verifikasi, atau nomor rekening bank di pesan')).toBeInTheDocument();
     expect(form).not.toHaveAttribute('action');
     await user.click(within(form).getByRole('button', { name: 'Kirim pertanyaan' }));
-    expect(await within(form).findByText('Pilih topik pertanyaan.')).toBeInTheDocument();
-    expect(within(form).getByText('Judul minimal 5 karakter.')).toBeInTheDocument();
-    expect(within(form).getByText('Tulis pesan Anda.')).toBeInTheDocument();
+    expect(await within(form).findByText('Pilih topik pertanyaan')).toBeInTheDocument();
+    expect(within(form).getByText('Judul minimal 5 karakter')).toBeInTheDocument();
+    expect(within(form).getByText('Tulis pesan Anda')).toBeInTheDocument();
     expect(topic).toHaveFocus();
     expect(supportWrites()).toEqual([]);
   });
@@ -148,8 +148,8 @@ describe('/app/support: the page (FigCraft s45) and the list', () => {
     expect(await screen.findByText('Belum ada pertanyaan', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(main()).not.toHaveTextContent(/SUP-2026|Order BNSA|Saldo simulasi/);
     expect(supportRequests().every((request) => request.authorization === `Bearer ${made.token}`)).toBe(true);
-    expect(screen.getByRole('button', { name: 'Sebelumnya' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Berikutnya' })).toBeDisabled();
+    expect(screen.queryByRole('group', { name: 'Halaman pertanyaan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Berikutnya' })).not.toBeInTheDocument();
   });
 
   it('LOADING is announced, then the content; a failing read shows an error with a way to retry, in words that never repeat the server\'s text, and the retry recovers', async () => {
@@ -205,8 +205,8 @@ describe('/app/support: the page (FigCraft s45) and the list', () => {
     const made = registered('few_cases');
     seedSupportCasesFor(made.userId, [aCase(1)]);
     const view = open('/app/support?page=9', made);
-    expect(await screen.findByText('Halaman ini tidak berisi pertanyaan.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
-    expect(screen.getByText('Daftar hanya sampai halaman 1.')).toBeInTheDocument();
+    expect(await screen.findByText('Halaman ini tidak berisi pertanyaan', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(screen.getByText('Daftar hanya sampai halaman 1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ke halaman pertama' }));
     expect(await screen.findByText('Pertanyaan sintetis 1')).toBeInTheDocument();
     view.unmount();
@@ -259,12 +259,12 @@ describe('/app/support/:caseId: the case page (DERIVED, no FigCraft screen)', ()
     const messages = within(screen.getByRole('list', { name: 'Riwayat pesan, yang terlama lebih dulu' })).getAllByRole('article');
     expect(messages.map((item) => item.getAttribute('aria-label'))).toEqual(['Pesan dari Anda', 'Pesan dari Tim BIONS', 'Pesan dari Tim BIONS']);
     expect(messages[0]).toHaveTextContent('Setelah saya memulai run baru');
-    expect(main()).toHaveTextContent('Pertanyaan yang sudah selesai tidak menerima balasan baru.');
+    expect(main()).toHaveTextContent('Pertanyaan yang sudah selesai tidak menerima balasan baru');
     // a FINISHED case: no field, no reply form, no close or reopen, no attachment, no staff name, no internal note, no status history
     expect(within(main()).queryAllByRole('textbox')).toEqual([]);
     expect(within(main()).queryByRole('button', { name: /balas|kirim|tutup|buka kembali|lampir|unggah/i })).not.toBeInTheDocument();
     expect(main()).not.toHaveTextContent(/sinta|catatan internal|riwayat status|lampiran/i);
-    expect(within(main()).getByRole('link', { name: '← Kembali ke Bantuan' })).toHaveAttribute('href', '/app/support');
+    expect(within(main()).getByRole('link', { name: 'Bantuan' })).toHaveAttribute('href', '/app/support');
     expect(supportRequests().map((request) => `${request.method} ${request.path}`)).toEqual(['GET /support/cases/1']);
   });
 
@@ -297,7 +297,7 @@ describe('/app/support/:caseId: the case page (DERIVED, no FigCraft screen)', ()
     await screen.findByRole('heading', { name: 'Pertanyaan tidak ditemukan' }, FIRST_RENDER_WAIT);
     expect(main().textContent).toBe(crossUserText);
     expect(screen.getByRole('heading', { name: 'Pertanyaan tidak ditemukan' })).toHaveFocus();
-    expect(within(main()).getByRole('link', { name: '← Kembali ke Bantuan' })).toHaveAttribute('href', '/app/support');
+    expect(within(main()).getByRole('link', { name: 'Bantuan' })).toHaveAttribute('href', '/app/support');
   });
 
   it('the demo customer\'s case ids are not another customer\'s: a newly registered customer opening /app/support/1 or /2 gets "not found"', async () => {
@@ -377,7 +377,7 @@ describe('message text is drawn as PLAIN TEXT (D: no interpretation, no links, n
     // nothing was turned into markup
     expect(window.__pwned).toBeUndefined();
     expect(main().querySelector('script, img, b, iframe, style')).toBeNull();
-    expect(within(main()).queryAllByRole('link').map((link) => link.textContent)).toEqual(['← Kembali ke Bantuan']);
+    expect(within(main()).queryAllByRole('link').map((link) => link.textContent)).toEqual(['Bantuan']);
     expect(main().querySelectorAll('a[href^="http"], a[href^="javascript"]')).toHaveLength(0);
     // long unbroken text wraps instead of widening the page
     expect(articles[4].querySelector('p').className).toMatch(/overflow-wrap:anywhere/);

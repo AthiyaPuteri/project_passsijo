@@ -69,19 +69,7 @@ export default function PostDetailScreen({ navigation, route }) {
   }, [navigation]);
 
   const header = (
-    <AppHeader
-      title={texts.postTitle}
-      onBack={() => navigation.goBack()}
-      rightAction={
-        post && !post.isMine && canReply
-          ? {
-              icon: 'dots-three',
-              label: texts.postReport,
-              onPress: () => setReportTarget({ postId, revisionNo: post.revisionNo }),
-            }
-          : undefined
-      }
-    />
+    <AppHeader title={texts.postTitle} onBack={() => navigation.goBack()} />
   );
 
   if (!post) {

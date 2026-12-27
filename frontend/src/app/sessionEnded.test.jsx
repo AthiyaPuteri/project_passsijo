@@ -105,7 +105,7 @@ describe('notice and return navigation', () => {
   ])('uses the registered login and safe return path from %s', async (path, account, target) => {
     renderApp(path, { user: account });
     end();
-    expect(Boolean(screen.queryByText('Setelah masuk, Anda kembali ke halaman ini.'))).toBe(target !== null);
+    expect(Boolean(screen.queryByText('Setelah masuk, Anda kembali ke halaman ini'))).toBe(target !== null);
     await userEvent.setup().click(within(dialog()).getByRole('button', { name: action }));
     expect(currentLocation()).toBe('/login');
     expect(rememberedPage()).toBe(target);

@@ -1,5 +1,5 @@
 import { StatusBadge, Timestamp } from '../../components/index.js';
-import { useLanguage, useT } from '../../i18n/index.js';
+import { useLanguage, useLocale, useT } from '../../i18n/index.js';
 import { RevealableUsername } from '../staff/RevealableUsername.jsx';
 import { LIST } from '../staff/StaffParts.jsx';
 import { AttachmentList } from './AttachmentList.jsx';
@@ -18,6 +18,7 @@ const ENTRY = 'flex min-w-0 flex-col gap-1 py-3 first:pt-0 last:pb-0';
 export function RevisionEvidence({ revision, download }) {
   const t = useT(MODERATION_MESSAGES);
   const language = useLanguage();
+  const number = new Intl.NumberFormat(useLocale().numberLocale, { maximumFractionDigits: 2 });
   return (
     <div className={`${LIST} items-start`}>
       <EvidenceCard id="mod-reports" icon="flag" title={t('ev.reports')} count={revision.reports.length} unreadable={revision.unreadableReports}>
@@ -41,7 +42,7 @@ export function RevisionEvidence({ revision, download }) {
           <ul className={ENTRIES}>
             {revision.flags.map((flag) => (
               <li key={flag.flagId} className={ENTRY}>
-                <p className="min-w-0 break-words text-label font-bold text-ink">{reasonWord(flag.reasonCode, language)} · {flag.detectorCode}{flag.score === null ? '' : ` · ${t('ev.score', { score: flag.score })}`}</p>
+                <p className="min-w-0 break-words text-label font-bold text-ink">{reasonWord(flag.reasonCode, language)} · {flag.detectorCode}{flag.score === null ? '' : ` · ${t('ev.score', { score: number.format(flag.score) })}`}</p>
                 <p className="min-w-0 break-words text-caption text-ink-2">{flagEvidence(flag.evidence, language)} · <Timestamp value={flag.detectedAt} /></p>
               </li>
             ))}

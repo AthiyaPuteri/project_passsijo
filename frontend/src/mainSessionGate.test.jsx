@@ -83,8 +83,8 @@ it('starts one marker gate from the real StrictMode entry point without blocking
     expect(screen.getByRole('heading', { name: 'Simulasi dan akun asli' })).toBeInTheDocument();
     expect(storage.mock.calls.filter(([key]) => key === SIGN_OUT_MARKER_KEY)).toHaveLength(1);
     expect(manager.events.filter(({ type }) => type === 'requested')).toHaveLength(2); // holder + app
-    // The bootstrap itself still makes exactly two requests (refresh, then the profile); the only other call is the layout's own read of the Pantauan, and only after the restore.
-    expect(network.mock.calls.filter(([url]) => url !== '/api/v1/watchlists' && !String(url).startsWith('/api/v1/notifications'))).toHaveLength(2);
+    // The bootstrap itself still makes exactly two requests (refresh, then the profile); the only other calls are the app's own reads (Pantauan, notifications, preferences), and only after the restore.
+    expect(network.mock.calls.filter(([url]) => !['/api/v1/watchlists', '/api/v1/me/preferences'].includes(url) && !String(url).startsWith('/api/v1/notifications'))).toHaveLength(2);
     expect(network.mock.calls.filter(([url]) => url === '/api/v1/watchlists').length).toBeGreaterThan(0);
     expect(localStorage.length + sessionStorage.length).toBe(0);
   } finally {

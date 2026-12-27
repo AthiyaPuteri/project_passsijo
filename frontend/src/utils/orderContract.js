@@ -1,4 +1,4 @@
-import { isValidBusinessDate, parseUtcInstant } from './dates.js';
+import { isValidBusinessDate, jakartaDay, parseUtcInstant } from './dates.js';
 import { isValidId } from './identifiers.js';
 import { isCanonicalMoney, moneyToMinor } from './money.js';
 
@@ -103,6 +103,13 @@ export function normalizeOrder(item) {
   };
 }
 
+/** How many orders each tab of the list holds, whatever the filter. null when the server gave none. */
+function countsOf(value) {
+  if (value === undefined || value === null) return null;
+  const counts = object(value, 'counts');
+  return Object.fromEntries(['all', 'open', 'finished'].map((name) => [name, wholeNumber(counts[name], `counts.${name}`, 0)]));
+}
+
 function listOf(value, name, read) {
   if (value === undefined) return null; // not given: "not available", never "none"
   if (!Array.isArray(value)) fail(`${name} must be a list`);
@@ -125,7 +132,34 @@ function reservationOf(value) {
   if (value === null) return null; // the server says: this order holds nothing
   const data = object(value, 'reservation');
   if (data.status !== 'ACTIVE' && data.status !== 'RELEASED') fail('a reservation is ACTIVE or RELEASED');
-  return { status: data.status, reservedCash: positiveMoney(data.reservedCash, 'reservedCash'), reservedQuantity: wholeNumber(data.reservedQuantity, 'reservedQuantity', 0) };
+  return {
+    status: data.status,
+    reservedCash: positiveMoney(data.reservedCash, 'reservedCash'),
+    reservedQuantity: wholeNumber(data.reservedQuantity, 'reservedQuantity', 0),
+    initialCash: positiveMoney(data.initialReservedCash, 'initialReservedCash'),
+    initialQuantity: wholeNumber(data.initialReservedQuantity, 'initialReservedQuantity', 0),
+  };
+}
+
+/** The T+2 settlement of a fill: its state and the day it settled, or is due. null = the server has none for this fill. */
+function settlementOf(value) {
+  if (value === undefined || value === null) return null;
+  const data = object(value, 'settlement');
+  if (!['PENDING', 'SETTLED', 'FAILED'].includes(data.status)) fail('a settlement is PENDING, SETTLED or FAILED');
+  if (typeof data.dueDate !== 'string' || !isValidBusinessDate(data.dueDate)) fail('dueDate must be a business date');
+  const settledAt = instant(data.settledAt, 'settledAt');
+  return { status: data.status, date: settledAt === null ? data.dueDate : jakartaDay(settledAt) };
+}
+
+/** The totals of the fills, as the server adds them up. null when the server gave none. */
+function fillSummaryOf(value) {
+  if (value === undefined || value === null) return null;
+  const data = object(value, 'fillSummary');
+  return {
+    averagePrice: data.averagePrice === null ? null : positiveMoney(data.averagePrice, 'averagePrice'),
+    fees: positiveMoney(data.fees, 'summary fees'),
+    netAmount: isCanonicalMoney(data.netAmount) ? data.netAmount : fail('netAmount must be money'), // a sale worth less than its fees pays out less than nothing
+  };
 }
 
 /**
@@ -139,6 +173,10 @@ export function normalizeOrderDetail(body) {
     quantity: wholeNumber(fill.quantity, 'fill quantity', 1),
     price: positiveMoney(fill.price, 'fill price'),
     executedAt: requiredInstant(fill.executedAt, 'executedAt'),
+    value: positiveMoney(fill.value, 'fill value'),
+    fees: positiveMoney(fill.fees, 'fill fees'),
+    charges: (listOf(fill.charges, 'charges', (charge) => ({ code: text(charge.code, 'charge code'), amount: positiveMoney(charge.amount, 'charge amount') })) ?? []),
+    settlement: settlementOf(fill.settlement),
   }));
   const events = listOf(body.events, 'events', (event) => ({
     sequenceNo: wholeNumber(event.sequenceNo, 'sequenceNo', 1),
@@ -147,7 +185,7 @@ export function normalizeOrderDetail(body) {
   }));
   if (fills && new Set(fills.map((fill) => fill.fillId)).size !== fills.length) fail('a fill is listed twice');
   if (events && new Set(events.map((event) => event.sequenceNo)).size !== events.length) fail('an event is listed twice');
-  return { ...order, reservation: reservationOf(body.reservation), fills, events };
+  return { ...order, reservation: reservationOf(body.reservation), fills, fillSummary: fillSummaryOf(body.fillSummary), events };
 }
 
 /**
@@ -219,5 +257,5 @@ export function normalizeOrderPage(body) {
   const orders = data.data.map(normalizeOrder);
   if (orders.length > data.pageSize) fail('a page holds more orders than pageSize');
   if (new Set(orders.map((order) => order.orderId)).size !== orders.length) fail('an order is listed twice');
-  return { orders, page: data.page, pageSize: data.pageSize, total: data.total, paperRunId: id(data.paperRunId, 'paperRunId') };
+  return { orders, page: data.page, pageSize: data.pageSize, total: data.total, paperRunId: id(data.paperRunId, 'paperRunId'), counts: countsOf(data.counts) };
 }

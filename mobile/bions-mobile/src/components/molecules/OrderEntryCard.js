@@ -52,8 +52,7 @@ export default function OrderEntryCard({
   const lotsInput = useRef(null);
   const lastDigits = lastPrice ? String(lastPrice).split('.')[0] : null;
   const versusLast = priceDigits && lastPrice ? priceChange(`${priceDigits}.00`, lastPrice) : null;
-  let priceAside = null;
-  if (versusLast) priceAside = versusLast.sign === 0 ? texts.limitAtLast : texts.limitVsLast(versusLast.percent);
+  const priceAside = versusLast?.sign ? texts.limitVsLast(versusLast.percent) : null;
 
   const lots = lotsDigits ? Number(lotsDigits) : 0;
   const lotPresets = LOT_PRESETS.map((value) => ({ key: value, label: value, value }));

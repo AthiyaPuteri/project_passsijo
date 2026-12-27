@@ -4,8 +4,8 @@
 export const TICKET_FIGURES = Object.freeze({
   price: '5.500',
   lots: '5',
-  priceRule: 'Kelipatan 25. Rentang harga hari ini 5.075 sampai 5.625.',
-  lotExample: '5 lot = 500 lembar.',
+  priceRule: 'Kelipatan 25. Rentang harga hari ini 5.075 sampai 5.625',
+  lotExample: '5 lot = 500 lembar',
   estimate: '2750000.00',
   feeNote: 'Dihitung setelah order dikirim',
   buyingPower: '4992500.00',

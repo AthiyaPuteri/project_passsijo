@@ -68,7 +68,7 @@ describe('the data of the ticket comes from the contract reads, not from anythin
     await within(p).findByText('Rp3.427.155,50');
     expect(price(p)).toHaveValue('');
     expect(lots(p)).toHaveValue('');
-    expect(p).toHaveTextContent('1 lot = 100 lembar.');
+    expect(p).toHaveTextContent('1 lot = 100 lembar');
     expect(p.textContent).not.toMatch(/4\.992\.500/); // the settled cash of the same run is not the buying power
     expect(within(p).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Saat ditinjau');
     expect(within(p).getByText('Biaya').nextSibling).toHaveTextContent('Saat ditinjau');
@@ -134,8 +134,8 @@ describe('typing: local, strict, never rounded, never sent', () => {
     await user.type(price(p), '5.500');
     await user.type(lots(p), '5');
     expect(price(p)).toHaveValue('5.500');
-    expect(p).toHaveTextContent('= Rp5.500,00 per lembar.');
-    expect(p).toHaveTextContent('5 lot = 500 lembar.');
+    expect(p).toHaveTextContent('= Rp5.500,00 per lembar');
+    expect(p).toHaveTextContent('5 lot = 500 lembar');
     const review = within(p).getByRole('button', { name: 'Tinjau order beli' });
     expect(review).toBeEnabled();
     expect(reads(/estimate/)).toBe(0);
@@ -176,7 +176,7 @@ describe('typing: local, strict, never rounded, never sent', () => {
     const user = userEvent.setup();
     const p = await open();
     await user.type(price(p), '5.510');
-    expect(await within(p).findByRole('alert')).toHaveTextContent('Di tingkat harga ini, harga harus kelipatan Rp25,00.');
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Di tingkat harga ini, harga harus kelipatan Rp25,00');
     expect(within(p).getByRole('button', { name: 'Tinjau order beli' })).toBeDisabled();
   });
 
@@ -188,7 +188,7 @@ describe('typing: local, strict, never rounded, never sent', () => {
     await user.click(within(p).getByRole('radio', { name: 'Jual' }));
     await within(p).findByText('700 lembar');
     await user.type(lots(p), '8');
-    expect(await within(p).findByRole('alert')).toHaveTextContent('Jumlah melebihi saham yang bisa dijual.');
+    expect(await within(p).findByRole('alert')).toHaveTextContent('Jumlah melebihi saham yang bisa dijual');
     await user.clear(lots(p));
     await user.type(lots(p), '7');
     expect(within(p).queryByRole('alert')).not.toBeInTheDocument();
@@ -242,7 +242,7 @@ describe('an instrument that cannot be traded, and data that is missing (TKT-12)
     const p = await panel();
     await waitFor(() => expect(price(p)).toBeEnabled());
     expect(lots(p)).toBeDisabled();
-    expect(p).toHaveTextContent('Ukuran lot belum tersedia.');
+    expect(p).toHaveTextContent('Ukuran lot belum tersedia');
     expect(p).toHaveTextContent('Ukuran lot saham ini belum diberikan API');
   });
 
@@ -251,7 +251,7 @@ describe('an instrument that cannot be traded, and data that is missing (TKT-12)
     renderApp('/app/market/1', { user: CUSTOMER });
     const p = await panel();
     await waitFor(() => expect(p).toHaveTextContent('Pilih akun dan periode simulasi'));
-    expect(p).toHaveTextContent('Akun dan periode simulasi belum dipilih.');
+    expect(p).toHaveTextContent('Akun dan periode simulasi belum dipilih');
     expect(reads(/\/cash$/)).toBe(0);
   });
 
@@ -271,7 +271,7 @@ describe('failures are the failing read\'s own, and retry asks for that read onl
     let fail = true;
     server.use(http.get('*/api/v1/accounts/:id/cash', () => (fail ? ERROR(503) : undefined)));
     const p = await open();
-    expect(await within(p).findByText('Daya beli belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(p).findByText('Daya beli belum dapat dimuat')).toBeInTheDocument();
     expect(within(p).queryByText(/3\.427/)).not.toBeInTheDocument();
     await sleep(200);
     const others = requests.length;
@@ -288,7 +288,7 @@ describe('failures are the failing read\'s own, and retry asks for that read onl
     const user = userEvent.setup();
     server.use(http.get('*/api/v1/accounts/:id/cash', () => ERROR(503)));
     const p = await open();
-    await within(p).findByText('Daya beli belum dapat dimuat.');
+    await within(p).findByText('Daya beli belum dapat dimuat');
     await user.click(within(p).getByRole('radio', { name: 'Jual' }));
     expect(await within(p).findByText('700 lembar')).toBeInTheDocument();
   });
@@ -296,7 +296,7 @@ describe('failures are the failing read\'s own, and retry asks for that read onl
   it('wrong ownership: a cash answer of another account is refused, never shown', async () => {
     server.use(http.get('*/api/v1/accounts/:id/cash', () => HttpResponse.json(cashOf(99, 2, '1.00'))));
     const p = await open();
-    expect(await within(p).findByText('Daya beli belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(p).findByText('Daya beli belum dapat dimuat')).toBeInTheDocument();
     expect(p.textContent).not.toMatch(/Rp1,00/);
   });
 
@@ -305,7 +305,7 @@ describe('failures are the failing read\'s own, and retry asks for that read onl
     server.use(http.get('*/api/v1/accounts/:id/positions', () => ERROR(503)));
     const p = await open();
     await user.click(within(p).getByRole('radio', { name: 'Jual' }));
-    expect(await within(p).findByText('Posisi Anda belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(p).findByText('Posisi Anda belum dapat dimuat')).toBeInTheDocument();
     expect(p.textContent).not.toMatch(/(^|\D)0 lembar/);
     await user.type(lots(p), '3');
     expect(within(p).queryByRole('alert')).not.toBeInTheDocument(); // unknown sellable quantity: no verdict on the amount
@@ -330,12 +330,12 @@ describe('"Maks. dana" and "Maks. dimiliki": the most whole lots the side\'s own
     const p = await open();
     await within(p).findByText('Rp3.427.155,50');
     expect(most(p, 'Maks. dana')).toBeDisabled();
-    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Isi harga limit dulu.');
+    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Isi harga limit dulu');
     await user.type(price(p), '5.500');
-    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Cukup untuk 6 lot, belum termasuk biaya.');
+    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Cukup untuk 6 lot, belum termasuk biaya');
     await user.click(most(p, 'Maks. dana'));
     expect(lots(p)).toHaveValue('6');
-    expect(p).toHaveTextContent('6 lot = 600 lembar.');
+    expect(p).toHaveTextContent('6 lot = 600 lembar');
     expect(within(p).getByRole('button', { name: 'Tinjau order beli' })).toBeEnabled();
     expect(reads(/estimate/)).toBe(0);
     expect(writes()).toEqual([]);
@@ -347,11 +347,11 @@ describe('"Maks. dana" and "Maks. dimiliki": the most whole lots the side\'s own
     await within(p).findByText('Rp3.427.155,50');
     await user.type(price(p), '5.510');
     expect(most(p, 'Maks. dana')).toBeDisabled();
-    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Isi harga limit dulu.');
+    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Isi harga limit dulu');
     await user.clear(price(p));
     await user.type(price(p), '50.000');
     expect(most(p, 'Maks. dana')).toBeDisabled();
-    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Daya beli belum cukup untuk 1 lot.');
+    expect(most(p, 'Maks. dana')).toHaveAccessibleDescription('Daya beli belum cukup untuk 1 lot');
     expect(lots(p)).toHaveValue('');
   });
 
@@ -361,7 +361,7 @@ describe('"Maks. dana" and "Maks. dimiliki": the most whole lots the side\'s own
     await user.click(within(p).getByRole('radio', { name: 'Jual' }));
     await within(p).findByText('700 lembar');
     expect(within(p).queryByRole('button', { name: 'Maks. dana' })).not.toBeInTheDocument();
-    expect(most(p, 'Maks. dimiliki')).toHaveAccessibleDescription('Bisa menjual 7 lot.');
+    expect(most(p, 'Maks. dimiliki')).toHaveAccessibleDescription('Bisa menjual 7 lot');
     await user.click(most(p, 'Maks. dimiliki'));
     expect(lots(p)).toHaveValue('7');
     expect(within(p).queryByRole('alert')).not.toBeInTheDocument(); // not over the sellable quantity
@@ -375,7 +375,7 @@ describe('"Maks. dana" and "Maks. dimiliki": the most whole lots the side\'s own
     await user.click(within(p).getByRole('radio', { name: 'Jual' }));
     await within(p).findByText('0 lembar (tidak ada posisi)');
     expect(most(p, 'Maks. dimiliki')).toBeDisabled();
-    expect(most(p, 'Maks. dimiliki')).toHaveAccessibleDescription('Belum ada 1 lot utuh untuk dijual.');
+    expect(most(p, 'Maks. dimiliki')).toHaveAccessibleDescription('Belum ada 1 lot utuh untuk dijual');
   });
 
   it('a press after a review ends that review, like typing: what is reviewed is always what the fields hold', async () => {

@@ -17,11 +17,13 @@ export const ICON_FILES = {
   market: 'icon-market.svg',
   logout: 'icon-logout.svg',
   funds: 'icon-funds.svg',
+  hourglass: 'icon-hourglass.svg', // drawn in the same style: FigCraft has none
   watchlist: 'icon-watchlist.svg',
   // Not in FigCraft: drawn for this app in the same style (24 px, line 1.75).
   'watchlist-fill': 'icon-watchlist-fill.svg', // the same star, filled: the stock is on a list
   mail: 'icon-mail.svg',
   sidebar: 'icon-sidebar.svg',
+  minus: 'icon-minus.svg',
   pause: 'icon-pause.svg',
   play: 'icon-play.svg',
 };

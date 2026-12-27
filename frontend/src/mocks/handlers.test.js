@@ -87,7 +87,7 @@ describe('every endpoint answers with the shape of the contract', () => {
     expect((await get('/accounts/1/cash')).data).toMatchObject({ paperRunId: 2, buyingPower: '3427155.50' });
     expect((await get('/accounts/1/cash', { paperRunId: 1 })).data.runStatus).toBe('ARCHIVED');
     const performance = (await get('/accounts/1/performance')).data;
-    expect(performance).toMatchObject({ totalEquity: '10494128.00', returnPercent: null });
+    expect(performance).toMatchObject({ totalEquity: '10494128.00', returnPercent: '4.94' });
     expect((await get('/accounts/1/performance', { paperRunId: 1 })).data.netProfitLoss).toBe('5091.00');
   });
 });

@@ -22,19 +22,23 @@ const UNAVAILABLE = <Unavailable />;
 export function ReviewSummary({ review }) {
   const t = useT(TICKET_MESSAGES);
   const language = useLanguage();
-  const { instrument, estimates, funds, price, lots, sharesText } = review;
+  const { account, instrument, estimates, funds, price, lots, sharesText } = review;
   return (
     <dl className="flex flex-col gap-3 rounded-md bg-bg p-4 text-body sm:p-5">
-      <TicketRow label={t('row.stock')}><span className="inline-flex items-center gap-2"><StockLogo symbol={instrument.symbol} size="sm" />{instrument.symbol}</span></TicketRow>
+      <TicketRow label={t('row.account')}>{account === null ? UNAVAILABLE : <>{account.name}<span className="block text-label text-ink-2">{account.detail}</span></>}</TicketRow>
+      <TicketRow label={t('row.stock')}>
+        <span className="inline-flex items-center gap-2"><StockLogo symbol={instrument.symbol} size="sm" />{instrument.symbol}</span>
+        <span className="block text-label text-ink-2">{instrument.name}</span>
+      </TicketRow>
       <TicketRow label={t('row.side')}>{review.sideLabel}</TicketRow>
       <TicketRow label={t('ticket.type')}>{review.orderTypeLabel}</TicketRow>
-      <TicketRow label={t('row.limit')}><MoneyText value={price} /></TicketRow>
+      <TicketRow label={t('row.limit')}><MoneyText value={price} isPrice /></TicketRow>
       <TicketRow label={t('row.quantity')}>{t('row.lotsShares', { lots, shares: sharesText })}</TicketRow>
-      {review.lastPrice !== null ? <TicketRow label={t('row.last')}><MoneyText value={review.lastPrice} className="font-normal" /></TicketRow> : null}
+      {review.lastPrice !== null ? <TicketRow label={t('row.last')}><MoneyText value={review.lastPrice} isPrice className="font-normal" /></TicketRow> : null}
       <hr className="border-line" />
-      <TicketRow label={t('ticket.value')}>{estimates.value === null ? UNAVAILABLE : <MoneyText value={estimates.value} />}</TicketRow>
-      <TicketRow label={t('ticket.fees')}>{estimates.fees === null ? UNAVAILABLE : <MoneyText value={estimates.fees} />}</TicketRow>
-      <TicketRow label={review.totalLabel}>{estimates.total === null ? UNAVAILABLE : <MoneyText value={estimates.total} className="font-bold" />}</TicketRow>
+      <TicketRow label={t('ticket.value')}>{estimates.value === null ? UNAVAILABLE : <MoneyText value={estimates.value} isPrice />}</TicketRow>
+      <TicketRow label={t('ticket.fees')}>{estimates.fees === null ? UNAVAILABLE : <MoneyText value={estimates.fees} isPrice />}</TicketRow>
+      <TicketRow label={review.totalLabel}>{estimates.total === null ? UNAVAILABLE : <MoneyText value={estimates.total} isPrice className="font-bold" />}</TicketRow>
       <TicketRow label={review.fundsLabel}>
         {funds === null ? UNAVAILABLE : funds.kind === 'money' ? <MoneyText value={funds.value} /> : funds.value}
       </TicketRow>

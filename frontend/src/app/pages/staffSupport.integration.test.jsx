@@ -318,7 +318,7 @@ describe('writing: a reply to the customer and an internal note are TWO separate
     expect(screen.queryByRole('form', { name: 'Catatan baru' })).not.toBeInTheDocument();
     const section = screen.getByRole('region', { name: 'Catatan internal' });
     expect(within(section).getByText('Hanya staf')).toBeInTheDocument();
-    expect(within(section).getByText('Belum ada catatan internal untuk kasus ini.')).toBeInTheDocument();
+    expect(within(section).getByText('Belum ada catatan internal untuk kasus ini')).toBeInTheDocument();
     await openNote();
     const form = screen.getByRole('form', { name: 'Catatan baru' });
     expect(within(form).getByText(/Catatan ini hanya dapat dilihat petugas yang berwenang\. Tidak terlihat nasabah\. Tercatat atas nama Anda\./)).toBeInTheDocument();
@@ -330,14 +330,14 @@ describe('writing: a reply to the customer and an internal note are TWO separate
   it('an empty message and a message over 4000 characters are said at the field of the form they belong to, and nothing is sent', async () => {
     await taken();
     await submit('Kirim ke nasabah');
-    expect(await screen.findByText('Pesan wajib diisi.')).toBeInTheDocument();
+    expect(await screen.findByText('Pesan wajib diisi')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText(/Isi balasan/), { target: { value: 'a'.repeat(4001) } });
     await submit('Kirim ke nasabah');
     expect(await screen.findByText(/Pesan maksimal 4000 karakter/)).toBeInTheDocument();
     await openNote();
     expect(within(screen.getByRole('form', { name: 'Catatan baru' })).queryByText(/Pesan maksimal 4000|Pesan wajib diisi/)).not.toBeInTheDocument(); // the problem of the reply is not drawn in the note form
     await userEvent.click(screen.getByRole('button', { name: 'Simpan catatan' }));
-    expect(await within(screen.getByRole('form', { name: 'Catatan baru' })).findByText('Pesan wajib diisi.')).toBeInTheDocument();
+    expect(await within(screen.getByRole('form', { name: 'Catatan baru' })).findByText('Pesan wajib diisi')).toBeInTheDocument();
     expect(messagePosts()).toEqual([]);
   });
 
@@ -356,13 +356,13 @@ describe('writing: a reply to the customer and an internal note are TWO separate
     expect((await customerSees(who, created.caseId)).messages.at(-1).body).toBe('Harga limit Anda di bawah harga pasar.');
   });
 
-  it('an internal note: it is in the staff payload and in the "Catatan internal" section only, boxed and labelled "Internal — Tidak terlihat oleh nasabah"; NOT in the conversation, NOT in the customer\'s payload (case, list, notifications); the form closes after it', async () => {
+  it('an internal note: it is in the staff payload and in the "Catatan internal" section only, boxed and labelled "Internal · Tidak terlihat oleh nasabah"; NOT in the conversation, NOT in the customer\'s payload (case, list, notifications); the form closes after it', async () => {
     const { who, created } = await taken();
     await addNote(SECRET);
     expect(await screen.findByText(/Catatan internal tersimpan \(dikonfirmasi server\)/, {}, FIRST)).toBeInTheDocument();
     const item = (await screen.findByText(SECRET, {}, FIRST)).closest('li');
     expect(item).toHaveAttribute('data-kind', 'internal');
-    expect(within(item).getByText('Internal — Tidak terlihat oleh nasabah')).toBeInTheDocument();
+    expect(within(item).getByText('Internal · Tidak terlihat oleh nasabah')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Catatan internal' })).getByText(SECRET)).toBeInTheDocument();
     expect(within(screen.getByRole('list', { name: 'Pesan yang terlihat nasabah' })).queryByText(SECRET)).not.toBeInTheDocument();
     expect(screen.queryByRole('form', { name: 'Catatan baru' })).not.toBeInTheDocument();
@@ -463,7 +463,7 @@ describe('resolving: a confirmation, the note goes to the customer, one POST', (
     expect(within(box).getByText(/dikirim ke nasabah sebagai pesan, dan kasus ditandai selesai/)).toBeInTheDocument();
     await userEvent.type(within(box).getByLabelText(/Catatan untuk nasabah/), 'pendek');
     await userEvent.click(within(box).getByRole('button', { name: 'Selesaikan dan kirim catatan' }));
-    expect(await within(box).findByText('Catatan penyelesaian minimal 10 karakter.')).toBeInTheDocument();
+    expect(await within(box).findByText('Catatan penyelesaian minimal 10 karakter')).toBeInTheDocument();
     await userEvent.click(within(box).getByRole('button', { name: 'Batal' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(posts().filter((call) => call.path.endsWith('/resolve'))).toEqual([]);

@@ -36,8 +36,8 @@ describe('architecture of layouts, routing and state components (Batch 7)', () =
     expect(users.length).toBeGreaterThan(0);
   });
 
-  it('there is exactly one BrowserRouter, in App.jsx', () => {
-    const users = code.filter((p) => /\bBrowserRouter\b/.test(read(p))).map(rel);
+  it('there is exactly one browser router, in App.jsx', () => {
+    const users = code.filter((p) => /BrowserRouter\b/.test(read(p))).map(rel);
     expect(users).toEqual(['src/app/App.jsx']);
   });
 
@@ -97,7 +97,7 @@ describe('architecture of layouts, routing and state components (Batch 7)', () =
   });
 
   it('no hex colour or arbitrary pixel width is hard-coded in layouts or state components (tokens only)', () => {
-    const files = [...app.filter((p) => rel(p).includes('/layouts/')), join(src, 'components', 'organisms', 'StateViews.jsx'), join(src, 'components', 'organisms', 'ComingSoon.jsx')];
+    const files = [...app.filter((p) => rel(p).includes('/layouts/')), join(src, 'components', 'organisms', 'StateViews.jsx')];
     for (const file of files) {
       const text = read(file);
       expect(text, rel(file)).not.toMatch(/#[0-9a-fA-F]{6}\b/);

@@ -63,7 +63,19 @@ function instrumentOf(item) {
   };
 }
 
-/** GET /instruments?page&pageSize -> the page of instruments and the paging the server reports. */
+/** `latestDay` of a list item: the figures of the stock's newest trading day. Null when the stock has no daily bar yet; a price it does not have stays null. Volume is in shares. */
+function latestDayOf(value) {
+  if (value === null || value === undefined) return null;
+  const day = object(value, 'latestDay');
+  const [previousClose, high, low] = ['previousClose', 'high', 'low'].map((name) => {
+    const price = day[name] ?? null;
+    if (price !== null && !isCanonicalMoney(price)) fail(`${name} must be money`);
+    return price;
+  });
+  return { previousClose, high, low, volume: wholeOrNull(day.volume, 'volume') };
+}
+
+/** GET /instruments?page&pageSize&q -> the page of instruments and the paging the server reports. */
 export function normalizeInstrumentPage(body) {
   const data = object(body, 'instrument page');
   if (!Array.isArray(data.data)) fail('data must be a list');
@@ -73,7 +85,7 @@ export function normalizeInstrumentPage(body) {
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) fail('pageSize must be a whole number from 1 to 100');
   const total = data.total;
   if (!Number.isSafeInteger(total) || total < 0) fail('total must be a whole number');
-  const items = data.data.map(instrumentOf);
+  const items = data.data.map((item) => ({ ...instrumentOf(item), latestDay: latestDayOf(item.latestDay) }));
   if (items.length > pageSize) fail('a page holds more than pageSize instruments');
   if (new Set(items.map((item) => item.instrumentId)).size !== items.length) fail('an instrument is listed twice');
   return { items, page, pageSize, total };

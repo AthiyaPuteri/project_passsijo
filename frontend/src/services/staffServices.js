@@ -16,7 +16,7 @@ import { createStaffReadTransport } from './staffReadTransport.js';
 import { getAuthTransport } from './authServices.js';
 import { useAuthStore } from '../stores/useAuthStore.js';
 
-/** The staff services of the running app, built once on first use (like services/readTransport.js for the customer). The write API gets the same app auth transport (Bearer) but only the two operations of staffOpsWritePolicy.js, sent with replay 'never'. */
+/** The staff services of the running app, built once on first use (like services/readTransport.js for the customer). The write API gets the same app auth transport (Bearer) but only the operations of staffOpsWritePolicy.js, sent with replay 'never'. */
 let staffReadTransport = null;
 let staffSummaryApi = null;
 let staffOpsApi = null;
@@ -50,13 +50,13 @@ export function getStaffRevealApi() {
   return staffRevealApi;
 }
 
-/** The three Staff Ops reads (service controls, status, dead outbox). */
+/** The Staff Ops reads (service controls, status, dead outbox, audit log, role grants, incidents, the learning assistant). */
 export function getStaffOpsApi() {
   if (staffOpsApi === null) staffOpsApi = createStaffOpsApi(getStaffReadTransport());
   return staffOpsApi;
 }
 
-/** The two Staff Ops writes (switch a service, replay a dead event). */
+/** The Staff Ops writes (switch a service, replay a dead event, revoke a role, incidents, the learning assistant). */
 export function getStaffOpsWriteApi() {
   if (staffOpsWriteApi === null) staffOpsWriteApi = createStaffOpsWriteApi({ writeTransport: createStaffOpsWriteTransport({ transport: getAuthTransport(), getAuth: readAuth }) });
   return staffOpsWriteApi;

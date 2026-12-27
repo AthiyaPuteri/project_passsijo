@@ -106,6 +106,18 @@ export function AttentionLine({ attention }) {
   );
 }
 
+/** A page that has no figures of its own: its name, what it is for, and the way to it. */
+export function PagePanel({ page }) {
+  const t = useT(STAFF_MESSAGES);
+  const title = t(`page.${page}`);
+  return (
+    <section aria-labelledby={`staff-panel-${page}`} className={PANEL}>
+      <CardHead icon={PAGE_ICONS[page]} id={`staff-panel-${page}`} title={title}><OpenLink to={STAFF_PAGES[page].path} page={title} /></CardHead>
+      <p className="text-label text-ink-2">{t(`guide.${page}Text`)}</p>
+    </section>
+  );
+}
+
 /** "Status per layanan": the six switches, each named, with its state in WORDS beside its colour and its one latest change. */
 export function ServicesPanel({ services }) {
   const t = useT(STAFF_MESSAGES);

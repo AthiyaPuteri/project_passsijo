@@ -51,7 +51,6 @@ export function HomePage({ signedIn = false, Link = PlainLink }) {
         {/* the picture has the larger part only from xl: below it the longest word of the title does not fit the smaller one */}
         <div className="grid items-center gap-8 px-6 py-10 sm:px-12 lg:grid-cols-golden xl:grid-cols-golden-end lg:py-14">
           <div className="flex flex-col items-start gap-5">
-            <span className="inline-flex min-h-6 items-center rounded-badge bg-sim px-2 py-1 text-caption font-bold text-on-bright">{t('eyebrow')}</span>
             <h1 id="home-title" className="max-w-xl text-display-sm font-bold text-ink sm:text-display">{t('title')}</h1>
             <p className="max-w-xl text-sub text-ink-2">{t('lead')}</p>
             <Actions signedIn={signedIn} Link={Link} className="mt-2 flex flex-wrap items-center gap-3" />

@@ -2,6 +2,7 @@ import { useSearchParams } from 'react-router';
 import { DocumentsPage } from '../../features/documents/DocumentsPage.jsx';
 import { useDocumentDownload } from '../../features/documents/useDocumentDownload.js';
 import { useDocumentsPage } from '../../features/documents/useDocumentsPage.js';
+import { useStatementRequest } from '../../features/documents/useStatementRequest.js';
 import { documentFilterSearch, parseDocumentFilters } from '../../utils/documentFilters.js';
 
 /**
@@ -14,6 +15,7 @@ export function DocumentsRoute() {
   const filters = parseDocumentFilters(params);
   const data = useDocumentsPage(filters);
   const downloads = useDocumentDownload({ reload: data.list.reload });
+  const statements = useStatementRequest({ accountId: data.accountId, reload: data.list.reload });
   return (
     <DocumentsPage
       hero={data.hero}
@@ -22,6 +24,7 @@ export function DocumentsRoute() {
       type={filters.type}
       invalidType={filters.invalidType}
       downloads={downloads}
+      statements={{ ...statements, months: data.months }}
       onPageChange={(page) => setParams(documentFilterSearch({ type: filters.type, page }))}
       onTypeChange={(type) => setParams(documentFilterSearch({ type, page: 1 }))}
     />

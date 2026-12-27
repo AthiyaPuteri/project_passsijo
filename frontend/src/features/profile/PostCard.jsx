@@ -4,6 +4,7 @@ import { useLanguage, useT } from '../../i18n/index.js';
 import { cx } from '../../utils/cx.js';
 import { REACTIONS } from '../../utils/profileContract.js';
 import { PostOptions } from './PostOptions.jsx';
+import { PostFiles } from './PostFiles.jsx';
 import { PostPicture } from './PostPicture.jsx';
 import { ProfileAvatar } from './ProfileAvatar.jsx';
 import { ProfileLink, TEXT_LINK } from './ProfileLink.jsx';
@@ -25,15 +26,15 @@ const REACTION_MARKS = { LIKE: 'bg-primary', USEFUL: 'bg-orange-strong' };
 export const POST_PAD = 'px-4 sm:px-6';
 const CHIP = 'inline-flex min-h-6 items-center rounded-pill px-3 py-1 text-label';
 
-/** The "…" list of a post: Edit when it is mine (from a list: its form in a popup, or a link to its page where the page has no popups; on its own page: the form there), Laporkan when it is someone else's. */
-function Options({ post, inList, onEdit, onReport, opener }) {
+/** The "…" list of a post: Edit when it is mine (from a list: its form in a popup, or a link to its page where the page has no popups; on its own page: the form there) and Hapus, Laporkan when it is someone else's. */
+function Options({ post, inList, onEdit, onReport, onDelete, opener }) {
   const t = useT(POST_MESSAGES);
   const label = t(post.parentPostId === null ? 'number.post' : 'number.reply', { id: post.postId });
   let edit = null;
   if (canEdit(post) && inList && opener) edit = { onClick: () => opener.edit(post) };
   else if (canEdit(post) && inList) edit = { to: editPostPath(post.postId) };
   else if (canEdit(post) && onEdit) edit = { onClick: () => onEdit(post) };
-  return <PostOptions label={label} edit={edit} onReport={post.isMine ? null : () => onReport(post)} />;
+  return <PostOptions label={label} edit={edit} onReport={post.isMine ? null : () => onReport(post)} onDelete={post.isMine && onDelete ? () => onDelete(post) : null} />;
 }
 
 /** When it was posted, and what became of it: small, so the text of the post reads first. */
@@ -120,7 +121,7 @@ const SMALL_ACTION = 'mo-control mo-tint focus-ring inline-flex min-h-11 min-w-1
 /**
  * A reply, as a comment under its post: the writer's picture; the name and the time on one line; the text; then a line of small actions (the reactions as icons, Edit or Laporkan) that ends with the count of reactions.
  */
-function ReplyCard({ post, pending, message, onReact, onReport, onEdit }) {
+function ReplyCard({ post, pending, message, onReact, onReport, onEdit, onDelete }) {
   const t = useT(POST_MESSAGES);
   const language = useLanguage();
   const titleId = `postingan-${post.postId}`;
@@ -150,6 +151,7 @@ function ReplyCard({ post, pending, message, onReact, onReport, onEdit }) {
             </div>
           ) : null}
           {canEdit(post) && onEdit ? <button type="button" onClick={() => onEdit(post)} className={SMALL_ACTION}><span className="mo-face"><span>{t('edit')}</span>{' '}<span className="sr-only">{t('number.reply', { id: post.postId })}</span></span></button> : null}
+          {post.isMine && onDelete ? <button type="button" onClick={() => onDelete(post)} className={SMALL_ACTION}><span className="mo-face"><span>{t('delete')}</span>{' '}<span className="sr-only">{t('number.reply', { id: post.postId })}</span></span></button> : null}
           {post.isMine ? null : <button type="button" onClick={() => onReport(post)} className={SMALL_ACTION}><span className="mo-face"><span>{t('report')}</span>{' '}<span className="sr-only">{t('number.reply', { id: post.postId })}</span></span></button>}
           <span className="ml-2"><ReactionCount post={post} small /></span>
         </div>
@@ -172,12 +174,13 @@ function ReplyCard({ post, pending, message, onReact, onReport, onEdit }) {
  * @param {((post: object, type: string | null) => void) | null} props.onReact null: the viewer can not react (no profile of their own); the numbers stay
  * @param {(post: object) => void} props.onReport
  * @param {((post: object) => void) | null} [props.onEdit] opens the form on this page; without it my own post links to its page with the form open
+ * @param {((post: object) => void) | null} [props.onDelete] asks before my own post goes (ProfileDialogs.jsx, DeleteDialog)
  */
-export function PostCard({ post, variant = 'profile', pending, message, onReact, onReport, onEdit = null }) {
+export function PostCard({ post, variant = 'profile', pending, message, onReact, onReport, onEdit = null, onDelete = null }) {
   const opener = useContext(PostOpenerContext);
   const t = useT(POST_MESSAGES);
   const language = useLanguage();
-  if (variant === 'reply') return <ReplyCard post={post} pending={pending} message={message} onReact={onReact} onReport={onReport} onEdit={onEdit} />;
+  if (variant === 'reply') return <ReplyCard post={post} pending={pending} message={message} onReact={onReact} onReport={onReport} onEdit={onEdit} onDelete={onDelete} />;
   const titleId = `postingan-${post.postId}`;
   const isReply = post.parentPostId !== null;
   const name = t(isReply ? 'Number.reply' : 'Number.post', { id: post.postId });
@@ -205,7 +208,7 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
           </div>
           <Meta post={post} />
         </div>
-        <Options post={post} inList={inList || variant === 'popup'} onEdit={onEdit} onReport={onReport} opener={opener} />
+        <Options post={post} inList={inList || variant === 'popup'} onEdit={onEdit} onReport={onReport} onDelete={onDelete} opener={opener} />
       </header>
 
       <div className={cx('pb-3', POST_PAD)}>
@@ -215,7 +218,7 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
         {statusNote ? <p className="mt-3 whitespace-pre-line break-words rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{statusNote}</p> : null}
 
         {sections.length > 0 ? (
-          <dl className="mt-4 flex flex-col gap-3 rounded-md border-l-4 border-primary bg-bg p-4">
+          <dl className="mt-4 flex flex-col gap-3 rounded-md bg-bg p-4">
             {sections.map((key) => (
               <div key={key}>
                 <dt className="text-label font-bold text-ink">{t(`section.${key}`)}</dt>
@@ -236,11 +239,12 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
           </ul>
         ) : null}
 
-        {post.symbols.length + post.topics.length + post.attachmentCount > 0 ? (
+        {isReply ? null : <PostFiles post={post} />}
+
+        {post.symbols.length + post.topics.length > 0 ? (
           <ul aria-label={t('chips')} className="mt-3 flex flex-wrap gap-2">
             {post.symbols.map((symbol) => <li key={symbol} className={cx(CHIP, 'bg-primary-soft font-bold text-primary-ink')}>{symbol}</li>)}
             {post.topics.map((topic) => <li key={topic.slug} className={cx(CHIP, 'bg-pillar-connect text-ink')}>{topic.name}</li>)}
-            {post.attachmentCount > 0 ? <li className={cx(CHIP, 'bg-bg text-ink-2')}>{t('attachments', { count: formatCount(post.attachmentCount, language) })}</li> : null}
           </ul>
         ) : null}
       </div>

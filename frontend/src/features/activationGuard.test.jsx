@@ -91,12 +91,14 @@ describe('the activation guard: a transaction control that may not be used is di
     expect(onSend).not.toHaveBeenCalled();
   });
 
-  it('Order Submit is enabled only for a review with an estimate; the dialog hands the press to its owner and sends nothing itself', () => {
+  it('Order Submit is enabled only for a review with an estimate, after the consent; the dialog hands the press to its owner and sends nothing itself', () => {
     for (const variant of ['buy', 'sell', 'queued']) {
       const fetchSpy = vi.spyOn(globalThis, 'fetch');
       const onSend = vi.fn();
       const { unmount } = render(<OrderReviewDialog review={reviewPreviewOf(variant)} onClose={() => {}} onSend={onSend} />);
       const send = screen.getByRole('button', { name: /^Kirim order/ });
+      guarded(send, /Centang persetujuan/);
+      fireEvent.click(screen.getByRole('checkbox'));
       expect(send, variant).toBeEnabled();
       fireEvent.click(send);
       expect(onSend, variant).toHaveBeenCalledTimes(1);

@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Card from '../components/atoms/Card';
 import Skeleton from '../components/atoms/Skeleton';
@@ -6,13 +7,14 @@ import ConsentRow from '../components/molecules/ConsentRow';
 import Divider from '../components/molecules/Divider';
 import InlineError from '../components/molecules/InlineError';
 import Notice from '../components/molecules/Notice';
+import PageIntro from '../components/molecules/PageIntro';
 import Screen from '../components/molecules/Screen';
 import Toast from '../components/molecules/Toast';
 import { useConsents } from '../hooks/useAccountData';
 import { useFocusReload } from '../hooks/useFocusReload';
 import { texts } from '../i18n/texts';
 import { decideConsent } from '../services/meService';
-import { space, useTheme } from '../theme';
+import { cardMargin, space, useTheme } from '../theme';
 import { consentAction, isRequired, shownConsents } from '../utils/consents';
 import { errorMessage } from '../utils/errors';
 
@@ -79,14 +81,29 @@ export default function ConsentsScreen({ navigation }) {
   }
 
   return (
-    <Screen title={texts.menuConsents} onBack={() => navigation.goBack()} contentTop={space.s16}>
-      {toast ? <Toast message={toast} onHide={() => setToast(null)} /> : null}
-      <AppText color={colors.ink2}>{texts.consentIntro}</AppText>
-      {failure ? <Notice kind="error" title={texts.settingsSaveFailed} body={errorMessage(failure)} /> : null}
-      {body}
-      <AppText variant="caption" color={colors.ink3}>
-        {texts.consentTermsNote}
-      </AppText>
+    <Screen title={texts.menuConsents} onBack={() => navigation.goBack()} fullWidth>
+      <PageIntro text={texts.consentIntro} />
+      <View style={styles.body}>
+        {toast ? <Toast message={toast} onHide={() => setToast(null)} /> : null}
+        {failure ? <Notice kind="error" title={texts.settingsSaveFailed} body={errorMessage(failure)} /> : null}
+        {body}
+        <View style={styles.note}>
+          <AppText variant="caption" color={colors.ink3}>
+            {texts.consentTermsNote}
+          </AppText>
+        </View>
+      </View>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  body: {
+    gap: space.s12,
+    paddingTop: space.s12,
+    paddingHorizontal: cardMargin,
+  },
+  note: {
+    paddingHorizontal: space.s8,
+  },
+});

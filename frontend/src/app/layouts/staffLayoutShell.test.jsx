@@ -22,7 +22,7 @@ const staffPageTitle = (path) => translate(SHELL_MESSAGES, 'id', staffPageTitleK
 const sidebarLinks = () => screen.getAllByRole('navigation').flatMap((nav) => within(nav).queryAllByRole('link')).map((link) => link.textContent.trim());
 
 describe('Staff navigation (UX-1B.1): labels of the final FigCraft pages, routes and keys unchanged', () => {
-  it('keeps every URL and every permission key of the previous menu', () => {
+  it('has these URLs and permission keys', () => {
     const items = [...STAFF_NAV_GROUPS.flatMap((group) => group.items), ...STAFF_FOOTER_NAV];
     expect(Object.fromEntries(items.map((item) => [item.page, item.to]))).toEqual({
       dashboard: '/staff',
@@ -31,6 +31,7 @@ describe('Staff navigation (UX-1B.1): labels of the final FigCraft pages, routes
       research: '/staff/riset',
       serviceStatus: '/staff/status-layanan',
       serviceControls: '/staff/kontrol-simulasi',
+      incidents: '/staff/insiden',
       access: '/staff/peran-akses',
       auditLog: '/staff/log-audit',
       guide: '/staff/panduan',
@@ -43,7 +44,7 @@ describe('Staff navigation (UX-1B.1): labels of the final FigCraft pages, routes
     const sidebar = within(screen.getByRole('complementary'));
     for (const title of ['Utama', 'Operasional', 'Akses & informasi', 'Bantuan', 'Akun']) expect(sidebar.getByText(title)).toBeInTheDocument();
     expect(sidebarLinks()).toEqual([
-      'Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia', 'Panduan Staf', 'Pengaturan',
+      'Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses', 'Log Audit', 'Panduan Staf', 'Pengaturan',
     ]);
   });
 
@@ -53,17 +54,10 @@ describe('Staff navigation (UX-1B.1): labels of the final FigCraft pages, routes
     const sidebar = within(screen.getByRole('complementary'));
     for (const title of ['Main', 'Operations', 'Access & information', 'Help', 'Account']) expect(sidebar.getByText(title)).toBeInTheDocument();
     expect(sidebarLinks()).toEqual([
-      'Operations Overview', 'Customer Support', 'Community Moderation', 'Research Publishing', 'Service Status', 'Simulation Control', 'Roles and Access', 'Audit Log Not available yet', 'Staff Guide', 'Settings',
+      'Operations Overview', 'Customer Support', 'Community Moderation', 'Research Publishing', 'Service Status', 'Simulation Control', 'Incidents', 'Roles and Access', 'Audit Log', 'Staff Guide', 'Settings',
     ]);
     expect(within(screen.getByRole('banner')).getByText('Customer Support')).toBeInTheDocument();
     expect(sidebar.getByRole('button', { name: 'Sign out' })).toBeEnabled();
-  });
-
-  it('keeps the Audit Log placeholder reachable and says it is not available yet', () => {
-    renderApp('/staff', { user: STAFF_ALL });
-    const link = screen.getByRole('link', { name: 'Log Audit Belum tersedia' });
-    expect(link).toHaveAttribute('href', '/staff/log-audit');
-    expect(link).not.toHaveAttribute('aria-disabled');
   });
 
   it('ADMIN does not get Moderasi Komunitas or Penerbitan Riset: ADMIN is not a superuser', () => {
@@ -77,7 +71,7 @@ describe('Staff navigation (UX-1B.1): labels of the final FigCraft pages, routes
 
   it('a staff member with no operational grant sees only the shared pages, and no empty "Operasional" group', () => {
     renderApp('/staff', { user: STAFF_USERS.staf_lain });
-    expect(sidebarLinks()).toEqual(['Ringkasan Operasional', 'Peran dan Akses', 'Log Audit Belum tersedia', 'Panduan Staf', 'Pengaturan']);
+    expect(sidebarLinks()).toEqual(['Ringkasan Operasional', 'Peran dan Akses', 'Panduan Staf', 'Pengaturan']);
     expect(within(screen.getByRole('complementary')).queryByText('Operasional')).not.toBeInTheDocument();
   });
 
@@ -115,7 +109,7 @@ describe('Staff layout (UX-1B.1)', () => {
   it('keeps the simulation chip and a non-interactive avatar: no profile dropdown, no notification bell', () => {
     renderApp('/staff', { user: STAFF_ALL });
     const header = within(screen.getByRole('banner'));
-    expect(header.getByRole('note')).toHaveTextContent('Simulasi — uang virtual');
+    expect(header.getByRole('note')).toHaveTextContent('Simulasi, uang virtual');
     expect(header.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Sembunyikan navigasi']);
     expect(header.queryAllByRole('link')).toHaveLength(0);
     expect(header.queryByText(/notifikasi/i)).not.toBeInTheDocument();

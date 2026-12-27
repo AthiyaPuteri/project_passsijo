@@ -45,6 +45,7 @@ export default function ResearchAuthors({ authors }) {
 
 const styles = StyleSheet.create({
   list: {
+    paddingTop: space.s8,
     paddingBottom: space.s16,
     paddingHorizontal: space.s20,
     gap: space.s16,

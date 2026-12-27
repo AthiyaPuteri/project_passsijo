@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { computeLevelChange, computePriceChange } from './priceChange.js';
+import { computeLevelChange, computePriceChange, formatPercent } from './priceChange.js';
+
+describe('formatPercent', () => {
+  it('writes the percentage of the server the way the app writes a change', () => {
+    expect(['4.94', '-0.50', '0.00'].map(formatPercent)).toEqual(['+4,94%', '−0,50%', '0,00%']);
+  });
+});
 
 describe('computePriceChange', () => {
   it('exact amount and percent, half away from zero at two decimals', () => {

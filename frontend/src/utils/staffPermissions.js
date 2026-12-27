@@ -10,14 +10,14 @@ import { GRANT_MESSAGES } from './staffPermissionsMessages.js';
  * RESEARCH_PUBLISHER, so an ADMIN without those grants gets 403 ROLE_REQUIRED there. The backend reads the grants on every request and stays authoritative: this module only shapes the interface (which menu items to show, which
  * page to open), and a 403 from the server is still handled by every screen.
  *
- * A grant code this module does not know (for example COMPLIANCE, which the guide lists but no route accepts) grants NOTHING here: it is shown as information and never read as ADMIN or as any other grant.
+ * A grant code this module does not know (a role of a later backend) grants NOTHING here: it is shown as information and never read as ADMIN or as any other grant.
  */
 
-export const STAFF_GRANTS = Object.freeze(['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN']);
+export const STAFF_GRANTS = Object.freeze(['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'COMPLIANCE', 'ADMIN']);
 
 /**
  * The staff pages and the grants each one needs: AT LEAST ONE of `grants` (null: any active grant, for the pages that show no operational data). The lists follow the routes of the backend that the page will read:
- * support (SUPPORT, ADMIN), moderation (MODERATOR), research (RESEARCH_PUBLISHER), ops status (TRADING_OPS, SECURITY_OPS, ADMIN), service controls (TRADING_OPS, AI_OPS, SECURITY_OPS, ADMIN).
+ * support (SUPPORT, ADMIN), moderation (MODERATOR), research (RESEARCH_PUBLISHER), ops status (TRADING_OPS, SECURITY_OPS, ADMIN), service controls and incidents (TRADING_OPS, AI_OPS, SECURITY_OPS, ADMIN), audit log (COMPLIANCE, SECURITY_OPS, ADMIN).
  */
 export const STAFF_PAGES = Object.freeze({
   dashboard: Object.freeze({ path: '/staff', grants: null }),
@@ -26,14 +26,15 @@ export const STAFF_PAGES = Object.freeze({
   research: Object.freeze({ path: '/staff/riset', grants: Object.freeze(['RESEARCH_PUBLISHER']) }),
   serviceControls: Object.freeze({ path: '/staff/kontrol-simulasi', grants: Object.freeze(['TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN']) }),
   serviceStatus: Object.freeze({ path: '/staff/status-layanan', grants: Object.freeze(['TRADING_OPS', 'SECURITY_OPS', 'ADMIN']) }),
-  auditLog: Object.freeze({ path: '/staff/log-audit', grants: null }),
+  incidents: Object.freeze({ path: '/staff/insiden', grants: Object.freeze(['TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN']) }),
+  auditLog: Object.freeze({ path: '/staff/log-audit', grants: Object.freeze(['COMPLIANCE', 'SECURITY_OPS', 'ADMIN']) }),
   access: Object.freeze({ path: '/staff/peran-akses', grants: null }),
   guide: Object.freeze({ path: '/staff/panduan', grants: null }),
   settings: Object.freeze({ path: '/staff/pengaturan', grants: null }),
 });
 
 /** The domain pages that have a card on the landing page, in the order of FigCraft s59. */
-export const STAFF_DOMAIN_PAGES = Object.freeze(['support', 'moderation', 'research', 'serviceStatus', 'serviceControls']);
+export const STAFF_DOMAIN_PAGES = Object.freeze(['support', 'moderation', 'research', 'serviceStatus', 'serviceControls', 'incidents', 'auditLog']);
 
 /**
  * The ACTIVE grants of a user (not revoked by the profile, not expired), as exact upper-case codes, each once. Malformed entries are skipped (never read as a grant). `known` are the ones this module understands; `unknown` grant nothing.

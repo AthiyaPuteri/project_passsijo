@@ -8,14 +8,14 @@ import { describeDocument } from './documentModel.js';
 const raw = (over = {}) => ({ documentId: 7, accountId: 1, paperRunId: 2, documentType: 'TRADE_CONFIRMATION', orderId: 3, period: null, versionNo: 1, status: 'GENERATED', sha256: 'a'.repeat(64), createdAt: '2026-12-10T06:50:00Z', generatedAt: '2026-12-10T06:51:00Z', ...over });
 const RUNS = new Map([[2, 2], [1, 1]]);
 const ready = (rows) => ({ status: 'ready', stale: false, error: null, retry: vi.fn(), data: { rows: rows.map((row) => describeDocument(row, RUNS)), page: 1, pageCount: 1, total: rows.length, from: 1, to: rows.length } });
-const props = (over = {}) => ({ hero: { name: 'Akun simulasi utama', detail: 'Run 2, aktif sejak 1 Des 2026' }, list: ready([raw()]), page: 1, type: null, downloads: { busyId: null, notice: null, download: vi.fn(), clearNotice: vi.fn() }, onPageChange: vi.fn(), onTypeChange: vi.fn(), ...over });
+const props = (over = {}) => ({ hero: { name: 'Akun simulasi utama', detail: 'Run 2, aktif sejak 1 Des 2026' }, list: ready([raw()]), page: 1, type: null, downloads: { busyId: null, notice: null, download: vi.fn(), clearNotice: vi.fn() }, statements: { months: [], busy: false, notice: null, request: vi.fn(), clearNotice: vi.fn() }, onPageChange: vi.fn(), onTypeChange: vi.fn(), ...over });
 
 describe('DocumentsPage (presentation: draws what it is given)', () => {
   it('draws the title, the account box, the SIMULASI note and the table with the five columns', () => {
     render(<DocumentsPage {...props()} />);
     expect(screen.getByRole('heading', { name: 'Dokumen', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Akun yang ditampilkan' })).toHaveTextContent('Run 2, aktif sejak 1 Des 2026');
-    expect(screen.getByText('Setiap halaman PDF bertanda SIMULASI.')).toBeInTheDocument();
+    expect(screen.getByText('Setiap halaman PDF bertanda SIMULASI')).toBeInTheDocument();
     for (const name of ['Dokumen', 'Run', 'Dibuat', 'Status', 'Aksi']) expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
   });
 
@@ -41,10 +41,10 @@ describe('DocumentsPage (presentation: draws what it is given)', () => {
   it('the tabs name the type that is chosen, and choosing another calls back', async () => {
     const p = props({ type: 'MONTHLY_STATEMENT' });
     render(<DocumentsPage {...p} />);
-    expect(screen.getByText('Laporan bulanan', { selector: '[aria-current="true"]' })).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Konfirmasi transaksi' }));
+    expect(screen.getByText('Laporan', { selector: '[aria-current="true"]' })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Konfirmasi' }));
     expect(p.onTypeChange).toHaveBeenCalledExactlyOnceWith('TRADE_CONFIRMATION');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Laporan bulanan' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Laporan' }));
     expect(p.onTypeChange).toHaveBeenCalledTimes(1); // the chosen tab asks for nothing again
   });
 
@@ -58,7 +58,7 @@ describe('DocumentsPage (presentation: draws what it is given)', () => {
     expect(retry).toHaveBeenCalled();
     const p = props({ list: { status: 'empty', reason: 'filtered', data: null }, type: 'MONTHLY_STATEMENT', downloads: { busyId: null, notice: { tone: 'error', text: 'File dokumen sedang tidak tersedia. Coba lagi nanti.' }, download: vi.fn(), clearNotice: vi.fn() } });
     rerender(<DocumentsPage {...p} />);
-    expect(screen.getByText('Tidak ada dokumen untuk jenis ini.')).toBeInTheDocument();
+    expect(screen.getByText('Tidak ada dokumen untuk jenis ini')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Gagal: File dokumen sedang tidak tersedia');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Tampilkan semua dokumen' }));
     expect(p.onTypeChange).toHaveBeenCalledWith(null);
@@ -73,7 +73,17 @@ describe('DocumentsPage (presentation: draws what it is given)', () => {
     expect(p.onPageChange).toHaveBeenCalledWith(3);
   });
 
-  it('makes no promise about a month that has not ended and offers no way to ask for a statement', () => {
+  it('asks for the statement of the month that was chosen', async () => {
+    const request = vi.fn();
+    const months = [{ id: '2:2026-12', paperRunId: 2, month: '2026-12', label: 'Desember 2026', run: 'Run 2' }, { id: '1:2026-11', paperRunId: 1, month: '2026-11', label: 'November 2026', run: 'Run 1' }];
+    render(<DocumentsPage {...props({ statements: { months, busy: false, notice: { tone: 'success', text: 'Laporan diminta' }, request, clearNotice: vi.fn() } })} />);
+    expect(screen.getByText(/Laporan diminta/)).toBeInTheDocument();
+    await userEvent.setup().selectOptions(screen.getByRole('combobox', { name: 'Laporan bulanan' }), 'November 2026, Run 1');
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Minta laporan' }));
+    expect(request).toHaveBeenCalledExactlyOnceWith(months[1]);
+  });
+
+  it('with no finished month there is no way to ask for a statement, and no promise about one', () => {
     render(<DocumentsPage {...props()} />);
     expect(within(document.body).queryByText(/Tersedia|otomatis setelah bulan/)).toBeNull();
     expect(screen.queryByRole('button', { name: /minta|ajukan/i })).toBeNull();

@@ -11,7 +11,7 @@ test('SELL: lots above sellable shares → INSUFFICIENT_SHARES with sellable lot
   const check = checkOrder({ ...base, side: 'SELL', lotsDigits: '11', sellableQuantity: 1000 });
   assert.deepEqual(check.lotsIssue, { code: 'INSUFFICIENT_SHARES', sellableLots: '10' });
   assert.equal(check.isValid, false);
-  assert.equal(orderIssueMessage(check.lotsIssue), 'Saham yang bisa dijual hanya 10 lot.');
+  assert.equal(orderIssueMessage(check.lotsIssue), 'Saham yang bisa dijual hanya 10 lot');
 });
 
 test('SELL: within sellable is valid and ignores buying power', () => {
@@ -36,5 +36,5 @@ test('side texts', () => {
   assert.equal(texts.orderTitle('SELL', 'BMDK'), 'Jual BMDK');
   assert.equal(texts.orderTitle('BUY', 'BMDK'), 'Beli BMDK');
   assert.equal(texts.orderShort('SELL', 'BMDK', '5'), 'Jual BMDK, 5 lot');
-  assert.equal(texts.sellableValue('10'), '10 lot (settled)');
+  assert.equal(texts.sellableValue('10'), '10 lot');
 });

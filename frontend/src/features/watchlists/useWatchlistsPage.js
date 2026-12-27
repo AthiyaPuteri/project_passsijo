@@ -20,7 +20,7 @@ const statusWord = (status, language) => (['SUSPENDED', 'DELISTED'].includes(sta
  *
  *   GET /watchlists            every list of the user with its items and newest quotes (each list is its own card: nothing is merged)
  *   GET /instruments?page      the picker behind "Tambah saham" (read only while it is open)
- *   writes                     add, remove, and "Buat daftar Pantauan Utama" (useWatchlistWrites)
+ *   writes                     add, remove, a new list, deleting a list, and "Buat daftar Pantauan Utama" (useWatchlistWrites)
  *
  * Nothing is fetched for the page until it is on screen; nothing is written until the user presses a button. An item has no previous close, so there is no change column
  * and no figure is made up. The price shown is the item's own quote, with "Data lama" when that quote is stale.
@@ -91,6 +91,8 @@ export function useWatchlistsPage() {
     onDismissNotice: writes.clearNotice,
     onRecheck: writes.recheck,
     onCreateDefault: writes.createDefaultList,
+    onCreateList: writes.createList,
+    onDeleteList: (card) => writes.deleteList({ watchlistId: card.watchlistId, listName: card.name }),
     onAdd: (watchlistId, instrument) => writes.addToList({ watchlistId, instrumentId: instrument.id, symbol: instrument.symbol, listName: nameOf(watchlistId) }),
     onRemove: (watchlistId, item) => writes.removeFromList({ watchlistId, instrumentId: item.id, symbol: item.symbol, listName: nameOf(watchlistId) }),
     onOpenPicker: openPicker,

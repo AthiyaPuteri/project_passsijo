@@ -30,6 +30,14 @@ import { AppError, ERROR_CODES } from './appError.js';
  *
  *   assistantKnowledge        GET /staff/ai/knowledge                                               the lessons of the AI assistant, and why some are held back (RESEARCH_PUBLISHER, who write them)
  *
+ * The console tools (one list each, plus one incident):
+ *   auditEvents               GET /staff/audit-events        COMPLIANCE, SECURITY_OPS or ADMIN               query: page, pageSize, action, from, to
+ *   roleGrants                GET /staff/role-grants         SECURITY_OPS or ADMIN                           query: page, pageSize
+ *   staffUser                 GET /staff/users               SECURITY_OPS or ADMIN                           query: username (exact)
+ *   incidents                 GET /staff/ops/incidents       TRADING_OPS, AI_OPS, SECURITY_OPS or ADMIN      query: openOnly
+ *   incident                  GET /staff/ops/incidents/{id}  the same four: with its steps and switches
+ *   assistantCapability       GET /staff/ai/capabilities     AI_OPS or ADMIN
+ *
  * Nothing is planned beyond this list in this file.
  */
 export const STAFF_READ_OPERATIONS = Object.freeze([
@@ -49,6 +57,12 @@ export const STAFF_READ_OPERATIONS = Object.freeze([
   Object.freeze({ name: 'researchReview', pattern: /^\/staff\/research\/documents\/[1-9]\d{0,15}\/versions\/[1-9]\d{0,15}\/download$/, query: Object.freeze([]), binary: true }),
   Object.freeze({ name: 'researchUploadStatus', pattern: /^\/uploads\/[1-9]\d{0,15}$/, query: Object.freeze([]) }),
   Object.freeze({ name: 'assistantKnowledge', pattern: /^\/staff\/ai\/knowledge$/, query: Object.freeze([]) }),
+  Object.freeze({ name: 'auditEvents', pattern: /^\/staff\/audit-events$/, query: Object.freeze(['page', 'pageSize', 'action', 'from', 'to']) }),
+  Object.freeze({ name: 'roleGrants', pattern: /^\/staff\/role-grants$/, query: Object.freeze(['page', 'pageSize']) }),
+  Object.freeze({ name: 'staffUser', pattern: /^\/staff\/users$/, query: Object.freeze(['username']) }),
+  Object.freeze({ name: 'incidents', pattern: /^\/staff\/ops\/incidents$/, query: Object.freeze(['openOnly']) }),
+  Object.freeze({ name: 'incident', pattern: /^\/staff\/ops\/incidents\/[1-9]\d{0,15}$/, query: Object.freeze([]) }),
+  Object.freeze({ name: 'assistantCapability', pattern: /^\/staff\/ai\/capabilities$/, query: Object.freeze([]) }),
 ]);
 
 const refuse = (message) => new AppError(message, { code: ERROR_CODES.INVALID_REQUEST });

@@ -2,7 +2,7 @@
  * What the Staff Console foundation reads (Batch 21b): the `attention` list of GET /staff/ops/status (backend/docs/openapi.yaml, Staff; read only). Only that list and the time of the answer are kept: the backlogs, the pool and the
  * other numbers of the answer belong to the Service status page (a later batch) and are not read here. Strict: an answer that is not this is refused as a whole.
  */
-export const ATTENTION_CODES = Object.freeze(['OUTBOX_DEAD', 'OUTBOX_BACKLOG', 'OUTBOX_EXPIRED_CLAIMS', 'SETTLEMENT_OVERDUE', 'UNKNOWN_ORDERS', 'DATA_VIOLATIONS', 'POOL_FULL']);
+export const ATTENTION_CODES = Object.freeze(['OUTBOX_DEAD', 'OUTBOX_BACKLOG', 'OUTBOX_EXPIRED_CLAIMS', 'SETTLEMENT_OVERDUE', 'UNKNOWN_ORDERS', 'DOCUMENTS_BACKLOG', 'DOCUMENTS_FAILED', 'EMAIL_BACKLOG', 'SCAN_BACKLOG', 'SCANS_FAILED', 'DATA_VIOLATIONS', 'POOL_FULL']);
 
 function fail(message) {
   throw new TypeError(`Invalid staff data: ${message}`);

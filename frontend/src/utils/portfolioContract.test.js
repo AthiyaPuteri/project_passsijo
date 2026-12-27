@@ -5,7 +5,7 @@ const NOW = '2026-12-10T07:06:00Z';
 const performance = (over = {}) => ({
   accountId: 1, paperRunId: 2, currency: 'IDR', asOf: NOW, method: 'VAL-1.0', valuationComplete: true, valuationStale: false, missingPriceInstrumentIds: [],
   settledCash: '4992500.00', unsettledSellReceivables: '0.00', unsettledBuyPayables: '248372.00', marketValue: '5750000.00', totalEquity: '10494128.00', netContributions: '10000000.00',
-  netProfitLoss: '494128.00', realizedProfitLoss: '0.00', unrealizedProfitLoss: '494128.00', carryingCost: '5255872.00', returnPercent: null,
+  netProfitLoss: '494128.00', realizedProfitLoss: '0.00', unrealizedProfitLoss: '494128.00', carryingCost: '5255872.00', returnPercent: '4.94',
   holdings: [{ instrumentId: 1, symbol: 'BNSA', totalQuantity: 1000, settledQuantity: 1000, price: '5500.00', priceAsOf: NOW, isStale: false, marketValue: '5500000.00', carryingCost: '5007500.00', unrealizedProfitLoss: '492500.00' }],
   ...over,
 });
@@ -18,7 +18,9 @@ describe('the performance answer', () => {
     const answer = normalizePortfolioPerformance(performance());
     expect(answer).toMatchObject({ accountId: 1, paperRunId: 2, totalEquity: '10494128.00', marketValue: '5750000.00', netProfitLoss: '494128.00', realizedProfitLoss: '0.00', valuationComplete: true, valuationStale: false });
     expect(answer.holdings).toEqual([{ instrumentId: 1, symbol: 'BNSA', totalQuantity: 1000, price: '5500.00', priceAsOf: NOW, isStale: false, marketValue: '5500000.00', unrealizedProfitLoss: '492500.00' }]);
-    expect(Object.keys(answer)).not.toContain('returnPercent'); // the contract: always null until a method is approved; never read, never shown
+    expect(answer.returnPercent).toBe('4.94');
+    expect(normalizePortfolioPerformance(performance({ returnPercent: null })).returnPercent).toBeNull();
+    expect(() => normalizePortfolioPerformance(performance({ returnPercent: 4.94 }))).toThrow(TypeError);
   });
 
   it('keeps null as null and zero as zero: an incomplete valuation has null totals, a flat one has 0.00', () => {

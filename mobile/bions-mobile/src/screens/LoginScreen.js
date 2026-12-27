@@ -62,47 +62,49 @@ export default function LoginScreen({ navigation, route }) {
       </View>
       <View style={styles.form}>
         <Card>
-          <View accessibilityRole="header">
-            <AppText variant="section">{texts.loginTitle}</AppText>
+          <View style={styles.fields}>
+            <View accessibilityRole="header">
+              <AppText variant="section">{texts.loginTitle}</AppText>
+            </View>
+            <AppText color={colors.ink2}>{texts.loginSubtitle}</AppText>
+            {needsNewCode ? (
+              <View accessibilityRole="alert">
+                <AppText color={colors.ink2}>{texts.newCodeHint}</AppText>
+              </View>
+            ) : null}
+            {notice ? (
+              <View accessibilityRole="alert">
+                <AppText color={colors.warning}>{texts[notice]}</AppText>
+              </View>
+            ) : null}
+            <Input
+              label={texts.username}
+              value={username}
+              onChangeText={setUsername}
+              autoCapitalize="none"
+              editable={!isSubmitting}
+            />
+            <Input
+              label={texts.password}
+              value={password}
+              onChangeText={setPassword}
+              secureTextEntry
+              autoCapitalize="none"
+              editable={!isSubmitting}
+              onSubmitEditing={handleSubmit}
+              error={error}
+            />
+            <Button title={texts.loginButton} onPress={handleSubmit} disabled={!canSubmit} loading={isSubmitting} />
+            <Button
+              variant="link"
+              title={texts.registerLink}
+              onPress={() => navigation.navigate('Register')}
+              disabled={isSubmitting}
+            />
+            <AppText variant="small" color={colors.ink3}>
+              {texts.noRecovery}
+            </AppText>
           </View>
-          <AppText color={colors.ink2}>{texts.loginSubtitle}</AppText>
-          {needsNewCode ? (
-            <View accessibilityRole="alert">
-              <AppText color={colors.ink2}>{texts.newCodeHint}</AppText>
-            </View>
-          ) : null}
-          {notice ? (
-            <View accessibilityRole="alert">
-              <AppText color={colors.warning}>{texts[notice]}</AppText>
-            </View>
-          ) : null}
-          <Input
-            label={texts.username}
-            value={username}
-            onChangeText={setUsername}
-            autoCapitalize="none"
-            editable={!isSubmitting}
-          />
-          <Input
-            label={texts.password}
-            value={password}
-            onChangeText={setPassword}
-            secureTextEntry
-            autoCapitalize="none"
-            editable={!isSubmitting}
-            onSubmitEditing={handleSubmit}
-            error={error}
-          />
-          <Button title={texts.loginButton} onPress={handleSubmit} disabled={!canSubmit} loading={isSubmitting} />
-          <Button
-            variant="link"
-            title={texts.registerLink}
-            onPress={() => navigation.navigate('Register')}
-            disabled={isSubmitting}
-          />
-          <AppText variant="small" color={colors.ink3}>
-            {texts.noRecovery}
-          </AppText>
         </Card>
       </View>
     </Screen>
@@ -117,6 +119,9 @@ const styles = StyleSheet.create({
     paddingVertical: space.s12,
     paddingLeft: space.s20,
     paddingRight: space.s8,
+  },
+  fields: {
+    gap: space.s16,
   },
   form: {
     paddingTop: space.s12,

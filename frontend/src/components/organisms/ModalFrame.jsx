@@ -1,15 +1,17 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackStep } from '../../hooks/leaveGuard.js';
 import { cx } from '../../utils/cx.js';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+let openFrames = 0; // the page scrolls again when the last one closed, in whatever order they go
 
 /**
  * The frame of every dialog: a modal named by the heading its content draws. It owns the dialog behaviour and nothing else; it knows nothing of what it shows (an order, a report, a block).
  *
  * `role="dialog"`, `aria-modal`; focus goes to the HEADING on opening (an `h2` with `tabIndex={-1}`: it keeps the title in view on a small screen and a screen reader starts there), and back to it when the focused control
  * disappears with a change of content; Tab and Shift+Tab stay inside; Escape calls `onClose`; the rest of the page is inert and does not scroll while open. When it closes, focus returns to the control that was focused
- * before, or to `returnFocusId` when that control can no longer take it. A click on the backdrop does not close it.
+ * before, or to `returnFocusId` when that control can no longer take it. A click on the backdrop does not close it. The browser's back button does what Escape does.
  *
  * @param {object} props
  * @param {string} props.labelledBy id of the heading
@@ -17,24 +19,27 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * @param {boolean} [props.entrance=true] the backdrop and the sheet come in together, once, on opening; false when the dialog replaces another one that was already open. Closing is always immediate
  * @param {string} [props.returnFocusId] id of an element that can always take focus (tabIndex -1)
  * @param {'dialog' | 'sheet'} [props.shape='dialog'] 'sheet': a tall panel for a whole post and its replies (the whole screen on a phone, a centred panel above it, the page behind blurred); its content lays out its own head, scrolling middle and foot
+ * @param {boolean} [props.inAddress=false] it is open because the address says so: the back button then takes it out of the address, which closes it
  * @param {() => void} props.onClose
  * @param {React.ReactNode} props.children
  */
-export function ModalFrame({ labelledBy, describedBy, returnFocusId, entrance = true, shape = 'dialog', onClose, children }) {
+export function ModalFrame({ labelledBy, describedBy, returnFocusId, entrance = true, shape = 'dialog', inAddress = false, onClose, children }) {
+  useBackStep(inAddress ? null : onClose);
   const sheet = shape === 'sheet';
   const root = useRef(null);
   const focusHeading = () => root.current?.querySelector('h2')?.focus();
 
   useLayoutEffect(() => {
     const opener = document.activeElement;
-    const previousOverflow = document.body.style.overflow;
     const inerted = [...document.body.children].filter((node) => node !== root.current && !node.hasAttribute('inert'));
     for (const node of inerted) node.setAttribute('inert', '');
+    openFrames += 1;
     document.body.style.overflow = 'hidden';
     focusHeading();
     return () => {
       for (const node of inerted) node.removeAttribute('inert');
-      document.body.style.overflow = previousOverflow;
+      openFrames -= 1;
+      if (openFrames === 0) document.body.style.overflow = '';
       const canTake = opener && opener.isConnected && opener !== document.body && !opener.disabled && typeof opener.focus === 'function';
       if (canTake) opener.focus();
       else if (returnFocusId) document.getElementById(returnFocusId)?.focus();

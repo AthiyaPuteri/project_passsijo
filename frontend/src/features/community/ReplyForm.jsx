@@ -18,9 +18,10 @@ const FIELDS = ['body', 'conflictDisclosure'];
  * @param {boolean} props.saving
  * @param {(body: object, from: object | null) => Promise<object>} props.onSend see useDraft
  * @param {() => void} [props.onCancel] closes the form: of an edit, or of a new reply where it can fold away (the post popup); the draft of a new one stays
+ * @param {string} [props.keepAs] the name a new reply is kept under, see useDraft
  * @param {string[]} [props.about] the stock codes of the post that is answered: a reply about a held one starts with "affiliated: yes"
  */
-export function ReplyForm({ reply, saving, onSend, onCancel, about = [] }) {
+export function ReplyForm({ reply, saving, onSend, onCancel, keepAs, about = [] }) {
   const t = useT(COMMUNITY_MESSAGES);
   const language = useLanguage();
   const isEdit = reply !== null;
@@ -30,6 +31,7 @@ export function ReplyForm({ reply, saving, onSend, onCancel, about = [] }) {
   const draft = useDraft({
     form,
     original: reply,
+    keepAs,
     toInput: (original) => ({ ...toReplyInput(original), conflictDisclosure: choiceOf(original?.conflictDisclosure) }),
     check: (input) => {
       const hits = hitsOf(input);

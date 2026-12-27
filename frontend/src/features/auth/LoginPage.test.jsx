@@ -29,7 +29,7 @@ describe('rendering (prototype "Masuk")', () => {
   it('shows the heading, the two fields, the submit button (off until both are filled) and a link to the forgot-password page', () => {
     show();
     expect(screen.getByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
-    expect(screen.getByText('Pakai nama pengguna yang terdaftar di BIONS.')).toBeInTheDocument();
+    expect(screen.getByText('Pakai nama pengguna yang terdaftar di BIONS')).toBeInTheDocument();
     expect(usernameBox()).toHaveAttribute('autocomplete', 'username');
     expect(passwordBox()).toHaveAttribute('type', 'password');
     expect(passwordBox()).toHaveAttribute('autocomplete', 'current-password');
@@ -182,7 +182,7 @@ describe('error presentation', () => {
 
   it('wrong credentials: an alert in Indonesian, the password box marked, the focus on it, the server text never shown', async () => {
     await fail(new AppError('Invalid username or password (server text)', { code: 'INVALID_CREDENTIALS', status: 401 }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nama pengguna atau sandi tidak cocok.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nama pengguna atau sandi tidak cocok');
     expect(screen.queryByText(/server text/)).not.toBeInTheDocument();
     expect(passwordBox()).toHaveAttribute('aria-invalid', 'true');
     expect(usernameBox()).not.toHaveAttribute('aria-invalid');
@@ -214,7 +214,7 @@ describe('error presentation', () => {
     const user = await fail(new AppError('x', { code: 'RATE_LIMITED', status: 429, retryAfterSeconds: 120 }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/Terlalu banyak percobaan masuk\. Anda bisa mencoba lagi pukul \d{2}\.\d{2} WIB\./);
     expect(screen.getByRole('button', { name: 'Masuk' })).toBeDisabled();
-    expect(screen.getByText('Sambil menunggu, pastikan sandi yang Anda ketik sudah benar.')).toBeInTheDocument();
+    expect(screen.getByText('Sambil menunggu, pastikan sandi yang Anda ketik sudah benar')).toBeInTheDocument();
     await user.type(passwordBox(), 'x');
     expect(screen.getByRole('button', { name: 'Masuk' })).toBeDisabled();
   });
@@ -272,10 +272,10 @@ describe('keyboard', () => {
 describe('notice before the screen (prototype s33)', () => {
   it('shows the title and the detail above the fields, as a status, and nothing without a notice', () => {
     const { unmount } = show();
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
     unmount();
-    show({ notice: { tone: 'info', title: 'Anda sudah keluar.', detail: 'Order yang sudah dikirim tetap berjalan.' } });
-    const notice = screen.getByText('Anda sudah keluar.').closest('[role="status"]');
+    show({ notice: { tone: 'info', title: 'Anda sudah keluar', detail: 'Order yang sudah dikirim tetap berjalan.' } });
+    const notice = screen.getByText('Anda sudah keluar').closest('[role="status"]');
     expect(notice).toHaveTextContent('Order yang sudah dikirim tetap berjalan.');
     expect(notice.compareDocumentPosition(usernameBox()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

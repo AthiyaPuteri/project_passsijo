@@ -1,7 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { ComingSoon } from './ComingSoon.jsx';
 import { EmptyState, ErrorState, LoadingState, StaleNotice, UnavailableState } from './StateViews.jsx';
 
 describe('LoadingState', () => {
@@ -75,8 +74,8 @@ describe('ErrorState', () => {
 
 describe('EmptyState', () => {
   it('says what is empty, with an optional description and action', () => {
-    render(<EmptyState title="Belum ada order pada simulasi ini." description="Order Anda akan tampil di sini." action={<a href="/app/market">Buka Pasar</a>} />);
-    expect(screen.getByRole('heading', { name: 'Belum ada order pada simulasi ini.' })).toBeInTheDocument();
+    render(<EmptyState title="Belum ada order pada simulasi ini" description="Order Anda akan tampil di sini." action={<a href="/app/market">Buka Pasar</a>} />);
+    expect(screen.getByRole('heading', { name: 'Belum ada order pada simulasi ini' })).toBeInTheDocument();
     expect(screen.getByText('Order Anda akan tampil di sini.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Buka Pasar' })).toBeInTheDocument();
   });
@@ -122,22 +121,6 @@ describe('UnavailableState', () => {
     render(<UnavailableState title="Pengiriman order dijeda" message="Order baru belum dapat dikirim." />);
     expect(screen.getByText('Pengiriman order dijeda')).toBeInTheDocument();
     expect(screen.getByText('Order baru belum dapat dikirim.')).toBeInTheDocument();
-  });
-});
-
-describe('ComingSoon', () => {
-  it('shows "Segera hadir" and has no action at all', () => {
-    render(<ComingSoon title="Asisten riset AI" description="Nanti Anda bisa bertanya." />);
-    const card = screen.getByRole('region', { name: 'Asisten riset AI, segera hadir' });
-    expect(card).toHaveTextContent('Segera hadir');
-    expect(card).toHaveTextContent('Nanti Anda bisa bertanya.');
-    expect(card.querySelector('a, button, input, select, textarea, [tabindex]')).toBeNull();
-  });
-
-  it('is not the same as the unavailable state (no alert or status role)', () => {
-    render(<ComingSoon title="Akun asli" />);
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByRole('status')).not.toBeInTheDocument();
   });
 });
 

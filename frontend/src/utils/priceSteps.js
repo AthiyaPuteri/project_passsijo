@@ -34,6 +34,17 @@ export function priceStepAt(price, steps) {
   return steps.find((band) => band.below === null || minor < moneyToMinor(band.below)).tick;
 }
 
+/** The next price on a step above (1) or below (-1) a price; from a price between two steps, the nearest one on that side. Null when the steps are not known or nothing is left below. */
+export function neighbourPrice(price, steps, direction) {
+  if (!steps) return null;
+  // One sen lower for "below": at the edge of a band the smaller step under it counts (5.000 goes down to 4.990).
+  const from = moneyToMinor(price) - (direction < 0 ? 1n : 0n);
+  if (from < 0n) return null;
+  const step = moneyToMinor(priceStepAt(minorToMoney(from), steps));
+  const next = (from / step + (direction < 0 ? 0n : 1n)) * step;
+  return next > 0n ? minorToMoney(next) : null;
+}
+
 /** Whether a price is a whole multiple of its step; null when the steps are not known (then nobody but the server can say). */
 export function isOnPriceStep(price, steps) {
   const step = priceStepAt(price, steps);

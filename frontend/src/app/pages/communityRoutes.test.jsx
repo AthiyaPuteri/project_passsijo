@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as mockAuth from '../../mocks/auth/index.js';
-import { editPost, moderatePost, receiveUpload, resetCommunity, writePost } from '../../mocks/communityState.js';
+import { deletePost, editPost, moderatePost, receiveUpload, resetCommunity, writePost } from '../../mocks/communityState.js';
 import { apiPath, errorResponse, jsonResponse } from '../../mocks/http.js';
 import { server } from '../../mocks/server.js';
 import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.js';
@@ -43,6 +43,28 @@ afterEach(() => {
   vi.unstubAllEnvs();
 });
 
+it('a new post that was not sent is asked about before leaving, is still there on return, and not after it was sent', async () => {
+  const user = userEvent.setup();
+  renderApp('/app/community', { user: CUSTOMER });
+  const text = () => screen.findByRole('textbox', { name: /Isi/ }, { timeout: 3000 });
+  await user.type(await text(), 'Catatan yang belum selesai');
+  await user.click(screen.getAllByRole('link', { name: 'Pasar' })[0]);
+  await user.click(await screen.findByRole('button', { name: 'Lanjut menulis' }));
+  expect(currentLocation()).toBe('/app/community');
+  expect(await text()).toHaveValue('Catatan yang belum selesai');
+  await user.click(screen.getAllByRole('link', { name: 'Pasar' })[0]);
+  await user.click(await screen.findByRole('button', { name: 'Tinggalkan' }));
+  await waitFor(() => expect(currentLocation()).toBe('/app/market'));
+  await user.click(screen.getAllByRole('link', { name: 'Komunitas' })[0]);
+  expect(await text()).toHaveValue('Catatan yang belum selesai');
+  await user.click(screen.getByRole('button', { name: 'Posting' }));
+  await waitFor(() => expect(writes).toHaveLength(1));
+  await waitFor(() => expect(screen.getByRole('textbox', { name: /Isi/ })).toHaveValue(''));
+  await user.click(screen.getAllByRole('link', { name: 'Pasar' })[0]);
+  await user.click(screen.getAllByRole('link', { name: 'Komunitas' })[0]);
+  expect(await text()).toHaveValue('');
+});
+
 const RAKA = 1;
 const DIMAS = 103;
 const TEXT = { body: 'Teks', conflictDisclosure: 'Tidak ada' };
@@ -50,7 +72,7 @@ const open = (path) => renderApp(path, { user: CUSTOMER });
 const press = async (name, where = screen) => userEvent.click(await where.findByRole('button', { name }));
 /** Edit and Laporkan stand in the "…" list of a post: open it, then choose. */
 const option = async (name) => {
-  await press(`Pilihan untuk ${name.replace(/^(Edit|Laporkan) /, '')}`);
+  await press(`Pilihan untuk ${name.replace(/^(Edit|Laporkan|Hapus) /, '')}`);
   return screen.queryByRole('link', { name }) ?? screen.getByRole('button', { name }); // Edit: a link in a list, a button on the page of the post
 };
 const pick = async (name) => userEvent.click(await option(name));
@@ -132,7 +154,7 @@ describe('/app/community, reading', () => {
 
   it('an empty choice says so and offers the way out; a topic nobody knows stays visible in the filter', async () => {
     open('/app/community?topic=tidak-ada');
-    expect(await screen.findByText('Belum ada postingan dengan pilihan ini.')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada postingan dengan pilihan ini')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Topik' })).toHaveValue('tidak-ada');
     await press('Tampilkan semua topik');
     expect(currentLocation()).toBe('/app/community');
@@ -175,6 +197,38 @@ describe('/app/community, reading', () => {
     expect(writes).toEqual([{ call: 'PUT /posts/201/reaction', body: { type: 'LIKE' } }, { call: 'POST /posts/203/reports', body: { revisionNo: 2, reasonCode: 'SPAM', detail: null } }]);
   });
 
+  it('my own post is deleted only after the question; a refusal is said there, and an answer that got lost is made good by pressing again', async () => {
+    open('/app/community');
+    await pick('Hapus postingan nomor 204');
+    await press('Batal', within(await screen.findByRole('dialog', { name: 'Hapus postingan ini?' })));
+    expect(writes).toEqual([]);
+    await pick('Hapus postingan nomor 204');
+    const dialog = await screen.findByRole('dialog', { name: 'Hapus postingan ini?' });
+    server.use(http.delete(apiPath('/posts/204'), () => { deletePost(1, 204); return HttpResponse.error(); }, { once: true })); // deleted, but the answer is lost
+    await press('Hapus', within(dialog));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Belum pasti');
+    await press('Hapus', within(dialog));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('article', { name: 'Postingan nomor 204' })).not.toBeInTheDocument();
+    expect(writes.map(({ call }) => call)).toEqual(['DELETE /posts/204', 'DELETE /posts/204']);
+  });
+
+  it('beside the feed stands the research that posts cite most, with a link to it; without any there is no card, and a failure does not take the feed away', async () => {
+    open('/app/community');
+    const card = await screen.findByRole('region', { name: 'Riset yang sering dirujuk' });
+    expect(await within(card).findByRole('link', { name: 'Sektor sintetis: membaca laporan keuangan BNSA dan BMDK' })).toHaveAttribute('href', '/app/research/104');
+    expect(within(card).getByText('2 postingan dalam 30 hari')).toBeInTheDocument();
+    cleanup();
+    refuse('get', '/research/most-cited', { status: 503, code: 'SERVICE_UNAVAILABLE' });
+    open('/app/community');
+    expect(await screen.findByText('Riset belum bisa dimuat')).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: /nomor 201|Order/ })).toBeInTheDocument();
+    cleanup();
+    server.use(http.get(apiPath('/research/most-cited'), () => jsonResponse({ days: 30, since: null, asOf: null, data: [] })));
+    open('/app/community');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Riset yang sering dirujuk' })).not.toBeInTheDocument());
+  });
+
   it('a broken answer is a failure, not half a page', async () => {
     server.use(http.get(apiPath('/feed'), () => jsonResponse({ data: [{ postId: 1 }], page: 1, pageSize: 10, total: 1 })));
     open('/app/community');
@@ -186,7 +240,7 @@ describe('/app/community, writing a post', () => {
   it('the post box starts as one line with the picture of the writer; using it opens the form, and Posting is there only then', async () => {
     open('/app/community');
     const box = await field(/Isi postingan/);
-    expect(box).toHaveAttribute('aria-placeholder', 'Apa yang Anda pikirkan, Raka?');
+    expect(box).toHaveAttribute('aria-placeholder', 'Tulis postingan');
     expect(screen.queryByRole('button', { name: 'Posting' })).not.toBeInTheDocument();
     expect(screen.queryByRole('radio', { name: 'Tidak' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Tambah gambar' }));
@@ -199,9 +253,9 @@ describe('/app/community, writing a post', () => {
     open('/app/community');
     await fill(/Isi postingan/, 'Limit order saya untuk BMDK belum terisi.');
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Ya' })).toBeChecked());
-    expect(screen.getByText('Dipilih otomatis: Anda memegang BMDK di portofolio simulasi.')).toBeInTheDocument();
+    expect(screen.getByText('Dipilih otomatis: Anda memegang BMDK di portofolio simulasi')).toBeInTheDocument();
     await press('Posting');
-    expect(await screen.findByText('Postingan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
     expect(writes[0].body.conflictDisclosure).toBe('Ya, penulis memegang BMDK.');
   });
 
@@ -209,14 +263,14 @@ describe('/app/community, writing a post', () => {
     open('/app/community');
     await fill(/Isi postingan/, 'Apa yang kalian cek sebelum membeli saham?');
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Tidak' })).toBeChecked());
-    expect(screen.getByText('Dipilih otomatis: tidak ada saham di portofolio simulasi Anda yang disebut.')).toBeInTheDocument();
+    expect(screen.getByText('Dipilih otomatis: tidak ada saham di portofolio simulasi Anda yang disebut')).toBeInTheDocument();
     await choose('Tidak'); // already checked: the press makes it the writer's own
     await press('Tambah judul, saham, dan rincian');
     await fill('Kode saham', 'BNSA');
     expect(screen.getByRole('radio', { name: 'Tidak' })).toBeChecked();
     expect(screen.getByText('Portofolio simulasi Anda memegang BNSA. Pastikan pilihan ini benar.')).toBeInTheDocument();
     await press('Posting');
-    expect(await screen.findByText('Postingan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
     expect(writes[0].body.conflictDisclosure).toBe('Tidak ada afiliasi dengan saham yang dibahas.');
   });
 
@@ -228,12 +282,12 @@ describe('/app/community, writing a post', () => {
     expect(screen.getByRole('radio', { name: 'Ya' })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: 'Tidak' })).not.toBeChecked();
     await press('Posting');
-    expect(screen.getByText('Pilih Ya atau Tidak untuk afiliasi Anda.')).toBeInTheDocument();
+    expect(screen.getByText('Pilih Ya atau Tidak untuk afiliasi Anda')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('radio', { name: 'Ya' })).toHaveFocus());
     expect(writes).toEqual([]);
     await choose('Ya');
     await press('Posting');
-    expect(await screen.findByText('Postingan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
     expect(writes[0].body.conflictDisclosure).toBe('Ya, penulis punya afiliasi dengan saham yang dibahas.'); // unknown holdings: the sentence names no stock
   });
 
@@ -241,8 +295,8 @@ describe('/app/community, writing a post', () => {
     open('/app/community');
     await userEvent.click(await field(/Isi postingan/));
     await press('Posting');
-    expect(screen.getByText('Tulis isinya dulu.')).toBeInTheDocument();
-    expect(screen.queryByText('Pilih Ya atau Tidak untuk afiliasi Anda.')).not.toBeInTheDocument(); // the portfolio answered it
+    expect(screen.getByText('Tulis isinya dulu')).toBeInTheDocument();
+    expect(screen.queryByText('Pilih Ya atau Tidak untuk afiliasi Anda')).not.toBeInTheDocument(); // the portfolio answered it
     await waitFor(() => expect(screen.getByRole('textbox', { name: /Isi postingan/ })).toHaveFocus());
     expect(writes).toEqual([]);
   });
@@ -255,7 +309,7 @@ describe('/app/community, writing a post', () => {
     await fill('Kode saham', 'bmdk, bnsa');
     await userEvent.click(await screen.findByRole('checkbox', { name: 'Jenis order' }));
     await press('Posting');
-    expect(await screen.findByText('Postingan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
     expect(writes).toEqual([
       {
         call: 'POST /posts',
@@ -264,7 +318,7 @@ describe('/app/community, writing a post', () => {
     ]);
     expect(screen.getByRole('textbox', { name: /Isi postingan/ })).toHaveValue('');
     expect(screen.queryByRole('textbox', { name: 'Judul' })).not.toBeInTheDocument();
-    expect(screen.getByText('Postingan Anda sudah terbit.').closest('[role="status"]')).toHaveFocus(); // the form became shorter: this keeps the words on the screen
+    expect(screen.getByText('Postingan Anda sudah terbit').closest('[role="status"]')).toHaveFocus(); // the form became shorter: this keeps the words on the screen
     await waitFor(() => expect(screen.getAllByRole('article')[0]).toHaveAccessibleName('Daftar periksa'));
   });
 
@@ -278,7 +332,7 @@ describe('/app/community, writing a post', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Postingan Raka D.' });
     expect(await within(dialog).findByText('Menunggu pemeriksaan')).toBeInTheDocument();
     expect(within(dialog).getByText(/Hanya Anda yang bisa melihat postingan ini/)).toBeInTheDocument();
-    expect(await within(dialog).findByText('Balasan bisa ditulis setelah postingan ini terbit.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Balasan bisa ditulis setelah postingan ini terbit')).toBeInTheDocument();
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument(); // nobody answers a post that is not published
     expect(within(dialog).queryByRole('button', { name: /^Balas sebagai/ })).not.toBeInTheDocument();
   });
@@ -310,7 +364,7 @@ describe('/app/community, writing a post', () => {
   it.each([
     [{ status: 429, code: 'TOO_MANY_POSTS' }, /10 kali dalam satu jam/],
     [{ status: 403, code: 'COMMUNITY_RESTRICTED', details: { scope: 'POSTING', until: '2026-12-12T03:00:00Z' } }, /sampai 12 Des 2026, 10\.00 WIB/],
-    [{ status: 403, code: 'COMMUNITY_RESTRICTED', details: { scope: 'POSTING', until: null } }, /membatasi akun Anda untuk menulis di komunitas\.$/],
+    [{ status: 403, code: 'COMMUNITY_RESTRICTED', details: { scope: 'POSTING', until: null } }, /membatasi akun Anda untuk menulis di komunitas$/],
     [{ status: 503, code: 'SERVICE_PAUSED' }, /dijeda sementara/],
     [{ status: 409, code: 'PROFILE_REQUIRED' }, /Buat profil komunitas dulu/],
     [{ status: 400, code: 'VALIDATION_FAILED', details: [{ location: 'body', field: 'body', issue: 'TOO_BIG', message: 'x' }] }, /Isi tidak dapat dikirim/],
@@ -358,7 +412,7 @@ describe('/app/community, writing a post', () => {
       button.click();
       button.click();
     });
-    await screen.findByText('Postingan Anda sudah terbit.');
+    await screen.findByText('Postingan Anda sudah terbit');
     expect(writes).toHaveLength(1);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
@@ -408,7 +462,7 @@ describe('/app/community, a post with a picture', () => {
     expect(await screen.findByText(/Siap dikirim/)).toBeInTheDocument();
     expect(screen.getByText('grafik.png')).toBeInTheDocument();
     await press('Posting');
-    expect(await screen.findByText('Postingan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
     expect(writes.map((write) => write.call)).toEqual(['POST /uploads', 'POST /posts']);
     expect(writes[0].type).toBe('image/png');
     expect(writes[1].body.attachments).toEqual([9001]);
@@ -421,8 +475,59 @@ describe('/app/community, a post with a picture', () => {
     open('/app/community');
     await writeNew();
     await choose(new File(['halo'], 'catatan.txt', { type: 'text/plain' }), { applyAccept: false });
-    expect(await screen.findByRole('alert')).toHaveTextContent('Pilih gambar PNG, JPG, atau WebP.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Pilih gambar PNG, JPG, atau WebP');
     expect(writes).toEqual([]);
+  });
+
+  it('a picture comes back with the post that was left; chosen and taken away again it is no change, so nothing is asked', async () => {
+    open('/app/community');
+    await field(/Isi/);
+    await press('Tambah gambar');
+    await choose(png());
+    await screen.findByText(/Siap dikirim/);
+    const leave = () => userEvent.click(screen.getAllByRole('link', { name: 'Pasar' })[0]);
+    const comeBack = () => userEvent.click(screen.getAllByRole('link', { name: 'Komunitas' })[0]);
+    await leave();
+    await press('Tinggalkan');
+    await waitFor(() => expect(currentLocation()).toBe('/app/market'));
+    await comeBack();
+    expect(await screen.findByText('grafik.png', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(screen.getByText(/Siap dikirim/)).toBeInTheDocument();
+    await press('Hapus gambar');
+    await leave();
+    await waitFor(() => expect(currentLocation()).toBe('/app/market'));
+  });
+
+  it('a picture that was still being uploaded when the page was left can be uploaded again; words typed while the post is sent stay, without the picture that went with it', async () => {
+    const gates = [];
+    const hold = async () => { await new Promise((resolve) => { gates.push(resolve); }); };
+    server.use(http.post(apiPath('/uploads'), hold, { once: true }));
+    open('/app/community');
+    await fill(/Isi/, 'Satu');
+    await choose(png());
+    await waitFor(() => expect(gates).toHaveLength(1));
+    await userEvent.click(screen.getAllByRole('link', { name: 'Pasar' })[0]);
+    await press('Tinggalkan');
+    await waitFor(() => expect(currentLocation()).toBe('/app/market'));
+    await act(async () => gates[0]());
+    await userEvent.click(screen.getAllByRole('link', { name: 'Komunitas' })[0]);
+    expect(await field(/Isi/)).toHaveValue('Satu');
+    await press('Unggah lagi');
+    await screen.findByText(/Siap dikirim/);
+
+    server.use(http.post(apiPath('/posts'), hold, { once: true }));
+    await press('Posting');
+    await waitFor(() => expect(gates).toHaveLength(2));
+    await userEvent.type(await field(/Isi/), ' dan dua');
+    await act(async () => gates[1]());
+    await waitFor(() => expect(screen.queryByText('grafik.png')).not.toBeInTheDocument());
+    expect(await field(/Isi/)).toHaveValue('Satu dan dua');
+    await userEvent.clear(await field(/Isi/));
+    await userEvent.click(screen.getAllByRole('link', { name: 'Pasar' })[0]);
+    await waitFor(() => expect(currentLocation()).toBe('/app/market')); // nothing is left to ask about
+    const posts = writes.filter((write) => write.call === 'POST /posts');
+    expect(posts).toHaveLength(1);
+    expect(posts[0].body).toMatchObject({ body: 'Satu', attachments: [expect.any(Number)] });
   });
 
   it('a picture that could not be uploaded holds the post back until it is taken away; the post then goes without it', async () => {
@@ -430,7 +535,7 @@ describe('/app/community, a post with a picture', () => {
     open('/app/community');
     await writeNew();
     await choose(png());
-    expect(await screen.findByText('Unggah gambar belum tersedia saat ini. Anda tetap bisa mengirim tanpa gambar.')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByText('Unggah file belum tersedia saat ini. Anda tetap bisa mengirim tanpa file.')).toHaveAttribute('role', 'alert');
     expect(screen.queryByText(/secret/)).not.toBeInTheDocument();
     await press('Posting');
     expect(await screen.findByText('Gambar belum terunggah. Unggah lagi, atau hapus gambarnya.')).toBeInTheDocument();
@@ -438,7 +543,7 @@ describe('/app/community, a post with a picture', () => {
     expect(writes.map((write) => write.call)).toEqual(['POST /uploads']);
     await press('Hapus gambar');
     await press('Posting');
-    expect(await screen.findByText('Postingan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
     expect(writes.map((write) => write.call)).toEqual(['POST /uploads', 'POST /posts']);
     expect(writes[1].body).not.toHaveProperty('attachments');
   });
@@ -447,20 +552,72 @@ describe('/app/community, a post with a picture', () => {
     const fileId = (await receiveUpload(RAKA, { contentType: 'image/png', bytes: PNG }).json()).fileId;
     const postId = (await writePost(RAKA, { ...TEXT, attachments: [fileId] }).json()).postId;
     open(`/app/community/posts/${postId}?edit=1`);
-    expect(await screen.findByText('Gambar yang sudah ada tetap dipakai.')).toBeInTheDocument();
+    expect(await screen.findByText('Gambar yang sudah ada tetap dipakai')).toBeInTheDocument();
     await fill(/Isi postingan/, 'Teks baru');
     await press('Simpan perubahan');
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     expect(writes[0].body).not.toHaveProperty('attachments');
     expect(await screen.findByRole('img', { name: 'Gambar dari Raka D.' })).toBeInTheDocument();
 
     await pick(`Edit postingan nomor ${postId}`);
     await press('Hapus gambar');
-    expect(screen.getByText('Gambar postingan ini akan dihapus saat Anda menyimpan.')).toBeInTheDocument();
+    expect(screen.getByText('Gambar postingan ini akan dihapus saat Anda menyimpan')).toBeInTheDocument();
     await press('Simpan perubahan');
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     expect(writes[1].body.attachments).toEqual([]);
     expect(screen.queryByRole('img', { name: 'Gambar dari Raka D.' })).not.toBeInTheDocument();
+  });
+
+  const PDF = new TextEncoder().encode('%PDF-1.4 catatan');
+  const pdfPicker = () => document.querySelector('input[type="file"][accept="application/pdf"]');
+  const cite = (title) => screen.findByRole('option', { name: title }).then((option) => userEvent.selectOptions(option.closest('select'), option));
+
+  it('a PDF and the research a post cites go with it; both are then on the post, and the PDF can be saved', async () => {
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }));
+    open('/app/community');
+    await writeNew();
+    await press('Tambah judul, saham, dan rincian');
+    await userEvent.upload(pdfPicker(), new File([PDF], 'catatan.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByText(/Siap dikirim. PDF/)).toBeInTheDocument();
+    await cite('Membaca order limit: kapan order Anda terisi');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Sikap Anda terhadap riset Membaca order limit/ }), 'SUPPORTS');
+    await press('Posting');
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
+    expect(writes.map((write) => write.call)).toEqual(['POST /uploads', 'POST /posts']);
+    expect(writes[1].body).toMatchObject({ attachments: [9001], researchLinks: [{ documentId: 101, versionNo: 2, relationship: 'SUPPORTS' }] });
+    const mine = screen.getAllByRole('article')[0];
+    expect(await within(mine).findByRole('link', { name: 'Membaca order limit: kapan order Anda terisi' })).toBeInTheDocument();
+    await userEvent.click(within(mine).getByRole('button', { name: /^Unduh PDF/ }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(saved.mock.contexts[0].download).toMatch(/^BIONS-lampiran-\d+\.pdf$/);
+    saved.mockRestore();
+  });
+
+  it('research that can not be cited any more is said at its field, and nothing is lost', async () => {
+    open('/app/community');
+    await writeNew();
+    await press('Tambah judul, saham, dan rincian');
+    await cite('Membaca order limit: kapan order Anda terisi');
+    refuse('post', '/posts', { status: 400, code: 'RESEARCH_NOT_CITABLE', details: [{ location: 'body', field: 'researchLinks', issue: 'NOT_CITABLE' }] });
+    await press('Posting');
+    expect(await screen.findByText('Riset ini tidak dapat dirujuk lagi. Hapus, lalu pilih yang lain.')).toHaveAttribute('role', 'alert');
+    await press('Hapus rujukan ke Membaca order limit: kapan order Anda terisi');
+    expect(screen.queryByText('Riset ini tidak dapat dirujuk lagi. Hapus, lalu pilih yang lain.')).not.toBeInTheDocument();
+  });
+
+  it('an edit that takes the PDF away keeps the picture and the research', async () => {
+    const upload = async (contentType, bytes) => (await receiveUpload(RAKA, { contentType, bytes }).json()).fileId;
+    const [picture, pdf] = [await upload('image/png', PNG), await upload('application/pdf', PDF)];
+    const postId = (await writePost(RAKA, { ...TEXT, attachments: [picture, pdf], researchLinks: [{ documentId: 101, versionNo: 2, relationship: 'DISCUSSES' }] }).json()).postId;
+    open(`/app/community/posts/${postId}?edit=1`);
+    await press('Hapus PDF');
+    await press('Simpan perubahan');
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
+    expect(writes[0].body.attachments).toEqual([picture]);
+    expect(writes[0].body).not.toHaveProperty('researchLinks');
+    expect(await screen.findByRole('link', { name: 'Membaca order limit: kapan order Anda terisi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Unduh PDF/ })).not.toBeInTheDocument();
   });
 });
 
@@ -505,7 +662,7 @@ describe('/app/community, a post opened over the feed', () => {
     expect(within(dialog).getByRole('textbox', { name: /Isi balasan/ })).toHaveFocus();
     await writeReply('Jelas sekali.');
     await press('Kirim balasan', within(dialog));
-    expect(await within(dialog).findByText('Balasan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Balasan Anda sudah terbit')).toBeInTheDocument();
     expect(writes).toEqual([{ call: 'POST /posts/203/replies', body: { body: 'Jelas sekali.', conflictDisclosure: 'Tidak ada afiliasi dengan saham yang dibahas.' } }]);
     expect(await within(dialog).findByText('Jelas sekali.')).toBeInTheDocument(); // the last page, where it stands
     expect(within(dialog).getByRole('heading', { name: '13 balasan' })).toBeInTheDocument();
@@ -541,7 +698,7 @@ describe('/app/community/posts/:postId, reading', () => {
   it('shows the post, who wrote it, its stocks with their page, and one page of the replies', async () => {
     open('/app/community/posts/203');
     expect(screen.getByRole('heading', { level: 1, name: 'Detail postingan' })).toBeInTheDocument();
-    expect(await title('Komunitas / Postingan Dimas W.')).toBeInTheDocument();
+    expect(await title('Postingan Dimas W.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2, name: 'Tiga angka yang saya baca lebih dulu' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Buka profil' })).toHaveAttribute('href', '/app/community/profiles/dimas_analis');
     expect(await screen.findByRole('link', { name: 'Buka halaman BNSA' })).toHaveAttribute('href', '/app/market/1');
@@ -579,7 +736,7 @@ describe('/app/community/posts/:postId, reading', () => {
 
   it('one reply on its own leads to the post it answers, and can not be answered', async () => {
     open('/app/community/posts/301');
-    expect(await title('Komunitas / Balasan Dimas W.')).toBeInTheDocument();
+    expect(await title('Balasan Dimas W.')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Lihat postingannya' })).toHaveAttribute('href', '/app/community/posts/201');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getAllByRole('article')).toHaveLength(1);
@@ -623,12 +780,14 @@ describe('/app/community/posts/:postId, replying', () => {
     await screen.findByRole('heading', { name: '12 balasan' });
     await writeReply('Jelas sekali.');
     await press('Kirim balasan');
-    expect(await screen.findByText('Balasan Anda sudah terbit.')).toBeInTheDocument();
+    expect(await screen.findByText('Balasan Anda sudah terbit')).toBeInTheDocument();
     expect(writes).toEqual([{ call: 'POST /posts/203/replies', body: { body: 'Jelas sekali.', conflictDisclosure: 'Tidak ada afiliasi dengan saham yang dibahas.' } }]);
     await waitFor(() => expect(currentLocation()).toBe('/app/community/posts/203?page=2'));
     expect(await screen.findByText('Jelas sekali.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '13 balasan' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Isi balasan/ })).toHaveValue('');
+    await userEvent.click(within(screen.getByText('Jelas sekali.').closest('article')).getByRole('button', { name: /^Hapus balasan/ }));
+    expect(screen.queryByText('Balasan Anda sudah terbit')).not.toBeInTheDocument(); // it would be untrue once the reply is gone
   });
 
   it('a draft survives another page of replies and a refused send', async () => {
@@ -638,7 +797,7 @@ describe('/app/community/posts/:postId, replying', () => {
     await press('Berikutnya');
     await screen.findByText(/sudah menulis risikonya juga/);
     await press('Kirim balasan');
-    expect(await screen.findByText('Anda tidak dapat membalas postingan ini.')).toBeInTheDocument();
+    expect(await screen.findByText('Anda tidak dapat membalas postingan ini')).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Isi balasan/ })).toHaveValue('Draf saya');
   });
 
@@ -668,12 +827,27 @@ describe('/app/community/posts/:postId, replying', () => {
     await userEvent.clear(text);
     await userEvent.type(text, 'Sudah saya ubah.');
     await press('Simpan perubahan');
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     expect(within(screen.getByRole('article', { name: 'Balasan nomor 303' })).getByText('Sudah saya ubah.')).toBeInTheDocument();
     expect(writes).toEqual([{ call: 'PUT /posts/303', body: { body: 'Sudah saya ubah.', conflictDisclosure: 'Tidak ada afiliasi dengan saham yang dibahas.', expectedRevisionNo: 1 } }]); // its "Tidak ada." is read as Tidak, and sent as the sentence of that choice
     await press('Edit balasan nomor 303');
     await press('Batal');
     expect(screen.getByRole('heading', { name: '8 balasan' })).toHaveFocus();
+  });
+
+  it('my own reply and my own post can be deleted here; the page of a deleted post says so and leads back', async () => {
+    open('/app/community/posts/201');
+    expect(screen.queryByRole('button', { name: 'Hapus balasan nomor 301' })).not.toBeInTheDocument();
+    await press('Hapus balasan nomor 303');
+    await press('Hapus', within(await screen.findByRole('dialog', { name: 'Hapus balasan ini?' })));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Balasan nomor 303' })).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: '7 balasan' })).toBeInTheDocument();
+    cleanup();
+    open('/app/community/posts/204');
+    await pick('Hapus postingan nomor 204');
+    await press('Hapus', within(await screen.findByRole('dialog', { name: 'Hapus postingan ini?' })));
+    expect(await title('Sudah dihapus')).toBeInTheDocument();
+    expect(writes.map(({ call }) => call)).toEqual(['DELETE /posts/303', 'DELETE /posts/204']);
   });
 
   it('without a profile there is no form, but the way to one', async () => {
@@ -703,7 +877,7 @@ describe('/app/community/posts/:postId?edit=1, changing my post', () => {
     await userEvent.type(text, 'Tulisan baru saya.');
     await press('Simpan perubahan', within(dialog));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(screen.getByText('Perubahan tersimpan.').closest('[role=status]')).toBeInTheDocument(); // said over the feed, which stays where it was
+    expect(screen.getByText('Perubahan tersimpan').closest('[role=status]')).toBeInTheDocument(); // said over the feed, which stays where it was
     expect(currentLocation()).toBe('/app/community?topic=rencana-latihan');
     expect(await screen.findByText('Tulisan baru saya.')).toBeInTheDocument(); // the feed was read again
     expect(screen.getByRole('button', { name: 'Pilihan untuk postingan nomor 204' })).toHaveFocus();
@@ -749,7 +923,7 @@ describe('/app/community/posts/:postId?edit=1, changing my post', () => {
   it('a change that a moderator has to look at first is said', async () => {
     open('/app/community/posts/204?edit=1');
     await change('Tanpa risiko.');
-    expect(await screen.findByText('Perubahan tersimpan dan menunggu pemeriksaan moderator.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan dan menunggu pemeriksaan moderator')).toBeInTheDocument();
     expect(screen.getByText('Menunggu pemeriksaan')).toBeInTheDocument();
   });
 
@@ -765,7 +939,7 @@ describe('/app/community/posts/:postId?edit=1, changing my post', () => {
     expect(screen.getByRole('textbox', { name: /Isi postingan/ })).toHaveValue('Dari perangkat lain.');
     expect(screen.queryByRole('button', { name: 'Pakai isi terbaru' })).not.toBeInTheDocument();
     await change('Yang ketiga.');
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     expect(writes[1].body.expectedRevisionNo).toBe(2);
   });
 
@@ -775,7 +949,7 @@ describe('/app/community/posts/:postId?edit=1, changing my post', () => {
     elsewhere({ body: 'Dari perangkat lain.' });
     await change();
     await press('Ganti dengan tulisan saya');
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     expect(writes.map((write) => write.body.expectedRevisionNo)).toEqual([1, 2]);
     expect(screen.getByText('Tulisan baru saya.')).toBeInTheDocument();
   });
@@ -794,14 +968,14 @@ describe('/app/community/posts/:postId?edit=1, changing my post', () => {
     loseAnswer('put', '/posts/:postId', (body) => editPost(RAKA, 204, body));
     open('/app/community/posts/204?edit=1');
     await change();
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     expect(writes).toHaveLength(1);
     loseAnswer('put', '/posts/:postId', () => {});
     await pick('Edit postingan nomor 204');
     await change('Sekali lagi.');
     expect(await screen.findByText(/mengulang tidak akan menggandakannya/)).toBeInTheDocument();
     await press('Simpan perubahan');
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
   });
 });
 
@@ -826,15 +1000,15 @@ describe('/app/community in English (ADR 0006)', () => {
 
   it('writing: what is missing, and what was sent, is said in English', async () => {
     open('/app/community');
-    expect(await field(/Post text/)).toHaveAttribute('aria-placeholder', "What's on your mind, Raka?");
+    expect(await field(/Post text/)).toHaveAttribute('aria-placeholder', 'Write a post');
     await userEvent.click(await field(/Post text/));
     await press('Post');
-    expect(screen.getByText('Write the text first.')).toBeInTheDocument();
+    expect(screen.getByText('Write the text first')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: /Affiliation with the stocks discussed/ })).toBeInTheDocument();
     await fill(/Post text/, 'What do you check before buying?');
     await choose('No');
     await press('Post');
-    expect(await screen.findByText('Your post is published.')).toBeInTheDocument();
+    expect(await screen.findByText('Your post is published')).toBeInTheDocument();
     expect(writes).toEqual([{ call: 'POST /posts', body: expect.objectContaining({ body: 'What do you check before buying?', conflictDisclosure: 'No affiliation with the stocks discussed.' }) }]);
   });
 
@@ -848,11 +1022,11 @@ describe('/app/community in English (ADR 0006)', () => {
     await fill(/Reply text/, 'Very clear.');
     await choose('No', within(dialog));
     await press('Send reply', within(dialog));
-    expect(await within(dialog).findByText('Your reply is published.')).toBeInTheDocument();
+    expect(await within(dialog).findByText('Your reply is published')).toBeInTheDocument();
     await userEvent.click((await within(dialog).findAllByRole('button', { name: /^Report reply number/ }))[0]);
     const report = await screen.findByRole('dialog', { name: 'Report reply' });
     await press('Send report', within(report));
-    expect(within(report).getByText('Choose one reason.')).toBeInTheDocument();
+    expect(within(report).getByText('Choose one reason')).toBeInTheDocument();
     await userEvent.click(within(report).getByRole('radio', { name: 'Spam or repeated promotion' }));
     await press('Send report', within(report));
     expect(await screen.findByRole('dialog', { name: 'Report sent' })).toBeInTheDocument();

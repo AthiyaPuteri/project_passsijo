@@ -61,7 +61,7 @@ const TEXT_PAIRS = [
   ['orangeInk', 'orangeSoft'],
   ['onBright', 'action'],
   ['onBright', 'sim'],
-  ['onDeep', 'tealDeep'],
+  ...['onDeep', 'navInk', 'sim'].flatMap((ink) => [[ink, 'tealDeep'], [ink, 'navActive']]),
 ];
 /** Garis isian dan penanda pilihan di atas latarnya: minimal 3:1. */
 const SHAPE_PAIRS = [['ink3', 'panel'], ['primary', 'panel'], ['primary', 'bg']];

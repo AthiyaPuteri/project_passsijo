@@ -71,15 +71,6 @@ export function canStillChange(order) {
   return order != null && !FINISHED_STATUSES.includes(order.status);
 }
 
-/**
- * Ringkasan kemajuan satu halaman order; berubah begitu ada order yang masuk, terisi, atau selesai.
- * @param {Array<{ orderId: number, status: string, filledQuantity: number }>|undefined} orders
- * @returns {string|null} Null selama daftar belum dimuat.
- */
-export function ordersProgress(orders) {
-  return orders?.map((order) => `${order.orderId}:${order.status}:${order.filledQuantity}`).join('|') ?? null;
-}
-
 /** Saringan daftar order (frame I14: Semua · Terbuka · Selesai) → `group` di GET /orders. */
 export const ORDER_GROUPS = { all: null, open: 'OPEN', done: 'FINISHED' };
 

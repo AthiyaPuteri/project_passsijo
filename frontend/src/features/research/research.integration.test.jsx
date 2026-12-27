@@ -145,7 +145,7 @@ describe('the list /app/research (FigCraft s25, metadata only)', () => {
     seedResearchDocuments(manyDocuments(1));
     await openList('/app/research');
     expect(within(screen.getByRole('region', { name: 'Riset paling baru' })).getByRole('article')).toHaveAttribute('aria-label', 'Dokumen sintetis 0');
-    expect(screen.getByText('Belum ada riset lain di halaman ini.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada riset lain di halaman ini')).toBeInTheDocument();
     expect(screen.queryByRole('list', { name: /^Riset, halaman/ })).not.toBeInTheDocument();
   });
 
@@ -165,7 +165,7 @@ describe('the list /app/research (FigCraft s25, metadata only)', () => {
 
   it('title, the demo customer\'s four documents newest first, each card made of server metadata (type, publisher, version, day, period, stocks, PDF) and NO summary; the guide and the AI card are information only', async () => {
     await openList('/app/research');
-    expect(screen.getByText('Analisis dan materi belajar yang sudah diterbitkan tim riset BIONS.')).toBeInTheDocument();
+    expect(screen.getByText('Analisis dan materi belajar yang sudah diterbitkan tim riset BIONS')).toBeInTheDocument();
     const cards = rows();
     expect(cards.map((card) => card.getAttribute('aria-label'))).toEqual(['Membaca order limit: kapan order Anda terisi', 'Settlement T+2: kapan saham dan uang berpindah', 'BNSA: kas naik, margin masih tipis', 'Sektor sintetis: membaca laporan keuangan BNSA dan BMDK']);
     expect(cards[0]).toHaveTextContent('Edukasi');
@@ -222,7 +222,7 @@ describe('the list /app/research (FigCraft s25, metadata only)', () => {
     expect(researchRequests().at(-1).search).toBe('?page=1&pageSize=10&documentType=EDUCATION');
     await user.type(within(filterForm()).getByLabelText(/Kode saham/), 'BNSA');
     await user.keyboard('{Enter}');
-    expect(await screen.findByText('Tidak ada riset yang cocok dengan saringan ini.')).toBeInTheDocument();
+    expect(await screen.findByText('Tidak ada riset yang cocok dengan saringan ini')).toBeInTheDocument();
     expect(location()).toBe('/app/research?type=EDUCATION&symbol=BNSA');
     await user.click(screen.getAllByRole('button', { name: /Atur ulang/ })[0]);
     await waitFor(() => expect(rows()).toHaveLength(4));
@@ -235,14 +235,14 @@ describe('the list /app/research (FigCraft s25, metadata only)', () => {
     const before = researchRequests().length;
     await user.type(within(filterForm()).getByLabelText(/Kode saham/), 'demo-a');
     await user.click(within(filterForm()).getByRole('button', { name: 'Terapkan' }));
-    expect(await within(filterForm()).findByText('Tulis kode saham dengan huruf besar dan angka, misalnya BNSA.')).toBeInTheDocument();
+    expect(await within(filterForm()).findByText('Tulis kode saham dengan huruf besar dan angka, misalnya BNSA')).toBeInTheDocument();
     expect(within(filterForm()).getByLabelText(/Kode saham/)).toHaveValue('demo-a');
     expect(researchRequests()).toHaveLength(before);
   });
 
   it('a hand-edited address: a type or code the contract does not have is ignored and SAID, a bad page is page 1, and the server is only asked for valid values', async () => {
     await openList('/app/research?type=NEWS&symbol=%3Cb%3E&page=abc&q=cari');
-    expect(screen.getByText('Ada saringan pada alamat yang tidak dikenal, jadi diabaikan.')).toBeInTheDocument();
+    expect(screen.getByText('Ada saringan pada alamat yang tidak dikenal, jadi diabaikan')).toBeInTheDocument();
     expect(researchRequests().map((request) => request.search)).toEqual(['?page=1&pageSize=10']);
   });
 
@@ -265,7 +265,7 @@ describe('the list /app/research (FigCraft s25, metadata only)', () => {
   it('a page past the end says so and offers the first page; "Muat ulang daftar" reads again (no polling); a failed refresh keeps the list and says it may be old', async () => {
     const user = userEvent.setup();
     await openList('/app/research?page=9');
-    expect(await screen.findByText('Halaman ini tidak berisi riset.')).toBeInTheDocument();
+    expect(await screen.findByText('Halaman ini tidak berisi riset')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ke halaman pertama' }));
     await waitFor(() => expect(rows()).toHaveLength(4));
     const before = researchRequests().length;
@@ -313,7 +313,7 @@ describe('the detail /app/research/:id (FigCraft s26, metadata first)', () => {
     expect(main()).toHaveTextContent('Penulis utama');
     expect(main()).toHaveTextContent('Isi riset dibaca lewat PDF ini');
     expect(main()).not.toHaveTextContent(/ide trading|target harga|stop loss|entry|ringkasan riset|Aturan di BIONS/i);
-    expect(screen.getByRole('link', { name: '← Kembali ke Riset' })).toHaveAttribute('href', '/app/research');
+    expect(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Riset' })).toHaveAttribute('href', '/app/research');
     expect(researchRequests().map((request) => `${request.method} ${request.path}`)).toEqual(['GET /research/103']);
   });
 

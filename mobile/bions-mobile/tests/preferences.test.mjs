@@ -23,7 +23,7 @@ function fakeFetch(handler) {
 }
 const state = () => usePreferencesStore.getState();
 const shown = () => ({ theme: state().theme, languageCode: state().languageCode, textScale: state().textScale });
-const onDevice = () => JSON.parse(device.get('bions.display'));
+const onDevice = () => JSON.parse(device.get('bions.display')).state;
 const puts = () => calls.filter((call) => call.method === 'PUT').map((call) => call.body);
 
 beforeEach(() => {
@@ -133,10 +133,12 @@ test('signing out forgets the account but keeps the display', async () => {
 });
 
 test('the device copy is used before the account is known; a broken copy is ignored', () => {
-  device.set('bions.display', JSON.stringify({ theme: 'DARK', languageCode: 'en', textScale: 1.25, unsaved: {} }));
+  const saved = { theme: 'DARK', languageCode: 'en', textScale: 1.25, unsaved: { theme: 'SEPIA' } };
+  device.set('bions.display', JSON.stringify({ state: saved, version: 0 }));
   state().restoreDisplay();
   assert.deepEqual(shown(), { theme: 'DARK', languageCode: 'en', textScale: 1.25 });
   assert.equal(getLanguage(), 'en');
+  assert.deepEqual(state().unsaved, {}, 'unknown values are dropped');
 
   usePreferencesStore.setState(DEFAULTS);
   device.set('bions.display', '{rusak');

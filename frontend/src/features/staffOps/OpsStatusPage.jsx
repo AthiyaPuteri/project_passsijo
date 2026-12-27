@@ -79,6 +79,13 @@ export function OpsStatusPage({ read, roleText, onShowFailed, children }) {
               { label: t('fact.quote'), value: <Timestamp value={data.market.newestQuoteAt} placeholder={t('none')} withSeconds /> },
               { label: t('fact.quoteAge'), value: age(data.market.newestQuoteAgeSeconds) },
             ]} />
+            {[['documents', 'documents'], ['email', 'mail'], ['scans', 'upload-file']].map(([name, icon]) => (
+              <Group key={name} icon={icon} title={t(`group.${name}`)} rows={[
+                { label: t('fact.due'), value: count(data[name].waiting) },
+                { label: t('fact.oldestDue'), value: age(data[name].oldestAgeSeconds) },
+                ...(data[name].failed === undefined ? [] : [{ label: t('fact.dead'), value: count(data[name].failed) }]),
+              ]} />
+            ))}
             <Group icon="description" title={t('group.validation')} badge={<StatusBadge tone={data.validation.violations === 0 ? 'aktif' : 'turun'}>{t(data.validation.violations === 0 ? 'validation.ok' : 'validation.bad')}</StatusBadge>} rows={[{ label: t('fact.violations'), value: count(data.validation.violations) }]} />
             <Group icon="database" title={t('group.pool')} rows={[
               { label: t('fact.open'), value: count(data.databasePool.open) },

@@ -1,10 +1,11 @@
-import { Link, useOutletContext, useSearchParams } from 'react-router';
+import { useOutletContext, useSearchParams } from 'react-router';
 import { ResearchLinkContext } from '../../features/research/researchLinks.js';
 import { ResearchPage } from '../../features/research/ResearchPage.jsx';
 import { useResearchList } from '../../features/research/useResearchList.js';
 import { parseResearchFilters, researchFilterSearch } from '../../utils/researchFilters.js';
+import { ListLink } from '../ReturnLink.jsx';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ListLink {...props} />;
 
 /**
  * Route element of /app/research (Batch 20b): "Riset" with the list of research the customer may read. The filters and the page are part of the address (`?type=EDUCATION&symbol=BNSA&page=2`), so a reload, the back button and a shared link give the

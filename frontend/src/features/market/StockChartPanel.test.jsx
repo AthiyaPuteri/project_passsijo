@@ -86,7 +86,7 @@ describe('the states of the chart', () => {
 
   it('empty bars: "no history", no line, no table toggle', () => {
     const { container } = show({ section: ready([]) });
-    expect(screen.getByText('Riwayat harga harian belum tersedia.')).toBeInTheDocument();
+    expect(screen.getByText('Riwayat harga harian belum tersedia')).toBeInTheDocument();
     expect(container.querySelector('svg[preserveAspectRatio]')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Tabel data' })).not.toBeInTheDocument();
   });
@@ -94,7 +94,7 @@ describe('the states of the chart', () => {
   it('bars without any price are "no history" too (not a flat line)', () => {
     const unpriced = [{ sessionDate: '2026-12-10', open: null, high: null, low: null, close: null, previousClose: null, volume: 0, isFinal: false }];
     const { container } = show({ section: ready(unpriced) });
-    expect(screen.getByText('Riwayat harga harian belum tersedia.')).toBeInTheDocument();
+    expect(screen.getByText('Riwayat harga harian belum tersedia')).toBeInTheDocument();
     expect(container.querySelector('svg[preserveAspectRatio]')).toBeNull();
   });
 

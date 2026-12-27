@@ -1,5 +1,5 @@
 import { http } from 'msw';
-import { apiPath, fieldIssue, jsonResponse, notFound, parseId, readPagination, validationError } from '../http.js';
+import { apiPath, fieldIssue, jsonResponse, notFound, paginate, parseId, readPagination, validationError } from '../http.js';
 import { listOwnAccounts, ownAccountRead } from '../onboardingState.js';
 import { isIsolatedCaller, ownerOf } from './owner.js';
 
@@ -40,6 +40,10 @@ const accountRead = (part) => gated(({ request, params }) => {
   const answer = accountId === null ? null : ownAccountRead(ownerOf(request), accountId, part, { paperRunId: runId, search });
   if (answer === null) return noAccount();
   if (answer.runMissing) return notFound('PAPER_RUN_NOT_FOUND', 'The simulation run was not found.');
+  if (answer.lines) {
+    const pagination = readPagination(search);
+    return pagination.details ? validationError(pagination.details) : jsonResponse({ ...paginate(answer.lines, pagination), paperRunId: answer.paperRunId });
+  }
   return jsonResponse(answer.body);
 });
 
@@ -47,6 +51,7 @@ export const ownershipHandlers = [
   http.get(apiPath('/accounts'), gated(({ request }) => jsonResponse({ data: listOwnAccounts(ownerOf(request)) }))),
   http.get(apiPath('/accounts/:accountId'), accountRead('detail')),
   http.get(apiPath('/accounts/:accountId/cash'), accountRead('cash')),
+  http.get(apiPath('/accounts/:accountId/cash/activity'), accountRead('activity')),
   http.get(apiPath('/accounts/:accountId/positions'), accountRead('positions')),
   http.get(apiPath('/accounts/:accountId/performance'), accountRead('performance')),
   http.get(apiPath('/accounts/:accountId/documents'), accountRead('documents')),

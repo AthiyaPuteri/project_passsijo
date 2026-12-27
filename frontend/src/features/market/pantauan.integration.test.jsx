@@ -176,7 +176,7 @@ describe('states of the strip', () => {
   it('empty: no watchlist (or an empty one) says so; nothing is invented and no random instrument takes the place', async () => {
     setScenario({ name: 'empty', domains: ['watchlists'] });
     renderApp('/app/market', { user: CUSTOMER });
-    expect(await within(strip()).findByText('Belum ada saham di pantauan.')).toBeInTheDocument();
+    expect(await within(strip()).findByText('Belum ada saham di pantauan')).toBeInTheDocument();
     expect(within(strip()).queryByRole('list')).not.toBeInTheDocument();
     expect(within(strip()).getByRole('link', { name: 'Kelola pantauan' })).toBeInTheDocument();
     expect(watchRequests()).toHaveLength(1);
@@ -187,14 +187,14 @@ describe('states of the strip', () => {
   it('a list that exists but has no items is the same empty state', async () => {
     serve([{ watchlistId: 1, name: 'Kosong', items: [] }]);
     renderApp('/app', { user: CUSTOMER });
-    expect(await within(strip()).findByText('Belum ada saham di pantauan.')).toBeInTheDocument();
+    expect(await within(strip()).findByText('Belum ada saham di pantauan')).toBeInTheDocument();
   });
 
   it('error: a safe sentence (never the server text), one retry that asks ONCE more, and the page is not affected', async () => {
     setScenario({ name: 'error', status: 503, domains: ['watchlists'] });
     const user = userEvent.setup();
     renderApp('/app/market', { user: CUSTOMER });
-    expect(await within(strip()).findByText('Pantauan belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(strip()).findByText('Pantauan belum dapat dimuat')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/raw server text|DATABASE_BUSY|The service is busy/);
     expect(await within(await screen.findByRole('region', { name: 'Daftar saham' })).findByRole('table')).toBeInTheDocument();
     resetScenario();
@@ -206,14 +206,14 @@ describe('states of the strip', () => {
   it('error: an unreadable answer is the same error (nothing is drawn from it)', async () => {
     serve([{ watchlistId: 1, name: 'A', items: [{ instrumentId: 'x' }] }]);
     renderApp('/app', { user: CUSTOMER });
-    expect(await within(strip()).findByText('Pantauan belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(strip()).findByText('Pantauan belum dapat dimuat')).toBeInTheDocument();
     expect(within(strip()).queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('401 on the strip is the error state too (the session itself is the auth layer\'s business, not this strip\'s)', async () => {
     server.use(http.get('*/api/v1/watchlists', () => ERROR(500)));
     renderApp('/app', { user: CUSTOMER });
-    expect(await within(strip()).findByText('Pantauan belum dapat dimuat.')).toBeInTheDocument();
+    expect(await within(strip()).findByText('Pantauan belum dapat dimuat')).toBeInTheDocument();
     expect(useAuthStore.getState().status).toBe('authenticated');
   });
 

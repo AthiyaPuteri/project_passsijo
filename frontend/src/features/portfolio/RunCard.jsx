@@ -47,7 +47,7 @@ export function RunCard({ section, runAction = null }) {
           <dl className="mt-6 flex flex-col gap-3 text-body lg:grid lg:grid-cols-3 lg:gap-6">
             <Row label={t('run.active')}>{run.active ?? <Missing />}</Row>
             <Row label={run.capitalLabel ?? t('capital')}><MoneyText value={run.netContributions} /></Row>
-            <Row label={t('run.previous')}>{run.previous === undefined ? <Missing /> : run.previous === null ? <span className="text-ink-2">{t('run.none')}</span> : <span className="text-orange-ink">{run.previous}</span>}</Row>
+            <Row label={t('run.previous')}>{run.previous === undefined ? <Missing /> : run.previous === null ? <span className="text-ink-2">{t('run.none')}</span> : run.previous}</Row>
           </dl>
         )}
       </Reveal>

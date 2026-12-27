@@ -100,7 +100,7 @@ describe('what the ticket shows with the data of the instrument (no illustrative
     expect(panel.textContent).not.toMatch(/Rp2\.750|Kelipatan 25|Dihitung setelah order dikirim|Dana ditahan/);
     expect(within(panel).getByRole('textbox', { name: /^Harga limit per lembar/ })).toHaveValue('');
     expect(within(panel).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Saat ditinjau');
-    await waitFor(() => expect(panel).toHaveTextContent('1 lot = 100 lembar.')); // from the instrument, once it has loaded
+    await waitFor(() => expect(panel).toHaveTextContent('1 lot = 100 lembar')); // from the instrument, once it has loaded
   });
 });
 
@@ -140,6 +140,7 @@ describe('the development preview of the order review (Batch 13c; never in produ
     renderApp('/app/market/1?reviewPreview=buy', { user: CUSTOMER });
     const dialog = await screen.findByRole('dialog', { name: 'Tinjau order beli' }, FIRST_RENDER_WAIT); // Batch 17b: the lazily loaded preview is cold on its first render; a LOCAL wait on this one assertion (F-26 pattern of 13d), no global timeout raised
     expect(within(dialog).getByText('Perkiraan nilai order').nextSibling).toHaveTextContent('Rp2.750.000,00');
+    await user.click(within(dialog).getByRole('checkbox'));
     await user.click(within(dialog).getByRole('button', { name: 'Kirim order beli' })); // connected to nothing in the preview
     await user.click(within(dialog).getByRole('button', { name: 'Ubah order' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -160,7 +161,7 @@ describe('the development preview of the order review (Batch 13c; never in produ
     vi.stubEnv('VITE_APP_ENV', 'test');
     renderApp('/app/market/1?reviewPreview=buy', { user: CUSTOMER });
     const panel = await ticket();
-    await waitFor(() => expect(panel).toHaveTextContent('1 lot = 100 lembar.'));
+    await waitFor(() => expect(panel).toHaveTextContent('1 lot = 100 lembar'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Rp2\.750\.000|Rp2\.754\.125/);
   });

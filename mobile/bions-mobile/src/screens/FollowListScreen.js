@@ -41,7 +41,7 @@ export default function FollowListScreen({ navigation, route }) {
 
   return (
     <Screen
-      header={<AppHeader title={texts.profileStats[kind]} onBack={() => navigation.goBack()} />}
+      header={<AppHeader title={texts.followListTitle[kind](handle)} onBack={() => navigation.goBack()} />}
       scroll={false}
     >
       <FlatList
@@ -64,7 +64,7 @@ export default function FollowListScreen({ navigation, route }) {
                 <StaleNotice updatedAt={list.updatedAt} error={list.error} onRetry={list.refetch} />
               </View>
             ) : null}
-            {people.length ? <ListBoxTop title={`@${handle}`} /> : null}
+            {people.length ? <ListBoxTop /> : null}
           </View>
         }
         ListEmptyComponent={empty}

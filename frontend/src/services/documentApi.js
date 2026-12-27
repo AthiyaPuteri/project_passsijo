@@ -4,7 +4,7 @@ import { isValidId } from '../utils/identifiers.js';
 
 /**
  * Domain service of the documents (Batch 17b; OpenAPI `GET /accounts/{accountId}/documents` and `GET /documents/{documentId}/download`), on the read transport: it can not write, and it
- * is the only way the app fetches a document. `POST /accounts/{id}/statements` (asking for a statement) is deferred and is not here.
+ * is the only way the app fetches a document. `POST /accounts/{id}/statements` (asking for a statement) is a write: services/accountWriteApi.js.
  *
  *   listDocuments   the documents of ONE account, newest first, optionally of one type and run, one page (server paging)
  *   downloadDocument the PDF of ONE document, as a Blob, built from the document ID only (never from a name or a path someone gave)

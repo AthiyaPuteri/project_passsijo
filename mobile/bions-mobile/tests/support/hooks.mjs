@@ -10,6 +10,7 @@ const STUBS = {
   'expo-crypto': './stub-expo-crypto.mjs',
   'expo-file-system': './stub-expo-file-system.mjs',
   'expo-sharing': './stub-expo-sharing.mjs',
+  'expo-notifications': './stub-expo-notifications.mjs',
 };
 
 export async function resolve(specifier, context, next) {

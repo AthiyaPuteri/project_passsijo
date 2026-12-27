@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrderDetailPage } from './OrderDetailPage.jsx';
+import { buildFillTotals } from './orderDetailModel.js';
 import { ORDER_DETAIL_PREVIEW } from '../../test/ordersFixtures.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -12,14 +13,14 @@ const withOrder = (over) => ({ order: { ...data.order, ...over } });
 const card = (name) => screen.getByRole('region', { name });
 
 describe('the order detail follows the FigCraft frame (prototype "Detail order 1042")', () => {
-  it('has one h1 "Order / 1042" with a link back to the list, and the sections in order', () => {
+  it('has one h1 "Order 1042", a link back to the list, and the sections in order', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     const h1 = screen.getByRole('heading', { level: 1 });
-    expect(h1).toHaveTextContent('Order / 1042');
-    expect(within(h1).getByRole('link', { name: 'Order' })).toHaveAttribute('href', '/app/orders');
+    expect(h1).toHaveTextContent('Order 1042');
+    expect(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Order' })).toHaveAttribute('href', '/app/orders');
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual([
-      'Beli BNSA', 'Ringkasan order', 'Dana untuk order ini', 'Isian (fill)', 'Riwayat kejadian',
+      'Beli BNSA', 'Ringkasan order', 'Dana untuk order ini', 'Lot terisi', 'Riwayat kejadian',
     ]);
   });
 
@@ -27,7 +28,7 @@ describe('the order detail follows the FigCraft frame (prototype "Detail order 1
     show();
     const header = card('Beli BNSA');
     expect(within(header).getByText('Terisi sebagian')).toBeInTheDocument();
-    expect(header.textContent).toMatch(/Order 1042, dikirim 10 Des 2026, 14\.06 WIB\./);
+    expect(header.textContent).toMatch(/Order 1042, dikirim 10 Des 2026, 14\.06 WIB/);
     expect(header.textContent).toMatch(/Berlaku sampai 10 Des 2026, 15\.50 WIB\./);
   });
 
@@ -36,7 +37,7 @@ describe('the order detail follows the FigCraft frame (prototype "Detail order 1
     show();
     const button = screen.getByRole('button', { name: 'Batalkan sisa 3 lot' });
     expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription(/Pembatalan order belum tersedia\. 2 lot yang sudah terisi tidak ikut dibatalkan\./);
+    expect(button).toHaveAccessibleDescription(/Pembatalan order belum tersedia\. 2 lot yang sudah terisi tidak ikut dibatalkan/);
     await userEvent.setup().click(button);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); // no confirmation that looks as if it could cancel
     expect(fetchSpy).not.toHaveBeenCalled();
@@ -71,37 +72,41 @@ describe('the order detail follows the FigCraft frame (prototype "Detail order 1
   it('funds that are not given say so, with no amounts', () => {
     show({ funds: null });
     const funds = card('Dana untuk order ini');
-    expect(funds).toHaveTextContent('Rincian dana untuk order ini belum tersedia.');
+    expect(funds).toHaveTextContent('Rincian dana untuk order ini belum tersedia');
     expect(funds.textContent).not.toMatch(/Rp/);
   });
 
   it('the fills are a real table (caption, headers, one row per fill) with the quantity in lots and the price', () => {
     show();
-    const fills = card('Isian (fill)');
-    const table = within(fills).getByRole('table', { name: 'Isian order: waktu, jumlah, dan harga tiap isian' });
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Waktu', 'Jumlah', 'Harga']);
+    const fills = card('Lot terisi');
+    const table = within(fills).getByRole('table', { name: 'Lot terisi: waktu dan settlement, jumlah, harga, nilai dan biaya' });
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Waktu', 'Jumlah', 'Harga', 'Nilai']);
     const rows = within(table).getAllByRole('row');
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent('10 Des 2026, 14.08 WIB');
     for (const text of ['1 lot', '5.500,00']) expect(rows[1]).toHaveTextContent(text);
     expect(rows[2]).toHaveTextContent('10 Des 2026, 14.11 WIB');
-    expect(within(fills).getByRole('region', { name: /Tabel isian order, dapat digeser/ })).toHaveAttribute('tabindex', '0');
+    expect(within(fills).getByRole('region', { name: /Tabel lot terisi/ })).toHaveAttribute('tabindex', '0');
   });
 
-  it('a quantity that is not whole lots is in shares; no value or fee is calculated for a fill (this app does not read them yet, ORD-04)', () => {
-    show({ fills: [{ id: 9, executedAt: '2026-12-10T07:08:00Z', quantity: 150, price: '5500.00' }] });
-    const row = within(card('Isian (fill)')).getAllByRole('row')[1];
+  it('a quantity that is not whole lots is in shares; the value, the fees and the settlement are the server\'s; the totals add the fee lines per kind (ORD-04)', () => {
+    show({ fills: [{ id: 9, executedAt: '2026-12-10T07:08:00Z', quantity: 150, price: '5500.00', value: '825000.00', fees: '1237.50', settlement: { status: 'SETTLED', date: '2026-12-14' } }],
+      totals: buildFillTotals({ side: 'BUY', fillSummary: { averagePrice: '5500.00', fees: '1237.50', netAmount: '826237.50' }, fills: [{ charges: [{ code: 'BROKER', amount: '1000.00' }, { code: 'LEVY', amount: '37.50' }] }, { charges: [{ code: 'BROKER', amount: '200.00' }] }] }) });
+    const row = within(card('Lot terisi')).getAllByRole('row')[1];
     expect(row).toHaveTextContent('150 lembar');
-    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['150 lembar', '5.500,00']);
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['150 lembar', '5.500,00', '825.000,00Biaya Rp1.237,50']);
+    const totals = card('Lot terisi').textContent.replace(/\s/g, ' ');
+    for (const text of ['Harga rata-rataRp5.500,00', 'Total dibayarRp826.237,50', 'BrokerRp1.200,00', 'LainnyaRp37,50']) expect(totals).toContain(text);
+    expect(within(row).getByRole('rowheader')).toHaveTextContent('Sudah settle 14 Des 2026');
   });
 
   it('no fills is different from fills not available: one says there are none, the other says they are not available', () => {
     const { unmount } = show({ fills: [] });
-    expect(card('Isian (fill)')).toHaveTextContent('Belum ada isian untuk order ini.');
-    expect(within(card('Isian (fill)')).queryByRole('table')).not.toBeInTheDocument();
+    expect(card('Lot terisi')).toHaveTextContent('Belum ada lot yang terisi');
+    expect(within(card('Lot terisi')).queryByRole('table')).not.toBeInTheDocument();
     unmount();
     show({ fills: null });
-    expect(card('Isian (fill)')).toHaveTextContent('Isian order ini belum tersedia.');
+    expect(card('Lot terisi')).toHaveTextContent('Lot terisi untuk order ini belum tersedia');
   });
 
   it('the history is an ordered list, newest first, each with its time (read out with its date) and its words', () => {
@@ -122,10 +127,10 @@ describe('the order detail follows the FigCraft frame (prototype "Detail order 1
 
   it('no events is different from the history not available', () => {
     const { unmount } = show({ events: [] });
-    expect(card('Riwayat kejadian')).toHaveTextContent('Belum ada kejadian untuk order ini.');
+    expect(card('Riwayat kejadian')).toHaveTextContent('Belum ada kejadian untuk order ini');
     unmount();
     show({ events: null });
-    expect(card('Riwayat kejadian')).toHaveTextContent('Riwayat kejadian order ini belum tersedia.');
+    expect(card('Riwayat kejadian')).toHaveTextContent('Riwayat kejadian order ini belum tersedia');
   });
 });
 
@@ -185,7 +190,7 @@ describe('what is not given is not made up', () => {
   it('without a time of sending or an expiry the sentence says so or leaves it out', () => {
     show(withOrder({ submittedAt: null, expiresAt: null }));
     const header = card('Beli BNSA');
-    expect(header.textContent).toMatch(/dikirim Belum tersedia\./);
+    expect(header.textContent).toMatch(/dikirim Belum tersedia(?! ?\.)/);
     expect(header.textContent).not.toMatch(/Berlaku sampai/);
   });
 
@@ -193,7 +198,7 @@ describe('what is not given is not made up', () => {
     show(withOrder({ filledQuantity: 900 }));
     const summary = card('Ringkasan order');
     expect(within(summary).queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(summary).toHaveTextContent('Jumlah terisi belum tersedia.');
+    expect(summary).toHaveTextContent('Jumlah terisi belum tersedia');
     expect(screen.queryByRole('button', { name: /Batalkan/ })).not.toBeInTheDocument();
   });
 

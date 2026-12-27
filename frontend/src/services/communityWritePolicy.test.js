@@ -24,9 +24,10 @@ describe('guardCommunityTransport', () => {
     await guarded.post('/posts/12/replies', {}, ok);
     await guarded.post('/posts/12/reports', {}, ok);
     await guarded.put('/posts/12', {}, ok);
+    await guarded.delete('/posts/12', ok);
     expect(transport.put).toHaveBeenCalledTimes(5);
     expect(transport.post).toHaveBeenCalledTimes(3);
-    expect(transport.delete).toHaveBeenCalledTimes(3);
+    expect(transport.delete).toHaveBeenCalledTimes(4);
   });
 
   it.each([
@@ -42,7 +43,8 @@ describe('guardCommunityTransport', () => {
     ['put', '/me/notification-preferences', {}],
     ['post', '/auth/logout', {}],
     ['post', '/staff/research/documents', {}],
-    ['delete', '/posts/12', undefined],
+    ['delete', '/posts/abc', undefined],
+    ['delete', '/posts', undefined],
     ['delete', '/me/profile', undefined],
     ['post', '/me/profile', {}],
     ['put', '/posts', {}],

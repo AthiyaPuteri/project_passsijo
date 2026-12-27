@@ -62,7 +62,7 @@ describe('Batch 15b, wired: the cancellation files are exactly these, and the ap
       expect(strip(read(file)), file).not.toMatch(/features\/cancellation|orderCancel|cancelController|cancelOrderContract|CancelOrderDialog|CancelResultPanel/);
     }
     expect(read('src/features/orders/OrderHeaderCard.jsx')).toMatch(/t\('header\.cancelSoon'\)/);
-    expect(read('src/features/orders/messages.js')).toMatch(/'header\.cancelSoon': 'Pembatalan order belum tersedia\.'/);
+    expect(read('src/features/orders/messages.js')).toMatch(/'header\.cancelSoon': 'Pembatalan order belum tersedia'/);
   });
 
   it('no route, layout or store exposes a cancellation: the app files that name it are the order page, the gated preview host and the transport', () => {
@@ -137,7 +137,7 @@ describe('Batch 15b: layering of the cancellation files', () => {
       const text = strip(read(file));
       expect(text, file).not.toMatch(/\bfetch\s*\(|useAuthStore|useWorkspaceStore|useReadResource|react-router|navigate|localStorage|sessionStorage|document\.cookie|\bset(?:Timeout|Interval)\b|Date\.now|new Date|randomUUID|Math\.random/);
       expect(text, file).not.toMatch(/BigInt|parseFloat|parseInt|\bNumber\(|toFixed|\bMath\.|toLocaleString|Intl\./);
-      for (const spec of importsOf(file)) expect(spec, file).toMatch(/^(react|react-dom|\.\.\/\.\.\/components\/index\.js|\.\.\/orders\/orderFormat\.js|\.\.\/orders\/orderStatus\.js|\.\.\/\.\.\/i18n\/index\.js|\.\/messages\.js)$/);
+      for (const spec of importsOf(file)) expect(spec, file).toMatch(/^(react|react-dom|\.\.\/\.\.\/components\/index\.js|\.\.\/orders\/orderFormat\.js|\.\.\/orders\/orderStatus\.js|\.\.\/\.\.\/i18n\/index\.js|\.\/messages\.js|\.\.\/\.\.\/hooks\/leaveGuard\.js)$/); // leaveGuard reads no data
     }
   });
 

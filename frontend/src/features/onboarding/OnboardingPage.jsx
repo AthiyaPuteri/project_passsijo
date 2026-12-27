@@ -65,7 +65,7 @@ function renderStep({ onboarding, content, consent, risk, application, cash, act
   if (state === 'sessionUnavailable') return <ErrorState title={t('page.noSession')} message={t('page.noSessionText')} />;
   if (state === 'consentUnavailable') {
     return (
-      <section aria-labelledby="ketentuan-tidak-ada" className="rounded-[40px] border border-line bg-panel p-6 sm:p-10">
+      <section aria-labelledby="ketentuan-tidak-ada" className="rounded-card border border-line bg-panel p-6 sm:p-10">
         <h2 id="ketentuan-tidak-ada" className="text-section text-ink">{t('page.noTerms')}</h2>
         <InlineNotice className="mt-4" tone="info">{t('page.noTermsText')}</InlineNotice>
       </section>

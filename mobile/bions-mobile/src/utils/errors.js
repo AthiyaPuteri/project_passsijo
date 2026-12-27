@@ -1,3 +1,4 @@
+import { sentences } from '../i18n/sentences';
 import { texts } from '../i18n/texts';
 import { formatPrice, formatRupiah } from './money';
 import { LOT_SIZE } from './orders';
@@ -23,7 +24,7 @@ export function errorMessage(error, { includeReference = true } = {}) {
     return texts.errorTooMany(error.retryAfter);
   }
   if (error?.code === 'CODE_INVALID' && error.details?.attemptsLeft != null) {
-    return `${texts.errors.CODE_INVALID} ${texts.errorAttemptsLeft(error.details.attemptsLeft)}`;
+    return sentences(texts.errors.CODE_INVALID, texts.errorAttemptsLeft(error.details.attemptsLeft));
   }
   const known = texts.errors[error?.code];
   if (known) return known;

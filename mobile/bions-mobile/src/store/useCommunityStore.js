@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { immer } from 'zustand/middleware/immer';
 import * as communityService from '../services/communityService';
 import { useAuthStore } from './useAuthStore';
 
@@ -15,7 +16,7 @@ const initial = { status: 'idle', profile: null, error: null, heldPostIds: [] };
 
 let controller = null;
 
-export const useCommunityStore = create((set) => ({
+export const useCommunityStore = create(immer((set) => ({
   ...initial,
 
   loadProfile: async () => {
@@ -37,18 +38,22 @@ export const useCommunityStore = create((set) => ({
   setProfile: (profile) => set({ status: 'ready', profile, error: null }),
 
   addHeldPost: (postId) =>
-    set((state) => ({ heldPostIds: [postId, ...state.heldPostIds.filter((id) => id !== postId)] })),
+    set((state) => {
+      state.heldPostIds = [postId, ...state.heldPostIds.filter((id) => id !== postId)];
+    }),
 
   /** @param {number[]} postIds Postingan yang sudah terbit atau tidak ditemukan lagi. */
   dropHeldPosts: (postIds) =>
-    set((state) => ({ heldPostIds: state.heldPostIds.filter((id) => !postIds.includes(id)) })),
+    set((state) => {
+      state.heldPostIds = state.heldPostIds.filter((id) => !postIds.includes(id));
+    }),
 
   reset: () => {
     controller?.abort();
     controller = null;
     set(initial);
   },
-}));
+})));
 
 useAuthStore.subscribe((state, previous) => {
   if (previous.status === 'signedIn' && state.status !== 'signedIn') useCommunityStore.getState().reset();

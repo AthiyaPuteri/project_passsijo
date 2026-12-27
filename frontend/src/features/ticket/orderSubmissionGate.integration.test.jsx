@@ -75,9 +75,8 @@ async function send() {
   await user.type(lots(p), '5');
   await user.click(within(p).getByRole('button', { name: 'Tinjau order beli' }));
   const dialog = await screen.findByRole('dialog', { name: 'Tinjau order beli' });
-  const button = await within(dialog).findByRole('button', { name: /^Kirim order/ });
-  await waitFor(() => expect(button).toBeEnabled());
-  await user.click(button);
+  await user.click(await within(dialog).findByRole('checkbox', { name: /^Saya setuju/ }));
+  await user.click(within(dialog).getByRole('button', { name: /^Kirim order/ }));
   return { view, p, user };
 }
 const record = (over = {}) => ({
@@ -119,7 +118,7 @@ describe('PM-01: order submission is OFF unless it is explicitly switched on', (
     vi.stubEnv('VITE_ENABLE_ORDER_SUBMISSION', 'true');
     mockOrders();
     await send();
-    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(estimates()).toHaveLength(1);
     expect(posts()).toHaveLength(1);
     expect(posts()[0].key).toMatch(/^[0-9a-f-]{36}$/);
@@ -210,7 +209,7 @@ describe('PM-03: the note of an order without an answer is bounded', () => {
       useAuthStore.getState().setSession(sessionOf({ ...CUSTOMER, userId: 99, username: 'orang_lain' }, { accessToken: 'token-other' }));
     });
     await swait(350);
-    expect(screen.queryByRole('dialog', { name: 'Order diterima untuk diproses.' })).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Order diterima untuk diproses' })).toBeNull();
     expect(screen.queryByText(/Lihat status order|belum pasti/)).toBeNull();
     expect(posts()).toHaveLength(1);
     view.unmount();

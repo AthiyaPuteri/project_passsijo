@@ -58,7 +58,7 @@ export function ledgerReadsDiffer(performance, cash) {
 
 /**
  * "Total ekuitas": the figures of the performance read and of the cash read, each COPIED from its field. They are two reads at two moments, not one snapshot, and a figure whose read is missing is
- * `null` ("Belum tersedia"). `returnPercent` is always null in the contract until a method is approved, so the return is never given.
+ * `null` ("Belum tersedia"). `returnPercent` is the server's simple return (money paid in or out counts in full from the start).
  *
  * `readsDiffer` is true when the two reads disagree about the ledger balances they share (they are two reads at two moments, not one snapshot): the card then offers a reload and states nothing else.
  *
@@ -73,6 +73,8 @@ export function buildEquity({ performance, cash, language = 'id' }) {
   if (performance !== null && performance.valuationStale) notes.push(say('note.stale'));
   return {
     totalEquity: performance ? performance.totalEquity : null,
+    netProfitLoss: performance ? performance.netProfitLoss : null,
+    asOf: performance ? performance.asOf : null,
     formulaNote: performance !== null && consistent && performance.totalEquity !== null ? say('formula') : null,
     notes,
     cash: { settled: cash ? cash.settledCash : null, buyingPower: cash ? cash.buyingPower : null, withdrawable: cash ? cash.withdrawableCash : null },
@@ -81,9 +83,28 @@ export function buildEquity({ performance, cash, language = 'id' }) {
       payableUnsettled: performance ? performance.unsettledBuyPayables : null,
       receivableUnsettled: performance ? performance.unsettledSellReceivables : null,
     },
-    profitLoss: { unrealized: performance ? performance.unrealizedProfitLoss : null, realized: performance ? performance.realizedProfitLoss : null, returnPercent: null },
+    profitLoss: { unrealized: performance ? performance.unrealizedProfitLoss : null, realized: performance ? performance.realizedProfitLoss : null, returnPercent: performance ? performance.returnPercent : null },
     partial: { performanceMissing: performance === null, cashMissing: cash === null },
     readsDiffer: ledgerReadsDiffer(performance, cash),
+  };
+}
+
+const LINE_WORDS = { SEED: 'line.SEED', REVERSAL: 'line.REVERSAL', TOP_UP: 'line.TOP_UP', WITHDRAW: 'line.WITHDRAW', BUY: 'line.BUY', SELL: 'line.SELL' };
+
+/** "Mutasi kas": one page of the cash history, each line in words. A kind this app does not know is a neutral "Mutasi kas lain". */
+export function buildLedger(answer, language = 'id') {
+  const say = sayIn(language);
+  return {
+    page: answer.page,
+    pageCount: Math.max(1, Math.ceil(answer.total / answer.pageSize)),
+    entries: answer.lines.map((line) => ({
+      id: line.journalId,
+      title: say(LINE_WORDS[line.type === 'REVERSAL' ? 'REVERSAL' : line.fill?.side ?? line.transfer?.direction ?? line.type] ?? 'line.OTHER', { symbol: line.fill?.symbol ?? '' }),
+      occurredAt: line.effectiveAt,
+      detail: line.fill ? say('line.order', { id: line.fill.orderId }) : null,
+      amount: line.amount,
+      balanceAfter: line.balanceAfter,
+    })),
   };
 }
 

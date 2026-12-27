@@ -27,7 +27,7 @@ export function ConsentStep({ terms, content, busy, notice, onAccept, onRecheck,
   const reasonId = useId();
   const t = useT(ONBOARDING_MESSAGES);
   return (
-    <section aria-labelledby={headingId} className="mo-enter rounded-[40px] border border-line bg-panel p-6 sm:p-10">
+    <section aria-labelledby={headingId} className="mo-enter rounded-card border border-line bg-panel p-6 sm:p-10">
       <h2 id={headingId} className="text-section text-ink">{t('terms.title')}</h2>
       <p className="mt-2 text-body text-ink-2">{t('terms.lead')}</p>
 

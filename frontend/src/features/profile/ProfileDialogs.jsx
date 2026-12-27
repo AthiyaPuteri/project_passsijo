@@ -27,6 +27,30 @@ export function BlockDialog({ name, pending, message, onConfirm, onClose }) {
 }
 
 /**
+ * Asks before my post or reply is deleted: it goes for everybody and does not come back.
+ * @param {{ post: object, actions: { pending: object, messages: object, remove: (post: object) => Promise<{ ok: boolean }> }, onClose: () => void, returnFocusId?: string }} props
+ */
+export function DeleteDialog({ post, actions, onClose, returnFocusId = PAGE_TITLE }) {
+  const t = useT(POST_MESSAGES);
+  const pending = actions.pending.delete === true;
+  const confirm = async () => {
+    const result = await actions.remove(post);
+    if (result.ok) onClose();
+  };
+  return (
+    <ModalFrame labelledBy="hapus-title" describedBy="hapus-text" returnFocusId={returnFocusId} onClose={pending ? stay : onClose}>
+      <h2 id="hapus-title" tabIndex={-1} className="text-section text-ink outline-none">{t(post.parentPostId === null ? 'delete.title.post' : 'delete.title.reply')}</h2>
+      <p id="hapus-text" className="text-body text-ink-2">{t('delete.text')}</p>
+      {actions.messages.delete ? <p role="alert" className="text-label text-loss">{actions.messages.delete}</p> : null}
+      <div className="flex flex-wrap gap-3">
+        <Button onClick={confirm} loading={pending} loadingLabel={t('delete.pending')}>{t('delete')}</Button>
+        <Button variant="secondary" onClick={onClose} disabled={pending}>{t('cancel')}</Button>
+      </div>
+    </ModalFrame>
+  );
+}
+
+/**
  * Report one post or reply. The report names the revision that was on the screen when the dialog opened, so a later edit does not change what was reported.
  *
  * @param {object} props

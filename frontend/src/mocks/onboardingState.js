@@ -1,4 +1,5 @@
 import { findMockUserById, isRegisteredUser } from './auth/index.js';
+import { cashActivityOf } from './cashActivity.js';
 import { isTermsPermitted } from './consentState.js';
 import { ACCOUNT_ID, USER_ID } from './data/anchor.js';
 import { withHeldCash } from './orderPlacement.js';
@@ -159,9 +160,10 @@ export function ownAccountRead(userId, accountId, part, { paperRunId = null, sea
   if (part === 'cash') {
     return { body: withHeldCash(cashWithTransfers({ accountId, paperRunId: run.paperRunId, runStatus: run.status, currency: 'IDR', settledCash: cash, reservedForBuyOrders: '0.00', unsettledBuyPayables: '0.00', unsettledSellReceivables: '0.00', pendingWithdrawals: '0.00', buyingPower: cash, withdrawableCash: cash, asOf: nowIso() }, run.paperRunId), run.paperRunId) };
   }
+  if (part === 'activity') return { lines: cashActivityOf(run, cash), paperRunId: run.paperRunId };
   if (part === 'positions') return { body: { accountId, paperRunId: run.paperRunId, data: [] } };
   if (part === 'performance') {
-    return { body: performanceWithTransfers({ accountId, paperRunId: run.paperRunId, currency: 'IDR', asOf: nowIso(), method: 'VAL-1.0', valuationComplete: true, valuationStale: false, missingPriceInstrumentIds: [], settledCash: cash, unsettledSellReceivables: '0.00', unsettledBuyPayables: '0.00', marketValue: '0.00', totalEquity: cash, netContributions: cash, netProfitLoss: '0.00', realizedProfitLoss: '0.00', unrealizedProfitLoss: '0.00', carryingCost: '0.00', returnPercent: null, holdings: [] }, run.paperRunId) };
+    return { body: performanceWithTransfers({ accountId, paperRunId: run.paperRunId, currency: 'IDR', asOf: nowIso(), method: 'VAL-1.0', valuationComplete: true, valuationStale: false, missingPriceInstrumentIds: [], settledCash: cash, unsettledSellReceivables: '0.00', unsettledBuyPayables: '0.00', marketValue: '0.00', totalEquity: cash, netContributions: cash, netProfitLoss: '0.00', realizedProfitLoss: '0.00', unrealizedProfitLoss: '0.00', carryingCost: '0.00', returnPercent: '0.00', holdings: [] }, run.paperRunId) };
   }
   if (part === 'documents') {
     const page = Number(search?.get('page') ?? 1);

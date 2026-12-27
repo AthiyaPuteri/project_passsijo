@@ -38,7 +38,7 @@ describe('English, on the screens moved last', () => {
       cleanup();
     }
     render(<SubmissionResultPanel {...resultPreviewOf('accepted')} label="BBCA" />);
-    expect(screen.getByRole('heading', { level: 2, name: 'The order was accepted for processing.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'The order was accepted for processing' })).toBeInTheDocument();
     expect(screen.getByText('Funds held (per the server)')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Back to BBCA' })).toBeInTheDocument();
     cleanup();
@@ -55,7 +55,7 @@ describe('English, on the screens moved last', () => {
       cleanup();
     }
     render(<CancelResultPanel {...cancelPreviewOf('canceled')} />);
-    expect(screen.getByRole('heading', { level: 2, name: 'The server confirmed the cancellation.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'The server confirmed the cancellation' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('The remaining 3 lots is cancelled. The 2 lots already filled stays in force.');
   });
 
@@ -83,8 +83,8 @@ describe('English, on the screens moved last', () => {
     render(<ProfileForm profile={null} saving={false} onSave={async () => ({ ok: true })} />);
     expect(english()).not.toMatch(INDONESIAN);
     expect(screen.getByRole('button', { name: 'Make a profile' })).toBeInTheDocument();
-    expect(checkProfileInput({ handle: '', displayName: '', bio: '' }, 'en').errors).toEqual({ handle: 'Enter your handle.', displayName: 'Enter the name to show.' });
-    expect(checkProfileInput({ handle: '', displayName: '', bio: '' }).errors.handle).toBe('Isi handle Anda.'); // Indonesian when the language is left out (the mock server)
+    expect(checkProfileInput({ handle: '', displayName: '', bio: '' }, 'en').errors).toEqual({ handle: 'Enter your handle', displayName: 'Enter the name to show' });
+    expect(checkProfileInput({ handle: '', displayName: '', bio: '' }).errors.handle).toBe('Isi handle Anda'); // Indonesian when the language is left out (the mock server)
     expect(describeProfileProblem({ code: 'HANDLE_TAKEN' }, 'en')).toEqual({ handle: 'Someone else already uses this handle. Pick another.' });
   });
 
@@ -97,12 +97,12 @@ describe('English, on the screens moved last', () => {
   });
 
   it('the ticket rules speak English when asked, and Indonesian when the language is left out', () => {
-    expect(parseLots('0', 'en').error).toBe('The minimum is 1 lot.');
-    expect(parseLots('0').error).toBe('Jumlah minimal 1 lot.');
-    expect(parseLimitPrice('0', 'en').error).toBe('The limit price must be more than zero.');
+    expect(parseLots('0', 'en').error).toBe('The minimum is 1 lot');
+    expect(parseLots('0').error).toBe('Jumlah minimal 1 lot');
+    expect(parseLimitPrice('0', 'en').error).toBe('The limit price must be more than zero');
     const ticket = evaluateTicket({ side: 'BUY', priceText: '5.500', lotsText: '2', instrument: { status: 'ACTIVE', lotSize: 100, priceSteps: null }, quote: null, fundsKnown: true, workspaceKnown: false, language: 'en' });
-    expect(ticket.sharesReading).toBe('2 lots = 200 shares.');
-    expect(ticket.requirements).toEqual(['No simulation account and period is chosen yet.']);
+    expect(ticket.sharesReading).toBe('2 lots = 200 shares');
+    expect(ticket.requirements).toEqual(['No simulation account and period is chosen yet']);
     expect(describeEstimateFailure(new Error('x'), 'en').message).toBe('The fee estimate could not be loaded. No order was sent.');
     expect(describeEstimateFailure(new AppError('x', { status: 404, code: 'NOT_FOUND' }), 'en').message).toBe('The account, simulation period or stock was not found. Reload the page.');
   });

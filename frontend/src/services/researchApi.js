@@ -1,12 +1,13 @@
 import { AppError, ERROR_CODES } from './appError.js';
 import { isValidId } from '../utils/identifiers.js';
-import { DOCUMENT_TYPES, MAX_RESEARCH_PAGE_SIZE, normalizeResearchDocument, normalizeResearchPage, normalizeResearchVersionAnswer } from '../utils/researchContract.js';
+import { DOCUMENT_TYPES, MAX_RESEARCH_PAGE_SIZE, normalizeMostCited, normalizeResearchDocument, normalizeResearchPage, normalizeResearchVersionAnswer } from '../utils/researchContract.js';
 import { isResearchSymbol } from '../utils/researchFilters.js';
 
 /**
  * Domain service of the customer RESEARCH, READ side only (Batch 20b; OpenAPI Research, backend/docs/openapi.yaml read only), on the read transport:
  *
  *   listResearch      GET /research?[documentType][&symbol]&page&pageSize                 one page, newest publication first. The contract has NO search or sort, and none is sent.
+ *   listMostCited     GET /research/most-cited                                             the five documents that community posts of the last 30 days link to most (the server's defaults)
  *   getDocument       GET /research/{documentId}                                           the document, its current version with authors, and every readable version (newest first)
  *   getVersion        GET /research/{documentId}/versions/{versionNo}                      one readable version with its authors
  *   downloadVersion   GET /research/{documentId}/versions/{versionNo}/download             the PDF of a version, as a Blob, built from the two numbers only
@@ -56,6 +57,9 @@ export function createResearchApi(transport) {
         return answer;
       }, { signal, query });
     },
+
+    /** @returns {Promise<ReturnType<typeof normalizeMostCited>>} */
+    listMostCited: ({ signal } = {}) => read('/research/most-cited', normalizeMostCited, { signal }),
 
     /** @returns {Promise<ReturnType<typeof normalizeResearchDocument>>} */
     getDocument({ documentId, signal } = {}) {

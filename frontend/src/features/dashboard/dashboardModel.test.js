@@ -11,27 +11,24 @@ describe('hero', () => {
 });
 
 describe('equity', () => {
-  it('shares of cash and shares add up to 100%, also when payables are not settled yet (the whole is cash plus shares)', () => {
+  it('payables that are not settled yet are part of the total', () => {
     const withPayables = { ...performance, settledCash: '4992500.00', unsettledBuyPayables: '248372.00', marketValue: '5750000.00', totalEquity: '10494128.00', netProfitLoss: '494128.00' };
-    const equity = buildEquity({ performance: withPayables, cash: null });
-    expect(equity.consistent).toBe(true);
-    expect(equity.cashShare).toBe('46,5%');
-    expect(equity.stockShare).toBe('53,5%');
+    expect(buildEquity({ performance: withPayables, cash: null }).consistent).toBe(true);
   });
 
-  it('an unvalued holding gives no total, no share and no profit: null, never zero', () => {
+  it('an unvalued holding gives no total, no stock value and no profit: null, never zero', () => {
     const equity = buildEquity({ performance: { ...performance, marketValue: null, totalEquity: null, netProfitLoss: null, valuationComplete: false }, cash: null });
-    expect(equity).toMatchObject({ totalEquity: null, netProfitLoss: null, stocks: null, cashShare: null, stockShare: null, valuationComplete: false });
+    expect(equity).toMatchObject({ totalEquity: null, netProfitLoss: null, stocks: null, valuationComplete: false });
   });
 
-  it('buying power comes from the cash read only; without it, it is null', () => {
-    expect(buildEquity({ performance, cash: { buyingPower: '3427155.50' } }).buyingPower).toBe('3427155.50');
-    expect(buildEquity({ performance, cash: null }).buyingPower).toBeNull();
+  it('buying power and the money held for orders come from the cash read only; without it, they are null', () => {
+    expect(buildEquity({ performance, cash: { buyingPower: '3427155.50', reservedForBuyOrders: '1316972.50' } })).toMatchObject({ buyingPower: '3427155.50', held: '1316972.50' });
+    expect(buildEquity({ performance, cash: null })).toMatchObject({ buyingPower: null, held: null });
   });
 
-  it('takes the profit and the money put in as the contract gives them (no return percent)', () => {
+  it('takes the profit as the contract gives it (no return percent)', () => {
     const equity = buildEquity({ performance, cash: null });
-    expect(equity).toMatchObject({ netProfitLoss: '492500.00', netContributions: '10000000.00', realizedProfitLoss: '0.00' });
+    expect(equity).toMatchObject({ netProfitLoss: '492500.00' });
     expect(equity).not.toHaveProperty('returnPercent');
   });
 });
@@ -94,6 +91,7 @@ describe('research and community', () => {
   it('a post gets initials, a plain-text body, and its title when it has one', () => {
     const [post] = buildCommunity([{ postId: 7, authorName: 'Nadia P.', publishedAt: '2026-12-10T05:06:00Z', title: 'Judul', body: 'Isi', replyCount: 8 }]);
     expect(post).toMatchObject({ id: '7', initials: 'NP', replies: 8, text: 'Judul. Isi' });
+    expect(buildCommunity([{ postId: 9, authorName: 'A', publishedAt: null, title: 'Kapan dijual?', body: 'Isi', replyCount: 0 }])[0].text).toBe('Kapan dijual? Isi'); // no second mark after a title that has one
     expect(buildCommunity([{ postId: 8, authorName: '', publishedAt: null, title: null, body: 'x', replyCount: 0 }])[0]).toMatchObject({ initials: '?', when: null });
   });
 
@@ -140,9 +138,9 @@ describe('hardening (Batch 9c): the split of cash and shares', () => {
     expect(split(cash, stocks)).toEqual({ cashShare: null, stockShare: null });
   });
 
-  it('numbers that contradict the contract identities are marked and give no split, and the figures are not corrected', () => {
+  it('numbers that contradict the contract identities are marked, and the figures are not corrected', () => {
     const wrongTotal = buildEquity({ performance: { ...performance, totalEquity: '1.00' }, cash: null });
-    expect(wrongTotal).toMatchObject({ consistent: false, cashShare: null, stockShare: null, totalEquity: '1.00' });
+    expect(wrongTotal).toMatchObject({ consistent: false, totalEquity: '1.00' });
     const wrongProfit = buildEquity({ performance: { ...performance, netProfitLoss: '1.00' }, cash: null });
     expect(wrongProfit).toMatchObject({ consistent: false, netProfitLoss: '1.00' });
   });
@@ -153,7 +151,7 @@ describe('hardening (Batch 9c): the split of cash and shares', () => {
 
   it('negative equity and a loss are kept as given', () => {
     const loss = buildEquity({ performance: { ...performance, settledCash: '1000.00', marketValue: '0.00', totalEquity: '1000.00', netProfitLoss: '-9999000.00' }, cash: null });
-    expect(loss).toMatchObject({ consistent: true, netProfitLoss: '-9999000.00', cashShare: '100,0%', stockShare: '0,0%' });
+    expect(loss).toMatchObject({ consistent: true, netProfitLoss: '-9999000.00' });
   });
 });
 

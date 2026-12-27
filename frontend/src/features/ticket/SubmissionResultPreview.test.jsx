@@ -34,7 +34,7 @@ describe('SubmissionResultPreview', () => {
   });
   it('the preview keeps its own state, so the ROUTE keys it by the variant: a changed variant under a new key shows the new panel (and the source of the route keeps that key)', () => {
     const { rerender } = render(<SubmissionResultPreview key="accepted" variant="accepted" onClose={() => {}} />);
-    expect(screen.getByRole('heading', { name: 'Order diterima untuk diproses.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Order diterima untuk diproses' })).toBeInTheDocument();
     rerender(<SubmissionResultPreview key="rejected" variant="rejected" onClose={() => {}} />);
     expect(screen.getByRole('heading', { name: 'Order tidak dibuat' })).toBeInTheDocument();
     expect(readFileSync('src/app/pages/StockDetailRoute.jsx', 'utf8')).toMatch(/<ResultPreview\.Component key=\{resultVariant\} variant=\{resultVariant\}/);

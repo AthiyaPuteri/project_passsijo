@@ -5,7 +5,7 @@ import { getWatchlists } from '../services/watchlistService';
 import { useRequest } from './useRequest';
 
 /** Beranda menampilkan beberapa order terbaru; sisanya di tab Order. */
-const HOME_ORDER_COUNT = 5;
+const HOME_ORDER_COUNT = 3;
 
 /**
  * Saldo: kas (daya beli) + kinerja (ekuitas, nilai saham, laba bersih) dalam satu state,

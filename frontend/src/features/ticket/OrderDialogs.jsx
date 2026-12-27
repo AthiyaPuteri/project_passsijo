@@ -39,6 +39,6 @@ export function OrderDialogs({ ticket, symbol, onOpenOrder, onOpenOrders }) {
   const [shown, setShown] = useState({ now: null, before: null });
   if (shown.now !== now) setShown({ now, before: shown.now });
   if (result.open) return <OrderResultDialog result={result} entrance={shown.before !== 'review'} symbol={symbol} onOpenOrder={onOpenOrder} onOpenOrders={onOpenOrders} />;
-  if (review.open) return <OrderReviewDialog review={review.model} onClose={review.onClose} onSend={review.onSend} onRetry={review.onRetry} problem={review.problem} returnFocusId={TICKET_HEADING} />;
+  if (review.open) return <OrderReviewDialog review={review.model} onClose={review.onClose} onSend={review.onSend} onRetry={review.onRetry} onRefreshPrice={review.onRefreshPrice} isRefreshingPrice={review.isRefreshingPrice} hasRefreshFailed={review.hasRefreshFailed} problem={review.problem} returnFocusId={TICKET_HEADING} />;
   return null;
 }

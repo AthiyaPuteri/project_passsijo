@@ -66,14 +66,14 @@ const emptyList = (scope, total = 0) => HttpResponse.json({ data: [], page: 1, p
 const failing = (status = 500) => HttpResponse.json({ error: { code: status === 403 ? 'ROLE_REQUIRED' : 'INTERNAL_ERROR', message: 'ORA-00600 secret internal detail', details: [] } }, { status });
 
 describe('every figure is a field of an answer of the existing mock (no Dashboard-only source of truth)', () => {
-  it('SUPPORT: Kasus Saya and Kasus Antrean are the `total` of the two support answers, and the next case is the first of the queue answer', async () => {
+  it('SUPPORT: Kasus saya and Kasus antrean are the `total` of the two support answers, and the next case is the first of the queue answer', async () => {
     open(STAFF_USERS.sinta_ops);
     const panel = await region('Dukungan Nasabah');
     await settled(2);
     const mine = answerOf('/staff/support/cases', { scope: 'mine' });
     const queue = answerOf('/staff/support/cases', { scope: 'queue' });
-    await waitFor(() => expect(figureOf(panel, 'Kasus Saya')).toBe(String(mine.json.total)), FIRST);
-    expect(figureOf(panel, 'Kasus Antrean')).toBe(String(queue.json.total));
+    await waitFor(() => expect(figureOf(panel, 'Kasus saya')).toBe(String(mine.json.total)), FIRST);
+    expect(figureOf(panel, 'Kasus antrean')).toBe(String(queue.json.total));
     if (queue.json.data.length > 0) {
       expect(within(panel).getByText('Berikutnya di antrean')).toBeInTheDocument();
       expect(panel).toHaveTextContent(queue.json.data[0].caseNumber);
@@ -81,15 +81,15 @@ describe('every figure is a field of an answer of the existing mock (no Dashboar
     expect(within(panel).getByRole('link', { name: 'Buka Dukungan Nasabah' })).toHaveAttribute('href', '/staff/dukungan');
   });
 
-  it('MODERATOR: Revisi Menunggu is the `total` of the moderation queue answer', async () => {
+  it('MODERATOR: Revisi menunggu is the `total` of the moderation queue answer', async () => {
     open(STAFF_USERS.moderator_dina);
     const panel = await region('Moderasi Komunitas');
     await settled(1);
-    await waitFor(() => expect(figureOf(panel, 'Revisi Menunggu')).toBe(String(answerOf('/staff/moderation/queue').json.total)), FIRST);
+    await waitFor(() => expect(figureOf(panel, 'Revisi menunggu')).toBe(String(answerOf('/staff/moderation/queue').json.total)), FIRST);
     expect(within(panel).getByRole('link', { name: 'Buka Moderasi Komunitas' })).toHaveAttribute('href', '/staff/moderasi');
     const queue = answerOf('/staff/moderation/queue').json;
     if (queue.data.length > 0) {
-      expect(panel).toHaveTextContent(`#${queue.data[0].postRevisionId} oleh ${queue.data[0].authorHandle}`);
+      expect(panel).toHaveTextContent(`#${queue.data[0].postId}, revisi ${queue.data[0].revisionNo} oleh @${queue.data[0].authorHandle}`);
       expect(within(panel).getByText('Status postingan')).toBeInTheDocument();
     }
   });
@@ -98,9 +98,9 @@ describe('every figure is a field of an answer of the existing mock (no Dashboar
     open(STAFF_USERS.penerbit_hadi);
     const panel = await region('Penerbitan Riset');
     await settled(3);
-    await waitFor(() => expect(figureOf(panel, 'Dokumen Draf')).toBe(String(answerOf('/staff/research/documents', { status: 'DRAFT' }).json.total)), FIRST);
-    expect(figureOf(panel, 'Dokumen Tayang')).toBe(String(answerOf('/staff/research/documents', { status: 'APPROVED' }).json.total));
-    expect(figureOf(panel, 'Dokumen Ditarik')).toBe(String(answerOf('/staff/research/documents', { status: 'WITHDRAWN' }).json.total));
+    await waitFor(() => expect(figureOf(panel, 'Dokumen draf')).toBe(String(answerOf('/staff/research/documents', { status: 'DRAFT' }).json.total)), FIRST);
+    expect(figureOf(panel, 'Dokumen tayang')).toBe(String(answerOf('/staff/research/documents', { status: 'APPROVED' }).json.total));
+    expect(figureOf(panel, 'Dokumen ditarik')).toBe(String(answerOf('/staff/research/documents', { status: 'WITHDRAWN' }).json.total));
     expect(requests.filter((call) => call.path === '/staff/research/documents').every((call) => /pageSize=6/.test(call.search))).toBe(true);
   });
 
@@ -112,14 +112,14 @@ describe('every figure is a field of an answer of the existing mock (no Dashboar
     const health = (await within(ops).findByText('Kesehatan antrean dan data', { selector: 'summary *, summary' }, FIRST)).closest('details');
     const status = answerOf('/staff/ops/status').json;
     const controls = answerOf('/staff/ops/service-controls').json.data;
-    await waitFor(() => expect(figureOf(ops, 'Tugas Gagal Permanen')).toBe(String(status.outbox.dead)), FIRST);
-    expect(figureOf(ops, 'Menunggu Diproses')).toBe(String(status.outbox.due));
-    expect(figureOf(ops, 'Perlu Perhatian')).toBe(String(status.attention.length));
-    expect(within(ops).queryByText('Pelanggaran Validasi Data')).not.toBeInTheDocument(); // the data check is for SECURITY_OPS
+    await waitFor(() => expect(figureOf(ops, 'Tugas gagal permanen')).toBe(String(status.outbox.dead)), FIRST);
+    expect(figureOf(ops, 'Menunggu diproses')).toBe(String(status.outbox.due));
+    expect(figureOf(ops, 'Perlu perhatian')).toBe(String(status.attention.length));
+    expect(within(ops).queryByText('Pelanggaran validasi data')).not.toBeInTheDocument(); // the data check is for SECURITY_OPS
     await waitFor(() => expect(within(health).getByText('Koneksi database terpakai').nextSibling).toHaveTextContent(`${status.databasePool.inUse} dari ${status.databasePool.max}`), FIRST);
     expect(within(health).getByText('Penyelesaian terlambat').nextSibling).toHaveTextContent(String(status.settlements.overdue));
     expect(within(health).getByText('Order dengan hasil belum pasti').nextSibling).toHaveTextContent(String(status.unknownOrders.count));
-    expect(within(health).getByText(/^Keadaan saat ini per .*, bukan riwayat\.$/)).toBeInTheDocument();
+    expect(within(health).getByText(/^Keadaan saat ini per .*, bukan riwayat$/)).toBeInTheDocument();
     const rows = within(services).getAllByRole('listitem').map((row) => row.textContent);
     expect(rows).toEqual(controls.map((control) => `${{ ORDER_SUBMISSION: 'Pengiriman order', SIMULATED_TRANSFERS: 'Transfer simulasi', AI: 'Asisten AI', COMMUNITY_POSTING: 'Posting komunitas', UPLOADS: 'Unggahan berkas', MARKET_DATA: 'Data pasar' }[control.serviceCode]}${control.lastChange === null ? 'Belum pernah diubah' : `${control.lastChange.action === 'ENABLE' ? 'Dinyalakan' : 'Dimatikan'} ${formatInstant(control.lastChange.effectiveAt)}`}${control.enabled ? 'Menyala' : 'Mati'}`));
     const off = controls.filter((control) => !control.enabled).length;
@@ -135,9 +135,9 @@ describe('every figure is a field of an answer of the existing mock (no Dashboar
     view.unmount();
     open(STAFF_USERS.ops_keamanan_tio);
     const ops = await region('Operasional Layanan');
-    await waitFor(() => expect(figureOf(ops, 'Pelanggaran Validasi Data')).toBe(String(answerOf('/staff/ops/status').json.validation.violations)), FIRST);
+    await waitFor(() => expect(figureOf(ops, 'Pelanggaran validasi data')).toBe(String(answerOf('/staff/ops/status').json.validation.violations)), FIRST);
     const status = answerOf('/staff/ops/status').json;
-    expect(figureOf(ops, 'Koneksi Database Terpakai')).toBe(`${status.databasePool.inUse} dari ${status.databasePool.max}`);
+    expect(figureOf(ops, 'Koneksi database terpakai')).toBe(`${status.databasePool.inUse} dari ${status.databasePool.max}`);
     expect(screen.queryByText('Kesehatan antrean dan data')).not.toBeInTheDocument(); // TRADING_OPS only
   });
 
@@ -150,8 +150,8 @@ describe('every figure is a field of an answer of the existing mock (no Dashboar
     }));
     open(STAFF_USERS.sinta_ops);
     const panel = await region('Dukungan Nasabah');
-    await waitFor(() => expect(figureOf(panel, 'Kasus Antrean')).toBe('57'), FIRST);
-    expect(figureOf(panel, 'Kasus Saya')).toBe('4');
+    await waitFor(() => expect(figureOf(panel, 'Kasus antrean')).toBe('57'), FIRST);
+    expect(figureOf(panel, 'Kasus saya')).toBe('4');
   });
 });
 
@@ -217,12 +217,12 @@ describe('loading, empty, error and partial error', () => {
     server.use(http.get(apiPath('/staff/support/cases'), async ({ request }) => { await hold.opened; return emptyList(new URL(request.url).searchParams.get('scope'), 7); }));
     open(STAFF_USERS.sinta_ops);
     const panel = await region('Dukungan Nasabah');
-    expect(figureOf(panel, 'Kasus Saya')).toBeNull();
+    expect(figureOf(panel, 'Kasus saya')).toBeNull();
     expect(panel).not.toHaveTextContent(/\d/);
     expect(within(panel).getAllByText('Memuat…').length).toBeGreaterThanOrEqual(2);
     expect(panel).toHaveAttribute('aria-busy', 'true');
     hold.release();
-    await waitFor(() => expect(figureOf(panel, 'Kasus Saya')).toBe('7'), FIRST);
+    await waitFor(() => expect(figureOf(panel, 'Kasus saya')).toBe('7'), FIRST);
     expect(panel).not.toHaveAttribute('aria-busy');
   });
 
@@ -230,24 +230,24 @@ describe('loading, empty, error and partial error', () => {
     server.use(http.get(apiPath('/staff/support/cases'), ({ request }) => emptyList(new URL(request.url).searchParams.get('scope'))));
     open(STAFF_USERS.sinta_ops);
     const panel = await region('Dukungan Nasabah');
-    await waitFor(() => expect(figureOf(panel, 'Kasus Antrean')).toBe('0'), FIRST);
-    expect(figureOf(panel, 'Kasus Saya')).toBe('0');
+    await waitFor(() => expect(figureOf(panel, 'Kasus antrean')).toBe('0'), FIRST);
+    expect(figureOf(panel, 'Kasus saya')).toBe('0');
     expect(within(panel).getByText('Antrean kosong. Tidak ada kasus yang menunggu.')).toBeInTheDocument();
     expect(within(panel).queryByRole('alert')).not.toBeInTheDocument();
   });
 
-  it('one failed read does not erase the other figures: Kasus Saya fails alone (the server text is never shown), Kasus Antrean and the other panels stay, and "Coba lagi" asks that read again with a GET', async () => {
+  it('one failed read does not erase the other figures: Kasus saya fails alone (the server text is never shown), Kasus antrean and the other panels stay, and "Coba lagi" asks that read again with a GET', async () => {
     server.use(http.get(apiPath('/staff/support/cases'), ({ request }) => (new URL(request.url).searchParams.get('scope') === 'mine' ? failing(500) : undefined), { once: true }));
     open(STAFF_USERS.admin_bayu);
     const panel = await region('Dukungan Nasabah');
-    expect(await within(panel).findByText('Kasus Saya tidak dapat dimuat', {}, FIRST)).toBeInTheDocument();
-    await waitFor(() => expect(figureOf(panel, 'Kasus Antrean')).not.toBeNull(), FIRST);
+    expect(await within(panel).findByText('Kasus saya tidak dapat dimuat', {}, FIRST)).toBeInTheDocument();
+    await waitFor(() => expect(figureOf(panel, 'Kasus antrean')).not.toBeNull(), FIRST);
     const ops = await region('Operasional Layanan');
-    await waitFor(() => expect(figureOf(ops, 'Tugas Gagal Permanen')).not.toBeNull(), FIRST);
+    await waitFor(() => expect(figureOf(ops, 'Tugas gagal permanen')).not.toBeNull(), FIRST);
     expect(document.body).not.toHaveTextContent('ORA-00600');
     const before = requests.length;
     await userEvent.click(within(panel).getByRole('button', { name: 'Coba lagi' }));
-    await waitFor(() => expect(figureOf(panel, 'Kasus Saya')).not.toBeNull(), FIRST);
+    await waitFor(() => expect(figureOf(panel, 'Kasus saya')).not.toBeNull(), FIRST);
     const added = requests.slice(before);
     expect(added.map((call) => `${call.method} ${call.path}`)).toEqual(['GET /staff/support/cases']);
     expect(added[0].search).toContain('scope=mine');
@@ -303,7 +303,7 @@ describe('sessions: nothing of one staff member is there for the next', () => {
     const panel = await region('Moderasi Komunitas');
     hold.release();
     await act(async () => { await delay(200); });
-    await waitFor(() => expect(figureOf(panel, 'Revisi Menunggu')).not.toBeNull(), FIRST);
+    await waitFor(() => expect(figureOf(panel, 'Revisi menunggu')).not.toBeNull(), FIRST);
     expect(screen.queryByRole('region', { name: 'Dukungan Nasabah' })).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('4242');
     expect(staffRequests().filter((call) => call.path === '/staff/support/cases')).toHaveLength(2); // only what SUPPORT asked before the change
@@ -312,7 +312,7 @@ describe('sessions: nothing of one staff member is there for the next', () => {
   it('when the session ends nothing of the dashboard stays on the screen', async () => {
     open(STAFF_USERS.admin_bayu);
     const panel = await region('Operasional Layanan');
-    await waitFor(() => expect(figureOf(panel, 'Tugas Gagal Permanen')).not.toBeNull(), FIRST);
+    await waitFor(() => expect(figureOf(panel, 'Tugas gagal permanen')).not.toBeNull(), FIRST);
     act(() => { useAuthStore.getState().clearSession(); });
     await waitFor(() => expect(screen.queryByRole('region', { name: 'Operasional Layanan' })).not.toBeInTheDocument(), FIRST);
     expect(screen.queryByRole('region', { name: 'Dukungan Nasabah' })).not.toBeInTheDocument();
@@ -325,7 +325,7 @@ describe('no unsupported metric, and the existing Staff paths still work', () =>
     await region('Dukungan Nasabah');
     await settled(8);
     const labels = [...document.querySelectorAll('main section div.grid > dl > dt')].map((node) => node.textContent);
-    expect(labels.sort()).toEqual(['Dokumen Ditarik', 'Dokumen Draf', 'Dokumen Tayang', 'Kasus Antrean', 'Kasus Saya', 'Menunggu Diproses', 'Perlu Perhatian', 'Pelanggaran Validasi Data', 'Revisi Menunggu', 'Tugas Gagal Permanen'].sort());
+    expect(labels.sort()).toEqual(['Dokumen ditarik', 'Dokumen draf', 'Dokumen tayang', 'Kasus antrean', 'Kasus saya', 'Menunggu diproses', 'Perlu perhatian', 'Pelanggaran validasi data', 'Revisi menunggu', 'Tugas gagal permanen'].sort());
     expect(document.querySelector('main svg, main canvas, main [role="img"], main table')).toBeNull();
     expect(screen.getByRole('main')).not.toHaveTextContent(/persen|%|uptime|grafik|tren|kemarin|minggu lalu|token AI|biaya/i);
   });
@@ -383,10 +383,10 @@ describe('UX-2J: loading is announced, and a 403 points to the roles', () => {
     expect(line).toHaveAttribute('role', 'status');
     expect(line.className).toContain('sr-only');
     const panel = await region('Dukungan Nasabah');
-    expect(figureOf(panel, 'Kasus Antrean')).toBeNull();
+    expect(figureOf(panel, 'Kasus antrean')).toBeNull();
     hold.release();
-    expect(await screen.findByText('Ringkasan selesai dimuat.', {}, FIRST)).toHaveAttribute('role', 'status');
-    expect(figureOf(panel, 'Kasus Antrean')).toBe('7');
+    expect(await screen.findByText('Ringkasan selesai dimuat', {}, FIRST)).toHaveAttribute('role', 'status');
+    expect(figureOf(panel, 'Kasus antrean')).toBe('7');
   });
 
   it('403: the panel says access is gone (no figure, no "0"), and the way to the roles page is offered; another failure has no such link', async () => {

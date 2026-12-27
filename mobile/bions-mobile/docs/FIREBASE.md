@@ -43,6 +43,15 @@ Kembali ke backend BIONS: tulis `EXPO_PUBLIC_BACKEND=api` di `.env.development.l
 
 Nama pengguna disimpan di Authentication sebagai `u-<nama>@users.bions.example`, karena Firebase masuk dengan email.
 
+### Notifikasi order
+
+Saklarnya di Pengaturan → "Notifikasi order di HP" (bawaan: mati). Harga dihitung dari jam, jadi app sudah tahu kapan order akan terisi atau berakhir dan menjadwalkan notifikasinya di HP (`src/store/orderNotices.js`). Tidak ada server, FCM, atau kunci tambahan.
+
+- Muncul juga saat app tertutup, tetapi Android boleh menundanya sampai satu jam.
+- Order yang diubah dari HP lain baru ikut dijadwalkan ulang saat app di HP ini memuat data lagi. Keluar menghapus semua jadwal.
+- Expo Go 58.0.7 di Android (dicoba 27 Des 2026 di emulator Android 17): notifikasinya muncul, tetapi mengetuknya membuat Expo Go tertutup atau membuka beranda Expo Go. Ketukan yang membuka Detail order hanya bisa diuji di APK.
+- Dengan backend BIONS saklarnya masih "Belum tersedia": perlu pengirim FCM di backend, `google-services.json`, dan APK.
+
 ## 5. Batasnya
 
 - Paket gratis tidak punya kode server. Saldo dan pemeriksaan order dihitung di HP, jadi pengguna yang paham teknis bisa mengubah saldo virtualnya sendiri. Cukup untuk dev, tidak untuk produksi.

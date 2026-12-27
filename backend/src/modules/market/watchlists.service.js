@@ -15,6 +15,7 @@
 import { isUniqueViolation, violatedConstraint } from '../../db/oracleErrors.js';
 import { conflict, notFound } from '../../shared/errors.js';
 import { toDbTimestamp } from '../../shared/time.js';
+import { loadTradingStatus } from './tradingStatus.js';
 
 export const MAX_WATCHLISTS = 10;
 export const MAX_ITEMS_PER_WATCHLIST = 50;
@@ -23,11 +24,11 @@ const watchlistNotFound = () => notFound('WATCHLIST_NOT_FOUND', 'Watchlist not f
 const nameTaken = () => conflict('WATCHLIST_NAME_TAKEN', 'You already have a watchlist with this name.');
 
 export function createWatchlistsService({ db, repository, marketRepository, clock, marketConfig }) {
-  /** Adds age and staleness to a quote. Without an active policy a quote counts as stale. */
-  function withFreshness(quote, now, policy) {
+  /** Adds age, staleness and today's trading status to a quote. Without an active policy a quote counts as stale. */
+  function withFreshness(quote, now, policy, statusNow) {
     if (!quote) return null;
     const ageSeconds = Math.max(0, Math.floor((now.getTime() - new Date(quote.observedAt).getTime()) / 1000));
-    return { ...quote, ageSeconds, isStale: policy ? ageSeconds > policy.maxQuoteAgeSeconds : true };
+    return { ...quote, tradingStatus: statusNow(quote.tradingStatus), ageSeconds, isStale: policy ? ageSeconds > policy.maxQuoteAgeSeconds : true };
   }
 
   async function requireOwnList(connection, { watchlistId, userId }) {
@@ -42,11 +43,12 @@ export function createWatchlistsService({ db, repository, marketRepository, cloc
         const lists = await repository.listWatchlists(connection, userId);
         const items = await repository.listItemsWithQuotes(connection, { userId, datasetId: marketConfig.datasetId });
         const policy = await marketRepository.findActiveSimulationPolicy(connection);
+        const statusNow = await loadTradingStatus(connection, { marketRepository, venueId: marketConfig.venueId, now });
         return lists.map(({ itemCount: _count, ...list }) => ({
           ...list,
           items: items
             .filter((item) => item.watchlistId === list.watchlistId)
-            .map(({ watchlistId: _w, quote, ...item }) => ({ ...item, quote: withFreshness(quote, now, policy) })),
+            .map(({ watchlistId: _w, quote, ...item }) => ({ ...item, quote: withFreshness(quote, now, policy, statusNow) })),
         }));
       });
     },

@@ -1,4 +1,4 @@
-import { parseUtcInstant } from './dates.js';
+import { isValidBusinessDate, parseUtcInstant } from './dates.js';
 import { isValidId } from './identifiers.js';
 import { isCanonicalMoney } from './money.js';
 import { isProfileHandle } from './profileContract.js';
@@ -131,6 +131,7 @@ export function normalizeCash(body) {
     asOf: instant(data.asOf, 'asOf'),
     settledCash: money(data.settledCash, 'settledCash'),
     buyingPower: money(data.buyingPower, 'buyingPower'),
+    reservedForBuyOrders: money(data.reservedForBuyOrders, 'reservedForBuyOrders'),
   };
 }
 
@@ -201,6 +202,27 @@ export function normalizeIndices(body) {
       };
     }),
   };
+}
+
+/** GET /market/indices/{indexId}/bars -> the closing level of each day, oldest first. A day without a level is left out (there is nothing to draw for it). */
+export function normalizeIndexBars(body) {
+  const data = object(body, 'index bars');
+  return {
+    indexId: id(data.indexId, 'indexId'),
+    closes: list(data).map((item) => {
+      const bar = object(item, 'index bar');
+      if (!isValidBusinessDate(bar.sessionDate)) fail('sessionDate must be a business date');
+      return { date: bar.sessionDate, close: level(bar.close, 'close') };
+    }).filter((bar) => bar.close !== null).sort((a, b) => (a.date < b.date ? -1 : 1)),
+  };
+}
+
+/** GET /market/summary -> how the stocks did on the newest trading day. The volume is in shares, the value is money. */
+export function normalizeMarketSummary(body) {
+  const data = object(body, 'market summary');
+  if (!isValidBusinessDate(data.sessionDate)) fail('sessionDate must be a business date');
+  const counts = Object.fromEntries(['advancers', 'decliners', 'unchanged', 'volume', 'frequency'].map((name) => [name, whole(data[name], name)]));
+  return { sessionDate: data.sessionDate, ...counts, value: money(data.value, 'value') };
 }
 
 /** GET /research -> title, publisher, version and publication time of each document. */

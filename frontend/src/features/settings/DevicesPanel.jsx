@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, EmptyState, ErrorState, InlineNotice, LoadingState, Reveal, StatusBadge, Timestamp } from '../../components/index.js';
+import { Button, EmptyState, ErrorState, InlineNotice, LoadingState, NameDialog, Reveal, StatusBadge, Timestamp } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { SETTINGS_MESSAGES } from './messages.js';
 import { RevokeDeviceDialog } from './RevokeDeviceDialog.jsx';
@@ -7,14 +7,15 @@ import { SettingsCard } from './SettingsCard.jsx';
 
 /**
  * The "Perangkat & sesi" tab (FigCraft s31; Batch 17d, decision K4): the devices of the account, "Sesi ini" on the one the server marks as current, and "Keluarkan" ONLY on a device the list proves is another one (the rule is
- * features/settings/settingsModel.js describeDevices; it is explained next to every device that can not be removed). Removing asks for a confirmation first.
+ * features/settings/settingsModel.js describeDevices; it is explained next to every device that can not be removed). Removing asks for a confirmation first; "Ubah nama" gives any device another name.
  * It draws the view it is given and fetches nothing; the buttons only call callbacks.
  *
- * @param {{ view: object }} props `view` from useDeviceManagement: `list`, `busy`, `notice`, `onDismissNotice`, `onRecheck`, `onRevoke`
+ * @param {{ view: object }} props `view` from useDeviceManagement: `list`, `busy`, `notice`, `onDismissNotice`, `onRecheck`, `onRevoke`, `onRename`
  */
 export function DevicesPanel({ view }) {
   const { list, busy, notice } = view;
   const [target, setTarget] = useState(null);
+  const [renaming, setRenaming] = useState(null);
   const t = useT(SETTINGS_MESSAGES);
   const rows = list.data?.rows ?? [];
   const confirm = () => {
@@ -43,7 +44,7 @@ export function DevicesPanel({ view }) {
             {list.data.currentNotice ? <p role="status" className="mt-4 rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{list.data.currentNotice}</p> : null}
             <ul aria-label={t('devices.list')} className="mo-rows mt-6 divide-y divide-line">
               {rows.map((device) => {
-                const removing = busy?.deviceId === device.id;
+                const removing = busy?.kind === 'revoke' && busy.deviceId === device.id;
                 const hintId = `perangkat-${device.id}-alasan`;
                 return (
                   <li key={device.id} className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3 py-4">
@@ -56,6 +57,7 @@ export function DevicesPanel({ view }) {
                       <p className="mt-1 text-label text-ink-2">
                         {device.typeLabel} · {t('devices.lastSeen')}<Timestamp value={device.lastSeenAt} placeholder={t('devices.notSeen')} />
                       </p>
+                      <Button variant="link" className="min-h-11" disabled={busy !== null} aria-label={t('devices.renameOf', { name: device.name })} onClick={() => setRenaming(device)}>{t('devices.rename')}</Button>
                       {!device.revoke.available && device.revoke.reason && !device.current ? <p id={hintId} className="mt-1 text-caption text-ink-2">{device.revoke.reason}</p> : null}
                     </div>
                     {device.current ? (
@@ -81,6 +83,22 @@ export function DevicesPanel({ view }) {
         ) : null}
       </Reveal>
 
+      {renaming ? (
+        <NameDialog
+          title={t('rename.title')}
+          label={t('rename.label')}
+          initial={renaming.named ? renaming.name : ''}
+          maxLength={60}
+          confirm={t('rename.confirm')}
+          cancel={t('dialog.cancel')}
+          onConfirm={(name) => {
+            view.onRename(renaming.id, name);
+            setRenaming(null);
+          }}
+          onClose={() => setRenaming(null)}
+          returnFocusId="settings-title"
+        />
+      ) : null}
       {target ? <RevokeDeviceDialog device={target} onConfirm={confirm} onClose={() => setTarget(null)} returnFocusId="settings-title" /> : null}
     </SettingsCard>
   );

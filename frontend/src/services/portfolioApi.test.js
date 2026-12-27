@@ -14,7 +14,7 @@ describe('the Portofolio service', () => {
     expect(() => createPortfolioApi(null)).toThrow(TypeError);
     expect(() => createPortfolioApi({})).toThrow(TypeError);
     const api = createPortfolioApi(transportOf({}));
-    expect(Object.keys(api).sort()).toEqual(['getAccountRuns', 'getCash', 'getPerformance', 'listPositions']);
+    expect(Object.keys(api).sort()).toEqual(['getAccountRuns', 'getCash', 'getPerformance', 'listCashActivity', 'listPositions']);
     expect(Object.isFrozen(api)).toBe(true);
   });
 

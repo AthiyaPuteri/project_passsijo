@@ -56,7 +56,7 @@ describe('the write boundary', () => {
   it('has exactly three operations, all POST to /staff/support/cases/{id}/..., and the other write allowlists are unchanged (customer Support two, Staff Ops two)', () => {
     expect(STAFF_SUPPORT_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['assignCase', 'postMessage', 'resolveCase']);
     expect(SUPPORT_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['openCase', 'replyCase']);
-    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['changeServiceControl', 'replayOutboxEvent']);
+    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['changeServiceControl', 'replayOutboxEvent', 'revokeRole', 'setUserStatus', 'endSessions', 'openIncident', 'addIncidentStep', 'switchAssistant', 'approveAssistant']);
     expect(code('src/services/staffSupportWritePolicy.js')).not.toMatch(/'(PUT|PATCH|DELETE|GET)'|method:/);
   });
 

@@ -4,7 +4,7 @@ import { useReadResource } from '../../hooks/useReadResource.js';
 import { getMarketApi, getOrderApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { useWorkspaceAccount } from '../market/useWorkspaceAccount.js';
-import { buildEvents, buildFills, buildFunds } from './orderDetailModel.js';
+import { buildEvents, buildFills, buildFillTotals, buildFunds } from './orderDetailModel.js';
 import { useLanguage } from '../../i18n/index.js';
 import { shouldPollOrder } from './orderPolling.js';
 import { usePolledValue } from './usePolledValue.js';
@@ -93,6 +93,7 @@ export function useOrderDetail(orderId, { reconcile } = {}) {
         },
         funds: buildFunds(value),
         fills: buildFills(value.fills),
+        totals: buildFillTotals(value),
         events: buildEvents(value.events, language),
       },
     };

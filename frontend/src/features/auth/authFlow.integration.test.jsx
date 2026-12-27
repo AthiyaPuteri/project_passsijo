@@ -136,7 +136,7 @@ describe('login answered 202 and the code', () => {
     expect(rememberedPage()).toBe('/app/orders');
     expect(store()).toMatchObject({ status: 'verificationRequired', user: null, accessToken: null });
     expect(store().challenge).toMatchObject({ purpose: 'NEW_DEVICE_SIGN_IN', attemptsLeft: 5 });
-    expect(screen.getByText(/Kami mengirim kode 6 digit ke p\*+@example\.test\./)).toBeInTheDocument();
+    expect(screen.getByText(/Kami mengirim kode 6 digit ke p\*+@example\.test/)).toBeInTheDocument();
     expect(hits(mePath)).toHaveLength(0);
     expect(localStorage.length + sessionStorage.length).toBe(0);
     expect(screen.queryByRole('navigation', { name: 'Navigasi utama' })).not.toBeInTheDocument();
@@ -187,7 +187,7 @@ describe('login answered 202 and the code', () => {
     await screen.findByRole('heading', { level: 1, name: 'Masukkan kode dari email' });
     await enterCode(user, '111111');
     expect(await screen.findByRole('alert')).toHaveTextContent('Kode salah. Periksa kode di email Anda.');
-    expect(screen.getByText('Sisa percobaan: 4.')).toBeInTheDocument();
+    expect(screen.getByText('Sisa percobaan: 4')).toBeInTheDocument();
     expect(store().challenge.attemptsLeft).toBe(4);
     expect(store().status).toBe('verificationRequired');
     expect(screen.queryByText(/server text/)).not.toBeInTheDocument();
@@ -202,7 +202,7 @@ describe('login answered 202 and the code', () => {
     await screen.findByRole('heading', { level: 1, name: 'Masukkan kode dari email' });
     for (let attempt = 0; attempt < 5; attempt += 1) {
       await enterCode(user, '111111');
-      if (attempt < 4) await screen.findByText(`Sisa percobaan: ${4 - attempt}.`);
+      if (attempt < 4) await screen.findByText(`Sisa percobaan: ${4 - attempt}`);
     }
     expect(await screen.findByText('Terlalu banyak percobaan kode. Masuk lagi untuk meminta kode baru.')).toBeInTheDocument();
     expect(store().status).not.toBe('authenticated');
@@ -230,7 +230,7 @@ describe('failures of login', () => {
     const user = userEvent.setup();
     renderApp('/login', { status: 'anonymous' });
     await signInAs(user, 'raka_demo', 'salah-sekali');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Nama pengguna atau sandi tidak cocok.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Nama pengguna atau sandi tidak cocok');
     expect(screen.getByLabelText(/^Sandi/)).toHaveAttribute('aria-invalid', 'true');
     expect(store()).toMatchObject({ status: 'anonymous', user: null, accessToken: null });
     expect(hits(mePath)).toHaveLength(0);
@@ -250,7 +250,7 @@ describe('failures of login', () => {
     const user = userEvent.setup();
     renderApp('/login', { status: 'anonymous' });
     await signInAs(user, 'perangkat_dihapus');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Perangkat ini sudah dihapus dari akun Anda.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Perangkat ini sudah dihapus dari akun Anda');
   });
 
   it('a network failure of the login POST is an uncertain outcome (the server may have answered): the reload advice, form still usable', async () => {

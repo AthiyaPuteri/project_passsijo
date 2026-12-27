@@ -21,7 +21,7 @@ describe('accountWriteSetup', () => {
     const api = getAccountWriteApi();
     expect(getAccountWriteApi()).toBe(api);
     expect(getDeviceApi()).toBe(getDeviceApi());
-    expect(Object.keys(api).sort()).toEqual(['addWatchlistItem', 'createDefaultWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'revokeDevice']);
+    expect(Object.keys(api).sort()).toEqual(['addWatchlistItem', 'changeNotification', 'createDefaultWatchlist', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
     expect(Object.isFrozen(api)).toBe(true);
     expect(Object.keys(getDeviceApi())).toEqual(['listDevices']);
   });

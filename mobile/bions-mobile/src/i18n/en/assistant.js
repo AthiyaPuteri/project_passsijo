@@ -1,13 +1,11 @@
 export const assistantTexts = {
   assistantTitle: 'AI learning assistant',
-  assistantText: 'Ask about investing basics and the simulator rules. Every answer shows its sources.',
-  assistantOpen: 'Ask the assistant',
   assistantLead:
-    'Hi! Ask anything about the BIONS simulator and our learning material. The AI only answers from approved material and shows its sources.',
+    'Ask anything about the BIONS simulator and our learning material. The AI only answers from approved material and shows its sources.',
   assistantQuestion: 'Your question',
   assistantPrivacy:
     "Do not write passwords, account numbers or personal data. This chat is processed by Google's AI service (Gemini).",
-  assistantTooShort: 'Write at least 2 characters.',
+  assistantTooShort: 'Write at least 2 characters',
   assistantAsk: 'Ask',
   assistantAsking: 'Looking for an answer…',
   assistantSamplesTitle: 'Sample questions',

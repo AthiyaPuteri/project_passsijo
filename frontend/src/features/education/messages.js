@@ -4,10 +4,10 @@ import { defineMessages } from '../../i18n/index.js';
 export const EDUCATION_MESSAGES = defineMessages({
   id: {
     title: 'Asisten belajar AI',
-    lead: 'Hai! Tanya saja soal simulator BIONS dan materi belajar kami. AI hanya menjawab dari materi yang sudah disetujui, lengkap dengan sumbernya.',
+    lead: 'Tanya saja soal simulator BIONS dan materi belajar kami. AI hanya menjawab dari materi yang sudah disetujui, lengkap dengan sumbernya.',
     question: 'Pertanyaan Anda',
     privacy: 'Jangan tulis sandi, nomor rekening, atau data pribadi. Percakapan ini diproses oleh layanan AI Google (Gemini).',
-    tooShort: 'Tulis minimal 2 karakter.',
+    tooShort: 'Tulis minimal 2 karakter',
     ask: 'Tanya',
     asking: 'Mencari jawaban…',
     samples: 'Pertanyaan contoh',
@@ -25,10 +25,10 @@ export const EDUCATION_MESSAGES = defineMessages({
   },
   en: {
     title: 'AI learning assistant',
-    lead: 'Hi! Ask anything about the BIONS simulator and our learning material. The AI only answers from approved material and shows its sources.',
+    lead: 'Ask anything about the BIONS simulator and our learning material. The AI only answers from approved material and shows its sources.',
     question: 'Your question',
     privacy: 'Do not write passwords, account numbers or personal data. This chat is processed by Google\'s AI service (Gemini).',
-    tooShort: 'Write at least 2 characters.',
+    tooShort: 'Write at least 2 characters',
     ask: 'Ask',
     asking: 'Looking for an answer…',
     samples: 'Sample questions',

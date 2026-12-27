@@ -28,8 +28,7 @@ function server(handler) {
 beforeEach(() => {
   calls = [];
   store.clear();
-  store.set(TOKEN, 'rt0');
-  useAuthStore.setState({ status: 'signedIn', accessToken: 'at0', user: { userId: 1 }, notice: null });
+  useAuthStore.setState({ status: 'signedIn', accessToken: 'at0', refreshToken: 'rt0', user: { userId: 1 }, notice: null });
 });
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -104,8 +103,7 @@ test('a session the server already ended needs no warning; anything unconfirmed 
       path === '/auth/refresh' ? json(503, { error: { code: 'DATABASE_BUSY' } }) : refused('TOKEN_EXPIRED'),
   };
   for (const [name, handler] of Object.entries(failures)) {
-    store.set(TOKEN, 'rt0');
-    useAuthStore.setState({ status: 'signedIn', accessToken: 'at0', user: { userId: 1 }, notice: null });
+    useAuthStore.setState({ status: 'signedIn', accessToken: 'at0', refreshToken: 'rt0', user: { userId: 1 }, notice: null });
     server(handler);
     await logout();
     assert.equal(useAuthStore.getState().status, 'signedOut', name);

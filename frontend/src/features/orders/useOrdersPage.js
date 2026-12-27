@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { readRequestContext, useRequestContext } from '../../hooks/requestContext.js';
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { getMarketApi, getOrderApi } from '../../services/readTransport.js';
@@ -32,7 +32,7 @@ const authContextNow = () => `auth:${useAuthStore.getState().generation}`;
  *
  * @param {{ status: string | null, page: number }} filters the filters of the address (utils/orderFilters.js)
  */
-export function useOrdersPage({ status, page }) {
+export function useOrdersPage({ status, group = null, page }) {
   const orderApi = getOrderApi();
   const marketApi = getMarketApi();
   const authContext = useAuthStore((state) => `auth:${state.generation}`);
@@ -40,8 +40,8 @@ export function useOrdersPage({ status, page }) {
   const workspace = useWorkspaceAccount();
   const { accountId, runId, ready } = workspace;
 
-  const listKey = `orders:list:${status ?? '-'}:${page}`;
-  const readPage = ({ signal }) => orderApi.listOrders({ accountId, paperRunId: runId, status, page, pageSize: ORDERS_PAGE_SIZE, signal });
+  const listKey = `orders:list:${status ?? group ?? '-'}:${page}`;
+  const readPage = ({ signal }) => orderApi.listOrders({ accountId, paperRunId: runId, status, group, page, pageSize: ORDERS_PAGE_SIZE, signal });
   const orders = useReadResource(readPage, { key: listKey, context: requestContext, getContext: readRequestContext, enabled: ready });
   const poll = usePolledValue({
     task: readPage,
@@ -52,6 +52,10 @@ export function useOrdersPage({ status, page }) {
     getContext: readRequestContext,
   });
   const answer = poll.value ?? (orders.hasLoaded ? orders.data : null);
+  // The counts are of the run, whatever the tab: they stay on the tabs while another tab loads, and go when the run changes.
+  const [kept, setKept] = useState({ runId: null, counts: null });
+  if (answer && answer.counts !== kept.counts) setKept({ runId, counts: answer.counts });
+  const counts = kept.runId === runId ? kept.counts : null;
   const lots = useReadResource(({ signal }) => marketApi.listInstruments({ page: 1, pageSize: 100, signal }), { key: 'orders:lots', context: authContext, getContext: authContextNow });
 
   const language = useLanguage();
@@ -93,9 +97,9 @@ export function useOrdersPage({ status, page }) {
         runNumber: workspace.run?.runNumber ?? null,
       };
       list = { ...base, status: 'ready', stale: orders.isStale || poll.failed, error: orders.error, polling: poll.active && !poll.failed, data };
-      if (total === 0) list = { ...list, status: 'empty', reason: status === null ? 'none' : 'filtered' };
+      if (total === 0) list = { ...list, status: 'empty', reason: status === null && group === null ? 'none' : 'filtered' };
       else if (items.length === 0) list = { ...list, status: 'empty', reason: 'range' };
     }
-    return { hero, list };
-  }, [orders, answer, poll.active, poll.failed, lots, ready, workspace, page, status, language]);
+    return { hero, list: { ...list, counts } };
+  }, [orders, answer, counts, poll.active, poll.failed, lots, ready, workspace, page, status, group, language]);
 }

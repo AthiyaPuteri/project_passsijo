@@ -7,6 +7,7 @@ import TextArea from '../components/atoms/TextArea';
 import ChipGroup from '../components/molecules/ChipGroup';
 import Notice from '../components/molecules/Notice';
 import Screen from '../components/molecules/Screen';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
 import { texts } from '../i18n/texts';
 import { createCase } from '../services/supportService';
 import { space, useTheme } from '../theme';
@@ -29,6 +30,7 @@ export default function NewSupportCaseScreen({ navigation, route }) {
   const [failure, setFailure] = useState(null);
   const [isSending, setSending] = useState(false);
   const lock = useRef(false);
+  const allowLeaving = useDiscardGuard(navigation, subject.trim() !== '' || message.trim() !== '', isSending);
 
   async function send() {
     if (lock.current) return;
@@ -45,6 +47,7 @@ export default function NewSupportCaseScreen({ navigation, route }) {
         message: message.trim(),
         ...(orderId ? { orderId } : {}),
       });
+      allowLeaving();
       navigation.replace('SupportCase', { caseId: created.caseId });
     } catch (error) {
       setFailure(error);
@@ -54,6 +57,10 @@ export default function NewSupportCaseScreen({ navigation, route }) {
     }
   }
 
+  const checkCases = () => {
+    allowLeaving();
+    navigation.popTo('Help');
+  };
   const uncertain = failure && isUncertainSend(failure);
   return (
     <Screen title={texts.supportNewCase} onBack={() => navigation.goBack()} card>
@@ -64,7 +71,7 @@ export default function NewSupportCaseScreen({ navigation, route }) {
             kind="warning"
             title={texts.composeUncertainTitle}
             body={texts.supportCaseUncertainBody}
-            action={{ label: texts.supportCheckCases, onPress: () => navigation.popTo('Help') }}
+            action={{ label: texts.supportCheckCases, onPress: checkCases }}
           />
         ) : (
           <Notice kind="error" title={texts.postActionFailed} body={errorMessage(failure)} />

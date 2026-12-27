@@ -5,9 +5,10 @@ import { cx } from '../../utils/cx.js';
 import { PostCard } from '../profile/PostCard.jsx';
 import { PostSection } from '../profile/PostSection.jsx';
 import { ProfileAvatar } from '../profile/ProfileAvatar.jsx';
-import { ReportDialog } from '../profile/ProfileDialogs.jsx';
+import { DeleteDialog, ReportDialog } from '../profile/ProfileDialogs.jsx';
 import { ProfileLink, TEXT_LINK } from '../profile/ProfileLink.jsx';
 import { PostOpenerContext, postPath } from '../profile/profileLinks.js';
+import { CitedResearch } from './CitedResearch.jsx';
 import { CommunityRules } from './CommunityRules.jsx';
 import { describeEmptyFeed, describeSent } from './communityModel.js';
 import { COMMUNITY_MESSAGES } from './messages.js';
@@ -75,7 +76,7 @@ function Sent({ post }) {
 /**
  * The community (FigCraft "Komunitas"): write a post, and read what others wrote, one page of the server at a time. It draws the state of the reads it is given and fetches nothing.
  *
- * Not from the design: "Riset yang sering dirujuk" (the contract has no such list) and following from the list (a post does not say whether I follow its writer; the profile does).
+ * Not from the design: following from the list (a post does not say whether I follow its writer; the profile does).
  *
  * @param {object} props
  * @param {{ scope: 'all' | 'following', topic: string | null, page: number }} props.filters
@@ -84,13 +85,15 @@ function Sent({ post }) {
  * @param {object} props.me my profile, see useMyProfile
  * @param {object} props.topics see useTopics
  * @param {object} props.feed see PostSection
+ * @param {object} props.cited the read of the research that posts cite most
  * @param {object} props.actions see useCommunityPage
  */
-export function CommunityPage({ filters, onFilter, onPageChange, me, topics, feed, actions }) {
+export function CommunityPage({ filters, onFilter, onPageChange, me, topics, feed, cited, actions }) {
   const t = useT(COMMUNITY_MESSAGES);
   const language = useLanguage();
   const [sent, setSent] = useState(null);
   const [reported, setReported] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const { scope, topic } = filters;
 
   const write = async (body) => {
@@ -102,6 +105,10 @@ export function CommunityPage({ filters, onFilter, onPageChange, me, topics, fee
   const report = (post) => {
     actions.clearMessages(); // an old failure does not belong to the dialog that opens now
     setReported(post);
+  };
+  const askDelete = (post) => {
+    actions.clearMessages();
+    setDeleting(post);
   };
   const showAll = topic === null ? null : <Button variant="secondary" onClick={() => onFilter({ scope, topic: null })}>{t('showAllTopics')}</Button>;
 
@@ -134,7 +141,7 @@ export function CommunityPage({ filters, onFilter, onPageChange, me, topics, fee
                 onSend={write}
                 onUpload={actions.upload}
                 avatar={<ProfileAvatar name={me.data?.displayName} size="post" />}
-                prompt={me.data?.displayName ? t('prompt', { name: me.data.displayName.split(' ')[0] }) : undefined}
+                prompt={t('writePost')}
               />
             ) : null}
           </section>
@@ -155,12 +162,17 @@ export function CommunityPage({ filters, onFilter, onPageChange, me, topics, fee
                 message={actions.messages[`post:${post.postId}`]}
                 onReact={me.status === 'none' ? null : actions.react}
                 onReport={report}
+                onDelete={askDelete}
               />
             )}
           />
         </div>
-        <CommunityRules />
+        <div className="flex min-w-0 flex-col gap-6 lg:sticky lg:top-6">
+          <CitedResearch read={cited} />
+          <CommunityRules />
+        </div>
       </div>
+      {deleting ? <DeleteDialog post={deleting} actions={actions} onClose={() => setDeleting(null)} returnFocusId={TITLE_ID} /> : null}
       {reported ? <ReportDialog post={reported} pending={actions.pending.report === true} message={actions.messages.report} onReport={actions.report} onClose={() => setReported(null)} returnFocusId={TITLE_ID} /> : null}
     </div>
   );

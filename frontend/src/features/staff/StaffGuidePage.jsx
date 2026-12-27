@@ -48,12 +48,12 @@ export function StaffGuidePage({ openPages = [] }) {
               <li key={page} className="flex min-w-0 flex-wrap items-center gap-3 py-3 sm:flex-nowrap">
                 <IconTile name={PAGE_ICONS[page]} tone="quiet" />
                 <div className="min-w-0 flex-1 basis-48">
-                  <p className="text-body font-bold text-ink">{t(`guide.${page}`)}</p>
+                  <p className="text-body font-bold text-ink">{t(`page.${page}`)}</p>
                   <p className="text-label text-ink-2">{t(`guide.${page}Text`)}</p>
                   <p className="text-caption text-ink-2">{t('guide.roles')}{STAFF_GRANTS.filter((code) => STAFF_PAGES[page].grants.includes(code)).map((code) => describeGrant(code, language)).join(', ')}</p>
                 </div>
                 {openPages.includes(page) ? (
-                  <StaffLink to={STAFF_PAGES[page].path} aria-label={t('openPage', { page: t(`guide.${page}`) })}>{t('open')}<Icon name="arrow-forward" size={18} className="mo-arrow ml-1.5" /></StaffLink>
+                  <StaffLink to={STAFF_PAGES[page].path} aria-label={t('openPage', { page: t(`page.${page}`) })}>{t('open')}<Icon name="arrow-forward" size={18} className="mo-arrow ml-1.5" /></StaffLink>
                 ) : (
                   <p className="flex items-center gap-1.5 text-caption text-ink-2"><Icon name="lock" size={16} />{t('guide.closed')}</p>
                 )}

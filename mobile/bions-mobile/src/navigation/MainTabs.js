@@ -1,4 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { View } from 'react-native';
+import AssistantButton from '../components/molecules/AssistantButton';
 import TabBar from '../components/molecules/TabBar';
 import { texts } from '../i18n/texts';
 import CommunityScreen from '../screens/CommunityScreen';
@@ -14,13 +16,23 @@ const Tab = createBottomTabNavigator();
  * Lima tab sesuai desain (bilah tab H1, A6): Beranda · Investasi · Riset · Komunitas · Profil.
  * Fase 2 membuka Riset, Komunitas, dan Profil (keputusan pemilik 17 Des 2026, menggantikan guide §6.1 MVP).
  * Header bawaan dimatikan: setiap layar memakai Screen (label Simulasi di atas header).
+ * Tombol asisten mengambang di atas isi kelima tab, seperti di web.
  *
  * @returns {JSX.Element}
  */
 export default function MainTabs() {
   useLanguage();
   return (
-    <Tab.Navigator screenOptions={{ headerShown: false }} tabBar={(props) => <TabBar {...props} />}>
+    <Tab.Navigator
+      screenOptions={{ headerShown: false }}
+      tabBar={(props) => <TabBar {...props} />}
+      screenLayout={({ children, navigation }) => (
+        <View style={{ flex: 1 }}>
+          {children}
+          <AssistantButton onPress={() => navigation.navigate('Assistant')} />
+        </View>
+      )}
+    >
       <Tab.Screen name="Home" component={HomeScreen} options={{ title: texts.tabHome, tabBarIconName: 'house' }} />
       <Tab.Screen
         name="Invest"

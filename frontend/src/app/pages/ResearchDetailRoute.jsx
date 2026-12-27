@@ -1,13 +1,14 @@
-import { Link, useParams, useSearchParams } from 'react-router';
+import { useParams, useSearchParams } from 'react-router';
 import { ResearchDetailPage } from '../../features/research/ResearchDetailPage.jsx';
 import { ResearchLinkContext } from '../../features/research/researchLinks.js';
 import { useResearchDetail } from '../../features/research/useResearchDetail.js';
 import { useResearchDownload } from '../../features/research/useResearchDownload.js';
 import { parseRouteId } from '../../utils/identifiers.js';
 import { parseVersionParam } from '../../utils/researchFilters.js';
+import { ReturnLink } from '../ReturnLink.jsx';
 import { NotFoundPage } from './NotFoundPage.jsx';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ReturnLink {...props} />;
 
 function Detail({ documentId, versionNo }) {
   const view = useResearchDetail({ documentId, versionNo });

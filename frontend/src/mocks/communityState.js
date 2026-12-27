@@ -1,12 +1,13 @@
 import { HttpResponse } from 'msw';
-import { IMAGE_MAX_BYTES, IMAGE_TYPES, isTopicSlug, MAX_SYMBOLS, MAX_TOPICS, POST_LIMITS } from '../utils/postContract.js';
-import { checkProfileInput, REACTIONS, REPORT_DETAIL_MAX, REPORT_REASONS } from '../utils/profileContract.js';
+import { IMAGE_MAX_BYTES, isTopicSlug, MAX_RESEARCH_LINKS, MAX_SYMBOLS, MAX_TOPICS, PDF_MAX_BYTES, PDF_TYPE, POST_FILE_TYPES, POST_LIMITS } from '../utils/postContract.js';
+import { checkProfileInput, COVER_CODES, REACTIONS, RELATIONSHIPS, REPORT_DETAIL_MAX, REPORT_REASONS } from '../utils/profileContract.js';
 import { utf8ByteLength } from '../utils/textLimits.js';
 import { clone, errorResponse, fieldIssue, jsonResponse, notFound, validationError } from './http.js';
 import { MOCK_NOW } from './data/anchor.js';
 import { feed, follows as seedFollows, profiles as seedProfiles, replies as seedReplies, topics as knownTopics } from './data/community.js';
 import { postPictures } from './data/postPictures.js';
 import { instruments } from './data/instruments.js';
+import { researchForStaff } from './researchState.js';
 
 /**
  * What a customer can change in the community, in memory of THIS page: profiles, posts and replies, follows, blocks, reactions and reports. Loading the page again starts from the dataset, like every other part
@@ -18,8 +19,8 @@ import { instruments } from './data/instruments.js';
  * Writing: at most 10 posts and replies in an hour, an edit names the revision it started from, and a text that promises a sure profit is HELD_FOR_REVIEW. ASUMSI: only that screening rule of the backend is here, the
  * clock stands still (so "an hour" is "since the page was loaded"), and nobody ever decides about a held post.
  *
- * Pictures: POST /uploads keeps the file of a customer, and a post names it by its id (at most 4, each used by one post only); GET /posts/{id}/attachments/{id} gives it back to whoever may see the post.
- * ASUMSI: there is no virus scanner here, so an upload is CLEAN at once, and only the picture types a post may have are taken (no PDF).
+ * Files: POST /uploads keeps the file of a customer, and a post names it by its id (at most 4, each used by one post only); GET /posts/{id}/attachments/{id} gives it back to whoever may see the post.
+ * ASUMSI: there is no virus scanner here, so an upload is CLEAN at once.
  */
 const MAX_POSTS_PER_HOUR = 10;
 const SURE_PROFIT = /\b(pasti (naik|untung|cuan)|dijamin (untung|naik|cuan)|tanpa risiko)\b/i;
@@ -75,7 +76,7 @@ const postNotFound = () => notFound('POST_NOT_FOUND', 'Post not found.');
 const conflict = (code, message) => errorResponse({ status: 409, code, message });
 const profileRequired = () => conflict('PROFILE_REQUIRED', 'Make a community profile first.');
 
-const asMine = (profile) => ({ handle: profile.handle, displayName: profile.displayName, bio: profile.bio, badge: profile.badge, createdAt: profile.createdAt });
+const asMine = (profile) => ({ handle: profile.handle, displayName: profile.displayName, bio: profile.bio, badge: profile.badge, coverCode: profile.coverCode ?? null, createdAt: profile.createdAt });
 const relationOf = (userId, target) => ({ handle: target.handle, following: follows.has(edge(userId, target.userId)), followedBy: follows.has(edge(target.userId, userId)), blocking: blocks.has(edge(userId, target.userId)) });
 
 function countsOf(post, viewerId) {
@@ -163,6 +164,7 @@ export function readProfile(userId, handle) {
     displayName: target.displayName,
     bio: target.bio,
     badge: target.badge,
+    coverCode: target.coverCode ?? null,
     joinedAt: target.createdAt,
     stats: {
       followers: [...follows].filter((key) => key.endsWith(ending)).length,
@@ -197,11 +199,12 @@ export function listFollows(userId, handle, list) {
 
 /** The shape and the lengths of the profile body (what the backend's validation checks BEFORE the service): a refusal, or null. */
 function profileShapeProblem(input) {
-  const known = ['handle', 'displayName', 'bio'];
+  const known = ['handle', 'displayName', 'bio', 'coverCode'];
   const isObject = input !== null && typeof input === 'object' && !Array.isArray(input);
   if (!isObject || typeof input.handle !== 'string' || typeof input.displayName !== 'string' || Object.keys(input).some((key) => !known.includes(key)) || !['string', 'undefined'].includes(typeof (input.bio ?? undefined))) {
     return validationError([fieldIssue('body', null, 'INVALID_TYPE', 'Send handle, displayName and optionally bio.')]);
   }
+  if (input.coverCode !== undefined && input.coverCode !== null && !COVER_CODES.includes(input.coverCode)) return validationError([fieldIssue('body', 'coverCode', 'INVALID_VALUE', 'Not a cover.')]);
   const { errors } = checkProfileInput({ handle: input.handle, displayName: input.displayName, bio: input.bio ?? '' });
   const details = ['displayName', 'bio'].filter((field) => errors[field]).map((field) => fieldIssue('body', field, 'TOO_BIG', 'Too long or empty.'));
   return details.length > 0 ? validationError(details) : null;
@@ -210,7 +213,8 @@ function profileShapeProblem(input) {
 export function saveMyProfile(userId, input) {
   const problem = profileShapeProblem(input);
   if (problem) return problem;
-  const { body, errors } = checkProfileInput({ handle: input.handle, displayName: input.displayName, bio: input.bio ?? '' });
+  const { body: texts, errors } = checkProfileInput({ handle: input.handle, displayName: input.displayName, bio: input.bio ?? '' });
+  const body = { ...texts, ...(input.coverCode === undefined ? {} : { coverCode: input.coverCode }) }; // left out: kept
   const reserved = RESERVED_HANDLE_PARTS.some((part) => body.handle.includes(part));
   if (errors.handle || reserved) {
     return errorResponse({ status: 400, code: 'HANDLE_NOT_ALLOWED', message: 'This handle can not be used.', details: [fieldIssue('body', 'handle', errors.handle ? 'HANDLE_FORMAT' : 'HANDLE_RESERVED', 'This handle can not be used.')] });
@@ -295,6 +299,7 @@ function typeOfBytes(bytes) {
   const starts = (...head) => head.every((value, index) => bytes[index] === value);
   if (starts(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)) return 'image/png';
   if (starts(0xff, 0xd8, 0xff)) return 'image/jpeg';
+  if (starts(0x25, 0x50, 0x44, 0x46, 0x2d)) return PDF_TYPE;
   if (starts(0x52, 0x49, 0x46, 0x46) && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') return 'image/webp';
   return null;
 }
@@ -302,9 +307,10 @@ function typeOfBytes(bytes) {
 /** POST /uploads: the raw file of a customer, kept for a post to name. */
 export function receiveUpload(userId, { contentType, bytes }) {
   const type = String(contentType ?? '').split(';')[0].trim().toLowerCase();
-  if (!IMAGE_TYPES.includes(type)) return errorResponse({ status: 415, code: 'UNSUPPORTED_FILE_TYPE', message: 'Send a PNG, JPEG or WebP picture.' });
+  if (!POST_FILE_TYPES.includes(type)) return errorResponse({ status: 415, code: 'UNSUPPORTED_FILE_TYPE', message: 'Send a PNG, JPEG or WebP picture, or a PDF.' });
   if (bytes.length === 0) return errorResponse({ status: 400, code: 'EMPTY_FILE', message: 'The file is empty.' });
-  if (bytes.length > IMAGE_MAX_BYTES) return errorResponse({ status: 413, code: 'FILE_TOO_LARGE', message: 'The file is too large.', details: [{ maxBytes: IMAGE_MAX_BYTES }] });
+  const maxBytes = type === PDF_TYPE ? PDF_MAX_BYTES : IMAGE_MAX_BYTES;
+  if (bytes.length > maxBytes) return errorResponse({ status: 413, code: 'FILE_TOO_LARGE', message: 'The file is too large.', details: [{ maxBytes }] });
   if (typeOfBytes(bytes) !== type) return errorResponse({ status: 415, code: 'FILE_TYPE_MISMATCH', message: 'The bytes are not the declared type.' });
   lastId += 1;
   uploads.set(lastId, { fileId: lastId, userId, type, bytes, usedBy: null });
@@ -332,6 +338,22 @@ function attachFiles(userId, ids, postId, before = []) {
   };
 }
 
+/** The research a post cites, as its links, or why it can not be cited: a post is public, so only a published version of a document everyone may read. */
+function citeResearch(links) {
+  const isLink = (link) => link !== null && typeof link === 'object' && [link.documentId, link.versionNo].every((value) => Number.isSafeInteger(value) && value > 0) && RELATIONSHIPS.includes(link.relationship);
+  if (!Array.isArray(links) || links.length > MAX_RESEARCH_LINKS || !links.every(isLink) || new Set(links.map((link) => `${link.documentId}/${link.versionNo}`)).size !== links.length) {
+    return { refusal: validationError([fieldIssue('body', 'researchLinks', 'INVALID_VALUE', `At most ${MAX_RESEARCH_LINKS} different research versions.`)]) };
+  }
+  const { documents } = researchForStaff();
+  const cited = links.map(({ documentId, versionNo, relationship }) => {
+    const document = documents.find((item) => item.documentId === documentId && item.accessClass === 'PUBLIC' && item.versions.some((version) => version.versionNo === versionNo && ['PUBLISHED', 'SUPERSEDED'].includes(version.status)));
+    return { relationship, available: document !== undefined, documentId, versionNo, title: document?.title };
+  });
+  const missing = cited.filter((link) => !link.available);
+  if (missing.length === 0) return { researchLinks: cited };
+  return { refusal: errorResponse({ status: 400, code: 'RESEARCH_NOT_CITABLE', message: 'A post can only cite published research that everyone may read.', details: missing.map((link) => fieldIssue('body', 'researchLinks', 'NOT_CITABLE', `Research ${link.documentId} version ${link.versionNo} cannot be cited.`)) }) };
+}
+
 /** GET /posts/{id}/attachments/{attachmentId}: the file, for whoever may see the post (others: a clean one only). */
 export function readAttachment(userId, postId, attachmentId) {
   const post = findPost(postId, userId);
@@ -340,7 +362,7 @@ export function readAttachment(userId, postId, attachmentId) {
   const picture = pictures.get(attachmentId);
   if (!file || !picture || (file.status !== 'CLEAN' && post.authorUserId !== userId)) return notFound('ATTACHMENT_NOT_FOUND', 'Attachment not found.');
   if (file.status !== 'CLEAN') return conflict('FILE_NOT_AVAILABLE', 'This file is not available.');
-  return new HttpResponse(picture.bytes, { status: 200, headers: { 'Content-Type': picture.type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' } });
+  return new HttpResponse(picture.bytes, { status: 200, headers: { 'Content-Type': picture.type, 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff', ...(picture.type === PDF_TYPE ? { 'Content-Disposition': 'attachment; filename="lampiran.pdf"' } : {}) } });
 }
 
 const refuseExtra = (extra) => errorResponse({ status: 400, code: 'FIELD_NOT_ALLOWED_ON_REPLY', message: 'A reply has only a body and a conflict disclosure.', details: extra.map((field) => fieldIssue('body', field, 'NOT_ALLOWED_ON_REPLY', 'Remove this field.')) });
@@ -363,6 +385,8 @@ export function writePost(userId, input, parentPostId = null) {
   if ((written.get(userId) ?? 0) >= MAX_POSTS_PER_HOUR) return errorResponse({ status: 429, code: 'TOO_MANY_POSTS', message: `You can write at most ${MAX_POSTS_PER_HOUR} posts and replies per hour.`, retryAfterSeconds: 3600 });
   const { refusal, topics = [], symbols = [] } = readTags(input);
   if (refusal) return refusal;
+  const { refusal: citeRefusal, researchLinks } = citeResearch(input.researchLinks ?? []);
+  if (citeRefusal) return citeRefusal;
   const postId = Math.max(...posts.map((post) => post.postId)) + 1;
   const { refusal: fileRefusal, attachments = [] } = input.attachments === undefined ? {} : attachFiles(userId, input.attachments, postId);
   if (fileRefusal) return fileRefusal;
@@ -382,7 +406,7 @@ export function writePost(userId, input, parentPostId = null) {
     topics,
     symbols,
     attachments,
-    researchLinks: [],
+    researchLinks,
     reactions: { LIKE: 0, USEFUL: 0 },
     moderation,
   };
@@ -408,14 +432,36 @@ export function editPost(userId, postId, input) {
   if (post.revisionNo !== input.expectedRevisionNo) return conflict('REVISION_CONFLICT', 'The post changed since you opened it. Reload it and edit again.');
   const { refusal, ...tags } = readTags(input);
   if (refusal) return refusal;
+  const { refusal: citeRefusal, researchLinks } = input.researchLinks === undefined ? { researchLinks: post.researchLinks } : citeResearch(input.researchLinks); // left out: kept
+  if (citeRefusal) return citeRefusal;
   const { refusal: fileRefusal, attachments } = input.attachments === undefined ? { attachments: post.attachments } : attachFiles(userId, input.attachments, post.postId, post.attachments); // left out: kept
   if (fileRefusal) return fileRefusal;
   const revisionNo = post.revisionNo + 1;
   const moderation = screen(content, revisionNo);
   pastRevisions.set(postId, [...(pastRevisions.get(postId) ?? []), { revisionNo: post.revisionNo, createdAt: post.updatedAt, content: clone(post.content), sponsorship: clone(post.sponsorship), hidden: post.status !== 'PUBLISHED' }]);
-  Object.assign(post, { content, sponsorship: { sponsored: sponsorName !== null, sponsorName }, ...tags, attachments, revisionNo, edited: true, updatedAt: MOCK_NOW });
+  Object.assign(post, { content, sponsorship: { sponsored: sponsorName !== null, sponsorName }, ...tags, attachments, researchLinks, revisionNo, edited: true, updatedAt: MOCK_NOW });
   if (moderation) Object.assign(post, { status: 'HELD_FOR_REVIEW', moderation }); // a held post stays held, also when the new text is fine
   return jsonResponse(asSeenBy(post, userId));
+}
+
+/** DELETE /posts/{id}: gone for everybody, its replies with it. */
+export function deletePost(userId, postId) {
+  if (!profileOfUser(userId)) return profileRequired();
+  const post = findPost(postId, userId);
+  if (!post) return postNotFound();
+  if (post.authorUserId !== userId) return errorResponse({ status: 403, code: 'NOT_YOUR_POST', message: 'Only the author can delete a post.' });
+  posts = posts.filter((item) => item.postId !== postId && item.parentPostId !== postId);
+  return new HttpResponse(null, { status: 204 });
+}
+
+/** How many published posts of the last `days` days link to each research document (GET /research/most-cited). @returns {Map<number, number>} */
+export function countCitations(days) {
+  const since = Date.parse(MOCK_NOW) - days * 86_400_000;
+  const counts = new Map();
+  for (const post of posts.filter((item) => isPublic(item) && Date.parse(item.publishedAt) >= since)) {
+    for (const documentId of new Set(post.researchLinks.filter((link) => link.available).map((link) => link.documentId))) counts.set(documentId, (counts.get(documentId) ?? 0) + 1);
+  }
+  return counts;
 }
 
 /**

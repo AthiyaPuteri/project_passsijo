@@ -17,24 +17,31 @@ export const MAX_TOPICS = 3;
 export const MAX_SYMBOLS = 5;
 
 /**
- * A post has at most ONE picture in this app (the contract allows up to 4 files of any kind; nothing here attaches another). It is uploaded first (POST /uploads, the raw file) and then named by its file id.
- * The size is the backend's default UPLOAD_IMAGE_MAX_BYTES: a server with another limit says so itself (413 FILE_TOO_LARGE).
+ * A post has at most ONE picture and ONE PDF in this app. Each is uploaded first (POST /uploads, the raw file) and then named by its file id.
+ * The sizes are the backend's defaults (UPLOAD_IMAGE_MAX_BYTES, UPLOAD_PDF_MAX_BYTES): a server with another limit says so itself (413 FILE_TOO_LARGE).
+ * shortcut: one picture and one PDF where the contract allows 4 files of any kind, take a list of files when writers ask for more.
  */
 export const IMAGE_TYPES = Object.freeze(['image/png', 'image/jpeg', 'image/webp']);
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
+export const PDF_TYPE = 'application/pdf';
+export const PDF_MAX_BYTES = 10 * 1024 * 1024;
+export const POST_FILE_TYPES = Object.freeze([...IMAGE_TYPES, PDF_TYPE]);
+export const MAX_RESEARCH_LINKS = 3;
 
 /**
- * What is wrong with a chosen picture before it is sent, or null. The server looks at the bytes themselves; this only spares a wasted upload.
+ * What is wrong with a chosen file before it is sent, or null. The server looks at the bytes themselves; this only spares a wasted upload.
  * @param {{ type: string, size: number }} file
  * @param {string} [language] src/i18n
  */
-export function checkImageFile(file, language = 'id') {
+const checkFile = (kind, types, maxBytes) => (file, language = 'id') => {
   const say = wordsIn(POST_CONTRACT_MESSAGES, language);
-  if (!IMAGE_TYPES.includes(String(file?.type ?? '').toLowerCase())) return say('image.type');
-  if (!(file.size > 0)) return say('image.empty');
-  if (file.size > IMAGE_MAX_BYTES) return say('image.tooLarge');
+  if (!types.includes(String(file?.type ?? '').toLowerCase())) return say(`${kind}.type`);
+  if (!(file.size > 0)) return say(`${kind}.empty`);
+  if (file.size > maxBytes) return say(`${kind}.tooLarge`);
   return null;
-}
+};
+export const checkImageFile = checkFile('image', IMAGE_TYPES, IMAGE_MAX_BYTES);
+export const checkPdfFile = checkFile('pdf', [PDF_TYPE], PDF_MAX_BYTES);
 
 /** Limits of the contract, in characters AND in UTF-8 bytes (an emoji counts as four). `label` is the Indonesian name (the mock API uses it); fieldLabel gives it in a language. */
 export const POST_LIMITS = Object.freeze({
@@ -104,6 +111,7 @@ export const toPostInput = (post = null) => ({
   ...Object.fromEntries(TEXT_FIELDS.map((field) => [field, typed(post?.[field])])),
   topics: post ? post.topics.map((topic) => topic.slug) : [],
   symbols: post ? post.symbols.join(', ') : '',
+  researchLinks: post ? post.researchLinks.filter((link) => link.documentId !== null && link.versionNo !== null) : [], // one that is no longer available can not be cited again
 });
 export const toReplyInput = (reply = null) => Object.fromEntries(REPLY_FIELDS.map((field) => [field, typed(reply?.[field])]));
 
@@ -124,6 +132,10 @@ function checkTexts(input, fields, language) {
   return { body, errors };
 }
 
+/** What the server takes of a research link: the title is only for the form. */
+const linksOf = (links) => links.map(({ documentId, versionNo, relationship }) => ({ documentId, versionNo, relationship }));
+const linkKeys = (links) => links.map((link) => `${link.documentId}/${link.versionNo}/${link.relationship}`);
+
 const sameList = (a, b) => a.length === b.length && [...a].sort().every((value, index) => value === [...b].sort()[index]);
 
 /**
@@ -143,6 +155,7 @@ export function checkPostInput(input, original = null, language = 'id') {
   const before = toPostInput(original);
   if (!sameList(input.topics, before.topics)) body.topics = [...input.topics];
   if (!sameList(symbols, original ? original.symbols : [])) body.symbols = symbols;
+  if (!sameList(linkKeys(input.researchLinks), linkKeys(before.researchLinks))) body.researchLinks = linksOf(input.researchLinks);
   return { body, errors };
 }
 
@@ -155,6 +168,7 @@ export function saysTheSame(post, sent) {
   return Object.entries(sent).every(([field, value]) => {
     if (field === 'topics') return sameList(post.topics.map((topic) => topic.slug), value);
     if (field === 'symbols') return sameList(post.symbols, value);
+    if (field === 'researchLinks') return sameList(linkKeys(post.researchLinks), linkKeys(value));
     if (field === 'attachments') return sameList(post.attachments.map((file) => file.fileId), value); // only the writer sends them, and the writer sees the file ids
     return (post[field] ?? null) === value;
   });

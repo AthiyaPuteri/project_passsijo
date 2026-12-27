@@ -4,12 +4,11 @@ import Card from '../atoms/Card';
 import SectionHeader from './SectionHeader';
 
 /**
- * Kartu satu bagian halaman: judul (dengan tag, keterangan, atau tautan) lalu isinya. Isi berupa baris yang mengatur
+ * Kartu satu bagian halaman: judul (dengan keterangan atau tautan) lalu isinya. Isi berupa baris yang mengatur
  * padding samping sendiri (20), supaya latar baris yang ditekan mengisi seluruh lebar kartu.
  *
  * @param {object} props
  * @param {string} props.title
- * @param {{ tone: 'invest'|'learn'|'connect', label: string }} [props.pillar]
  * @param {string} [props.meta]
  * @param {string} [props.linkLabel]
  * @param {() => void} [props.onPressLink]
@@ -17,10 +16,10 @@ import SectionHeader from './SectionHeader';
  * @param {import('react').ReactNode} props.children
  * @returns {JSX.Element}
  */
-export default function SectionCard({ title, pillar, meta, linkLabel, onPressLink, inset = true, children }) {
+export default function SectionCard({ title, meta, linkLabel, onPressLink, inset = true, children }) {
   return (
     <Card flush inset={inset}>
-      <SectionHeader title={title} pillar={pillar} meta={meta} linkLabel={linkLabel} onPressLink={onPressLink} />
+      <SectionHeader title={title} meta={meta} linkLabel={linkLabel} onPressLink={onPressLink} />
       <View style={{ paddingBottom: space.s12 }}>{children}</View>
     </Card>
   );

@@ -69,27 +69,27 @@ test('estimate 400 details (upstream backend shape) map to messages', () => {
     code: 'VALIDATION_FAILED',
     details: [{ location: 'query', field: 'limitPrice', issue, message: 'English text', ...extra }],
   });
-  assert.equal(orderErrorMessage(error('INVALID_PRICE_STEP', { priceStep: '25.00' })), 'Harga harus kelipatan 25.');
+  assert.equal(orderErrorMessage(error('INVALID_PRICE_STEP', { priceStep: '25.00' })), 'Harga harus kelipatan 25');
   assert.equal(
     orderErrorMessage(error('PRICE_OUTSIDE_LIMIT', { lowerLimit: '4280.00', upperLimit: '6420.00', referencePrice: '5350.00' })),
-    'Harga harus di rentang 4.280–6.420.',
+    'Harga harus di rentang 4.280–6.420',
   );
   assert.equal(
     orderErrorMessage(error('ORDER_VALUE_TOO_LARGE', { maxOrderValue: '1000000000.00' })),
-    'Nilai order melebihi batas Rp1.000.000.000,00 per order.',
+    'Nilai order melebihi batas Rp1.000.000.000,00 per order',
   );
-  assert.equal(orderErrorMessage(error('INVALID_LOT_MULTIPLE', { lotSize: 100 })), 'Jumlah harus kelipatan 1 lot (100 lembar).');
+  assert.equal(orderErrorMessage(error('INVALID_LOT_MULTIPLE', { lotSize: 100 })), 'Jumlah harus kelipatan 1 lot (100 lembar)');
   assert.match(orderErrorMessage(error('FEES_EXCEED_VALUE')), /Biaya jual/);
 });
 
 test('estimate 409 details map to messages', () => {
   assert.equal(
     orderErrorMessage({ status: 409, code: 'INSUFFICIENT_BUYING_POWER', details: { required: '5508137.50', available: '4992500.00' } }),
-    'Dana yang perlu ditahan Rp5.508.137,50, termasuk biaya, melebihi daya beli Rp4.992.500,00.',
+    'Dana yang perlu ditahan Rp5.508.137,50, termasuk biaya, melebihi daya beli Rp4.992.500,00',
   );
   assert.equal(
     orderErrorMessage({ status: 409, code: 'INSUFFICIENT_SHARES', details: { required: 500, available: 300 } }),
-    'Saham yang bisa dijual hanya 3 lot.',
+    'Saham yang bisa dijual hanya 3 lot',
   );
   assert.match(orderErrorMessage({ status: 409, code: 'INSUFFICIENT_SHARES', details: { required: 100, available: 0 } }), /setelah settle/);
 });

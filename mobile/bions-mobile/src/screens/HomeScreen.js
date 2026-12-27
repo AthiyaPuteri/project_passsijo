@@ -8,7 +8,6 @@ import HomeShortcuts from '../components/molecules/HomeShortcuts';
 import InlineError from '../components/molecules/InlineError';
 import LatestOrders from '../components/molecules/LatestOrders';
 import LatestPosts from '../components/molecules/LatestPosts';
-import AssistantCard from '../components/molecules/AssistantCard';
 import LatestResearch from '../components/molecules/LatestResearch';
 import NextSteps from '../components/molecules/NextSteps';
 import Notice from '../components/molecules/Notice';
@@ -31,7 +30,7 @@ import { texts } from '../i18n/texts';
 import { useAccountStore } from '../store/useAccountStore';
 import { useAuthStore } from '../store/useAuthStore';
 import { usePreferencesStore } from '../store/usePreferencesStore';
-import { cardMargin, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, space, useTheme } from '../theme';
 import { dayChange } from '../utils/market';
 import { allWatched } from '../utils/watchlists';
 
@@ -39,8 +38,8 @@ import { allWatched } from '../utils/watchlists';
 const STRIP_LIMIT = 8;
 
 /**
- * Beranda, dengan susunan seperti Beranda web di lebar HP: pita Pantauan, panel sambutan dengan akun yang ditampilkan,
- * Total ekuitas, Posisi saham, Order terbaru, tiga langkah berikutnya, Riset terbaru, Asisten belajar, Diskusi komunitas, penafian.
+ * Beranda, dengan susunan seperti Beranda web di lebar HP: pita Pantauan, panel judul dengan akun yang ditampilkan,
+ * Total ekuitas, Posisi saham, Order terbaru, tiga langkah berikutnya, Riset terbaru, Diskusi komunitas, penafian.
  * Kartu indeks web tidak ada di sini (keputusan pemilik, docs/RENCANA-KERJA.md §9 no. 7).
  * Dimuat ulang saat kembali ke layar ini dan dengan tarik-untuk-muat-ulang (guide §10.3–10.4).
  *
@@ -121,7 +120,7 @@ export default function HomeScreen({ navigation }) {
         onManage={() => goToInvest({ tab: 'market', list: 'watchlist' })}
       />
       <View style={styles.sections}>
-        <PageHero title={texts.homeHeader} intro={texts.heroHome} surface="surfaceLime" account={shownAccount} />
+        <PageHero title={texts.homeHeader} surface="surfaceLime" account={shownAccount} />
 
         <View style={styles.inset}>
           {pendingOrder.data ? (
@@ -147,8 +146,6 @@ export default function HomeScreen({ navigation }) {
               hidden={visibility.hidden}
               onToggleHidden={visibility.toggle}
               onRetry={balance.refetch}
-              onAddFunds={() => navigation.navigate('Funds')}
-              onExplore={openMarket}
             />
           )}
           {balance.data && balance.error ? (
@@ -181,7 +178,6 @@ export default function HomeScreen({ navigation }) {
           onSeeAll={() => navigation.navigate('Research')}
           onOpen={(item) => navigation.navigate('ResearchDetail', { documentId: item.documentId, title: item.title })}
         />
-        <AssistantCard onPress={() => navigation.navigate('Assistant')} />
         <LatestPosts
           query={posts}
           onSeeAll={() => navigation.navigate('Community')}
@@ -197,6 +193,7 @@ const styles = StyleSheet.create({
   sections: {
     gap: space.s12,
     paddingTop: space.s4,
+    paddingBottom: assistantClearance - space.s32,
   },
   inset: {
     gap: space.s12,

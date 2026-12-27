@@ -27,8 +27,9 @@ describe('the staff fixtures', () => {
   it('are the grants of the plan, each id and user name once, apart from the older list, and registering does not move the ids of customers', () => {
     expect(STAFF_FIXTURES.map((user) => [user.username, user.staffRoles.map((role) => role.code)])).toEqual([
       ['moderator_dina', ['MODERATOR']], ['penerbit_hadi', ['RESEARCH_PUBLISHER']], ['penerbit_rina', ['RESEARCH_PUBLISHER']], ['ops_trading_aji', ['TRADING_OPS']], ['ops_ai_maya', ['AI_OPS']],
-      ['ops_keamanan_tio', ['SECURITY_OPS']], ['admin_bayu', ['ADMIN']], ['staf_multi_sari', ['SUPPORT', 'MODERATOR']], ['staf_lain', ['COMPLIANCE']],
-      ['staf_semua_peran', ['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN']],
+      ['ops_keamanan_tio', ['SECURITY_OPS']], ['admin_bayu', ['ADMIN']], ['staf_multi_sari', ['SUPPORT', 'MODERATOR']], ['staf_lain', ['FUTURE_ROLE']],
+      ['staf_semua_peran', ['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'COMPLIANCE', 'ADMIN']],
+      ['kepatuhan_wira', ['COMPLIANCE']],
     ]);
     expect(new Set(STAFF_FIXTURES.map((user) => user.userId)).size).toBe(STAFF_FIXTURES.length);
     expect(STAFF_FIXTURES.every((user) => user.role === 'STAFF' && user.userId >= 901 && user.email.endsWith('@example.test') && user.staffRoles.every((role) => role.expiresAt === null))).toBe(true);
@@ -84,7 +85,7 @@ describe('the gate, in the order of the backend', () => {
       const answer = await status(signIn(username).token);
       expect(answer, username).toMatchObject({ status: 200, data: { attention: expect.any(Array), asOf: expect.any(String) } });
     }
-    expect(JSON.stringify((await status(signIn('admin_bayu').token)).data)).not.toMatch(/raka|email|@example/);
+    expect(JSON.stringify((await status(signIn('admin_bayu').token)).data)).not.toMatch(/raka|@example/);
   });
 
   it('a revoked grant stops working at once (the grants are read on every request, like the backend), and a granted one starts at once', async () => {

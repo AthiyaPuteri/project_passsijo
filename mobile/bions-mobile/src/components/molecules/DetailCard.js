@@ -6,7 +6,7 @@ import AppText from '../atoms/AppText';
 import Skeleton from '../atoms/Skeleton';
 
 /**
- * Kartu rincian: judul kecil (opsional) + kartu putih bergaris tepi berisi baris label–nilai.
+ * Kartu rincian: judul (opsional) lalu baris label–nilai.
  * Dipakai Tinjau order, Tinjau dana, dan layar hasil supaya rincian angka tampil seragam.
  *
  * @param {object} props
@@ -15,17 +15,15 @@ import Skeleton from '../atoms/Skeleton';
  * @returns {JSX.Element}
  */
 export default function DetailCard({ title = null, children }) {
-  const { colors, styles } = useTheme(makeStyles);
+  const { styles } = useTheme(makeStyles);
   return (
-    <View style={styles.section}>
+    <View style={styles.card}>
       {title ? (
         <View accessibilityRole="header" style={styles.title}>
-          <AppText variant="label" color={colors.ink2}>
-            {title}
-          </AppText>
+          <AppText variant="section">{title}</AppText>
         </View>
       ) : null}
-      <View style={styles.card}>{children}</View>
+      {children}
     </View>
   );
 }
@@ -77,11 +75,9 @@ export function DetailRow({
 }
 
 const makeStyles = (colors) => StyleSheet.create({
-  section: {
-    gap: space.s8,
-  },
   title: {
-    paddingHorizontal: space.s8,
+    paddingTop: space.s12,
+    paddingBottom: space.s4,
   },
   card: {
     paddingHorizontal: space.s20,

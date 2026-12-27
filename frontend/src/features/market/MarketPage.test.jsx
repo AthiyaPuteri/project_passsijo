@@ -15,7 +15,7 @@ const listOf = (rows = MARKET_PREVIEW.rows, { page = 1, pageCount = 3, total = 2
   ...rest,
 });
 const indicesOf = (indices = MARKET_PREVIEW.indices) => ({ status: 'ready', data: { indices }, error: null, retry: vi.fn() });
-const show = ({ hero = MARKET_PREVIEW.account, indices = indicesOf(), list = listOf(), page = 1, onPageChange = vi.fn() } = {}) => render(<MarketPage hero={hero} indices={indices} list={list} page={page} onPageChange={onPageChange} />);
+const show = ({ hero = MARKET_PREVIEW.account, indices = indicesOf(), list = listOf(), page = 1, onPageChange = vi.fn(), search = '', onSearch = vi.fn() } = {}) => render(<MarketPage hero={hero} indices={indices} list={list} page={page} onPageChange={onPageChange} search={search} onSearch={onSearch} />);
 const card = (name) => screen.getByRole('region', { name });
 
 describe('Pasar follows the FigCraft frame (prototype "Pasar")', () => {
@@ -23,7 +23,7 @@ describe('Pasar follows the FigCraft frame (prototype "Pasar")', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Pasar' })).toBeInTheDocument();
-    expect(screen.getByText('Instrumen sintetis di pasar simulasi BIONS.')).toBeInTheDocument();
+    expect(screen.getByText('Instrumen sintetis di pasar simulasi BIONS')).toBeInTheDocument();
     const box = screen.getByRole('group', { name: 'Akun yang ditampilkan' });
     expect(within(box).getByText('Akun simulasi utama')).toBeInTheDocument();
     expect(within(box).queryByRole('button')).not.toBeInTheDocument();
@@ -52,11 +52,11 @@ describe('Pasar follows the FigCraft frame (prototype "Pasar")', () => {
     expect(screen.queryByText(/Penutupan/)).not.toBeInTheDocument();
   });
 
-  it('the list card: the title and what the prices are; nothing is drawn that can not be used (no search box, no second view)', () => {
+  it('the list card: the title, what the prices are, and the search box; nothing is drawn that can not be used (no second view)', () => {
     show();
     const list = card('Daftar saham');
     expect(list.textContent).toMatch(/Harga sintetis terakhir tiap saham/);
-    expect(within(list).queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(within(list).getByRole('searchbox', { name: 'Cari saham' })).toHaveValue('');
     expect(within(list).queryByRole('button', { name: /Pantauan/ })).not.toBeInTheDocument();
   });
 
@@ -93,7 +93,7 @@ describe('Pasar follows the FigCraft frame (prototype "Pasar")', () => {
 
   it('the table scrolls inside a keyboard-reachable region with a name; it does not widen the page', () => {
     show();
-    const region = within(card('Daftar saham')).getByRole('region', { name: 'Tabel daftar saham, dapat digeser ke samping' });
+    const region = within(card('Daftar saham')).getByRole('region', { name: 'Tabel daftar saham' });
     expect(region).toHaveAttribute('tabindex', '0');
     expect(region.className).toMatch(/overflow-x-auto/);
     expect(within(region).getByRole('table').className).toMatch(/whitespace-nowrap/);
@@ -126,10 +126,28 @@ describe('Pasar follows the FigCraft frame (prototype "Pasar")', () => {
     for (const link of links) expect(link).toHaveAccessibleName(/^(BNSA|BMDK|TLNK|PNGN|DEMO-[E-G])/);
   });
 
-  it('keyboard: Tab reaches the scroll region, then each ticker link in order, then the enabled paging button, and never a disabled control', async () => {
+  it('searching: Enter asks for the text; emptying the box asks for the whole list; no match says so and offers the whole list', async () => {
+    const onSearch = vi.fn();
+    const user = userEvent.setup();
+    const view = show({ onSearch });
+    await user.type(screen.getByRole('searchbox', { name: 'Cari saham' }), 'bank{Enter}');
+    expect(onSearch).toHaveBeenCalledExactlyOnceWith('bank');
+    view.unmount();
+    show({ onSearch, search: 'zzz', list: { status: 'empty', reason: 'search', data: null, error: null, retry: vi.fn() } });
+    expect(screen.getByText('Tidak ada saham yang cocok dengan “zzz”')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tampilkan semua saham' }));
+    expect(onSearch).toHaveBeenLastCalledWith('');
+    await user.clear(screen.getByRole('searchbox', { name: 'Cari saham' }));
+    expect(onSearch).toHaveBeenCalledTimes(3);
+    expect(onSearch).toHaveBeenLastCalledWith('');
+  });
+
+  it('keyboard: Tab reaches the search box, then the scroll region, then each ticker link in order, then the enabled paging button, and never a disabled control', async () => {
     show();
     const user = userEvent.setup();
     const region = within(card('Daftar saham')).getByRole('region', { name: /Tabel daftar saham/ });
+    await user.tab();
+    expect(screen.getByRole('searchbox', { name: 'Cari saham' })).toHaveFocus();
     await user.tab();
     expect(region).toHaveFocus();
     const links = within(card('Daftar saham')).getAllByRole('link');
@@ -195,7 +213,7 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
     failed.data.quotes = quotes({ failed: 1 });
     show({ list: failed });
     expect(within(within(card('Daftar saham')).getByRole('row', { name: /AAA-1/ })).queryByText('Memuat harga')).not.toBeInTheDocument();
-    expect(screen.getByText('Harga 1 saham di halaman ini belum dapat dimuat.')).toBeInTheDocument();
+    expect(screen.getByText('Harga 1 saham di halaman ini belum dapat dimuat')).toBeInTheDocument();
   });
 
   it('prices that failed offer one retry of the prices; the rest of the page stays', async () => {
@@ -203,7 +221,7 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
     const list = listOf();
     list.data.quotes = quotes({ failed: 7, retry });
     show({ list });
-    expect(screen.getByText('Harga semua saham di halaman ini belum dapat dimuat.')).toBeInTheDocument();
+    expect(screen.getByText('Harga semua saham di halaman ini belum dapat dimuat')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Coba lagi' }));
     expect(retry).toHaveBeenCalledOnce();
     expect(within(card('Daftar saham')).getAllByRole('row')).toHaveLength(8);
@@ -230,12 +248,12 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
 
   it('an empty catalog and a page beyond the last are told apart; the second offers the first page', async () => {
     const { unmount } = show({ list: { status: 'empty', reason: 'catalog', data: null, retry: vi.fn() } });
-    expect(screen.getByText('Belum ada saham yang dapat ditampilkan.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada saham yang dapat ditampilkan')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ke halaman pertama' })).not.toBeInTheDocument();
     unmount();
     const onPageChange = vi.fn();
     show({ list: { status: 'empty', reason: 'range', data: { ...listOf([]).data, page: 9, pageCount: 3, total: 25 }, retry: vi.fn() }, page: 9, onPageChange });
-    expect(screen.getByText('Halaman ini tidak berisi saham.')).toBeInTheDocument();
+    expect(screen.getByText('Halaman ini tidak berisi saham')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Ke halaman pertama' }));
     expect(onPageChange).toHaveBeenCalledExactlyOnceWith(1);
   });
@@ -252,7 +270,7 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
     expect(within(card('Daftar saham')).getByRole('table')).toBeInTheDocument();
     view.unmount();
     show({ indices: { status: 'empty', data: { indices: [] } } });
-    expect(screen.getByText('Belum ada indeks untuk ditampilkan.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada indeks untuk ditampilkan')).toBeInTheDocument();
   });
 
   it('without a known account there is no account box; the hero is otherwise the same', () => {

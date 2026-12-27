@@ -29,6 +29,7 @@ const statusBody = (attention = [], asOf = '2026-12-13T03:15:00Z') => ({
   settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null },
   unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null },
   market: { newestQuoteAt: null, newestQuoteAgeSeconds: null },
+  documents: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 }, email: { queued: 0, oldestQueuedAt: null, oldestQueuedAgeSeconds: null }, scans: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 },
   validation: { violations: 0 },
   databasePool: { open: 1, inUse: 0, max: 10 },
 });
@@ -57,16 +58,17 @@ const home = () => heading('Ringkasan Operasional');
 
 describe('the menu follows the grants of the session', () => {
   it.each([
-    ['sinta_ops', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['moderator_dina', ['Ringkasan Operasional', 'Moderasi Komunitas', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['penerbit_hadi', ['Ringkasan Operasional', 'Penerbitan Riset', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['ops_trading_aji', ['Ringkasan Operasional', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['ops_ai_maya', ['Ringkasan Operasional', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['ops_keamanan_tio', ['Ringkasan Operasional', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['admin_bayu', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['staf_multi_sari', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['staf_lain', ['Ringkasan Operasional', 'Peran dan Akses', 'Log Audit Belum tersedia']],
-    ['staf_semua_peran', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia']],
+    ['sinta_ops', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Peran dan Akses']],
+    ['moderator_dina', ['Ringkasan Operasional', 'Moderasi Komunitas', 'Peran dan Akses']],
+    ['penerbit_hadi', ['Ringkasan Operasional', 'Penerbitan Riset', 'Peran dan Akses']],
+    ['ops_trading_aji', ['Ringkasan Operasional', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses']],
+    ['ops_ai_maya', ['Ringkasan Operasional', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses']],
+    ['ops_keamanan_tio', ['Ringkasan Operasional', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses', 'Log Audit']],
+    ['admin_bayu', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses', 'Log Audit']],
+    ['staf_multi_sari', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Peran dan Akses']],
+    ['staf_lain', ['Ringkasan Operasional', 'Peran dan Akses']],
+    ['kepatuhan_wira', ['Ringkasan Operasional', 'Peran dan Akses', 'Log Audit']],
+    ['staf_semua_peran', ['Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses', 'Log Audit']],
   ])('%s sees only what the grants open (ADMIN has no Moderasi and no Penerbitan riset)', async (username, expected) => {
     open('/staff', STAFF_USERS[username]);
     await home();
@@ -121,7 +123,7 @@ describe('a direct address cannot bypass the grant', () => {
     await heading('Dukungan Nasabah');
     act(() => { useAuthStore.setState((state) => ({ user: { ...state.user, staffRoles: [{ code: 'TRADING_OPS', expiresAt: null }] } })); });
     expect(await screen.findByRole('heading', { name: 'Anda tidak memiliki akses ke halaman ini' })).toBeInTheDocument();
-    expect(menu()).toEqual(['Ringkasan Operasional', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia']);
+    expect(menu()).toEqual(['Ringkasan Operasional', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses']);
   });
 });
 
@@ -172,7 +174,7 @@ describe('the landing page (FigCraft UX-2J): one panel per grant, no invented fi
     expect(document.querySelector('main').textContent).not.toMatch(/\d+ dari \d+ menyala/); // no figure of the older answer, no invented zero
     mockAuth.setStaffGrantsForTests(aji.userId, [{ code: 'TRADING_OPS', expiresAt: null }]);
     await userEvent.click(within(screen.getByRole('region', { name: 'Operasional Layanan' })).getByRole('button', { name: 'Coba lagi' }));
-    expect(await screen.findByText(/Perlu perhatian/, {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByText('Perlu perhatian', { selector: 'dt' }, FIRST)).toBeInTheDocument();
     expect(statusCalls()).toHaveLength(2); // the first answer (403) and the manual retry
   });
 
@@ -204,7 +206,7 @@ describe('the landing page (FigCraft UX-2J): one panel per grant, no invented fi
   });
 });
 
-describe('"Peran dan akses" (FigCraft s64) is read only, and "Log audit" (s63) is not available', () => {
+describe('"Peran dan akses" (FigCraft s64) says what this person may open', () => {
   it('shows who is signed in and the active grants in words with the pages they open; an unknown grant is "Peran lain" and opens nothing; no form, no role action', async () => {
     open('/staff/peran-akses', STAFF_USERS.staf_multi_sari);
     await heading('Peran dan Akses');
@@ -212,8 +214,7 @@ describe('"Peran dan akses" (FigCraft s64) is read only, and "Log audit" (s63) i
     expect(roles.getAllByRole('listitem').map((item) => item.textContent)).toEqual(['DukunganDukungan Nasabah', 'ModeratorModerasi Komunitas']);
     expect(screen.getByText('st***i')).toBeInTheDocument(); // the user name is masked (utils/credentialMask.js)
     expect(screen.queryByText('staf_multi_sari')).toBeNull();
-    expect(screen.getByRole('heading', { name: 'Pengelolaan peran belum bisa dilakukan di sini' })).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).getByText('Belum tersedia')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Memberi peran belum bisa dilakukan di sini' })).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryAllByRole('button')).toEqual([]);
     expect(within(screen.getByRole('main')).queryAllByRole('textbox')).toEqual([]);
     expect(document.querySelector('main').textContent).not.toContain('@'); // no e-mail address
@@ -224,25 +225,22 @@ describe('"Peran dan akses" (FigCraft s64) is read only, and "Log audit" (s63) i
     open('/staff/peran-akses', STAFF_USERS.admin_bayu);
     await heading('Peran dan Akses');
     const roles = within(screen.getByRole('list', { name: 'Peran aktif' })).getAllByRole('listitem');
-    expect(roles.map((item) => item.textContent)).toEqual(['AdminDukungan Nasabah, Status Layanan, Kontrol Simulasi']);
+    expect(roles.map((item) => item.textContent)).toEqual(['AdminDukungan Nasabah, Status Layanan, Kontrol Simulasi, Insiden, Log Audit']);
   });
 
   it('an unknown grant is plain text with its code and opens nothing', async () => {
     open('/staff/peran-akses', STAFF_USERS.staf_lain);
     await heading('Peran dan Akses');
-    expect(screen.getByText(/Peran lain:/)).toHaveTextContent('Peran lain: COMPLIANCE');
-    expect(screen.getByText('Tidak membuka halaman operasional.')).toBeInTheDocument();
+    expect(screen.getByText(/Peran lain:/)).toHaveTextContent('Peran lain: FUTURE_ROLE');
+    expect(screen.getByText('Tidak membuka halaman operasional')).toBeInTheDocument();
   });
 
-  it('Log audit shows no record, filter or action and asks the server for nothing', async () => {
-    open('/staff/log-audit', STAFF_ALL);
-    await heading('Log Audit');
-    expect(within(screen.getByRole('main')).getByText('Belum tersedia')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Log audit belum bisa dibaca dari konsol' })).toBeInTheDocument();
-    const main = within(screen.getByRole('main'));
-    expect(main.queryAllByRole('table')).toEqual([]);
-    expect(main.queryAllByRole('combobox')).toEqual([]);
-    expect(main.queryAllByRole('button')).toEqual([]);
+  it('Log audit and Insiden stay shut for a role that does not open them, and nothing is asked', async () => {
+    for (const path of ['/staff/log-audit', '/staff/insiden']) {
+      const { unmount } = open(path, STAFF_USERS.sinta_ops);
+      expect(await screen.findByRole('heading', { name: 'Anda tidak memiliki akses ke halaman ini' }, FIRST)).toBeInTheDocument();
+      unmount();
+    }
     expect(staffCalls()).toEqual([]);
   });
 });
@@ -254,7 +252,7 @@ describe('sessions: nothing of one staff member is there for the next', () => {
     const token = mockAuth.issueAccessToken(mockAuth.createSession({ userId: STAFF_USERS.sinta_ops.userId, mfaVerified: true }).sessionId).token;
     act(() => { useAuthStore.getState().clearSession(); useAuthStore.getState().setSession(sessionOf(STAFF_USERS.sinta_ops, { accessToken: token })); });
     await waitFor(() => expect(screen.queryByText(/Perlu perhatian/)).not.toBeInTheDocument());
-    expect(menu()).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Peran dan Akses', 'Log Audit Belum tersedia']);
+    expect(menu()).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Peran dan Akses']);
     expect(screen.queryByRole('link', { name: 'Buka Status layanan' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Operasional Layanan' })).not.toBeInTheDocument();
     expect(statusCalls()).toHaveLength(1); // the one read of A; B (support only) asks nothing of the operations status

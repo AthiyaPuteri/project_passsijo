@@ -64,10 +64,10 @@ describe('one way to send an order', () => {
       expect(strip(read(file)), file).not.toMatch(/orderSubmission|orderRecovery|orderTransport|submissionController|submissionModel|submissionContext|Idempotency|randomUUID|placeOrder|recover\(/);
     }
   });
-  it('the hook sends exactly what was reviewed: one submit, of the request the estimate was asked for, and only when the estimate is ready', () => {
+  it('the hook sends exactly what was reviewed: one submit, of the request the estimate was asked for, and only when the review may be sent (an estimate, and a price that is not old)', () => {
     const hook = strip(read('src/features/ticket/useOrderTicket.js'));
     expect(hook.match(/submission\.submit\(/g)).toHaveLength(1);
-    expect(hook).toMatch(/if \(estimate\.status !== 'ready'\) return;\s*if \(submission\.submit\(request, instrument\.symbol\)\)/);
+    expect(hook).toMatch(/if \(!model\?\.confirmable\) return;\s*if \(submission\.submit\(request, instrument\.symbol\)\)/);
     expect(hook).toMatch(/const reviewed = request !== null && stored\.key === key && asked\.mark === fingerprintOf\(request\);/);
   });
   it('the note of an unresolved order holds no token and is the only storage of the feature', () => {
@@ -106,7 +106,7 @@ describe('Batch 14c: the result panel and the recovery service', () => {
     const text = strip(read('src/features/ticket/SubmissionResultPanel.jsx')) + strip(read('src/features/ticket/messages.js')); // the words live in the word list
     expect(text).not.toMatch(/berhasil dieksekusi|sudah terisi|pasti sudah ditahan|transaksi gagal|Order gagal|Pengiriman gagal/i);
     expect(text).toMatch(/Status pengiriman order belum dapat dipastikan\./);
-    expect(text).toMatch(/Order diterima untuk diproses\./);
+    expect(text).toMatch(/Order diterima untuk diproses/);
   });
   it('the recovery service has no key, no loop, no timer, no list search and names only the two reads of the contract', () => {
     const text = strip(read('src/services/orderRecoveryApi.js'));

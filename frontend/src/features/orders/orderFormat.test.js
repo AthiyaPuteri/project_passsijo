@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { formatFilledOf, formatOrderNumber, formatQuantity, formatQuantityLong, remainingQuantity } from './orderFormat.js';
 
 describe('order formatting', () => {
-  it('the order number has at least four digits, as in the prototype; a larger one is not cut', () => {
-    expect(formatOrderNumber(987)).toBe('0987');
+  it('the order number is the id itself: no leading zeros, and a large one is not cut', () => {
+    expect(formatOrderNumber(987)).toBe('987');
     expect(formatOrderNumber(1042)).toBe('1042');
     expect(formatOrderNumber(123456)).toBe('123456');
     expect(formatOrderNumber(9007199254740991)).toBe('9007199254740991');

@@ -6,7 +6,7 @@ import { normalizeBars, normalizeInstrument, normalizeInstrumentPage, normalizeQ
  * Domain service of Pasar and Detail saham (Batch 10b; FE guide §8.2): one READ function per endpoint of the contract
  * (backend/docs/openapi.yaml, read only), on top of the read transport.
  *
- *   listInstruments   GET /instruments?page&pageSize      (the only query the contract has: there is NO search parameter)
+ *   listInstruments   GET /instruments?page&pageSize[&q]  (q: the code starts with it, or the name contains it; each item with its newest trading day)
  *   getInstrument     GET /instruments/{instrumentId}
  *   getQuote          GET /instruments/{instrumentId}/quote
  *   getBars           GET /instruments/{instrumentId}/bars[?from[&to]]   (Jakarta dates, both inclusive; none = the last 30 days up to today; at most 366 days)
@@ -40,11 +40,11 @@ export function createMarketApi(transport) {
 
   return Object.freeze({
     // The page the server answers must be the page that was asked for: an answer for another page is never shown as this one.
-    listInstruments: ({ page, pageSize, signal }) => read('/instruments', (body) => {
+    listInstruments: ({ page, pageSize, q = '', signal }) => read('/instruments', (body) => {
       const answer = normalizeInstrumentPage(body);
       if (answer.page !== page) throw new TypeError('The answer is about another page.');
       return answer;
-    }, { signal, query: { page, pageSize } }),
+    }, { signal, query: { page, pageSize, ...(q === '' ? {} : { q }) } }),
     getInstrument: ({ instrumentId, signal }) => read(instrumentPath(instrumentId), sameInstrument(instrumentId, normalizeInstrument), { signal }),
     getQuote: ({ instrumentId, signal }) => read(instrumentPath(instrumentId, '/quote'), sameInstrument(instrumentId, normalizeQuote), { signal }),
     // With NO `from` and NO `to` the contract answers the 30 days up to today on the SERVER's clock and says which dates it used: the answer's `to` is the server's day,

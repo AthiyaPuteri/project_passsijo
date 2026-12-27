@@ -30,7 +30,7 @@ export function DecisionPanel({ revision, draft, onDraft, problems, disabled, on
             <legend className="mb-1 text-label text-ink">{t('decide.legend')}<RequiredMark /></legend>
             {decisions.map((item) => (
               <Choice key={item.action} name={group} value={item.action} checked={draft.action === item.action} disabled={disabled || !item.available} onChange={() => onDraft({ action: item.action })} icon={ACTION_ICONS[item.action]} title={t(`action.${item.action}`)} destructive={DESTRUCTIVE_ACTIONS.includes(item.action)}>
-                {item.available ? <>{t(`about.${item.action}`)}<span data-effect={item.action} className="block text-ink">{describeDecisionEffect(item.action, revision, language)}</span></> : t('decide.unavailable', { why: t(`why.${item.why}`) })}
+                {item.available ? <>{t(`about.${item.action}`)}<span className="sr-only">. </span><span data-effect={item.action} className="block text-ink">{describeDecisionEffect(item.action, revision, language)}</span></> : t('decide.unavailable', { why: t(`why.${item.why}`) })}
               </Choice>
             ))}
             {problems.action ? <p id={`${group}-problem`} role="alert" className="text-label text-loss">{problems.action}</p> : null}

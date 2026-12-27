@@ -6,7 +6,7 @@ import { OrderTicket } from './OrderTicket.jsx';
 import { TICKET_FIGURES } from '../../test/ticketFixtures.js';
 
 /**
- * Batch 13a: the order ticket as presentation (the look of FigCraft "Order BNSA", Beli and Jual). jsdom evidence, not a browser; the figures come from the test fixture and are shown AS GIVEN.
+ * Batch 13a: the order ticket as presentation (the look of FigCraft "Order BNSA", Beli and Jual). jsdom evidence, not a browser; the figures come from the test fixture and are shown AS GIVEN
  */
 afterEach(() => vi.restoreAllMocks());
 const show = (props = {}) => render(<OrderTicket symbol="BNSA" lotSize={100} {...props} />);
@@ -99,12 +99,12 @@ describe('the fields are the shape of a form, not a working one', () => {
 
   it('the price rule is not invented: without it the hint says it is not available; the lot hint is the instrument\'s own lot size, or says it is not available', () => {
     const { unmount } = show();
-    expect(within(card()).getByRole('textbox', { name: /^Harga limit per lembar/ })).toHaveAccessibleDescription(/Kelipatan dan rentang harga belum tersedia\./);
-    expect(card()).toHaveTextContent('1 lot = 100 lembar.');
+    expect(within(card()).getByRole('textbox', { name: /^Harga limit per lembar/ })).toHaveAccessibleDescription(/Kelipatan dan rentang harga belum tersedia/);
+    expect(card()).toHaveTextContent('1 lot = 100 lembar');
     expect(card().textContent).not.toMatch(/lembar\.\s*\d+ lot =/);
     unmount();
     show({ lotSize: null });
-    expect(card()).toHaveTextContent('Ukuran lot belum tersedia.');
+    expect(card()).toHaveTextContent('Ukuran lot belum tersedia');
     expect(card().textContent).not.toMatch(/1 lot = \d/);
   });
 
@@ -192,8 +192,8 @@ describe('accessibility of the ticket as the DOM can show it (REAL SCREEN READER
       expect(control, control.outerHTML.slice(0, 60)).toHaveAccessibleName();
       if (control.disabled) expect(control, control.outerHTML.slice(0, 60)).toHaveAccessibleDescription();
     }
-    expect(within(card()).getByRole('textbox', { name: /^Harga limit per lembar/ })).toHaveAccessibleDescription(/Kelipatan 25\. Rentang harga hari ini 5\.075 sampai 5\.625\./);
-    expect(within(card()).getByRole('textbox', { name: /^Jumlah \(lot\)/ })).toHaveAccessibleDescription(/1 lot = 100 lembar\. 5 lot = 500 lembar\./);
+    expect(within(card()).getByRole('textbox', { name: /^Harga limit per lembar/ })).toHaveAccessibleDescription(/Kelipatan 25\. Rentang harga hari ini 5\.075 sampai 5\.625/);
+    expect(within(card()).getByRole('textbox', { name: /^Jumlah \(lot\)/ })).toHaveAccessibleDescription(/1 lot = 100 lembar\. 5 lot = 500 lembar/);
   });
 
   it('keyboard: Tab goes to the side group, and the disabled fields and button are skipped', async () => {

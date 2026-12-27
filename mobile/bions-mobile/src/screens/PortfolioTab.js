@@ -16,7 +16,7 @@ import { texts } from '../i18n/texts';
 import { useAccountStore } from '../store/useAccountStore';
 import { useScrollToTop } from '../hooks/useScrollToTop';
 import { useShownAccount } from '../hooks/useShownAccount';
-import { cardMargin, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, space, useTheme } from '../theme';
 
 /** Jarak antarkartu saham. */
 function Gap() {
@@ -178,7 +178,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   footer: {
     paddingTop: space.s12,
-    paddingBottom: space.s32,
+    paddingBottom: assistantClearance,
     paddingHorizontal: cardMargin,
   },
   inset: {

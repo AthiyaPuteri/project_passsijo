@@ -25,5 +25,7 @@ export function isApiRequest(url) {
 export function onUnhandledFrame({ frame, defaults }) {
   if (frame.protocol !== 'http') return;
   const url = frame.data?.request?.url;
-  if (typeof url === 'string' && isApiRequest(url)) defaults.error();
+  if (typeof url !== 'string' || !isApiRequest(url)) return;
+  defaults.error(); // only prints; the throw is what stops the request
+  throw Response.error();
 }

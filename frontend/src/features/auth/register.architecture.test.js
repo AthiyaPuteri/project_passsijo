@@ -98,9 +98,9 @@ describe('the public write path (D-07)', () => {
 });
 
 describe('the existing transports are NOT widened', () => {
-  it('the non-trading write allowlist is still its six operations, none of them a registration', async () => {
+  it('the non-trading write allowlist is its twelve operations, none of them a registration', async () => {
     const { WRITE_OPERATIONS } = await import('../../services/accountWritePolicy.js');
-    expect(WRITE_OPERATIONS.map((operation) => operation.name).sort()).toEqual(['addWatchlistItem', 'createWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'revokeDevice']);
+    expect(WRITE_OPERATIONS.map((operation) => operation.name).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
   });
 
   it('the order, community, account and auth transports do not mention the registration or the onboarding writes', () => {

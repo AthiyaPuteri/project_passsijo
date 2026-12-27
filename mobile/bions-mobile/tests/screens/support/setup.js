@@ -9,6 +9,7 @@ process.env.EXPO_PUBLIC_BACKEND = 'api';
 jest.mock('expo-secure-store', () => {
   const kept = new Map();
   return {
+    WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'THIS_DEVICE',
     getItem: (key) => kept.get(key) ?? null,
     getItemAsync: async (key) => kept.get(key) ?? null,
     setItemAsync: async (key, value) => void kept.set(key, value),

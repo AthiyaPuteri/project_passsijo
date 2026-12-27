@@ -15,6 +15,8 @@ import { PROFILE_INPUT_MESSAGES } from './profileInputMessages.js';
 
 export const BADGES = Object.freeze(['NONE', 'OFFICIAL', 'APPROVED_ANALYST']);
 export const REACTIONS = Object.freeze(['LIKE', 'USEFUL']);
+/** The covers a customer can choose; the pictures are in features/profile/profileCover.js. */
+export const COVER_CODES = Object.freeze(['portofolio', 'beranda', 'pasar', 'order']);
 /** Other people only ever get PUBLISHED; the writer also sees the other states of their own posts. */
 export const POST_STATUSES = Object.freeze(['PUBLISHED', 'HELD_FOR_REVIEW', 'HIDDEN', 'REMOVED']);
 export const REPORT_REASONS = Object.freeze(['MISLEADING', 'SPAM', 'GUARANTEED_PROFIT', 'MANIPULATION', 'SUSPECTED_INSIDER_INFORMATION', 'ABUSE', 'IMPERSONATION', 'OTHER']);
@@ -28,7 +30,7 @@ export const REPORT_DETAIL_MAX = 1000;
 
 const HANDLE_IN_ADDRESS = /^[a-z0-9_]{1,40}$/; // what GET /profiles/{handle} accepts; a NEW handle is stricter (HANDLE_NEW)
 const HANDLE_NEW = /^[a-z0-9_]{3,30}$/;
-const RELATIONSHIPS = ['SUPPORTS', 'DISCUSSES', 'DISPUTES'];
+export const RELATIONSHIPS = Object.freeze(['SUPPORTS', 'DISCUSSES', 'DISPUTES']);
 
 /** True for a handle that may stand in an address (and so may be asked for). */
 export const isProfileHandle = (value) => typeof value === 'string' && HANDLE_IN_ADDRESS.test(value);
@@ -77,6 +79,8 @@ function handle(value) {
 
 /** A badge this version does not know gives no special standing: it is treated as none. */
 const badge = (value) => (BADGES.includes(value) ? value : 'NONE');
+/** null, or a cover this version does not have: the app picks one from the handle. */
+const cover = (value) => (COVER_CODES.includes(value) ? value : null);
 
 /** GET and PUT /me/profile. */
 export function normalizeMyProfile(body) {
@@ -86,6 +90,7 @@ export function normalizeMyProfile(body) {
     displayName: text(profile.displayName, 'displayName', { max: 200 }),
     bio: text(profile.bio, 'bio', { max: 2000, nullable: true }),
     badge: badge(profile.badge),
+    coverCode: cover(profile.coverCode),
   };
 }
 
@@ -109,6 +114,7 @@ export function normalizePublicProfile(body) {
     displayName: text(profile.displayName, 'displayName', { max: 200 }),
     bio: text(profile.bio, 'bio', { max: 2000, nullable: true }),
     badge: badge(profile.badge),
+    coverCode: cover(profile.coverCode),
     joinedAt: instant(profile.joinedAt, 'joinedAt'),
     stats: { followers: whole(stats.followers, 'followers'), following: whole(stats.following, 'following'), posts: whole(stats.posts, 'posts') },
     isMe: flag(profile.isMe, 'isMe'),
@@ -163,7 +169,7 @@ function attachment(value) {
   };
 }
 
-/** The picture of a post: its first image that is still there. A post shows at most one; any other file is counted. */
+/** The picture of a post: its first image that is still there. A post shows at most one; any other file is a download. */
 const pictureOf = (attachments) => attachments.find((file) => file.type.startsWith('image/') && file.status !== 'DELETED') ?? null;
 
 /** The newest decision of moderation on my own post. The reason is kept only when a person wrote it: that text is meant for the writer; the screening's own text is not. */
@@ -173,10 +179,10 @@ function moderationDecision(value) {
   return { action: text(decision.action, 'action', { max: 40 }), reason: decision.decidedBy === 'HUMAN' ? text(decision.reason, 'reason', { max: 2000, nullable: true }) : null };
 }
 
-/** attachments: all of them (an edit has to name those it keeps); image: the one picture that is shown; attachmentCount: the other files. */
+/** attachments: all of them (an edit has to name those it keeps); image: the one picture that is shown; files: the others that are still there, to download. */
 function files(attachments) {
   const image = pictureOf(attachments);
-  return { attachments, image, attachmentCount: attachments.filter((file) => file !== image && file.status !== 'DELETED').length };
+  return { attachments, image, files: attachments.filter((file) => file !== image && file.status !== 'DELETED') };
 }
 
 /** One post or reply (schema CommunityPost). */

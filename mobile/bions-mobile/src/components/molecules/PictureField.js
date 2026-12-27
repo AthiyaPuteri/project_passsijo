@@ -32,7 +32,9 @@ export default function PictureField({ picture, error, disabled, unavailable }) 
   const isBad = stage === 'refused' || stage === 'failed';
   return (
     <View style={styles.field}>
-      <AppText variant="label">{texts.pictureLabel}</AppText>
+      <AppText variant="small" color={colors.ink2}>
+        {texts.pictureLabel}
+      </AppText>
       {unavailable ? (
         <AppText variant="small" color={colors.ink2}>
           {unavailable}

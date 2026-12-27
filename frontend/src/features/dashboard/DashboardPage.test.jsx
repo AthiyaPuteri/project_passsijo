@@ -16,7 +16,7 @@ describe('the Beranda follows the FigCraft frame (prototype "Beranda · Nav atas
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Beranda' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)).toEqual(['Total ekuitas', 'Indeks komposit simulasi', 'Order terbaru', 'Posisi saham', 'Langkah berikutnya', 'Riset terbaru', 'Diskusi komunitas']);
-    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Komposisi', 'Pelajari dulu', 'Latih order', 'Evaluasi hasilnya']);
+    expect(screen.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(['Pelajari dulu', 'Latih order', 'Evaluasi hasilnya']);
   });
 
   it('the account box is information (no button, no chevron) and says which account and run', () => {
@@ -33,30 +33,30 @@ describe('the Beranda follows the FigCraft frame (prototype "Beranda · Nav atas
     expect(screen.queryByRole('group', { name: 'Akun yang ditampilkan' })).not.toBeInTheDocument();
   });
 
-  it('the equity card shows the money, the profit with its words, the split and the money put in', () => {
+  it('the equity card shows the total, the profit in words with the time, and where the money is', () => {
     show();
     const equity = card('Total ekuitas');
     expect(within(equity).getByText('Rp10.492.500,00')).toBeInTheDocument();
     expect(within(equity).getByText('+Rp492.500,00')).toBeInTheDocument();
-    expect(within(equity).getByText('laba bersih sejak run dimulai')).toBeInTheDocument();
-    expect(within(equity).getByRole('img', { name: 'Komposisi: kas 47,6%, saham 52,4%' })).toBeInTheDocument();
-    expect(within(equity).getByText('Rp5.500.000,00')).toBeInTheDocument();
-    expect(within(equity).getAllByText('Rp4.992.500,00')).toHaveLength(2); // cash and buying power
-    expect(within(equity).getByText('Modal bersih run')).toBeInTheDocument();
-    expect(within(equity).getByText('Rp10.000.000,00')).toBeInTheDocument();
-    expect(within(equity).getByText('Laba/rugi terealisasi')).toBeInTheDocument();
-    expect(within(equity).queryByText(/1 Des 2026/)).not.toBeInTheDocument(); // the start of the run is in the account box above, once
+    expect(equity).toHaveTextContent('Per 10 Des 2026, 14.06 WIB');
+    const figures = () => within(equity).getAllByRole('definition').map((figure) => figure.previousSibling.textContent + ' ' + figure.textContent);
+    expect(figures()).toEqual(['Daya beli Rp4.892.500,00', 'Nilai saham Rp5.500.000,00']);
+    expect(within(equity).getByText('Dana ditahan')).toHaveTextContent('Rp100.000,00');
   });
 
-  it('an unvalued holding: no total, no profit and no split are shown as numbers; they are said to be unavailable', () => {
+  it('nothing held for an order: no row of zero', () => {
+    show({ equity: ready(buildEquity({ performance, cash: { buyingPower: '4992500.00', reservedForBuyOrders: '0.00' } })) });
+    expect(within(card('Total ekuitas')).queryByText('Dana ditahan')).not.toBeInTheDocument();
+  });
+
+  it('an unvalued holding: no total and no profit are shown as numbers; the total is said to be unavailable', () => {
     const incomplete = buildEquity({ performance: { ...performance, marketValue: null, totalEquity: null, netProfitLoss: null, valuationComplete: false }, cash: null });
     show({ equity: ready(incomplete) });
     const equity = card('Total ekuitas');
-    expect(within(equity).getAllByText('Belum tersedia').length).toBeGreaterThanOrEqual(2); // total and profit (and buying power)
+    expect(within(equity).getAllByText('Belum tersedia').length).toBeGreaterThanOrEqual(2); // the total and the stock value
     expect(within(equity).queryByText('Rp10.492.500,00')).not.toBeInTheDocument();
-    expect(within(equity).getByText('Nilai belum lengkap karena ada saham yang belum punya harga.')).toBeInTheDocument();
-    expect(within(equity).getByText('Komposisi belum tersedia karena nilai kas atau saham belum lengkap.')).toBeInTheDocument();
-    expect(within(equity).queryByRole('img', { name: /Komposisi/ })).not.toBeInTheDocument();
+    expect(within(equity).getByText('Nilai belum lengkap karena ada saham yang belum punya harga')).toBeInTheDocument();
+    expect(within(equity).queryByText(/Laba|Rugi/)).not.toBeInTheDocument();
   });
 
   it('stale prices are said so, with their time', () => {
@@ -68,18 +68,34 @@ describe('the Beranda follows the FigCraft frame (prototype "Beranda · Nav atas
   it('the index card shows the last close, its change and the as-of notice', () => {
     show();
     const index = card('Indeks komposit simulasi');
-    expect(within(index).getByText('1.248,37')).toBeInTheDocument();
+    expect(within(index).getAllByText('1.248,37')).toHaveLength(2); // the level, and the top of the chart
     expect(within(index).getByText(/\+19,85 \(\+1,62%\)/)).toBeInTheDocument();
     expect(within(index).getByText('Penutupan 2 Mar 2026')).toBeInTheDocument();
+    expect(within(index).getByText('Penutupan indeks dari 26 Feb 2026 (1.230,00) sampai 2 Mar 2026 (1.248,37). Tertinggi 1.248,37, terendah 1.228,52.')).toBeInTheDocument();
     expect(within(index).getByText('Data indeks terakhir per 2 Mar 2026. Angka ini bisa berbeda dengan kondisi simulasi hari ini.')).toBeInTheDocument();
   });
 
-  it('the index history is not read yet: no empty chart area and no invented series', () => {
-    show();
+  it('the index history: another range cuts the same levels again; one level is not drawn as a line; without a history there is no chart', async () => {
+    const closes = [{ date: '2025-06-02', close: '1000.0000' }, { date: '2025-06-03', close: '1300.0000' }, { date: '2026-03-02', close: '1248.3700' }];
+    const view = show({ indexHistory: ready(closes) });
     const index = card('Indeks komposit simulasi');
-    expect(within(index).queryByText(/belum tersedia/i)).not.toBeInTheDocument();
-    expect(index.querySelector('path, polyline, line')).toBeNull();
-    expect(within(index).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(index).getByText('Belum ada riwayat pada rentang ini')).toBeInTheDocument(); // one month back there is only the newest level
+    await userEvent.setup().click(within(index).getByRole('radio', { name: '1 thn' }));
+    expect(within(index).getByText(/dari 2 Jun 2025 \(1\.000,00\) sampai 2 Mar 2026/)).toBeInTheDocument();
+    view.unmount();
+    show({ indexHistory: empty() });
+    expect(within(card('Indeks komposit simulasi')).queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('the market of the day: stocks up, down and unchanged, with value, volume and trades; a day without prices has no summary', () => {
+    const view = show();
+    const index = card('Indeks komposit simulasi');
+    for (const [term, value] of [['Saham naik', '2'], ['Saham turun', '1'], ['Tetap', '1'], ['Nilai transaksi', 'Rp9.915.254.000,00'], ['Volume', '2.941.700 lembar'], ['Frekuensi', '1.131 kali']]) {
+      expect(within(index).getByText(term).parentElement.querySelector('dd').textContent.replace(/\s/g, ' '), term).toContain(value);
+    }
+    view.unmount();
+    show({ marketSummary: empty() });
+    expect(within(card('Indeks komposit simulasi')).queryByText('Saham naik')).not.toBeInTheDocument();
   });
 
   it('the index card has no control that can not be used and no row that never has a value', () => {
@@ -104,7 +120,6 @@ describe('the Beranda follows the FigCraft frame (prototype "Beranda · Nav atas
     const row = within(table).getByRole('row', { name: /AAA-1/ });
     for (const text of ['1.000 lembar', '10', '5.007,50', '5.500,00', '5.500.000,00', '+492.500,00']) expect(within(row).getByText(text)).toBeInTheDocument();
     expect(within(row).getByText('naik', { exact: false })).toBeInTheDocument();
-    expect(within(card('Posisi saham')).getByText('INVEST')).toBeInTheDocument();
   });
 
   it('a position without a price, value or lot size shows them as unavailable, never as zero', () => {
@@ -187,11 +202,11 @@ describe('a card per state (loading, error, empty, stale), each on its own', () 
 
   it('empty: each card says so in words and shows no zero row', () => {
     show({ positions: empty(), orders: empty(), research: empty(), community: empty(), equity: empty({ reason: 'noAccount' }) });
-    expect(screen.getByText('Belum ada saham di portofolio.')).toBeInTheDocument();
-    expect(screen.getByText('Belum ada order pada simulasi ini.')).toBeInTheDocument();
-    expect(screen.getByText('Belum ada riset yang terbit.')).toBeInTheDocument();
-    expect(screen.getByText('Belum ada diskusi.')).toBeInTheDocument();
-    expect(screen.getByText('Belum ada akun simulasi.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada saham di portofolio')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada order pada simulasi ini')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada riset yang terbit')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada diskusi')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada akun simulasi')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
@@ -212,8 +227,6 @@ describe('navigation and deferred interactions (hotspots of the prototype)', () 
   it('each link of the frame goes to the route its hotspot names, with numeric ids from the data', () => {
     show();
     const links = hrefs();
-    expect(links['Tambah dana virtual']).toBe('/app/funding');
-    expect(links['Jelajahi pasar']).toBe('/app/market');
     expect(links['Lihat portofolio']).toBe('/app/portfolio');
     expect(links['Semua order']).toBe('/app/orders');
     expect(links['Buka Riset']).toBe('/app/research');
@@ -255,7 +268,7 @@ describe('hardening (Batch 9c): states inside a card', () => {
     const positions = card('Posisi saham');
     expect(within(positions).getByRole('heading', { level: 3, name: 'Data tidak dapat dimuat' })).toBeInTheDocument();
     expect(within(positions).getByRole('alert').className).not.toMatch(/shadow-card|rounded-card/); // not a card inside a card
-    expect(within(card('Order terbaru')).getByRole('heading', { level: 3, name: 'Belum ada order pada simulasi ini.' })).toBeInTheDocument();
+    expect(within(card('Order terbaru')).getByRole('heading', { level: 3, name: 'Belum ada order pada simulasi ini' })).toBeInTheDocument();
   });
 
   it('a loading card has an accessible status and keeps a minimum height so the page does not jump', () => {
@@ -269,8 +282,8 @@ describe('hardening (Batch 9c): states inside a card', () => {
 
   it('the account has no run: the account-scoped cards say so instead of loading for ever', () => {
     show({ equity: empty({ reason: 'noRun' }), positions: empty({ reason: 'noRun' }) });
-    expect(within(card('Total ekuitas')).getByText('Belum ada run simulasi aktif.')).toBeInTheDocument();
-    expect(within(card('Posisi saham')).getByText('Belum ada run simulasi aktif.')).toBeInTheDocument();
+    expect(within(card('Total ekuitas')).getByText('Belum ada run simulasi aktif')).toBeInTheDocument();
+    expect(within(card('Posisi saham')).getByText('Belum ada run simulasi aktif')).toBeInTheDocument();
     expect(screen.queryByText('Memuat posisi…')).not.toBeInTheDocument();
   });
 
@@ -301,11 +314,11 @@ describe('the total equity fits a 320px card', () => {
 });
 
 describe('the positions table keeps each header and cell on one line', () => {
-  it('no header or cell wraps (the table scrolls inside its card instead)', () => {
+  it('no header or cell wraps, and no fixed minimum width makes the table scroll on a tablet', () => {
     show();
     const table = within(card('Posisi saham')).getByRole('table');
     expect(table.className).toMatch(/whitespace-nowrap/);
-    expect(table.className).toMatch(/min-w-\[640px\]/);
+    expect(table.className).not.toMatch(/min-w-/);
   });
 });
 
@@ -345,20 +358,19 @@ describe('hardening (Batch 9c): stale prices, tables and contradictions', () => 
     expect(within(card('Posisi saham')).queryByText(/Harga lama/)).not.toBeInTheDocument();
   });
 
-  it('the wide table scrolls inside a keyboard-reachable region with a name', () => {
+  it('the table sits in a region with a name; it fits at every width, so it is not a stop for the keyboard', () => {
     show();
-    const region = within(card('Posisi saham')).getByRole('region', { name: 'Tabel posisi saham, dapat digeser ke samping' });
-    expect(region).toHaveAttribute('tabindex', '0');
-    expect(region.className).toMatch(/overflow-x-auto/);
+    const region = within(card('Posisi saham')).getByRole('region', { name: 'Tabel posisi saham' });
+    expect(region).not.toHaveAttribute('tabindex');
+    expect(region).toHaveClass('lg:overflow-x-auto'); // on a phone and a tablet the rows are stacked
     expect(within(region).getByRole('table')).toBeInTheDocument();
   });
 
-  it('numbers that contradict the contract\'s own identities: the split is withheld and the card says so; the figures stay as given', () => {
+  it('numbers that contradict the contract\'s own identities: the card says so; the figures stay as given', () => {
     const wrong = buildEquity({ performance: { ...performance, totalEquity: '9999999.00' }, cash: null });
     show({ equity: ready(wrong) });
     const equity = card('Total ekuitas');
     expect(within(equity).getByText(/tidak sesuai dengan rumus yang ditetapkan layanan/)).toBeInTheDocument();
-    expect(within(equity).queryByRole('img', { name: /Komposisi/ })).not.toBeInTheDocument();
     expect(within(equity).getByText('Rp9.999.999,00')).toBeInTheDocument();
   });
 });

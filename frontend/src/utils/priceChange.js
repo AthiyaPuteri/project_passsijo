@@ -24,6 +24,9 @@ function percentText(hundredths) {
   return negative ? `${MINUS}${text}` : text;
 }
 
+/** A percentage the server gives with two decimals ("4.94", "-0.50") as text ("+4,94%"). */
+export const formatPercent = (value) => percentText(moneyToMinor(value));
+
 /**
  * @param {string | null | undefined} last canonical money ("5500.00")
  * @param {string | null | undefined} previous canonical money of the reading before ("5350.00")

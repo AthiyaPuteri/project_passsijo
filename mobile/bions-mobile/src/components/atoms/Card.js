@@ -1,8 +1,8 @@
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { cardMargin, radius, space, useTheme } from '../../theme';
 
 /**
- * Kartu seperti di web: latar panel, sudut 24, bayangan tipis. Tidak bisa ditekan.
+ * Kartu seperti di web: latar panel, sudut 24, tanpa bayangan. Tidak bisa ditekan.
  *
  * @param {object} props
  * @param {import('react').ReactNode} props.children Isi kartu.
@@ -20,10 +20,6 @@ const makeStyles = (colors) =>
     card: {
       backgroundColor: colors.panel,
       borderRadius: radius.card,
-      ...Platform.select({
-        ios: { shadowColor: colors.scrim, shadowOpacity: 0.06, shadowRadius: 3, shadowOffset: { width: 0, height: 1 } },
-        android: { elevation: 1 },
-      }),
     },
     padded: {
       padding: space.s20,

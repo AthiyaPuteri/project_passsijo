@@ -48,6 +48,7 @@ const WRITES = [
   ['write a reply', (token) => send('post', token, '/posts/201/replies', { body: 'Balasan.', conflictDisclosure: 'Tidak ada' })],
   ['edit a post', (token) => send('put', token, '/posts/201', { ...POST, expectedRevisionNo: 1 })],
   ['react', (token) => send('put', token, '/posts/201/reaction', { type: 'LIKE' })],
+  ['delete a post', (token) => send('delete', token, '/posts/201')],
   ['take a reaction away', (token) => send('delete', token, '/posts/201/reaction')],
   ['report', (token) => send('post', token, '/posts/201/reports', { revisionNo: 1, reasonCode: 'SPAM' })],
   ['follow', (token) => send('put', token, '/profiles/nadia_p/follow')],
@@ -140,6 +141,7 @@ describe('COM-02: a newly registered customer', () => {
     await send('put', b.token, '/me/profile', { handle: 'penulis_d', displayName: 'Penulis D' });
     const post = await send('post', a.token, '/posts', POST);
     expect(await send('put', b.token, `/posts/${post.data.postId}`, { ...POST, expectedRevisionNo: 1 })).toMatchObject({ status: 403, code: 'NOT_YOUR_POST' });
+    expect(await send('delete', b.token, `/posts/${post.data.postId}`)).toMatchObject({ status: 403, code: 'NOT_YOUR_POST' });
     const held = await send('post', a.token, '/posts', { body: 'Pasti untung besok.', conflictDisclosure: 'Tidak ada' });
     expect(held.data.status).toBe('HELD_FOR_REVIEW');
     expect(await get(b.token, `/posts/${held.data.postId}`)).toMatchObject({ status: 404, code: 'POST_NOT_FOUND' });

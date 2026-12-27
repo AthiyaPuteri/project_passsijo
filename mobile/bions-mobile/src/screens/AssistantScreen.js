@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
 import Input from '../components/atoms/Input';
@@ -10,7 +10,7 @@ import { isFirebaseBackend } from '../firebase/config';
 import { texts } from '../i18n/texts';
 import { QUESTION_MAX_CHARS, QUESTION_MIN_CHARS } from '../services/educationService';
 import { useAssistantStore } from '../store/useAssistantStore';
-import { cardMargin, space, useTheme } from '../theme';
+import { cardMargin, inputHeight, minTouchSize, radius, screenMargin, space, useTheme } from '../theme';
 
 /**
  * Asisten belajar AI: pertanyaan contoh, percakapan, dan kolom pertanyaan yang tetap di bawah. Pertanyaan yang gagal
@@ -47,7 +47,9 @@ export default function AssistantScreen({ navigation }) {
             onSubmitEditing={() => submit(text)}
           />
         </View>
-        <Button title={texts.assistantAsk} onPress={() => submit(text)} disabled={isAsking} />
+        <View style={styles.send}>
+          <Button flex title={texts.assistantAsk} onPress={() => submit(text)} disabled={isAsking} />
+        </View>
       </View>
       {isTooShort ? (
         <View accessibilityRole="alert">
@@ -69,13 +71,22 @@ export default function AssistantScreen({ navigation }) {
       footer={footer}
     >
       <ScrollView ref={log} contentContainerStyle={styles.log} keyboardShouldPersistTaps="handled">
-        <AppText>{texts.assistantLead}</AppText>
         <View style={styles.samples}>
+          <AppText>{texts.assistantLead}</AppText>
           <View accessibilityRole="header">
             <AppText variant="label">{texts.assistantSamplesTitle}</AppText>
           </View>
           {texts.assistantSamples.map((sample) => (
-            <Button key={sample} variant="secondary" title={sample} onPress={() => submit(sample)} disabled={isAsking} />
+            <Pressable
+              key={sample}
+              onPress={() => submit(sample)}
+              disabled={isAsking}
+              accessibilityRole="button"
+              accessibilityState={{ disabled: isAsking }}
+              style={({ pressed }) => [styles.sample, (pressed || isAsking) && styles.dim]}
+            >
+              <AppText variant="small">{sample}</AppText>
+            </Pressable>
           ))}
         </View>
         {turns.map((turn, index) => (
@@ -103,6 +114,20 @@ const makeStyles = (colors) =>
     },
     samples: {
       gap: space.s8,
+      paddingHorizontal: screenMargin - cardMargin,
+    },
+    sample: {
+      alignSelf: 'flex-start',
+      minHeight: minTouchSize,
+      justifyContent: 'center',
+      paddingVertical: space.s8,
+      paddingHorizontal: space.s16,
+      borderWidth: 1,
+      borderColor: colors.ink3,
+      borderRadius: radius.card,
+    },
+    dim: {
+      opacity: 0.6,
     },
     footer: {
       gap: space.s8,
@@ -119,5 +144,8 @@ const makeStyles = (colors) =>
     },
     input: {
       flex: 1,
+    },
+    send: {
+      minHeight: inputHeight,
     },
   });

@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
 import Input from '../components/atoms/Input';
+import TextArea from '../components/atoms/TextArea';
 import Notice from '../components/molecules/Notice';
 import Screen from '../components/molecules/Screen';
+import { useDiscardGuard } from '../hooks/useDiscardGuard';
 import { texts } from '../i18n/texts';
 import { saveMyProfile } from '../services/communityService';
-import { useAuthStore } from '../store/useAuthStore';
 import { useCommunityStore } from '../store/useCommunityStore';
-import { space, useTheme } from '../theme';
-import { checkProfile, suggestHandle } from '../utils/community';
+import { useTheme } from '../theme';
+import { checkProfile } from '../utils/community';
 import { errorMessage } from '../utils/errors';
 
 /**
@@ -21,19 +21,29 @@ import { errorMessage } from '../utils/errors';
  *
  * @returns {JSX.Element}
  */
-export default function CommunityProfileScreen({ navigation, route }) {
+export default function CommunityProfileScreen(props) {
+  // Profil yang baru datang setelah layar terbuka: formulirnya dibuat ulang, supaya isinya tidak kosong.
+  const handle = useCommunityStore((s) => s.profile?.handle);
+  return <ProfileForm key={handle ?? 'new'} {...props} />;
+}
+
+function ProfileForm({ navigation, route }) {
   const { colors } = useTheme();
   const then = route.params?.then ?? null;
-  const username = useAuthStore((s) => s.user?.username);
   const current = useCommunityStore((s) => s.profile);
   const setProfile = useCommunityStore((s) => s.setProfile);
-  const [handle, setHandle] = useState(current?.handle ?? suggestHandle(username));
+  const [handle, setHandle] = useState(current?.handle ?? '');
   const [displayName, setDisplayName] = useState(current?.displayName ?? '');
   const [bio, setBio] = useState(current?.bio ?? '');
   const [issues, setIssues] = useState({});
   const [failure, setFailure] = useState(null);
   const [isSaving, setSaving] = useState(false);
   const controller = useRef(null);
+  const isDirty =
+    handle !== (current?.handle ?? '') ||
+    displayName !== (current?.displayName ?? '') ||
+    bio !== (current?.bio ?? '');
+  const allowLeaving = useDiscardGuard(navigation, isDirty, isSaving);
 
   useEffect(() => () => controller.current?.abort(), []);
 
@@ -51,9 +61,10 @@ export default function CommunityProfileScreen({ navigation, route }) {
         { handle: input.handle, displayName: displayName.trim(), bio: bio.trim() || null },
         controller.current.signal,
       );
-      setProfile(saved);
+      allowLeaving();
       if (then) navigation.replace(then.screen, then.params);
       else navigation.goBack();
+      setProfile(saved);
     } catch (error) {
       if (error.name === 'AbortError') return;
       if (error.code === 'HANDLE_TAKEN' || error.code === 'HANDLE_NOT_ALLOWED') {
@@ -65,22 +76,18 @@ export default function CommunityProfileScreen({ navigation, route }) {
   }
 
   return (
-    <Screen title={texts.profileSetupTitle} onBack={() => navigation.goBack()} card>
-      <AppText color={colors.ink2}>{texts.profileSetupIntro}</AppText>
+    <Screen title={current ? texts.editProfile : texts.profileSetupTitle} onBack={() => navigation.goBack()} card>
+      <AppText color={colors.ink2}>{current ? texts.profileEditIntro : texts.profileSetupIntro}</AppText>
       {failure ? <Notice kind="error" title={texts.postActionFailed} body={errorMessage(failure)} /> : null}
-      <View style={styles.field}>
-        <Input
-          label={texts.profileHandleLabel}
-          value={handle}
-          onChangeText={(text) => setHandle(text.toLowerCase())}
-          autoCapitalize="none"
-          editable={!isSaving}
-          error={issues.handle}
-        />
-        <AppText variant="caption" color={colors.ink3}>
-          {texts.profileHandleHelp}
-        </AppText>
-      </View>
+      <Input
+        label={texts.profileHandleLabel}
+        value={handle}
+        onChangeText={(text) => setHandle(text.toLowerCase())}
+        autoCapitalize="none"
+        hint={texts.profileHandleHelp}
+        editable={!isSaving}
+        error={issues.handle}
+      />
       <Input
         label={texts.profileNameLabel}
         value={displayName}
@@ -88,14 +95,15 @@ export default function CommunityProfileScreen({ navigation, route }) {
         editable={!isSaving}
         error={issues.displayName}
       />
-      <Input label={texts.profileBioLabel} value={bio} onChangeText={setBio} editable={!isSaving} />
+      <TextArea
+        showLabel
+        minHeight={96}
+        label={texts.profileBioLabel}
+        value={bio}
+        onChangeText={setBio}
+        editable={!isSaving}
+      />
       <Button title={texts.profileSave} onPress={save} loading={isSaving} />
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  field: {
-    gap: space.s8,
-  },
-});

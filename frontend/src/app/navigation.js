@@ -22,6 +22,7 @@ export const ACCOUNT_MENU = Object.freeze([
   { labelKey: 'account.funding', to: '/app/funding', icon: 'funds' },
   { labelKey: 'account.documents', to: '/app/documents', icon: 'documents' },
   { labelKey: 'account.support', to: '/app/support', icon: 'support' },
+  { labelKey: 'account.simulation', to: '/app/simulasi-dan-akun-asli', icon: 'swap-horiz' },
   { labelKey: 'account.settings', to: '/app/settings', icon: 'settings' },
 ]);
 
@@ -40,13 +41,14 @@ export const STAFF_NAV_GROUPS = Object.freeze([
       { labelKey: 'staff.research', to: '/staff/riset', icon: 'menu-book', page: 'research' },
       { labelKey: 'staff.status', to: '/staff/status-layanan', icon: 'monitor-heart', page: 'serviceStatus' },
       { labelKey: 'staff.simulation', to: '/staff/kontrol-simulasi', icon: 'toggle-on', page: 'serviceControls' },
+      { labelKey: 'staff.incidents', to: '/staff/insiden', icon: 'priority-high', page: 'incidents' },
     ],
   },
   {
     titleKey: 'staff.group.access',
     items: [
       { labelKey: 'staff.roles', to: '/staff/peran-akses', icon: 'admin-panel-settings', page: 'access' },
-      { labelKey: 'staff.audit', to: '/staff/log-audit', icon: 'receipt-long', page: 'auditLog', noteKey: 'staff.notAvailable' },
+      { labelKey: 'staff.audit', to: '/staff/log-audit', icon: 'receipt-long', page: 'auditLog' },
     ],
   },
 ]);

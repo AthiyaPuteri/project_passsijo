@@ -18,7 +18,7 @@ describe('the public front page (/)', () => {
   it('says what BIONS is, what a visitor can do and how to start, and offers both ways in', async () => {
     const user = userEvent.setup();
     renderApp('/');
-    expect(screen.getByRole('heading', { level: 1, name: 'Belajar investasi saham tanpa mempertaruhkan uang sungguhan.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Belajar investasi saham tanpa mempertaruhkan uang sungguhan' })).toBeInTheDocument();
     expect(main().getByRole('img', { name: /grafik harga saham/ })).toHaveAttribute('src', expect.stringContaining('beranda-hero.webp'));
     for (const name of ['Yang bisa Anda lakukan', 'Cara mulai']) expect(main().getByRole('heading', { level: 2, name })).toBeInTheDocument();
     expect(main().getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual(['Latih order', 'Pelajari dari riset', 'Evaluasi hasil', 'Buat akun', 'Lengkapi beberapa langkah', 'Mulai berlatih']);
@@ -37,24 +37,24 @@ describe('the public front page (/)', () => {
   it('is in English when the language is English', () => {
     usePreferencesStore.getState().setPreferences({ language: 'en' });
     renderApp('/');
-    expect(screen.getByRole('heading', { level: 1, name: 'Learn stock investing without risking real money.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Learn stock investing without risking real money' })).toBeInTheDocument();
     expect(main().getAllByRole('link', { name: 'Create an account' })[0]).toHaveAttribute('href', '/register');
   });
 });
 
-describe('"Lupa kata sandi?" (/forgot-password)', () => {
+describe('"Lupa sandi?" (/forgot-password)', () => {
   it('is reached from the sign-in page', async () => {
     const user = userEvent.setup();
     renderApp('/login');
     await user.click(screen.getByRole('link', { name: 'Lupa sandi?' }));
     expect(currentLocation()).toBe('/forgot-password');
-    expect(screen.getByRole('heading', { level: 1, name: 'Lupa kata sandi?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Lupa sandi?' })).toBeInTheDocument();
   });
 
   it('says plainly that there is no reset yet, asks for nothing, and offers the three things that can be done now', async () => {
     const user = userEvent.setup();
     renderApp('/forgot-password');
-    expect(screen.getByText(/Mengatur ulang kata sandi lewat situs ini belum tersedia/)).toBeInTheDocument();
+    expect(screen.getByText(/Mengatur ulang sandi lewat situs ini belum tersedia/)).toBeInTheDocument();
     expect(main().queryAllByRole('textbox')).toHaveLength(0);
     expect(main().queryAllByRole('button')).toHaveLength(0);
     expect(within(main().getAllByRole('list').at(-1)).getAllByRole('listitem')).toHaveLength(3);
@@ -68,7 +68,7 @@ describe('"Lupa kata sandi?" (/forgot-password)', () => {
     renderApp('/forgot-password');
     await user.click(main().getByRole('link', { name: 'Lihat langkah untuk staf' }));
     expect(currentLocation()).toBe('/forgot-password/staff');
-    expect(screen.getByRole('heading', { level: 1, name: 'Lupa kata sandi staf?' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Lupa sandi staf?' })).toBeInTheDocument();
     expect(main().getByText('Hubungi admin BIONS')).toBeInTheDocument();
     expect(main().queryByRole('link', { name: 'Buat akun baru' })).toBeNull();
     expect(main().queryAllByRole('textbox')).toHaveLength(0);

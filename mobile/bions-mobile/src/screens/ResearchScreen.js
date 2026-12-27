@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import Skeleton from '../components/atoms/Skeleton';
-import AssistantCard from '../components/molecules/AssistantCard';
 import ChipGroup from '../components/molecules/ChipGroup';
 import EmptyState from '../components/molecules/EmptyState';
 import InlineError from '../components/molecules/InlineError';
@@ -17,7 +16,7 @@ import { useFocusReload } from '../hooks/useFocusReload';
 import { useAppBar } from '../hooks/useAppBar';
 import { RESEARCH_PAGE_SIZE, useResearchList } from '../hooks/useResearchData';
 import { texts } from '../i18n/texts';
-import { cardMargin, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, space, useTheme } from '../theme';
 
 /** Kunci chip "Semua jenis"; tidak dikirim ke server. */
 const ALL = 'all';
@@ -102,7 +101,7 @@ export default function ResearchScreen({ navigation, route }) {
   }
 
   const footer = data ? (
-    <View>
+    <View style={styles.footer}>
       {rows.length ? <ListBoxBottom /> : null}
       <Pager
         page={data.page}
@@ -110,9 +109,6 @@ export default function ResearchScreen({ navigation, route }) {
         total={data.total}
         onChange={(next) => navigation.setParams({ page: next })}
       />
-      <View style={styles.assistant}>
-        <AssistantCard onPress={() => navigation.navigate('Assistant')} />
-      </View>
     </View>
   ) : null;
 
@@ -160,8 +156,7 @@ const styles = StyleSheet.create({
   emptyState: {
     paddingTop: space.s32,
   },
-  assistant: {
-    paddingTop: space.s12,
-    paddingBottom: space.s32,
+  footer: {
+    paddingBottom: assistantClearance,
   },
 });

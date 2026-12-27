@@ -60,6 +60,16 @@ describe('market data', () => {
     expect(old.body.isStale).toBe(true);
   });
 
+  test('after the last phase of the day the stock is CLOSED, though its newest quote still says TRADING; a halt stays a halt', async () => {
+    const { app, clock, store } = await buildTestApp(); // inside SESSION_1, which ends at 05:00 UTC
+    const status = async () => (await request(app).get('/api/v1/instruments/1/quote').set(await signIn(app, 'budi')).expect(200)).body.tradingStatus;
+    expect(await status()).toBe('TRADING');
+    clock.advance(2 * 60 * 60 * 1000);
+    expect(await status()).toBe('CLOSED');
+    store.data.quotes[0].tradingStatus = 'HALTED';
+    expect(await status()).toBe('HALTED');
+  });
+
   test('missing instrument or quote -> 404', async () => {
     const { app } = await buildTestApp();
     const auth = await signIn(app, 'budi');

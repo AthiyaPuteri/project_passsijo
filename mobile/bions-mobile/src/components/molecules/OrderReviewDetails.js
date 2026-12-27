@@ -12,11 +12,12 @@ import DetailCard, { DetailRow } from './DetailCard';
  * tanpa estimasi (ditolak atau gagal) angka tampil "Belum tersedia", bukan nol.
  *
  * Disusun dalam tiga kartu yang dibaca berurutan (sama dengan kartu di form order):
- * 1) "Rincian order", ditutup Nilai order; 2) "Biaya dan dana": biaya, total, dana yang tersedia sekarang, dan sisanya;
+ * 1) "Rincian order", ditutup Nilai order; 2) "Biaya dan dana": biaya, dana yang tersedia sekarang, dan sisanya (total
+ * ada di ReviewHero);
  * 3) dari akun mana.
  *
  * @param {object} props
- * @param {'BUY'|'SELL'} [props.side='BUY'] Jual: total = "Estimasi dana bersih", dana = saham yang bisa dijual.
+ * @param {'BUY'|'SELL'} [props.side='BUY'] Jual: dana = saham yang bisa dijual.
  * @param {string} props.limitPrice
  * @param {number} props.quantity Lembar.
  * @param {number} props.lotSize
@@ -43,14 +44,15 @@ export default function OrderReviewDetails({
   const lots = Math.floor(quantity / lotSize);
   const pending = isLoading && !estimate;
   const sessionDate = estimate?.sessionDate ?? null;
-  let validity = texts.validityToday;
-  if (sessionDate && sessionDate !== jakartaDate()) validity = texts.validitySession(formatShortDate(sessionDate));
+  const type =
+    sessionDate && sessionDate !== jakartaDate()
+      ? texts.orderTypeSession(formatShortDate(sessionDate))
+      : texts.orderTypeValue;
 
   return (
     <View style={styles.wrapper}>
       <DetailCard title={texts.reviewOrderSection}>
-        <DetailRow label={texts.orderTypeLabel} value={texts.reviewOrderType} />
-        <DetailRow label={texts.validity} value={validity} />
+        <DetailRow label={texts.orderTypeLabel} value={type} />
         <DetailRow label={texts.limitPriceLabel} value={formatPrice(limitPrice)} />
         <DetailRow
           label={texts.quantityLabel}
@@ -67,12 +69,6 @@ export default function OrderReviewDetails({
 
       <DetailCard title={texts.reviewMoneySection}>
         <DetailRow label={texts.feeEstimate} value={formatRupiah(estimate?.estimatedFees ?? null)} pending={pending} />
-        <DetailRow
-          label={isSell ? texts.netProceeds : texts.reservedCash}
-          value={formatRupiah(estimate?.estimatedTotal ?? null)}
-          strong
-          pending={pending}
-        />
         <DetailRow label={isSell ? texts.sellableLabel : texts.buyingPower} value={funds} divided />
         <DetailRow
           label={isSell ? texts.remainingSellable : texts.remainingBuyingPower}

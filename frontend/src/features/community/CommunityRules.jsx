@@ -8,7 +8,7 @@ const RULES = ['rules.1', 'rules.2', 'rules.3'];
 export function CommunityRules() {
   const t = useT(COMMUNITY_MESSAGES);
   return (
-    <section aria-labelledby="aturan-title" className={`${CARD} lg:sticky lg:top-6`}>
+    <section aria-labelledby="aturan-title" className={CARD}>
       <h2 id="aturan-title" className="text-section text-ink">{t('rules.title')}</h2>
       <dl className="mt-4 flex flex-col gap-4">
         {RULES.map((rule) => (

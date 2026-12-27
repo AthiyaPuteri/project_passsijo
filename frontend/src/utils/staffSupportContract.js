@@ -82,7 +82,7 @@ export function normalizeStaffCase(item, { withMessages }) {
     customer: person(item.customer, 'customer'),
     assignedTo,
   };
-  if (!/^SUP-\d{8}-[A-Z0-9]{6}$/.test(out.caseNumber)) fail('caseNumber');
+  if (out.caseNumber === '') fail('caseNumber'); // any text: the sample cases of the database are "SIM-CS-0004", new ones "SUP-…"
   // an ASSIGNED case has an agent, and an OPEN case has none (the lifecycle of support.rules.js)
   if (out.status === 'ASSIGNED' && assignedTo === null) fail('an ASSIGNED case has an agent');
   if (out.status === 'OPEN' && assignedTo !== null) fail('an OPEN case has no agent');

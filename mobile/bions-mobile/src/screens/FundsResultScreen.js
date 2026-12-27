@@ -8,7 +8,9 @@ import DetailCard, { DetailRow } from '../components/molecules/DetailCard';
 import ResultHero, { ToneBadge } from '../components/molecules/ResultHero';
 import Screen from '../components/molecules/Screen';
 import { useCash } from '../hooks/useOrderData';
+import { useHardwareBack } from '../hooks/useHardwareBack';
 import { texts } from '../i18n/texts';
+import { leaveFlow } from '../navigation/leaveFlow';
 import { refreshAfter } from '../query/queryClient';
 import { confirmTransfer, submitTransfer } from '../services/transferSubmission';
 import { useAccountStore } from '../store/useAccountStore';
@@ -103,7 +105,12 @@ export default function FundsResultScreen({ navigation, route }) {
   const isTopUp = direction === 'TOP_UP';
   const amountText = formatRupiah(amount);
   const accountLine = accountLabel ? texts.accountLine(accountLabel, runNumber) : null;
-  const backToFunds = () => navigation.popTo('Funds', { direction });
+  // Setelah berhasil, Dana virtual dibuka baru: jumlah yang sudah dikirim tidak tertinggal di isiannya.
+  const backToFunds = () =>
+    isAccepted
+      ? leaveFlow(navigation, ['Funds', 'FundsReview', 'FundsResult'], { name: 'Funds', params: { direction } })
+      : navigation.popTo('Funds', { direction });
+  useHardwareBack(backToFunds);
   const toPortfolio = () => navigation.popTo('Main', { screen: 'Invest', params: { tab: 'portfolio' } });
 
   let hero;
@@ -176,8 +183,12 @@ export default function FundsResultScreen({ navigation, route }) {
       {hero}
       <View style={styles.details}>
         <DetailCard title={texts.transferDetailSection}>
-          <DetailRow label={texts.transferKind} value={isTopUp ? texts.topUpLabel : texts.withdrawLabel} />
-          <DetailRow label={texts.amountRow} value={amountText} strong />
+          {isAccepted ? null : (
+            <>
+              <DetailRow label={texts.transferKind} value={isTopUp ? texts.topUpLabel : texts.withdrawLabel} />
+              <DetailRow label={texts.amountRow} value={amountText} strong />
+            </>
+          )}
           <DetailRow label={isTopUp ? texts.toLabel : texts.fromLabel} value={accountLine} />
           {isAccepted ? (
             <DetailRow label={texts.timeLabel} value={doneAt ? formatTimeWib(doneAt) : null} />

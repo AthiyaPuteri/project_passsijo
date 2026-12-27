@@ -9,9 +9,9 @@ const show = (variant, handlers = {}) => render(<SubmissionResultPanel {...resul
 const FORBIDDEN = /berhasil dieksekusi|sudah terisi|pasti sudah ditahan|transaksi gagal|order gagal|pengiriman gagal|settle|diselesaikan/i;
 
 describe('SubmissionResultPanel: what each state says (Batch 14c)', () => {
-  it('ACCEPTED: "Order diterima untuk diproses." = received, not executed; the figures are the server\'s, labelled "menurut server"', () => {
+  it('ACCEPTED: "Order diterima untuk diproses" = received, not executed; the figures are the server\'s, labelled "menurut server"', () => {
     show('accepted');
-    expect(screen.getByRole('heading', { level: 2, name: 'Order diterima untuk diproses.' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Order diterima untuk diproses' })).toBeInTheDocument();
     expect(screen.getByRole('status')).toHaveTextContent('Itu belum berarti order terisi atau selesai.');
     expect(screen.getByText('1042')).toBeInTheDocument();
     expect(screen.getByText('Menunggu konfirmasi')).toBeInTheDocument(); // PENDING_ACK through the shared status words
@@ -128,7 +128,7 @@ describe('SubmissionResultPanel: it only calls what it is given', () => {
   it('an unknown preview variant has no props, and an unknown rejected category or uncertain reason still gets a safe sentence', () => {
     expect(resultPreviewOf('nope')).toBeNull();
     const { unmount } = render(<SubmissionResultPanel submission={{ status: 'REJECTED', attempt: null, outcome: { kind: 'REJECTED', category: 'NEW' } }} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Server menolak order ini.');
+    expect(screen.getByRole('status')).toHaveTextContent('Server menolak order ini');
     unmount();
     render(<SubmissionResultPanel submission={{ status: 'OUTCOME_UNCERTAIN', attempt: null, outcome: { kind: 'OUTCOME_UNCERTAIN', reason: 'NEW' } }} />);
     expect(screen.getByText(/belum dikenali/)).toBeInTheDocument();

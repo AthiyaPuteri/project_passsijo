@@ -65,10 +65,10 @@ describe('the mock layer stays separate from the app', () => {
     // handlers/auth.js (Batch 8b) and handlers/orders.js (Batch 14e) may answer POST, and only the paths listed here. Batch 17b: handlers/watchlists.js may answer the watchlist writes (two POST and one DELETE, named
     // below; none is trading, none takes an Idempotency-Key).
     // handlers/community.js also answers PUT and DELETE for the community screens (profile, follow, block, reaction, writing and editing a post or a reply), and the upload of a post's picture. The contract has no route that deletes a post. They stay forbidden everywhere else, and PATCH everywhere.
-    const COMMUNITY_WRITES = ['delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts', 'post /posts/:postId/replies', 'post /posts/:postId/reports', 'post /uploads', 'put /me/profile', 'put /posts/:postId', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
+    const COMMUNITY_WRITES = ['delete /posts/:postId', 'delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts', 'post /posts/:postId/replies', 'post /posts/:postId/reports', 'post /uploads', 'put /me/profile', 'put /posts/:postId', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
     const SIGN_IN_POST_PATHS = ['/auth/register', '/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout']; // Batch 18b added /auth/register (public, creates a mock customer, no token)
     const WATCHLIST_POST_PATHS = ['/watchlists', '/watchlists/:watchlistId/items'];
-    const WATCHLIST_DELETE_PATHS = ['/watchlists/:watchlistId/items/:instrumentId'];
+    const WATCHLIST_DELETE_PATHS = ['/watchlists/:watchlistId', '/watchlists/:watchlistId/items/:instrumentId'];
     const NOTIFICATION_POST_PATHS = ['/notifications/:notificationId/read', '/notifications/read-all']; // Batch 17c: marking as read; not trading, no Idempotency-Key
     const ONBOARDING_POST_PATHS = ['/risk-assessments', '/applications']; // Batch 18d: the risk answers and the account application; onboarding writes, not trading (the application needs an Idempotency-Key)
     const CONSENT_POST_PATHS = ['/me/consents']; // Batch 18c: recording a decision on a policy; not trading, no Idempotency-Key
@@ -111,7 +111,15 @@ describe('the mock layer stays separate from the app', () => {
         expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(2);
         continue;
       }
-      expect(text, rel(path)).not.toMatch(/http\.(put|patch)\(/);
+      if (rel(path) === 'src/mocks/handlers/staffConsole.js') {
+        // The role revoke, the status and sessions of an account, the incidents and the learning assistant: seven writes, each named here, all behind the staff gate.
+        expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort()).toEqual(['post /staff/ai/capabilities/EDUCATION/approval', 'post /staff/ops/incidents', 'post /staff/ops/incidents/:incidentId/events', 'post /staff/users/:userId/roles/:userRoleId/revoke', 'post /staff/users/:userId/sessions/revoke', 'put /staff/ai/capabilities/EDUCATION', 'put /staff/users/:userId/status']);
+        expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(7);
+        continue;
+      }
+      const changes = [...text.matchAll(/http\.(put|patch)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`);
+      expect(text.match(/http\.(put|patch)\(/g)?.length ?? 0, rel(path)).toBe(changes.length);
+      expect(changes.sort(), rel(path)).toEqual(rel(path) === 'src/mocks/handlers/settings.js' ? ['patch /me/devices/:deviceId', 'put /me/notification-preferences', 'put /me/preferences'] : []);
       const deletes = [...text.matchAll(/http\.delete\(\s*apiPath\('([^']+)'\)/g)].map((m) => m[1]);
       expect(text.match(/http\.delete\(/g)?.length ?? 0, `${rel(path)}: every DELETE must use apiPath('...') with a literal path`).toBe(deletes.length);
       if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(deletes.sort()).toEqual([...WATCHLIST_DELETE_PATHS].sort());
@@ -125,6 +133,7 @@ describe('the mock layer stays separate from the app', () => {
       else if (rel(path) === 'src/mocks/handlers/watchlists.js') expect(posts.sort()).toEqual([...WATCHLIST_POST_PATHS].sort());
       else if (rel(path) === 'src/mocks/handlers/notifications.js') expect(posts.sort()).toEqual([...NOTIFICATION_POST_PATHS].sort());
       else if (rel(path) === 'src/mocks/handlers/settings.js') expect(posts.sort()).toEqual([...SETTINGS_POST_PATHS].sort());
+      else if (rel(path) === 'src/mocks/handlers/documents.js') expect(posts).toEqual(['/accounts/:accountId/statements']); // a monthly statement; not trading, no Idempotency-Key
       else if (rel(path) === 'src/mocks/handlers/ownership.js') expect(posts).toEqual(['/notifications/read-all']); // Batch 18c: the ownership gate answers "nothing to mark" for a customer who owns no notifications; it submits nothing
       else if (rel(path) === 'src/mocks/handlers/onboarding.js') expect(posts.sort()).toEqual([...ONBOARDING_POST_PATHS].sort());
       else if (rel(path) === 'src/mocks/handlers/support.js') expect(posts.sort()).toEqual([...SUPPORT_POST_PATHS].sort());
@@ -134,9 +143,9 @@ describe('the mock layer stays separate from the app', () => {
     }
   });
 
-  it('no handler answers another business POST: at /orders/{id} only the cancel, at /accounts only the new run and the virtual transfer, nothing at /instruments', () => {
+  it('no handler answers another business POST: at /orders/{id} only the cancel, at /accounts only the new run, the virtual transfer and a statement, nothing at /instruments', () => {
     const all = files.filter((p) => rel(p).startsWith('src/mocks/handlers/') && !isTest(p)).map((p) => readFileSync(p, 'utf8')).join('\n');
     const business = [...all.matchAll(/http\.post\(\s*apiPath\('(\/(?:orders\/|accounts|instruments)[^']*)'/g)].map((m) => m[1]);
-    expect(business.sort()).toEqual(['/accounts/:accountId/runs', '/accounts/:accountId/transfers', '/orders/:orderId/cancel']);
+    expect(business.sort()).toEqual(['/accounts/:accountId/runs', '/accounts/:accountId/statements', '/accounts/:accountId/transfers', '/orders/:orderId/cancel']);
   });
 });

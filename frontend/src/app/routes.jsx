@@ -3,7 +3,7 @@ import { RequireSession } from './guards.jsx';
 import { CustomerLayout } from './layouts/CustomerLayout.jsx';
 import { PublicLayout } from './layouts/PublicLayout.jsx';
 import { StaffLayout } from './layouts/StaffLayout.jsx';
-import { ServiceControlsRoute, ServiceStatusRoute, StaffAccessRoute, StaffAssistantKnowledgeRoute, StaffAuditLogRoute, StaffDashboardRoute, StaffGuideRoute, StaffModerationQueueRoute, StaffModerationRevisionRoute, StaffModerationUserRoute, StaffResearchAuthorsRoute, StaffResearchDocumentRoute, StaffResearchListRoute, StaffResearchNewRoute, StaffSettingsRoute, StaffSupportCaseRoute, StaffSupportQueueRoute } from './pages/StaffRoutes.jsx';
+import { ServiceControlsRoute, ServiceStatusRoute, StaffAccessRoute, StaffAssistantKnowledgeRoute, StaffAuditLogRoute, StaffDashboardRoute, StaffGuideRoute, StaffIncidentsRoute, StaffModerationQueueRoute, StaffModerationRevisionRoute, StaffModerationUserRoute, StaffResearchAuthorsRoute, StaffResearchDocumentRoute, StaffResearchListRoute, StaffResearchNewRoute, StaffSettingsRoute, StaffSupportCaseRoute, StaffSupportQueueRoute } from './pages/StaffRoutes.jsx';
 import { RequireStaffGrant } from './StaffGrantGuard.jsx';
 import { NotFoundPage } from './pages/NotFoundPage.jsx';
 import { CommunityRoute } from './pages/CommunityRoute.jsx';
@@ -108,7 +108,8 @@ export function AppRoutes() {
           <Route element={<RequireStaffGrant page="research" />}><Route path="riset" element={<StaffResearchListRoute />} /><Route path="riset/baru" element={<StaffResearchNewRoute />} /><Route path="riset/penulis" element={<StaffResearchAuthorsRoute />} /><Route path="riset/pengetahuan" element={<StaffAssistantKnowledgeRoute />} /><Route path="riset/:documentId" element={<StaffResearchDocumentRoute />} /></Route>
           <Route element={<RequireStaffGrant page="serviceControls" />}><Route path="kontrol-simulasi" element={<ServiceControlsRoute />} /></Route>
           <Route element={<RequireStaffGrant page="serviceStatus" />}><Route path="status-layanan" element={<ServiceStatusRoute />} /></Route>
-          <Route path="log-audit" element={<StaffAuditLogRoute />} />
+          <Route element={<RequireStaffGrant page="incidents" />}><Route path="insiden" element={<StaffIncidentsRoute />} /></Route>
+          <Route element={<RequireStaffGrant page="auditLog" />}><Route path="log-audit" element={<StaffAuditLogRoute />} /></Route>
           <Route path="peran-akses" element={<StaffAccessRoute />} />
           <Route path="panduan" element={<StaffGuideRoute />} />
           <Route path="pengaturan" element={<StaffSettingsRoute />} />

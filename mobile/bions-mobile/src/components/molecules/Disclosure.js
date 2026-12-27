@@ -35,7 +35,7 @@ export default function Disclosure({ title, subtitle, children, onPress }) {
         </View>
         {/* File desain tidak punya caret-up: caret-down diputar. */}
         <View style={isOpen ? styles.flipped : null}>
-          <Icon name="caret-down" size={20} color={colors.ink} />
+          <Icon name={onPress ? 'caret-right' : 'caret-down'} size={20} color={colors.ink} />
         </View>
       </Pressable>
       {isOpen ? <View style={styles.body}>{children}</View> : null}

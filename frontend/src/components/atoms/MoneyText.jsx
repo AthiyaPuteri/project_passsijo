@@ -1,8 +1,10 @@
+import { useContext } from 'react';
 import { useT } from '../../i18n/index.js';
 import { cx } from '../../utils/cx.js';
 import { formatIDR, moneyDirection } from '../../utils/money.js';
 import { warnUnknownOption } from '../warn.js';
 import { COMPONENT_MESSAGES } from '../messages.js';
+import { MoneyPrivacyContext } from '../moneyPrivacy.js';
 import { DIRECTION_TONE_CLASS } from './direction.js';
 
 const SIZES = {
@@ -21,7 +23,7 @@ const TONES = {
 
 const MINUS = '\u2212'; // U+2212, as in the prototype ("−1,20%")
 
-function TrendMark({ direction }) {
+export function TrendMark({ direction }) {
   const color = DIRECTION_TONE_CLASS[direction];
   if (direction === 'flat') {
     return (
@@ -42,6 +44,7 @@ function TrendMark({ direction }) {
  * Displays money from a canonical string ("10492500.00") as "Rp10.492.500,00".
  * - `null`/`undefined` is never shown as zero: it shows `placeholder`.
  * - A value that is not canonical money shows "Data tidak valid" (the component never throws).
+ * - On a page whose balances are hidden (MoneyPrivacyContext) it shows dots, without sign or direction, also to a screen reader. A price, or the terms of the order on screen, is not a balance: `isPrice` keeps it.
  * - Negative values use U+2212. The source value is never modified.
  *
  * @param {object} props
@@ -51,6 +54,7 @@ function TrendMark({ direction }) {
  * @param {boolean} [props.signed=false] show "+" before positive values
  * @param {boolean} [props.trend=false] show ▲ ▼ or — before the amount (always on when tone="auto")
  * @param {boolean} [props.symbol=true] false → "5.500,00" (instrument prices have no "Rp")
+ * @param {boolean} [props.isPrice=false] a price per share or the terms of the order on screen, never hidden
  * @param {string} [props.placeholder] "Belum tersedia" ("Not available yet") when left out
  * @param {string} [props.className]
  */
@@ -61,10 +65,12 @@ export function MoneyText({
   signed = false,
   trend = false,
   symbol = true,
+  isPrice = false,
   placeholder,
   className,
 }) {
   const t = useT(COMPONENT_MESSAGES);
+  const isHidden = (useContext(MoneyPrivacyContext)?.hidden ?? false) && !isPrice;
   let sizeClass = SIZES[size];
   if (!sizeClass) {
     warnUnknownOption('MoneyText', 'size', size, 'body');
@@ -76,6 +82,15 @@ export function MoneyText({
 
   if (value === null || value === undefined) {
     return <span className={cx(sizeClass, 'text-ink-2', className)}>{placeholder ?? t('time.none')}</span>;
+  }
+
+  if (isHidden) {
+    return (
+      <span className={cx('whitespace-nowrap', sizeClass, 'text-ink', className)}>
+        <span aria-hidden="true">{symbol ? 'Rp••••••' : '••••••'}</span>
+        <span className="sr-only">{t('money.hidden')}</span>
+      </span>
+    );
   }
 
   let text;

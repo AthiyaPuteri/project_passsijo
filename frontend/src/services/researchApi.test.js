@@ -10,12 +10,18 @@ const transportOf = (data) => ({ get: vi.fn(async () => ({ data })) });
 const code = (promise) => promise.then(() => null, (error) => error.code);
 
 describe('the Research read service', () => {
-  it('needs a read transport and OFFERS no write: four functions, nothing that posts', () => {
+  it('needs a read transport and OFFERS no write: five functions, nothing that posts', () => {
     expect(() => createResearchApi(null)).toThrow(TypeError);
-    expect(Object.keys(createResearchApi(transportOf({}))).sort()).toEqual(['downloadVersion', 'getDocument', 'getVersion', 'listResearch']);
+    expect(Object.keys(createResearchApi(transportOf({}))).sort()).toEqual(['downloadVersion', 'getDocument', 'getVersion', 'listMostCited', 'listResearch']);
     const transport = { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() };
     createResearchApi(transport);
     expect(transport.post).not.toHaveBeenCalled();
+  });
+
+  it('listMostCited keeps the documents in the order of the server, each with its count; a count of nothing or a document twice is unreadable', async () => {
+    const read = (data) => createResearchApi(transportOf({ days: 30, since: '2026-11-10T07:06:00Z', asOf: '2026-12-10T07:06:00Z', data })).listMostCited();
+    expect(await read([item({ citations: 3 }), item({ documentId: 101, citations: 1 })])).toMatchObject({ days: 30, items: [{ documentId: 102, citations: 3 }, { documentId: 101, citations: 1 }] });
+    for (const bad of [[item({ citations: 0 })], [item()], [item({ citations: 1 }), item({ citations: 1 })]]) expect(await code(read(bad))).toBe(ERROR_CODES.INVALID_RESPONSE);
   });
 
   it('listResearch asks for exactly page, pageSize and the two filters of the contract (no search, no sort)', async () => {

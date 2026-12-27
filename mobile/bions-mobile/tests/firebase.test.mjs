@@ -24,6 +24,7 @@ const education = await import('../src/services/educationService.js');
 const watchlists = await import('../src/services/watchlistService.js');
 const documents = await import('../src/services/documentService.js');
 const market = await import('../src/firebase/market.js');
+const { returnPercent } = await import('../src/firebase/ledger.js');
 const { answer } = await import('../src/firebase/backend.js');
 const { seed } = await import('../scripts/seed-firebase.mjs');
 
@@ -369,4 +370,10 @@ test('asisten: tiap pertanyaan contoh dijawab dalam kedua bahasa, lainnya tidak 
     assert.equal(new Set(titles).size, 4);
   }
   assert.equal((await education.askQuestion({ question: 'Cuaca besok?', language: 'id', history: [] })).status, 'NOT_FOUND');
+});
+
+test('the return is rounded half away from zero, as the server does', () => {
+  assert.equal(returnPercent(-17045100n, 1500000000n), '-1.14');
+  assert.equal(returnPercent(17045100n, 1500000000n), '1.14');
+  assert.equal(returnPercent(1n, 0n), null);
 });

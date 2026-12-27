@@ -104,8 +104,8 @@ describe('architecture of stores and hooks (Batch 6)', () => {
     expect(walk(src).filter((p) => /\.tsx?$/.test(p))).toEqual([]);
   });
 
-  it('timers are created only inside the poller, the HTTP client and the masked value (which hides itself again)', () => {
+  it('timers are created only inside the poller, the HTTP client, the masked value (which hides itself again) and the price of Detail saham (which turns old)', () => {
     const users = code.filter((p) => /\bset(Timeout|Interval)\s*\(/.test(strip(readFileSync(p, 'utf8')))).map(rel);
-    expect(users).toEqual(['src/components/molecules/MaskedValue.jsx', 'src/hooks/createPoller.js', 'src/services/httpClient.js']);
+    expect(users).toEqual(['src/components/molecules/MaskedValue.jsx', 'src/features/market/useStockDetail.js', 'src/hooks/createPoller.js', 'src/services/httpClient.js']);
   });
 });

@@ -22,6 +22,14 @@ describe('the review shows the order and the figures of the server', () => {
   });
 });
 
+describe('a price that is too old', () => {
+  it('holds back an order that would go out now, and not one that waits for the next trading day (after the close every price is old)', () => {
+    expect(review({ isPriceOld: true })).toMatchObject({ needsPrice: true, confirmable: false });
+    expect(review({ isPriceOld: true, estimate: { status: 'ready', data: { ...data, firstStatus: 'QUEUED' } } })).toMatchObject({ needsPrice: false, confirmable: true });
+    expect(review()).toMatchObject({ needsPrice: false, confirmable: true });
+  });
+});
+
 describe('without an estimate nothing can be sent and no figure is made up', () => {
   it.each([['loading', { status: 'loading' }], ['refused', { status: 'refused', message: 'Daya beli tidak cukup.' }], ['failed', { status: 'failed', message: 'Coba lagi nanti.' }]])('%s', (status, estimate) => {
     expect(review({ estimate })).toMatchObject({ status, message: estimate.message ?? null, estimates: { value: null, fees: null, total: null }, session: null, confirmable: false });

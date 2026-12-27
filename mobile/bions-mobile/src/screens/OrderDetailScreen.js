@@ -128,7 +128,7 @@ export default function OrderDetailScreen({ navigation, route }) {
     }
   }
 
-  const header = <AppHeader variant="stack" title={texts.orderDetailTitle} onBack={() => navigation.goBack()} />;
+  const header = <AppHeader title={texts.orderDetailTitle} onBack={() => navigation.goBack()} />;
 
   if (!order) {
     let body;
@@ -179,9 +179,12 @@ export default function OrderDetailScreen({ navigation, route }) {
   let held = null;
   if (hold) {
     const amount = hold.kind === 'shares' ? formatLots(hold.quantity) : formatRupiah(hold.cash);
+    const [heldLabel, stillLabel] =
+      hold.kind === 'shares' ? [texts.sharesHeld, texts.sharesStillHeld] : [texts.heldShort, texts.stillHeld];
     held = {
-      label: hold.kind === 'shares' ? texts.sharesStillHeld : texts.stillHeld,
+      label: hold.isReleased ? heldLabel : stillLabel,
       value: hold.isReleased ? texts.holdReleased : amount || null,
+      isReleased: hold.isReleased,
     };
   }
 

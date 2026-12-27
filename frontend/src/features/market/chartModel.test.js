@@ -114,7 +114,7 @@ describe('the candlestick chart model', () => {
   });
 
   it('describeBar reads one session in words, with its volume as a bare number and the running flag', () => {
-    expect(describeBar(BARS_A.at(-1))).toBe('10 Des 2026: dibuka 5.350,00, tertinggi 5.525,00, terendah 5.300,00, ditutup 5.500,00, volume 1.248.000 (sesi masih berjalan).');
+    expect(describeBar(BARS_A.at(-1))).toBe('10 Des 2026: dibuka 5.350,00, tertinggi 5.525,00, terendah 5.300,00, ditutup 5.500,00, volume 1.248.000 (sesi masih berjalan)');
     expect(describeBar(BARS_A[0])).not.toMatch(/berjalan|lot|lembar/);
   });
 });

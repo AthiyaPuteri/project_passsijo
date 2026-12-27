@@ -40,7 +40,8 @@ describe('PostOptions, the "…" list of a post', () => {
   it('choosing an item closes the list and does it', async () => {
     const onReport = vi.fn();
     const onClick = vi.fn();
-    options({ onReport, edit: { onClick } });
+    const onDelete = vi.fn();
+    options({ onReport, edit: { onClick }, onDelete });
     await userEvent.click(screen.getByRole('button', { name: 'Pilihan untuk postingan nomor 7' }));
     await userEvent.click(screen.getByRole('button', { name: 'Edit postingan nomor 7' }));
     expect(onClick).toHaveBeenCalledTimes(1);
@@ -48,6 +49,9 @@ describe('PostOptions, the "…" list of a post', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Pilihan untuk postingan nomor 7' }));
     await userEvent.click(screen.getByRole('button', { name: 'Laporkan postingan nomor 7' }));
     expect(onReport).toHaveBeenCalledTimes(1);
+    await userEvent.click(screen.getByRole('button', { name: 'Pilihan untuk postingan nomor 7' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Hapus postingan nomor 7' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 
   it('Edit from a list is a link to the page of the post; with nothing to offer there is no button', async () => {

@@ -79,8 +79,9 @@ describe('normalizeOrder', () => {
 describe('normalizeOrderDetail', () => {
   const at = '2026-12-10T03:00:00Z';
   const detail = (over = {}) => order({
-    reservation: { status: 'ACTIVE', reservedCash: '375562.50', reservedQuantity: 0 },
-    fills: [{ fillId: 1, quantity: 200, price: '1240.00', executedAt: at }],
+    reservation: { status: 'ACTIVE', reservedCash: '375562.50', reservedQuantity: 0, initialReservedCash: '625937.50', initialReservedQuantity: 0 },
+    fills: [{ fillId: 1, quantity: 200, price: '1240.00', executedAt: at, value: '248000.00', fees: '372.00', charges: [{ code: 'BROKER', amount: '372.00' }], settlement: { status: 'PENDING', dueDate: '2026-12-14', dueAt: '2026-12-14T09:00:00Z', settledAt: null } }],
+    fillSummary: { filledQuantity: 200, averagePrice: '1240.00', filledValue: '248000.00', fees: '372.00', netAmount: '248372.00' },
     events: [{ sequenceNo: 1, eventType: 'SUBMITTED', occurredAt: at, reasonCode: null }],
     ...over,
   });
@@ -88,10 +89,17 @@ describe('normalizeOrderDetail', () => {
   it('reads the order with what it holds, its fills and its history', () => {
     expect(normalizeOrderDetail(detail())).toMatchObject({
       orderId: order().orderId,
-      reservation: { status: 'ACTIVE', reservedCash: '375562.50', reservedQuantity: 0 },
-      fills: [{ fillId: 1, quantity: 200, price: '1240.00', executedAt: at }],
+      reservation: { status: 'ACTIVE', reservedCash: '375562.50', reservedQuantity: 0, initialCash: '625937.50', initialQuantity: 0 },
+      fillSummary: { averagePrice: '1240.00', fees: '372.00', netAmount: '248372.00' },
+      fills: [{ fillId: 1, quantity: 200, price: '1240.00', executedAt: at, value: '248000.00', fees: '372.00', charges: [{ code: 'BROKER', amount: '372.00' }], settlement: { status: 'PENDING', date: '2026-12-14' } }],
       events: [{ sequenceNo: 1, eventType: 'SUBMITTED', occurredAt: at }],
     });
+  });
+
+  it('a settled fill has the day it settled (in Jakarta), a fill without a settlement has none', () => {
+    const settlement = (value) => normalizeOrderDetail(detail({ fills: [{ ...detail().fills[0], settlement: value }] })).fills[0].settlement;
+    expect(settlement({ status: 'SETTLED', dueDate: '2026-12-14', settledAt: '2026-12-14T18:00:00Z' })).toEqual({ status: 'SETTLED', date: '2026-12-15' });
+    expect(settlement(null)).toBeNull();
   });
 
   it('keeps "not given" apart from "none"', () => {
@@ -100,12 +108,14 @@ describe('normalizeOrderDetail', () => {
   });
 
   it.each([
-    ['a reservation status outside the contract', { reservation: { status: 'HELD', reservedCash: '1.00', reservedQuantity: 0 } }],
-    ['a negative reserved amount', { reservation: { status: 'ACTIVE', reservedCash: '-1.00', reservedQuantity: 0 } }],
+    ['a reservation status outside the contract', { reservation: { status: 'HELD', reservedCash: '1.00', reservedQuantity: 0, initialReservedCash: '1.00', initialReservedQuantity: 0 } }],
+    ['a negative reserved amount', { reservation: { status: 'ACTIVE', reservedCash: '-1.00', reservedQuantity: 0, initialReservedCash: '1.00', initialReservedQuantity: 0 } }],
     ['fills that are not a list', { fills: {} }],
-    ['a fill of nothing', { fills: [{ fillId: 1, quantity: 0, price: '1.00', executedAt: at }] }],
-    ['a fill without a time', { fills: [{ fillId: 1, quantity: 1, price: '1.00', executedAt: null }] }],
-    ['a fill listed twice', { fills: [1, 1].map((fillId) => ({ fillId, quantity: 1, price: '1.00', executedAt: at })) }],
+    ['a fill with fees that are not money', { fills: [{ fillId: 1, quantity: 1, price: '1.00', value: '1.00', executedAt: at, fees: 'x', settlement: null }] }],
+    ['a settlement of an unknown state', { fills: [{ fillId: 1, quantity: 1, price: '1.00', value: '1.00', executedAt: at, fees: '1.00', settlement: { status: 'LATE', dueDate: '2026-12-14', settledAt: null } }] }],
+    ['a fill of nothing', { fills: [{ fillId: 1, quantity: 0, price: '1.00', value: '1.00', executedAt: at, fees: '1.00', settlement: null }] }],
+    ['a fill without a time', { fills: [{ fillId: 1, quantity: 1, price: '1.00', value: '1.00', executedAt: null, fees: '1.00', settlement: null }] }],
+    ['a fill listed twice', { fills: [1, 1].map((fillId) => ({ fillId, quantity: 1, price: '1.00', value: '1.00', executedAt: at, fees: '1.00', settlement: null })) }],
     ['an event listed twice', { events: [1, 1].map((sequenceNo) => ({ sequenceNo, eventType: 'ACK', occurredAt: at })) }],
     ['an event without a type', { events: [{ sequenceNo: 1, occurredAt: at }] }],
   ])('refuses %s', (_name, over) => {
@@ -118,6 +128,9 @@ describe('normalizeOrderPage', () => {
     const answer = normalizeOrderPage(page());
     expect(answer.orders.map((item) => item.orderId)).toEqual([7, 6]);
     expect([answer.page, answer.pageSize, answer.total, answer.paperRunId]).toEqual([1, 10, 2, 2]);
+    expect(answer.counts).toBeNull(); // not given: no number is claimed
+    expect(normalizeOrderPage(page({ counts: { all: 2, open: 1, finished: 1 } })).counts).toEqual({ all: 2, open: 1, finished: 1 });
+    expect(() => normalizeOrderPage(page({ counts: { all: 2, open: -1, finished: 1 } }))).toThrow(TypeError);
   });
 
   it('an empty page is valid (the total tells an empty list from a page beyond the last)', () => {

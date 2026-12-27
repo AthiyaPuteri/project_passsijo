@@ -1,7 +1,9 @@
 /** Pengganti expo-file-system di tes: mencatat file yang ditulis dan mengingat ukurannya. */
 export const written = [];
 const sizes = new Map();
-export const Paths = { cache: 'cache://' };
+export const Paths = {
+  cache: { toString: () => 'cache://', list: () => [...sizes.keys()].map((uri) => ({ uri, delete: () => sizes.delete(uri) })) },
+};
 export class File {
   constructor(dir, name) {
     this.uri = `${dir}${name}`;

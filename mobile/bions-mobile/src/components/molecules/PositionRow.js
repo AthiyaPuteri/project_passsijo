@@ -7,13 +7,12 @@ import { formatPrice, formatRupiah, HIDDEN_MONEY, moneySign, percentOf } from '.
 import { formatLots } from '../../utils/orders';
 import AppText from '../atoms/AppText';
 import Button from '../atoms/Button';
-import Icon from '../atoms/Icon';
 import StockLogo from '../atoms/StockLogo';
 
 /**
  * Kartu posisi (frame I11 "Posisi"). Ketuk bagian atas → halaman saham. Isi: kode dan lot;
- * nilai pasar dan harga terakhir; rata-rata dan chip laba/rugi belum terealisasi (tanda + ikon arah +
- * persen dari biaya perolehan, tidak hanya warna). Baris bawah: lot yang bisa dijual dan tombol Jual.
+ * nilai pasar dan harga terakhir; rata-rata dan laba/rugi belum terealisasi (tanda + persen
+ * dari biaya perolehan, tidak hanya warna). Baris bawah: lot yang bisa dijual dan tombol Jual.
  *
  * @param {object} props
  * @param {import('../../services/accountService').Position} props.position
@@ -29,7 +28,6 @@ export default function PositionRow({ position, holding, hidden, onViewStock, on
   const pnl = holding?.unrealizedProfitLoss ?? null;
   const sign = moneySign(pnl);
   const pnlColor = sign === 1 ? colors.gain : sign === -1 ? colors.loss : colors.ink2;
-  const pnlTint = sign === 1 ? colors.gainSoft : sign === -1 ? colors.lossSoft : colors.disabled;
   const percent = percentOf(pnl, holding?.carryingCost ?? null);
   const average = formatPrice(position.averageCost);
   const price = formatPrice(holding?.price);
@@ -74,14 +72,9 @@ export default function PositionRow({ position, holding, hidden, onViewStock, on
         </View>
 
         {pnlText ? (
-          <View style={[styles.pnl, { backgroundColor: pnlTint }]}>
-            {sign !== 0 ? (
-              <Icon name={sign === 1 ? 'caret-up-fill' : 'caret-down-fill'} size={12} color={pnlColor} />
-            ) : null}
-            <AppText variant="caption" color={pnlColor}>
-              {hidden ? HIDDEN_MONEY : pnlText}
-            </AppText>
-          </View>
+          <AppText variant="small" color={pnlColor} align="right">
+            {hidden ? HIDDEN_MONEY : pnlText}
+          </AppText>
         ) : null}
 
         {pendingBuys.map((item) => (
@@ -150,15 +143,6 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   flex: {
     flex: 1,
-  },
-  pnl: {
-    alignSelf: 'flex-end',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.s4,
-    paddingVertical: 2,
-    paddingHorizontal: space.s8,
-    borderRadius: radius.pill,
   },
   bottom: {
     flexDirection: 'row',

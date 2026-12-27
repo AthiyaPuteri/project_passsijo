@@ -19,6 +19,7 @@ import Icon from './Icon';
  * @param {'none'|'sentences'} [props.autoCapitalize='sentences'] Huruf besar otomatis.
  * @param {boolean} [props.editable=true] Matikan isian saat mengirim.
  * @param {() => void} [props.onSubmitEditing] Tombol selesai di keyboard.
+ * @param {string} [props.hint] Aturan pengisian di bawah kolom; diganti pesan error bila ada.
  * @param {string} [props.error] Pesan error. Bila ada, ditampilkan dengan role alert.
  * @returns {JSX.Element}
  */
@@ -32,6 +33,7 @@ export default function Input({
   autoCapitalize = 'sentences',
   editable = true,
   onSubmitEditing,
+  hint,
   error,
 }) {
   const { colors, styles, textScale } = useTheme(makeStyles);
@@ -54,6 +56,7 @@ export default function Input({
           onSubmitEditing={onSubmitEditing}
           placeholderTextColor={colors.ink3}
           accessibilityLabel={label}
+          accessibilityHint={hint}
           style={[
             textStyle('body', textScale),
             styles.input,
@@ -78,6 +81,10 @@ export default function Input({
             {error}
           </AppText>
         </View>
+      ) : hint ? (
+        <AppText variant="caption" color={colors.ink3}>
+          {hint}
+        </AppText>
       ) : null}
     </View>
   );

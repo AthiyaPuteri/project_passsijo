@@ -1,7 +1,8 @@
-import { StaleNotice } from '../../components/index.js';
+import { DetailRow, MoneyText, StaleNotice } from '../../components/index.js';
 import { formatBusinessDate } from '../../utils/dates.js';
 import { cx } from '../../utils/cx.js';
 import { formatIndexChange, formatIndexValue } from './dashboardFormat.js';
+import { IndexHistory } from './IndexHistory.jsx';
 import { Panel } from './Panel.jsx';
 import { SectionView } from './SectionView.jsx';
 import { useLanguage, useT } from '../../i18n/index.js';
@@ -54,15 +55,39 @@ function Content({ index }) {
   );
 }
 
+const COUNT = new Intl.NumberFormat('id-ID');
+const MOVES = [['advancers', 'text-gain'], ['decliners', 'text-loss'], ['unchanged', 'text-ink']];
+
+/** The market's day: how many stocks rose, fell or stayed, and what was traded. */
+function Summary({ summary }) {
+  const t = useT(DASHBOARD_MESSAGES);
+  return (
+    <div className="mt-6 border-t border-line pt-5 md:border-t-0 md:pt-0">
+      <dl className="grid grid-cols-3 gap-2 text-center">
+        {MOVES.map(([name, tone]) => (
+          <div key={name} className="flex flex-col-reverse rounded-md bg-bg px-1 py-3">
+            <dt className="text-caption text-ink-2">{t(`summary.${name}`)}</dt>
+            <dd className={cx('text-sub font-bold', tone)}>{COUNT.format(summary[name])}</dd>
+          </div>
+        ))}
+      </dl>
+      <dl className="mt-4 flex flex-col gap-2 text-label">
+        <DetailRow label={t('summary.value')}><MoneyText value={summary.value} isPrice /></DetailRow>
+        <DetailRow label={t('summary.volume')}>{t('summary.shares', { count: COUNT.format(summary.volume) })}</DetailRow>
+        <DetailRow label={t('summary.frequency')}>{t('summary.trades', { count: COUNT.format(summary.frequency) })}</DetailRow>
+      </dl>
+    </div>
+  );
+}
+
 /**
  * "Indeks komposit simulasi" card (FigCraft Beranda, right column), from GET /market/indices: the newest level of the index, its change
- * from the previous close, and whether the level is older than the newest stock prices (the contract's isStale).
+ * from the previous close, and whether the level is older than the newest stock prices (the contract's isStale). Under it its daily history (DASH-06) and the
+ * summary of the market's day (DASH-07), each a read of its own that loads and fails on its own; a day without prices has no summary, and nothing is drawn for it.
  *
- * Not read by this app yet (docs/backend-dependencies.md DASH-06, DASH-07), so left out: the daily history and the summary of the market's day.
- *
- * @param {{ section: object }} props the state of the indices read; `section.data` is built by dashboardModel.buildIndex
+ * @param {{ section: object, history: object, summary: object }} props the states of the three reads; `section.data` is built by dashboardModel.buildIndex
  */
-export function IndexCard({ section }) {
+export function IndexCard({ section, history, summary }) {
   const t = useT(DASHBOARD_MESSAGES);
   const title = section.data?.title ?? t('index.fallbackTitle');
   return (
@@ -72,6 +97,10 @@ export function IndexCard({ section }) {
       <SectionView section={section} loadingLabel={t('index.loading')} emptyTitle={t('index.empty')} placeholderClass="min-h-[120px]" skeleton={{ shape: 'text', rows: 2 }}>
         {(index) => <Content index={index} />}
       </SectionView>
+      <div className="grid grow md:grid-cols-golden md:gap-x-8">
+        {section.data === null || history.status === 'empty' ? null : <SectionView section={history} loadingLabel={t('index.historyLoading')} placeholderClass="min-h-[240px]" skeleton={{ shape: 'chart' }}>{(closes) => <IndexHistory closes={closes} />}</SectionView>}
+        {summary.status === 'empty' ? null : <SectionView section={summary} loadingLabel={t('summary.loading')} placeholderClass="min-h-[180px]" skeleton={{ shape: 'text', rows: 3 }}>{(data) => <Summary summary={data} />}</SectionView>}
+      </div>
     </Panel>
   );
 }

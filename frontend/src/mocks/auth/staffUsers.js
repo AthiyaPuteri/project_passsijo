@@ -12,8 +12,9 @@ import { deepFreeze } from '../data/freeze.js';
  *   ops_keamanan_tio     SECURITY_OPS                      ops status and every service control, no replay
  *   admin_bayu           ADMIN                             ops and support; NOT moderation, NOT research
  *   staf_multi_sari      SUPPORT + MODERATOR               two independent grants
- *   staf_lain            COMPLIANCE (a code no route accepts) opens the landing page and nothing else
- *   staf_semua_peran     all seven grants                  for the tests of the menu and of the pages that every grant opens
+ *   staf_lain            FUTURE_ROLE (a code no route accepts) opens the landing page and nothing else
+ *   kepatuhan_wira       COMPLIANCE                        the audit log only
+ *   staf_semua_peran     all eight grants                  for the tests of the menu and of the pages that every grant opens
  *
  * Their ids start at 901 so that the ids of customers who register (9, 10, ...) never move (users.js leaves these out when it counts).
  */
@@ -37,8 +38,9 @@ export const STAFF_FIXTURES = deepFreeze([
   staff(906, 'ops_keamanan_tio', ['SECURITY_OPS']),
   staff(907, 'admin_bayu', ['ADMIN']),
   staff(908, 'staf_multi_sari', ['SUPPORT', 'MODERATOR']),
-  staff(909, 'staf_lain', ['COMPLIANCE']),
-  staff(910, 'staf_semua_peran', ['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN']),
+  staff(909, 'staf_lain', ['FUTURE_ROLE']),
+  staff(910, 'staf_semua_peran', ['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'COMPLIANCE', 'ADMIN']),
+  staff(911, 'kepatuhan_wira', ['COMPLIANCE']),
 ]);
 
 // What a grant change looks like to the next GET /me (TEST MECHANISM, like the other test hooks of the mock layer): the grants of a user, replaced. The backend reads the grants on every request, so a change is seen at once by the staff routes.
@@ -50,6 +52,11 @@ export const staffGrantsOf = (user) => overrides.get(user.userId) ?? user.staffR
 /** @param {number} userId @param {Array<{ code: string, expiresAt: string | null }>} grants */
 export function setStaffGrantsForTests(userId, grants) {
   overrides.set(userId, structuredClone(grants));
+}
+
+/** Takes one role away (POST /staff/users/{userId}/roles/{userRoleId}/revoke of the mock). */
+export function revokeStaffGrant(userId, code) {
+  overrides.set(userId, staffGrantsOf([...STAFF_FIXTURES, { userId: 3, staffRoles: [{ code: 'SUPPORT', expiresAt: null }] }].find((user) => user.userId === userId)).filter((grant) => grant.code !== code));
 }
 
 export function resetStaffGrants() {

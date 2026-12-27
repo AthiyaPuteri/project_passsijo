@@ -13,7 +13,6 @@ import InfoRow from '../components/molecules/InfoRow';
 import InlineError from '../components/molecules/InlineError';
 import LearnTiles from '../components/molecules/LearnTiles';
 import Notice from '../components/molecules/Notice';
-import PeriodSelector from '../components/molecules/PeriodSelector';
 import PositionSummary from '../components/molecules/PositionSummary';
 import PriceChart from '../components/molecules/PriceChart';
 import Screen from '../components/molecules/Screen';
@@ -74,7 +73,7 @@ export default function StockDetailScreen({ navigation, route }) {
   const holding = usePosition(accountId, instrumentId, reloadKey);
   const watchlists = useWatchlists(reloadKey);
   const toggle = useWatchlistToggle(watchlists, instrumentId, (watchlistId) =>
-    navigation.navigate('Main', { screen: 'Invest', params: { tab: 'market', list: 'watchlist', watchlistId } }),
+    navigation.popTo('Main', { screen: 'Invest', params: { tab: 'market', list: 'watchlist', watchlistId } }),
   );
 
   const stock = instrument.data;
@@ -123,7 +122,6 @@ export default function StockDetailScreen({ navigation, route }) {
 
   const header = (
     <AppHeader
-      variant="stack"
       title={stock?.symbol ?? symbol}
       onBack={() => navigation.goBack()}
       rightAction={
@@ -244,12 +242,7 @@ export default function StockDetailScreen({ navigation, route }) {
             onRetry={bars.refetch}
             accessibilityLabel={texts.chartLabel(stock?.symbol ?? symbol, periodLabel)}
           />
-          <PeriodSelector
-            options={periods}
-            value={period}
-            onChange={setPeriod}
-            accessibilityLabel={texts.periodLabel}
-          />
+          <SegmentedControl label={texts.periodLabel} items={periods} value={period} onChange={setPeriod} />
           {summary ? (
             <FactGrid
               facts={[
@@ -287,8 +280,8 @@ export default function StockDetailScreen({ navigation, route }) {
         ) : null}
 
         <LearnTiles
-          onResearch={() => navigation.navigate('Main', { screen: 'Research' })}
-          onCommunity={() => navigation.navigate('Main', { screen: 'Community' })}
+          onResearch={() => navigation.popTo('Main', { screen: 'Research' })}
+          onCommunity={() => navigation.popTo('Main', { screen: 'Community' })}
         />
 
         <View style={styles.note}>

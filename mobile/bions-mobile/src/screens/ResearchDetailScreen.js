@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { Alert, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
-import Avatar from '../components/atoms/Avatar';
+import Badge from '../components/atoms/Badge';
 import Skeleton from '../components/atoms/Skeleton';
 import AppHeader from '../components/molecules/AppHeader';
 import InfoRow from '../components/molecules/InfoRow';
@@ -20,7 +20,7 @@ import { texts } from '../i18n/texts';
 import { openResearchPdf } from '../services/researchFile';
 import { cardMargin, space, useTheme } from '../theme';
 import { errorMessage } from '../utils/errors';
-import { researchVersionLine } from '../utils/research';
+import { researchTypeLabel, researchVersionLine } from '../utils/research';
 
 const NO_SYMBOLS = [];
 
@@ -92,17 +92,17 @@ export default function ResearchDetailScreen({ navigation, route }) {
         <ResearchCover documentType={doc.documentType} size="page" />
         <Card>
           <View style={styles.author}>
-            <Avatar name={doc.publisher} />
-            <View style={styles.flex}>
-              <AppText variant="small">{doc.publisher}</AppText>
-              <AppText variant="caption" color={colors.ink3}>
-                {researchVersionLine(doc)}
-              </AppText>
+            <View>
+              <Badge label={researchTypeLabel(doc.documentType)} />
             </View>
+            <AppText variant="small">{doc.publisher}</AppText>
           </View>
           <View accessibilityRole="header">
             <AppText variant="section">{doc.title}</AppText>
           </View>
+          <AppText variant="caption" color={colors.ink3}>
+            {researchVersionLine(doc)}
+          </AppText>
           <View>
             {version?.reportingPeriod ? <InfoRow label={texts.researchPeriod} value={version.reportingPeriod} /> : null}
             {doc.licenseReference ? <InfoRow label={texts.researchLicense} value={doc.licenseReference} /> : null}
@@ -177,11 +177,9 @@ const styles = StyleSheet.create({
   },
   author: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
-    gap: space.s12,
-  },
-  flex: {
-    flex: 1,
+    gap: space.s8,
   },
   pdfNote: {
     paddingHorizontal: space.s20,

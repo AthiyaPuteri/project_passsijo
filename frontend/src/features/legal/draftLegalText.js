@@ -4,6 +4,16 @@
  *
  * Only legalContent.js imports this file, and only for the mock API: a build for a real backend does not contain it.
  */
+/** What each optional consent allows, in one sentence. A draft like the text below. */
+export const DRAFT_CONSENT_TEXT = /* @__PURE__ */ Object.freeze({
+  MARKETING_COMMUNICATIONS: { id: 'BIONS boleh mengirim info produk dan promosi lewat saluran notifikasi yang Anda pilih', en: 'BIONS may send product news and promotions through the notification channels you choose' },
+  OPTIONAL_ANALYTICS: { id: 'BIONS boleh memakai data pemakaian aplikasi untuk memperbaiki layanan. Belum dipakai di versi ini.', en: 'BIONS may use data about how you use the app to improve the service. Not used in this version yet.' },
+  PORTFOLIO_AI: { id: 'AI boleh membaca portofolio simulasi Anda untuk membuat analisis. Belum dipakai di versi ini.', en: 'AI may read your simulated portfolio to make an analysis. Not used in this version yet.' },
+  ACCOUNT_LINK: { id: 'BIONS boleh menautkan akun Anda dengan layanan lain. Belum dipakai di versi ini.', en: 'BIONS may link your account to another service. Not used in this version yet.' },
+  WONDR_IDENTITY_SHARE: { id: 'BIONS boleh berbagi identitas Anda dengan Wondr. Belum dipakai di versi ini.', en: 'BIONS may share your identity with Wondr. Not used in this version yet.' },
+  WONDR_PORTFOLIO_DISPLAY: { id: 'Wondr boleh menampilkan portofolio simulasi Anda. Belum dipakai di versi ini.', en: 'Wondr may show your simulated portfolio. Not used in this version yet.' },
+});
+
 export const DRAFT_LEGAL_TEXT = /* @__PURE__ */ Object.freeze({
   terms: {
     id: {
@@ -14,7 +24,7 @@ export const DRAFT_LEGAL_TEXT = /* @__PURE__ */ Object.freeze({
         { title: 'Harga dan hasil latihan', text: 'Harga saham dan indeks di BIONS sintetis. Hasil latihan tidak menunjukkan hasil yang akan Anda dapat di pasar sungguhan.' },
         { title: 'Order simulasi', text: 'Order dibuat dalam lot (1 lot = 100 lembar) dengan harga limit dan berlaku untuk satu hari bursa. Order yang diterima belum tentu terisi. Saham dan dana diselesaikan dua hari bursa setelah transaksi (T+2). Biaya order juga simulasi.' },
         { title: 'Run simulasi', text: 'Memulai run baru menutup run yang sedang berjalan, dan ini tidak bisa diurungkan. Riwayat run lama tetap tersimpan.' },
-        { title: 'Akun Anda', text: 'Jaga kerahasiaan kata sandi dan kode masuk Anda. Jangan membagikannya kepada siapa pun, termasuk orang yang mengaku dari tim BIONS. Masuk dari perangkat baru memerlukan kode dari email.' },
+        { title: 'Akun Anda', text: 'Jaga kerahasiaan sandi dan kode masuk Anda. Jangan membagikannya kepada siapa pun, termasuk orang yang mengaku dari tim BIONS. Masuk dari perangkat baru memerlukan kode dari email.' },
         { title: 'Riset dan komunitas', text: 'Riset dan tulisan di komunitas adalah bahan belajar, bukan saran untuk membeli atau menjual saham. Di komunitas, bahas idenya dan bukan orangnya, jangan menjanjikan untung, dan jangan membagikan data pribadi. Moderator dapat menahan atau menghapus tulisan yang melanggar.' },
         { title: 'Versi ketentuan', text: 'Persetujuan Anda dicatat untuk versi yang Anda baca. Versi baru perlu disetujui lagi.' },
         { title: 'Yang belum ada di draf ini', text: 'Tim hukum masih perlu menentukan pihak penyelenggara, batas tanggung jawab, cara menutup akun, hukum yang berlaku, dan alamat kontak.' },
@@ -40,8 +50,8 @@ export const DRAFT_LEGAL_TEXT = /* @__PURE__ */ Object.freeze({
       title: 'Kebijakan Privasi (draf)',
       intro: 'Ini draf untuk situs demo. Teks ini menjelaskan data yang dipakai aplikasi, belum diperiksa atau disetujui tim hukum, dan bukan kebijakan resmi.',
       sections: [
-        { title: 'Di situs demo ini', text: 'Data yang Anda isi hanya disimpan di memori tab browser ini dan hilang saat halaman dimuat ulang. Data itu tidak dikirim ke server BIONS. Pilihan bahasa dan tampilan disimpan di browser Anda. Jangan memakai kata sandi atau data pribadi yang sebenarnya.' },
-        { title: 'Data yang disimpan layanan BIONS', text: 'Nama pengguna, email, dan hash kata sandi; perangkat dan waktu masuk; persetujuan Anda; jawaban dan hasil profil risiko; saldo, order, dan portofolio virtual; profil, tulisan, dan reaksi di komunitas; serta percakapan dengan Bantuan.' },
+        { title: 'Di situs demo ini', text: 'Data yang Anda isi hanya disimpan di memori tab browser ini dan hilang saat halaman dimuat ulang. Data itu tidak dikirim ke server BIONS. Pilihan bahasa dan tampilan disimpan di browser Anda. Jangan memakai sandi atau data pribadi yang sebenarnya.' },
+        { title: 'Data yang disimpan layanan BIONS', text: 'Nama pengguna, email, dan hash sandi; perangkat dan waktu masuk; persetujuan Anda; jawaban dan hasil profil risiko; saldo, order, dan portofolio virtual; profil, tulisan, dan reaksi di komunitas; serta percakapan dengan Bantuan.' },
         { title: 'Untuk apa data dipakai', text: 'Untuk memproses masuk dan mengirim kode ke email Anda, menjalankan simulasi, menampilkan komunitas, memeriksa laporan, dan menjawab pertanyaan Anda ke Bantuan.' },
         { title: 'Yang dilihat pengguna lain', text: 'Pengguna lain melihat handle, nama, dan tulisan di profil komunitas Anda. Mereka tidak melihat nama pengguna, email, order, atau portofolio Anda.' },
         { title: 'Persetujuan opsional', text: 'Email pemasaran, analitik, dan pemakaian portofolio oleh AI masing-masing memerlukan persetujuan terpisah. Semuanya tidak aktif sebelum Anda menyetujuinya.' },

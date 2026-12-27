@@ -40,6 +40,10 @@ export const cardMargin = 12;
  */
 export const minTouchSize = 48;
 
+/** Tombol asisten yang mengambang di kelima tab, dan jarak bawah isi tab supaya baris terakhir tidak tertutup olehnya. */
+export const assistantButtonSize = 56;
+export const assistantClearance = assistantButtonSize + space.s32;
+
 /** Tinggi kotak isian sesuai file v2. */
 export const inputHeight = 52;
 

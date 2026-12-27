@@ -4,7 +4,7 @@ import { DASHBOARD_MESSAGES } from './messages.js';
 const BASE = import.meta.env.BASE_URL;
 
 /**
- * Hero of the Beranda (FigCraft "Beranda"): lime panel with the title, a greeting, the account box and the illustration.
+ * Hero of the Beranda (FigCraft "Beranda"): lime panel with the title, the account box and the illustration.
  * The account box is information only: this person has one account, so there is nothing to choose and no chevron is drawn.
  *
  * @param {object} props
@@ -15,10 +15,7 @@ export function DashboardHero({ account = null }) {
   return (
     <section aria-labelledby="beranda-title" className="relative isolate mt-2 overflow-hidden rounded-[36px] bg-surface-lime">
       <div className="relative z-10 flex min-h-[200px] flex-col justify-center gap-4 px-6 py-8 sm:px-12 lg:min-h-[300px] lg:py-0">
-        <div>
-          <h1 id="beranda-title" className="text-page font-bold text-ink">{t('hero.title')}</h1>
-          <p className="mt-1 text-body text-ink-2">{t('hero.welcome')}</p>
-        </div>
+        <h1 id="beranda-title" className="text-page font-bold text-ink">{t('hero.title')}</h1>
         {account ? (
           <div aria-label={t('hero.account')} role="group" className="w-fit max-w-full rounded-md border border-ink-3 bg-panel px-4 py-2">
             <p className="text-body font-bold text-ink">{account.name}</p>

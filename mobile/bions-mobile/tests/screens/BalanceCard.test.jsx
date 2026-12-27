@@ -29,8 +29,6 @@ function LabCard() {
       hidden={hidden}
       onToggleHidden={() => setHidden((value) => !value)}
       onRetry={() => {}}
-      onAddFunds={() => {}}
-      onExplore={() => {}}
     />
   );
 }
@@ -39,12 +37,16 @@ test('menyembunyikan saldo menghapus semua angka rupiah dari layar dan pembaca l
   const user = userEvent.setup();
   await renderInApp(<LabCard />);
   expect(screen.getByText('Rp12.500.000,00')).toBeOnTheScreen();
+  expect(screen.getByText('Laba')).toBeOnTheScreen();
+  expect(screen.getByLabelText('Dana ditahan untuk order beli: Rp300.000,00')).toBeOnTheScreen();
 
   await user.press(screen.getByLabelText('Sembunyikan saldo'));
 
   expect(screen.queryByText('Rp12.500.000,00')).toBeNull();
   expect(screen.queryAllByText(/Rp[\d.]/)).toHaveLength(0);
   expect(screen.queryAllByLabelText(/\d\.\d{3}/)).toHaveLength(0);
+  expect(screen.queryByText('Laba')).toBeNull(); // juga untung atau ruginya
+  expect(screen.getByText('Laba/rugi')).toBeOnTheScreen();
   expect(screen.getAllByText('Rp•••••••').length).toBeGreaterThan(0);
   expect(screen.getAllByLabelText('Saldo disembunyikan').length).toBeGreaterThan(0);
 

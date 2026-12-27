@@ -36,7 +36,7 @@ describe('cases', () => {
     expect(() => normalizeStaffCase(supportCase(), { withMessages: true })).toThrow(TypeError);
   });
 
-  it.each([[{ status: 'REOPENED' }], [{ category: 'BILLING' }], [{ priority: 'CRITICAL' }], [{ caseNumber: 'BEBAS' }], [{ caseId: 0 }], [{ openedAt: '2026-12-13' }], [{ customer: null }], [{ customer: { userId: 0, username: 'x' } }], [{ orderId: 'a' }]])('refuses %j', (extra) => {
+  it.each([[{ status: 'REOPENED' }], [{ category: 'BILLING' }], [{ priority: 'CRITICAL' }], [{ caseNumber: '' }], [{ caseId: 0 }], [{ openedAt: '2026-12-13' }], [{ customer: null }], [{ customer: { userId: 0, username: 'x' } }], [{ orderId: 'a' }]])('refuses %j', (extra) => {
     expect(() => normalizeStaffCase(supportCase(extra), { withMessages: false })).toThrow(TypeError);
   });
 

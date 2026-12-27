@@ -1,7 +1,7 @@
 import { StatusBadge, StockLogo, Timestamp } from '../../components/index.js';
 import { formatOrderNumber, formatQuantity, remainingQuantity } from './orderFormat.js';
 import { describeOrderStatus } from './orderStatus.js';
-import { useLanguage, useT } from '../../i18n/index.js';
+import { sentences, useLanguage, useT } from '../../i18n/index.js';
 import { ORDERS_MESSAGES } from './messages.js';
 
 
@@ -35,8 +35,8 @@ export function OrderHeaderCard({ order, cancelAction = null }) {
             <StatusBadge key={order.id} tone={status.tone} changeValue={`${order.status}:${order.filledQuantity}`} className="text-label">{status.label}</StatusBadge>
           </div>
           <p className="mt-2 text-label text-ink-2">
-            {t('header.sent', { number })} {order.submittedAt ? <Timestamp value={order.submittedAt} /> : t('notAvailable')}.
-            {order.expiresAt ? <> {t('header.validUntil')} <Timestamp value={order.expiresAt} />.</> : null}
+            {t('header.sent', { number })} {order.submittedAt ? <Timestamp value={order.submittedAt} /> : t('notAvailable')}
+            {order.expiresAt ? <>. {t('header.validUntil')} <Timestamp value={order.expiresAt} />.</> : null}
           </p>
           {status.unsure && status.known ? <p role="note" className="mt-2 text-label text-warning">{t('header.unsure')}</p> : null}
           {!status.known ? <p role="note" className="mt-2 text-label text-ink-2">{t('header.unknown')}</p> : null}
@@ -54,7 +54,7 @@ export function OrderHeaderCard({ order, cancelAction = null }) {
             )}
             {note || filledNote ? (
               <p id="batalkan-catatan" role={cancelAction?.note ? 'status' : undefined} className="text-label text-ink-2 sm:text-right">
-                {note}{pending ? '' : filledNote}
+                {sentences(note, !pending && filledNote)}
               </p>
             ) : null}
           </div>

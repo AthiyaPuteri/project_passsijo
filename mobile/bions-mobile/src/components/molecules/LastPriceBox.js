@@ -24,7 +24,7 @@ export default function LastPriceBox({ lastPrice, observedAt, isOld }) {
         <AppText variant="caption" color={colors.ink3}>
           {texts.lastPrice}
         </AppText>
-        <AppText variant="bodyStrong">{formatPrice(lastPrice) ?? texts.notAvailable}</AppText>
+        <AppText variant="bodyStrong">{formatPrice(lastPrice, { cents: false }) ?? texts.notAvailable}</AppText>
       </View>
       {time ? (
         <AppText variant="caption" color={isOld ? colors.warning : colors.ink3}>

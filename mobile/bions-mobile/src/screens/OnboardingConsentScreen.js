@@ -97,7 +97,7 @@ export default function OnboardingConsentScreen({ navigation }) {
     >
       <StepProgress step={1} total={3} />
       <View style={styles.intro}>
-        <AppText variant="title">{texts.onboardingBeforeStart}</AppText>
+        <AppText variant="section">{texts.onboardingBeforeStart}</AppText>
         <AppText color={colors.ink2}>{texts.onboardingSimulationNote}</AppText>
       </View>
       {failure ? <Notice kind="error" title={texts.settingsSaveFailed} body={errorMessage(failure)} /> : null}

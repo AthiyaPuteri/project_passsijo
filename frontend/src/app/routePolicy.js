@@ -52,6 +52,7 @@ export const REDIRECT_ALLOWLIST = Object.freeze([
   '/staff/riset/:documentId',
   '/staff/kontrol-simulasi',
   '/staff/status-layanan',
+  '/staff/insiden',
   '/staff/log-audit',
   '/staff/peran-akses',
   '/staff/panduan',

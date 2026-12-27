@@ -17,7 +17,7 @@ const PILL = buttonClass('secondary');
 /**
  * Layout of the pages a visitor sees before signing in (landing, sign in, register, verify device).
  * Prototype "Masuk": logo, "Belum punya akun? Daftar", content, disclaimer. The simulation strip is not drawn (2026-12-22, at the owner's request).
- * The landing page offers both ways in: "Daftar", the one filled button, and "Masuk".
+ * The landing page offers both ways in: "Daftar", the one filled button, and "Masuk". On a phone "Daftar" is left to the page itself, so the header stays one row.
  */
 export function PublicLayout() {
   const { pathname } = useLocation();
@@ -42,7 +42,8 @@ export function PublicLayout() {
   return (
     <>
     <div className="flex min-h-screen flex-col bg-bg">
-      <a href="#konten-utama" className="focus-ring sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
+      {/* no jump by the browser: its history entry is one the router can not count, and the back guard (src/app/LeaveGuard.jsx) needs the count */}
+      <a href="#konten-utama" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="focus-ring sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
         {t('skip')}
       </a>
       <header className="bg-panel">
@@ -76,7 +77,7 @@ export function PublicLayout() {
               </>
             ) : onLanding ? (
               <>
-                <Link to="/register" className={buttonClass()}>
+                <Link to="/register" className={buttonClass('primary', 'max-sm:hidden')}>
                   <span className="mo-face">{t('public.register')}</span>
                 </Link>
                 <Link to="/login" className={PILL}>
@@ -85,7 +86,7 @@ export function PublicLayout() {
               </>
             ) : onRegister ? (
               <>
-                <span>{t('public.haveAccount')}</span>
+                <span className="hidden sm:inline">{t('public.haveAccount')}</span>
                 <Link to="/login" className={PILL}>
                   <span className="mo-face">{t('public.login')}</span>
                 </Link>

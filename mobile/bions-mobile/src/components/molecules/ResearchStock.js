@@ -5,9 +5,10 @@ import { space, useLanguage, useTheme } from '../../theme';
 import { formatPrice } from '../../utils/money';
 import AppText from '../atoms/AppText';
 import Button from '../atoms/Button';
+import StockLogo from '../atoms/StockLogo';
 
 /**
- * Satu saham yang disebut riset (frame L2 "Saham di tulisan ini"): kode, nama + harga terakhir, lalu tombol
+ * Satu saham yang disebut riset (frame L2 "Saham di tulisan ini"): logo, kode, nama + harga terakhir, lalu tombol
  * sekunder "Buka halaman <kode>". Tidak ada tombol beli langsung: order dibuat dari Detail saham.
  *
  * @param {object} props
@@ -39,11 +40,14 @@ function KnownStock({ symbol, instrument, reloadKey, onOpen }) {
 function StockText({ symbol, detail }) {
   const { colors } = useTheme();
   return (
-    <View>
-      <AppText variant="label">{symbol}</AppText>
-      <AppText variant="small" color={colors.ink3}>
-        {detail}
-      </AppText>
+    <View style={styles.row}>
+      <StockLogo symbol={symbol} />
+      <View style={styles.text}>
+        <AppText variant="bodyStrong">{symbol}</AppText>
+        <AppText variant="small" color={colors.ink3}>
+          {detail}
+        </AppText>
+      </View>
     </View>
   );
 }
@@ -51,5 +55,13 @@ function StockText({ symbol, detail }) {
 const styles = StyleSheet.create({
   wrapper: {
     gap: space.s12,
+  },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s12,
+  },
+  text: {
+    flex: 1,
   },
 });

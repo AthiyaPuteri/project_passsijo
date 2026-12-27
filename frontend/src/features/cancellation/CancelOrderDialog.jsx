@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackStep } from '../../hooks/leaveGuard.js';
 import { Button, DetailRow, StatusBadge } from '../../components/index.js';
 import { formatOrderNumber, formatQuantity } from '../orders/orderFormat.js';
 import { describeOrderStatus } from '../orders/orderStatus.js';
@@ -31,6 +32,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * @param {() => void} props.onBack
  */
 export function CancelOrderDialog({ draft, lotSize = null, busy = false, onConfirm, onBack, entrance = true }) {
+  useBackStep(busy ? () => {} : onBack);
   const t = useT(CANCEL_MESSAGES);
   const language = useLanguage();
   const id = useId();

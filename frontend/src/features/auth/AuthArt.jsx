@@ -16,7 +16,7 @@ function AuthIllustration() {
   const t = useT(AUTH_MESSAGES);
   return (
     <div className="@container relative hidden text-on-bright xl:block xl:self-start">
-      <img src={`${BASE}assets/illustrations/masuk-panel-tanpa-teks.webp`} width={1200} height={1161} alt="" className="block aspect-[1200/1161] h-auto w-full rounded-[40px]" />
+      <img src={`${BASE}assets/illustrations/masuk-panel-tanpa-teks.webp`} width={1200} height={1161} alt="" className="block aspect-[1200/1161] h-auto w-full rounded-card" />
       <div className="absolute left-[7.7%] top-[9%] w-[45%]">
         <p className="text-[4.3cqw] font-bold leading-[1.25]">{t('hero.title')}</p>
         <p className="mt-[2.2cqw] text-[max(12px,1.9cqw)] leading-[1.6] opacity-80">{t('hero.text')}</p>
@@ -40,7 +40,7 @@ export function AuthPage({ id, icon, title, intro, children }) {
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] xl:grid-cols-[minmax(0,736fr)_minmax(0,478fr)] xl:gap-12">
       <AuthIllustration />
-      <section aria-labelledby={id} className="mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-6 shadow-card sm:p-8 xl:flex xl:flex-col xl:justify-center">
+      <section aria-labelledby={id} className="mx-auto w-full max-w-[478px] rounded-card border border-line bg-panel p-6 shadow-card sm:p-8 xl:flex xl:flex-col xl:justify-center">
         <div className="flex items-center gap-3">
           <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-md bg-primary-soft text-primary-ink"><Icon name={icon} size={20} /></span>
           <h1 id={id} className="min-w-0 text-section font-bold text-ink">{title}</h1>

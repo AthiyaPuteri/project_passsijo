@@ -79,7 +79,7 @@ describe('the panels follow the grants and nothing else', () => {
     expect(titles()).not.toContain(MODERATION);
     expect(titles()).not.toContain(RESEARCH);
     view.unmount();
-    for (const grants of [[{ code: 'SUPPORT', expiresAt: '2020-01-01T00:00:00Z' }, { code: 'COMPLIANCE', expiresAt: null }], [{ code: 'SUPERUSER', expiresAt: null }, { code: 'AUDITOR', expiresAt: null }]]) {
+    for (const grants of [[{ code: 'SUPPORT', expiresAt: '2020-01-01T00:00:00Z' }, { code: 'FUTURE_ROLE', expiresAt: null }], [{ code: 'SUPERUSER', expiresAt: null }, { code: 'AUDITOR', expiresAt: null }]]) {
       const odd = open('/staff', { ...STAFF_USERS.staf_lain, staffRoles: grants });
       await screen.findByRole('heading', { level: 1 }, FIRST);
       expect(screen.queryByRole('group', { name: WORK })).not.toBeInTheDocument();
@@ -116,10 +116,9 @@ describe('the words: no placeholder, and no second copy of the same navigation',
     expect(hrefs.filter((href) => href === '/staff/riset')).toHaveLength(1);
   });
 
-  it('Log audit and Peran dan akses stay honest: still said to be unavailable, and not described as done', async () => {
-    open('/staff/log-audit', STAFF_USERS.sinta_ops);
-    await screen.findByRole('heading', { level: 1, name: 'Log Audit' }, FIRST);
-    expect(document.querySelector('main').textContent).toMatch(/belum tersedia|tidak tersedia|belum ada/i);
+  it('somebody whose only page is the audit log gets one card that leads there', async () => {
+    open('/staff', STAFF_USERS.kepatuhan_wira);
+    expect(await screen.findByRole('link', { name: 'Buka Log Audit' }, FIRST)).toHaveAttribute('href', '/staff/log-audit');
   });
 });
 

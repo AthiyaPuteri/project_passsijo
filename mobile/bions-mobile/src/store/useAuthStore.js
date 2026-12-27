@@ -1,46 +1,34 @@
-/** Identitas sesi (guide §7.2). Access token hanya di memori, tanpa persist. */
+/**
+ * Identitas sesi (guide §7.2 dan §8.3). `persist` menyimpan refresh token saja, di SecureStore; access token dan pengguna hanya di
+ * memori. `set` mengembalikan Promise penyimpanannya: ditunggu bila token baru wajib sudah tersimpan.
+ */
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+import { immer } from 'zustand/middleware/immer';
 import { ApiError, configureSession } from '../services/apiClient';
 import * as authService from '../services/authService';
-import {
-  deleteRefreshToken,
-  getOrCreateDeviceKey,
-  getRefreshToken,
-  saveRefreshToken,
-} from '../services/secureStorage';
+import { getOrCreateDeviceKey, refreshTokenStorage } from '../services/secureStorage';
 
+const STORAGE_KEY = 'bions.refreshToken';
 /** Refresh yang sedang berjalan: hanya boleh satu. */
 let refreshInFlight = null;
 /** Penukaran refresh token yang sedang menunggu server. Logout membutuhkan token barunya. */
 let rotationInFlight = null;
 /** Naik tiap sesi mulai atau berakhir, supaya jawaban lama tidak menghidupkan sesi lagi. */
 let generation = 0;
+/** Galat membaca SecureStore. `persist` menelannya, padahal pengguna harus bisa mencoba lagi. */
+let hydrationError = null;
 
-const signedOut = { status: 'signedOut', user: null, accessToken: null, restoreError: null };
+const signedOut = { status: 'signedOut', user: null, accessToken: null, refreshToken: null, restoreError: null };
 
 /** Jawaban /auth/refresh yang berarti sesi itu memang sudah tidak berlaku di server. */
 const isRefused = (error) => [400, 401, 403].includes(error?.status);
-
-let tokenQueue = Promise.resolve();
-/**
- * Operasi refresh token di SecureStore dijalankan berurutan, supaya simpan yang terlambat tidak menimpa
- * hapus saat keluar.
- *
- * @template T
- * @param {() => Promise<T>} operation
- * @returns {Promise<T>}
- */
-function inTokenOrder(operation) {
-  const result = tokenQueue.then(operation);
-  tokenQueue = result.catch(() => {});
-  return result;
-}
 
 /**
  * Akhiri sesi lama di server setelah HP keluar. Bila access token sudah kedaluwarsa, sesi lama di-refresh
  * dulu hanya untuk keperluan ini; token barunya tidak disimpan dan tidak menghidupkan sesi di HP.
  *
- * @param {{ accessToken: string|null, refreshToken: string|null, rotation: Promise<any>|null }} old
+ * @param {{ accessToken: string|null, refreshToken: string|null|undefined, rotation: Promise<any>|null }} old
  * @returns {Promise<boolean>} true bila server pasti sudah mengakhirinya (atau tidak ada sesi lagi).
  */
 async function revokeSession({ accessToken, refreshToken, rotation }) {
@@ -58,7 +46,8 @@ async function revokeSession({ accessToken, refreshToken, rotation }) {
       if (error.status !== 401) return false;
     }
   }
-  if (!renewal) return !token;
+  // undefined: token di HP tidak terbaca, jadi sesinya mungkin masih hidup di server.
+  if (!renewal) return !token && refreshToken !== undefined;
 
   let fresh;
   try {
@@ -74,21 +63,23 @@ async function revokeSession({ accessToken, refreshToken, rotation }) {
   }
 }
 
-export const useAuthStore = create((set, get) => {
+export const useAuthStore = create(persist(immer((set, get) => {
   /**
    * Keluar di HP ini, langsung (tanpa menunggu jaringan). Jawaban milik sesi lama diabaikan sejak saat ini.
-   * @returns {Promise<string|null>} Refresh token lama, yang sudah dihapus dari penyimpanan.
+   * @returns {Promise<string|null|undefined>} Refresh token lama, yang sudah dihapus dari penyimpanan. undefined: tidak terbaca.
    */
-  function dropLocalSession(notice) {
+  async function dropLocalSession(notice) {
+    const { refreshToken } = get();
+    // Belum pernah terbaca (mis. gagal saat app dibuka): dibaca sekali lagi, masuk antrean sebelum hapusnya.
+    const saved =
+      refreshToken === undefined
+        ? refreshTokenStorage.getItem(STORAGE_KEY).then((kept) => kept.state.refreshToken, () => undefined)
+        : refreshToken;
     generation += 1;
     refreshInFlight = null;
-    set({ ...signedOut, notice });
-    return inTokenOrder(async () => {
-      const saved = await getRefreshToken().catch(() => null);
-      // Penyimpanan HP yang gagal tidak boleh membatalkan keluar; sesinya tetap diakhiri di server.
-      await deleteRefreshToken().catch(() => {});
-      return saved;
-    });
+    // Penyimpanan HP yang gagal tidak boleh membatalkan keluar; sesinya tetap diakhiri di server.
+    await set({ ...signedOut, notice }).catch(() => {});
+    return saved;
   }
 
   async function endSession(notice = 'sessionExpired') {
@@ -97,7 +88,12 @@ export const useAuthStore = create((set, get) => {
 
   async function startSession(tokens) {
     generation += 1;
-    await inTokenOrder(() => saveRefreshToken(tokens.refreshToken));
+    try {
+      await set({ refreshToken: tokens.refreshToken });
+    } catch (error) {
+      set({ refreshToken: null });
+      throw error;
+    }
     set({ status: 'signedIn', user: tokens.user, accessToken: tokens.accessToken, notice: null, restoreError: null });
   }
 
@@ -108,8 +104,7 @@ export const useAuthStore = create((set, get) => {
 
   async function runRefresh() {
     const startedAt = generation;
-    const refreshToken = await inTokenOrder(getRefreshToken);
-    assertCurrent(startedAt);
+    const { refreshToken } = get();
     if (!refreshToken) {
       await endSession();
       throw new ApiError({ status: 401, code: 'SESSION_EXPIRED' });
@@ -130,7 +125,7 @@ export const useAuthStore = create((set, get) => {
     assertCurrent(startedAt);
 
     // Token baru disimpan dulu: yang lama sudah tidak boleh dipakai.
-    await inTokenOrder(() => saveRefreshToken(tokens.refreshToken));
+    await set({ refreshToken: tokens.refreshToken });
     assertCurrent(startedAt);
     set({ accessToken: tokens.accessToken });
 
@@ -168,6 +163,8 @@ export const useAuthStore = create((set, get) => {
     status: 'checking',
     user: null,
     accessToken: null,
+    /** undefined: belum dibaca dari SecureStore. null: tidak ada sesi. */
+    refreshToken: undefined,
     /** Kunci di `texts` untuk pemberitahuan di layar Masuk, supaya ikut berganti bahasa. */
     notice: null,
     /** Galat saat memulihkan sesi; kalimatnya dibuat layar lewat errorMessage(). */
@@ -177,7 +174,9 @@ export const useAuthStore = create((set, get) => {
     async restore() {
       set({ status: 'checking', restoreError: null });
       try {
-        if (!(await getRefreshToken())) {
+        await useAuthStore.persist.rehydrate();
+        if (hydrationError) throw hydrationError;
+        if (!get().refreshToken) {
           set(signedOut);
           return;
         }
@@ -222,4 +221,12 @@ export const useAuthStore = create((set, get) => {
       if (!isRevoked && endedAt === generation) set({ notice: 'logoutUnconfirmed' });
     },
   };
-});
+}), {
+  name: STORAGE_KEY,
+  storage: refreshTokenStorage,
+  partialize: ({ refreshToken }) => ({ refreshToken }),
+  skipHydration: true, // restore() yang membacanya
+  onRehydrateStorage: () => (_state, error) => {
+    hydrationError = error ?? null;
+  },
+}));

@@ -26,7 +26,7 @@ export function SupportCaseList({ list, onPageChange }) {
   return (
     <SupportCard labelledBy="pertanyaan-saya-title">
       <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-6 gap-y-3">
-        <h2 id="pertanyaan-saya-title" ref={titleRef} tabIndex={-1} className="min-w-0 text-section text-ink">{t('list.title')}</h2>
+        <h2 id="pertanyaan-saya-title" ref={titleRef} tabIndex={-1} className="outline-none min-w-0 text-section text-ink">{t('list.title')}</h2>
         {list.status === 'ready' || list.status === 'empty' ? <Button variant="secondary" onClick={list.retry} loading={list.retrying} loadingLabel={t('reloading')}>{t('list.reload')}</Button> : null}
       </div>
 
@@ -56,7 +56,7 @@ export function SupportCaseList({ list, onPageChange }) {
         <p role="status" className="text-label text-ink-2">
           {list.status === 'ready' ? t('pages.status', { from: data.from, to: data.to, total: data.total, page: data.page, pages: data.pageCount }) : list.status === 'loading' ? t('pages.loading') : ''}
         </p>
-        {list.status === 'ready' || list.status === 'empty' ? (
+        {data?.pageCount > 1 ? (
           <div className="flex flex-wrap gap-3" role="group" aria-label={t('pages.group')}>
             <Button variant="secondary" disabled={list.status !== 'ready' || data.page <= 1} onClick={() => go(data.page - 1)}>{t('pages.prev')}</Button>
             <Button variant="secondary" disabled={list.status !== 'ready' || data.page >= data.pageCount} onClick={() => go(data.page + 1)}>{t('pages.next')}</Button>

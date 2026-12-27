@@ -27,8 +27,8 @@ function settlementText(fill) {
  * @param {number} props.lotSize
  * @param {string|null} props.average Harga rata-rata terisi, atau null.
  * @param {string|null} props.fees Total biaya isian dari server, atau null.
- * @param {{ label: string, value: string|null }|null} props.held Dana (Beli) atau saham (Jual) yang ditahan,
- *   sudah diformat, atau "Sudah dilepas".
+ * @param {{ label: string, value: string|null, isReleased: boolean }|null} props.held Dana (Beli) atau saham (Jual) yang ditahan,
+ *   sudah diformat, atau "Tidak ada lagi".
  * @param {Array<{ key: string, icon: string, text: string, time: string }>} props.timeline
  * @returns {JSX.Element}
  */
@@ -49,7 +49,7 @@ export default function OrderDetailCards({ order, lotSize, average, fees, held, 
         />
         {average ? <DetailRow label={texts.averageFill} value={formatPrice(average)} /> : null}
         {fees ? <DetailRow label={texts.feesRecorded} value={formatRupiah(fees)} /> : null}
-        {held ? <DetailRow label={held.label} value={held.value} strong divided /> : null}
+        {held ? <DetailRow label={held.label} value={held.value} strong={!held.isReleased} divided /> : null}
       </DetailCard>
 
       {hasSettlement ? (
@@ -63,11 +63,13 @@ export default function OrderDetailCards({ order, lotSize, average, fees, held, 
               />
             ))}
           </DetailCard>
-          <View style={styles.note}>
-            <AppText variant="caption" color={colors.ink3}>
-              {order.side === 'SELL' ? texts.settlementSellNote : texts.settlementNote}
-            </AppText>
-          </View>
+          {fills.some((fill) => fillSettlementState(fill) !== 'settled') ? (
+            <View style={styles.note}>
+              <AppText variant="caption" color={colors.ink3}>
+                {order.side === 'SELL' ? texts.settlementSellNote : texts.settlementNote}
+              </AppText>
+            </View>
+          ) : null}
         </View>
       ) : null}
 

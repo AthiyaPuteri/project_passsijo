@@ -26,7 +26,7 @@ function RestrictionRow({ restriction, onRevoke, disabled }) {
       <td className={TD}>{durationWords(restriction, language)}</td>
       <td className={TD}>
         <p dir="auto" className="min-w-0 whitespace-pre-wrap break-words">{restriction.reason}</p>
-        {restriction.revokedAt !== null ? <p className="mt-1 min-w-0 break-words text-caption text-ink-2">{t('res.revokedAt', { at: formatInstant(restriction.revokedAt, { language }) })}{restriction.revokeReason ? `: ${restriction.revokeReason}` : '.'}</p> : null}
+        {restriction.revokedAt !== null ? <p className="mt-1 min-w-0 break-words text-caption text-ink-2">{t('res.revokedAt', { at: formatInstant(restriction.revokedAt, { language }) })}{restriction.revokeReason ? `: ${restriction.revokeReason}` : null}</p> : null}
       </td>
       <td className={TD}><StatusBadge tone={restriction.active ? 'menunggu' : 'netral'}>{t(`state.${restrictionState(restriction)}`)}</StatusBadge></td>
       <td className={TD}>

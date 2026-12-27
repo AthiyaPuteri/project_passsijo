@@ -26,14 +26,16 @@ import { RequiredMark } from '../atoms/RequiredMark.jsx';
  * @param {boolean} [props.required=false] adds the RequiredMark and aria-required
  * @param {(control: { id: string, 'aria-describedby': string | undefined, 'aria-required': 'true' | undefined, invalid: boolean }) => React.ReactNode} props.children
  * @param {string} [props.className]
+ * @param {boolean} [props.more=false] the caller adds another description after this one: the message then ends in a full stop for a screen reader only, so the two do not run together
  * @param {boolean} [props.hideLabel=false] the label is read out but not shown: for a field whose placeholder and place already say what it is (the post box of the feed)
  */
-export function FormField({ label, error, hint, required = false, hideLabel = false, children, className }) {
+export function FormField({ label, error, hint, required = false, hideLabel = false, more = false, children, className }) {
   const id = useId();
   const messageId = `${id}-message`;
   const hasError = Boolean(error);
   const message = hasError ? error : hint;
   const describedBy = message ? messageId : undefined;
+  const stop = more && message && !/[.!?…]$/.test(message) ? <span className="sr-only">.</span> : null;
 
   return (
     <div className={cx('flex flex-col gap-2', className)}>
@@ -50,11 +52,11 @@ export function FormField({ label, error, hint, required = false, hideLabel = fa
       {hasError ? (
         <p id={messageId} role="alert" className="flex items-start gap-1.5 text-label text-loss">
           <Icon name="info" size={16} className="mt-px" />
-          <span>{error}</span>
+          <span>{error}{stop}</span>
         </p>
       ) : hint ? (
         <p id={messageId} className="min-h-4.5 text-caption text-ink-2">
-          {hint}
+          {hint}{stop}
         </p>
       ) : null}
     </div>

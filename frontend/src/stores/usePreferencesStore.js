@@ -8,10 +8,10 @@ import { LANGUAGES } from '../i18n/translate.js';
  * Allowlist (FE guide §7.1: "Theme, compact layout, balance masking preference"):
  *   theme          'light' | 'dark' | 'system'   ASUMSI: the guide names "theme" but not its values. Default 'light' (most conservative).
  *                                                Drawn by src/app/usePreferenceEffects.js; the colours are in src/styles/index.css.
- *   language       'id' | 'en'                   the language of the screens (src/i18n). Default 'id'. The backend keeps the same
- *                                                choice as languageCode in /me/preferences; they are not linked yet.
+ *   language       'id' | 'en'                   the language of the screens (src/i18n). Default 'id'. For a signed-in user
+ *                                                the server keeps all four too (src/app/usePreferenceSync.js).
  *   compactLayout  boolean
- *   maskBalances   boolean                       hide money amounts on screen
+ *   maskBalances   boolean                       hide the balances of Beranda and Portofolio
  *
  * Nothing else is stored, so no token, profile, account, order or portfolio data can end up in the browser.
  * Data read back from storage is untrusted: every field is validated and anything invalid falls back to its default.
@@ -135,3 +135,8 @@ export const usePreferencesStore = create(
     },
   ),
 );
+
+// A choice made in another tab is followed here; without this an old tab writes its own old choice (balances shown) over it.
+globalThis.addEventListener?.('storage', (event) => {
+  if (event.key === PREFERENCES_STORAGE_KEY) usePreferencesStore.persist.rehydrate();
+});

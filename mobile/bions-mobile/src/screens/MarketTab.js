@@ -6,7 +6,7 @@ import EmptyState from '../components/molecules/EmptyState';
 import FilterField from '../components/molecules/FilterField';
 import InfoNote from '../components/molecules/InfoNote';
 import InlineError from '../components/molecules/InlineError';
-import { ListBoxBottom, ListBoxLine, ListBoxRow, ListBoxTop } from '../components/molecules/ListBox';
+import { ListBoxLine, ListBoxRow, ListBoxTop } from '../components/molecules/ListBox';
 import MarketSessionBoard from '../components/molecules/MarketSessionBoard';
 import PageHero from '../components/molecules/PageHero';
 import Pager from '../components/molecules/Pager';
@@ -18,9 +18,8 @@ import { INSTRUMENT_PAGE_SIZE, useInstrumentPage, useLatestDays } from '../hooks
 import { useTodaySession } from '../hooks/useStockData';
 import { useWatchlistEditor } from '../hooks/useWatchlistToggle';
 import { useScrollToTop } from '../hooks/useScrollToTop';
-import { useShownAccount } from '../hooks/useShownAccount';
 import { texts } from '../i18n/texts';
-import { cardMargin, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, space, useTheme } from '../theme';
 import { cleanSearch, dayChange, isPriceDelayed, matchesSearch, quoteDate } from '../utils/market';
 import { allWatched, chosenList } from '../utils/watchlists';
 
@@ -79,7 +78,6 @@ export default function MarketTab({
     onManage: (id) => onChangeParams({ list: 'watchlist', watchlistId: id }),
   });
   const session = useTodaySession();
-  const shownAccount = useShownAccount();
 
   const query = isWatchlist ? watchlists : instruments;
   const source = isWatchlist ? (openList?.items ?? []) : (instruments.data?.items ?? []);
@@ -149,13 +147,10 @@ export default function MarketTab({
   // Frame I2: nama daftar dan jumlah saham jadi kepala wadah Pantauan.
   const listHeader = (
     <View>
-      <PageHero title={texts.tabMarket} intro={texts.heroMarket} surface="surfaceSky" account={shownAccount} />
+      <PageHero title={texts.tabMarket} intro={texts.heroMarket} surface="surfaceSky" />
       {header}
-      {showBox ? (
-        <ListBoxTop
-          title={isWatchlist ? openList.name : null}
-          meta={isWatchlist ? texts.watchlistStockCount(openList.items.length) : null}
-        />
+      {showBox && isWatchlist ? (
+        <ListBoxTop title={openList.name} meta={texts.watchlistStockCount(openList.items.length)} />
       ) : null}
     </View>
   );
@@ -208,7 +203,6 @@ export default function MarketTab({
 
   const footer = (
     <View>
-      {showBox ? <ListBoxBottom /> : null}
       {!isWatchlist && hasData ? (
         <Pager
           page={instruments.data.page}
@@ -218,7 +212,7 @@ export default function MarketTab({
         />
       ) : null}
       <View style={styles.note}>
-        <InfoNote text={`${texts.syntheticNote} ${texts.marketChangeNote}`} />
+        <InfoNote text={texts.marketChangeNote} />
       </View>
     </View>
   );
@@ -228,8 +222,8 @@ export default function MarketTab({
       ref={listRef}
       data={hasData ? rows : []}
       keyExtractor={(item) => String(item.instrumentId)}
-      renderItem={({ item }) => (
-        <ListBoxRow>
+      renderItem={({ item, index }) => (
+        <ListBoxRow first={!isWatchlist && index === 0} last={index === rows.length - 1}>
           <StockRow
             item={item}
             market
@@ -284,7 +278,7 @@ const makeStyles = (colors) => StyleSheet.create({
   },
   note: {
     paddingTop: space.s8,
-    paddingBottom: space.s32,
+    paddingBottom: assistantClearance,
     paddingHorizontal: cardMargin,
   },
 });

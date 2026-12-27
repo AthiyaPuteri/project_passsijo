@@ -22,7 +22,7 @@ describe('the Portofolio follows the FigCraft frame (prototype "Portofolio")', (
     show();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Portofolio' })).toBeInTheDocument();
-    expect(screen.getByText('Kas, saham, dan laba/rugi di run aktif.')).toBeInTheDocument();
+    expect(screen.getByText('Kas, saham, dan laba/rugi di run aktif')).toBeInTheDocument();
     const box = screen.getByRole('group', { name: 'Akun yang ditampilkan' });
     expect(within(box).getByText('Akun simulasi utama')).toBeInTheDocument();
     expect(within(box).queryByRole('button')).not.toBeInTheDocument(); // no account selector (deferred)
@@ -103,16 +103,16 @@ describe('what is not given is not made up: null is not zero', () => {
   });
 });
 
-describe('the holdings are a real table that scrolls inside its card', () => {
-  it('caption, column headers with scope, the instrument as the row header, a named focusable scroll region', () => {
+describe('the holdings are a real table that stays inside its card', () => {
+  it('caption, column headers with scope, the instrument as the row header, a named region', () => {
     show();
     const table = within(card('Posisi saham')).getByRole('table', { name: /Saham yang dimiliki pada run aktif/ });
     expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual(['Saham', 'Dimiliki', 'Bisa dijual', 'Harga rata-rata', 'Harga terakhir', 'Nilai pasar', 'Laba/rugi', 'Aksi']);
     for (const header of within(table).getAllByRole('columnheader')) expect(header).toHaveAttribute('scope', 'col');
     expect(within(table).getByRole('rowheader')).toHaveTextContent('BNSA');
-    const region = within(card('Posisi saham')).getByRole('region', { name: 'Tabel posisi saham, dapat digeser ke samping' });
-    expect(region).toHaveAttribute('tabindex', '0');
-    expect(region).toHaveClass('md:overflow-x-auto'); // on a phone the rows are stacked and nothing scrolls
+    const region = within(card('Posisi saham')).getByRole('region', { name: 'Tabel posisi saham' });
+    expect(region).not.toHaveAttribute('tabindex'); // it fits at every width, so it is not a stop for the keyboard
+    expect(region).toHaveClass('lg:overflow-x-auto'); // on a phone and a tablet the rows are stacked and nothing scrolls
   });
 
   it('quantities are lots when whole lots, else shares; an unknown lot size is shares; prices carry no "Rp"', () => {
@@ -132,7 +132,7 @@ describe('the holdings are a real table that scrolls inside its card', () => {
 
   it('no holdings is the shared empty state, never an empty table', () => {
     show({ holdings: holdingsOf([]) });
-    expect(within(card('Posisi saham')).getByText('Belum ada saham di portofolio.')).toBeInTheDocument();
+    expect(within(card('Posisi saham')).getByText('Belum ada saham di portofolio')).toBeInTheDocument();
     expect(within(card('Posisi saham')).queryByRole('table')).not.toBeInTheDocument();
   });
 });
@@ -156,13 +156,13 @@ describe('the allocation ring draws only a whole it can trust', () => {
     show({ allocation: section({ slices }) });
     const alloc = card('Komposisi aset');
     expect(alloc.querySelectorAll('svg circle')).toHaveLength(0);
-    expect(within(alloc).getByText('Grafik komposisi belum tersedia.')).toBeInTheDocument();
+    expect(within(alloc).getByText('Grafik komposisi belum tersedia')).toBeInTheDocument();
     expect(within(alloc).getByRole('list', { name: 'Rincian komposisi aset' })).toBeInTheDocument();
   });
 
   it('no allocation at all says it is not available (no ring, no legend)', () => {
     show({ allocation: { status: 'unavailable', data: null } });
-    expect(card('Komposisi aset')).toHaveTextContent('Komposisi aset belum tersedia.');
+    expect(card('Komposisi aset')).toHaveTextContent('Komposisi aset belum tersedia');
     expect(card('Komposisi aset').querySelector('svg')).toBeNull();
   });
 
@@ -183,15 +183,13 @@ describe('the allocation ring draws only a whole it can trust', () => {
 });
 
 describe('the actions of later batches are drawn, disabled, explained, and do nothing', () => {
-  it('"Mulai run baru" and "Lihat semua mutasi" are disabled and described; the only links are "Tambah dana virtual" and "Tarik dana" (funding), the instrument of a holding (its Stock Detail) and its "Jual"', async () => {
+  it('"Mulai run baru" is disabled and described; the only links are "Tambah dana virtual" and "Tarik dana" (funding), the instrument of a holding (its Stock Detail) and its "Jual"', async () => {
     const user = userEvent.setup();
     show();
-    for (const [name, reason] of [['Mulai run baru', 'Memulai run baru belum tersedia.'], ['Lihat semua mutasi', 'Daftar lengkap mutasi kas belum tersedia.']]) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(reason);
-      await user.click(button);
-    }
+    const button = screen.getByRole('button', { name: 'Mulai run baru' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Memulai run baru belum tersedia');
+    await user.click(button);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const links = screen.queryAllByRole('link');
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Tambah dana virtual', '/app/funding'], ['Tarik dana', '/app/funding?direction=WITHDRAW'], ['BNSA, lihat detail saham', '/app/market/1'], ['Jual BNSA', '/app/market/1?side=sell']]);
@@ -199,7 +197,7 @@ describe('the actions of later batches are drawn, disabled, explained, and do no
 });
 
 describe('the states other than ready', () => {
-  it.each([['noAccount', 'Belum ada akun simulasi.'], ['noRun', 'Belum ada run simulasi aktif.']])('%s: the hero and a sentence that says which; no card, no figure', (reason, title) => {
+  it.each([['noAccount', 'Belum ada akun simulasi'], ['noRun', 'Belum ada run simulasi aktif']])('%s: the hero and a sentence that says which; no card, no figure', (reason, title) => {
     render(<PortfolioPage view={{ status: 'empty', reason }} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Portofolio' })).toBeInTheDocument();
     expect(screen.getByText(title)).toBeInTheDocument();
@@ -223,13 +221,13 @@ describe('the states other than ready', () => {
   });
 
   it('empty ledger: the card says there are no movements; it does not invent an entry', () => {
-    show({ ledger: section({ runLabel: 'Run 2', entries: [] }) });
-    expect(card('Mutasi kas')).toHaveTextContent('Belum ada mutasi kas.');
+    show({ ledger: section({ entries: [] }) });
+    expect(card('Mutasi kas')).toHaveTextContent('Belum ada mutasi kas');
     expect(within(card('Mutasi kas')).queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('a ledger entry without a time or an amount says so (never a made-up time or a zero)', () => {
-    show({ ledger: section({ runLabel: null, entries: [{ id: 1, title: 'Mutasi', occurredAt: null, detail: null, amount: null }] }) });
+    show({ ledger: section({ entries: [{ id: 1, title: 'Mutasi', occurredAt: null, detail: null, amount: null }] }) });
     expect(card('Mutasi kas')).toHaveTextContent('Waktu belum tersedia');
     expect(card('Mutasi kas')).toHaveTextContent('Belum tersedia');
     expect(card('Mutasi kas')).not.toHaveTextContent('Rp0');
@@ -257,7 +255,7 @@ describe('quiet by construction', () => {
       if (document.activeElement === document.body) break;
       stops.push(document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim());
     }
-    expect(stops).toEqual(['Tambah dana virtual', 'Tarik dana', 'Tabel posisi saham, dapat digeser ke samping', 'BNSA, lihat detail saham', 'Jual BNSA']);
+    expect(stops).toEqual(['Tambah dana virtual', 'Tarik dana', 'BNSA, lihat detail saham', 'Jual BNSA']);
   });
 });
 
@@ -312,7 +310,7 @@ describe('"Jual" of a holding', () => {
     expect(screen.queryByRole('link', { name: 'Jual BNSA' })).not.toBeInTheDocument();
     const button = screen.getByRole('button', { name: 'Jual BNSA' });
     expect(button).toBeDisabled();
-    expect(button).toHaveAccessibleDescription('Saat ini tidak ada BNSA yang bisa dijual.');
+    expect(button).toHaveAccessibleDescription('Saat ini tidak ada BNSA yang bisa dijual');
   });
 });
 
@@ -348,7 +346,7 @@ describe('a position of zero shares and reads that disagree (12c)', () => {
     const reload = vi.fn();
     const user = userEvent.setup();
     const { unmount } = show({ equity: { status: 'ready', data: { ...SAMPLE_EQUITY, readsDiffer: true }, reload } });
-    expect(card('Total ekuitas')).toHaveTextContent('Angka kas dan ekuitas dibaca pada waktu berbeda dan belum sama.');
+    expect(card('Total ekuitas')).toHaveTextContent('Angka kas dan ekuitas dibaca pada waktu berbeda dan belum sama');
     await user.click(within(card('Total ekuitas')).getByRole('button', { name: 'Muat ulang' }));
     expect(reload).toHaveBeenCalledTimes(1);
     unmount();

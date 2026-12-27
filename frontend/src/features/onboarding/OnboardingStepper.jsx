@@ -4,7 +4,7 @@ import { cx } from '../../utils/cx.js';
 
 const MARK = {
   done: 'bg-primary-soft text-primary-ink',
-  current: 'bg-primary text-white',
+  current: 'bg-teal-deep text-on-deep',
   next: 'border border-ink-3 bg-panel text-ink-2',
   todo: 'border border-ink-3 bg-panel text-ink-2',
 };

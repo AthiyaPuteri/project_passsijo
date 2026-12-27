@@ -1,7 +1,8 @@
 import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
 import { LANGUAGES, setLanguage } from '../i18n/language';
-import { readDisplay, saveDisplay } from '../services/displayStorage';
 import * as meService from '../services/meService';
+import { displayStorage } from '../services/secureStorage';
 import { useAuthStore } from './useAuthStore';
 
 /**
@@ -36,13 +37,11 @@ let controller = null;
 /** Naik setiap pengguna mengganti tampilan: jawaban GET yang lebih lama tidak boleh menimpanya. */
 let displayChanges = 0;
 
-export const usePreferencesStore = create((set, get) => {
+export const usePreferencesStore = create(persist((set, get) => {
   /** Bahasa diganti sebelum `set`, supaya layar yang digambar ulang membaca teks yang baru. */
   function show(display, unsaved = get().unsaved) {
-    const next = { theme: get().theme, languageCode: get().languageCode, textScale: get().textScale, ...display };
-    setLanguage(next.languageCode);
+    setLanguage(display.languageCode ?? get().languageCode);
     set({ ...display, unsaved });
-    saveDisplay({ ...next, unsaved });
   }
 
   return {
@@ -53,10 +52,8 @@ export const usePreferencesStore = create((set, get) => {
 
     /** Tampilan terakhir di HP ini; dipanggil sekali sebelum layar pertama digambar (App.js). */
     restoreDisplay: () => {
-      const saved = readDisplay();
-      const display = readDisplayValues(saved);
-      setLanguage(display.languageCode ?? DISPLAY_DEFAULTS.languageCode);
-      set({ ...display, unsaved: readDisplayValues(saved?.unsaved) });
+      usePreferencesStore.persist.rehydrate();
+      setLanguage(get().languageCode);
     },
 
     load: async () => {
@@ -125,7 +122,13 @@ export const usePreferencesStore = create((set, get) => {
       set(session);
     },
   };
-});
+}, {
+  name: 'bions.display',
+  storage: displayStorage,
+  skipHydration: true, // restoreDisplay() yang membacanya
+  partialize: ({ theme, languageCode, textScale, unsaved }) => ({ theme, languageCode, textScale, unsaved }),
+  merge: (saved, current) => ({ ...current, ...readDisplayValues(saved), unsaved: readDisplayValues(saved?.unsaved) }),
+}));
 
 useAuthStore.subscribe((state, previous) => {
   if (previous.status === 'signedIn' && state.status !== 'signedIn') usePreferencesStore.getState().reset();

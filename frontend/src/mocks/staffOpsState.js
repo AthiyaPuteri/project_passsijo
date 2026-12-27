@@ -6,8 +6,7 @@ import { DEAD_OUTBOX_EVENTS, RETRYING_OUTBOX_EVENT, initialServiceControls } fro
  * handlers/staffOps.js decide WHO may act from the Bearer token (the staff gate); nothing here knows a user. Reset after every test (test/mockServer.js), so a test never sees what another test changed.
  *
  * ASUMSI (not in the contract; marked A54 in docs/mock-assumptions.md): the list of dead events is newest first by id; a replay sets the event to RETRY with 0 attempts (the backend does this in outbox.repository.js requeueDead, read only) and
- * it leaves the dead list; the switch times are the mock clock of the authentication state; the status route (handlers/staff.js) is NOT derived from this state. The mock keeps NO audit trail: the backend writes one (SERVICE_CONTROL_CHANGED,
- * OUTBOX_EVENT_REPLAYED), the console has no way to read it (STF-05), and this mock does not pretend to be one. `writes` only COUNTS the writes that were committed, so a test can prove that a write was sent once and never twice.
+ * it leaves the dead list; the switch times are the mock clock of the authentication state; the status route (handlers/staff.js) is NOT derived from this state. The audit records of these writes are in staffConsoleState.js. `writes` only COUNTS the writes that were committed, so a test can prove that a write was sent once and never twice.
  *
  * Test hooks (`setStaffOpsFaultForTests`, `setOutboxEventStatusForTests`, `setServiceControlForTests`, `staffOpsWritesForTests`) are imported by tests and by this layer only, never exposed on `window.bionsMock`.
  */

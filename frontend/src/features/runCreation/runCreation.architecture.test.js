@@ -35,7 +35,7 @@ describe('Batch 15c, wired: the run-creation files are exactly these, and the ap
   it('the feature folder holds the logic, the two organisms and the preview, and nothing else; the shared additions are the DetailRow molecule (15c), the InlineNotice molecule (17b) and the motion molecules Reveal, Skeleton and Disclosure', () => {
     // Reveal, Skeleton (6bf5f09) and Disclosure belong to the motion work, not to the run creation.
     expect(app.filter((p) => p.startsWith(`${FEATURE}/`)).sort()).toEqual([...LOGIC, ...PRESENTATION, ...PREVIEW, ...WORDS, ...HOST].sort());
-    expect(app.filter((p) => p.startsWith('src/components/molecules/')).map((p) => p.split('/').pop()).sort()).toEqual(['ChoiceGroup.jsx', 'DetailRow.jsx', 'Disclosure.jsx', 'FormField.jsx', 'InlineNotice.jsx', 'MaskedValue.jsx', 'ModeSwitch.jsx', 'QuoteSummary.jsx', 'Reveal.jsx', 'SearchBar.jsx', 'Skeleton.jsx', 'index.js']);
+    expect(app.filter((p) => p.startsWith('src/components/molecules/')).map((p) => p.split('/').pop()).sort()).toEqual(['AgreeCheck.jsx', 'BalanceToggle.jsx', 'Breadcrumb.jsx', 'ChoiceGroup.jsx', 'DetailRow.jsx', 'Disclosure.jsx', 'EquityHead.jsx', 'FormField.jsx', 'InlineNotice.jsx', 'MaskedValue.jsx', 'ModeSwitch.jsx', 'QuoteSummary.jsx', 'Reveal.jsx', 'SearchBar.jsx', 'Skeleton.jsx', 'index.js']);
   });
 
   it('the services are reached through orderTransport.js only; the controller, the context, the model and the synchronization through the one hook (and the controller) only', () => {
@@ -58,7 +58,7 @@ describe('Batch 15c, wired: the run-creation files are exactly these, and the ap
   it('the portfolio knows nothing of the run creation: its run card gets a plain runAction from the route, and without one "Mulai run baru" stays the disabled DeferredAction with its reason', () => {
     const card = read('src/features/portfolio/RunCard.jsx');
     expect(card).toMatch(/<DeferredAction reason=\{t\('run\.newReason'\)\} className="w-full">\{t\('run\.new'\)\}<\/DeferredAction>/);
-    expect(read('src/features/portfolio/messages.js')).toMatch(/'run\.newReason': 'Memulai run baru belum tersedia\.'/);
+    expect(read('src/features/portfolio/messages.js')).toMatch(/'run\.newReason': 'Memulai run baru belum tersedia'/);
     expect(strip(card)).not.toMatch(/runCreation|newRun|NewRun|createRun/);
     expect([...strip(card).matchAll(/onClick=\{([^}]*)\}/g)].map((m) => m[1])).toEqual(['runAction.pending ? runAction.onStatus : runAction.onStart']);
     expect(strip(read('src/app/pages/PortfolioRoute.jsx'))).toMatch(/const runAction = newRun\.enabled && view\.status === 'ready'/); // switched off: no action, the disabled button
@@ -142,7 +142,7 @@ describe('Batch 15c: layering of the run-creation files', () => {
       const text = strip(read(file));
       expect(text, file).not.toMatch(/\bfetch\s*\(|useAuthStore|useWorkspaceStore|useReadResource|react-router|navigate|localStorage|sessionStorage|document\.cookie|\bset(?:Timeout|Interval)\b|Date\.now|new Date|randomUUID|Math\.random/);
       expect(text, file).not.toMatch(/BigInt|parseFloat|parseInt|\bNumber\(|toFixed|\bMath\.|toLocaleString|Intl\./);
-      for (const spec of importsOf(file)) expect(spec, file).toMatch(/^(react|react-dom|\.\.\/\.\.\/components\/index\.js|\.\.\/\.\.\/i18n\/index\.js|\.\/messages\.js)$/);
+      for (const spec of importsOf(file)) expect(spec, file).toMatch(/^(react|react-dom|\.\.\/\.\.\/components\/index\.js|\.\.\/\.\.\/i18n\/index\.js|\.\/messages\.js|\.\.\/\.\.\/hooks\/leaveGuard\.js)$/); // leaveGuard reads no data
     }
   });
 

@@ -23,18 +23,19 @@ const hasNoPrice = (answer) => answer?.error?.status === 404;
  * The data of Pasar (Batch 10b), one independent read per endpoint of the contract:
  *
  *   GET /market/indices                       the index cards
- *   GET /instruments?page&pageSize            ONE page of the list (server paging; the contract has no search)
+ *   GET /instruments?page&pageSize[&q]        ONE page of the list (server paging and server search), each row with the figures of its newest trading day
  *   GET /instruments/{id}/quote   per row     the last price of each instrument of THIS page, in parallel, each on its own
  *   GET /accounts                             the account box of the hero (information only)
  *
  * The page number is the caller's (the address). Changing it aborts the reads of the old page and clears their data, so a page is never shown under
- * another page's number; a quote that fails leaves that row's price "—" and the rest of the page as it is (an instrument without a price, 404, is "—" too, but not a failure to retry). The change, the high, the low and the
- * volume of a row are NOT in any list or quote field of the contract, so they stay null (see docs/backend-dependencies.md MKT-05, MKT-06). Whether a row is on the Pantauan comes from the layout's read (pantauanContext.js).
+ * another page's number; a quote that fails leaves that row's price "—" and the rest of the page as it is (an instrument without a price, 404, is "—" too, but not a failure to retry). The previous
+ * close, the high, the low and the volume come with the list (`latestDay`); a stock without a daily bar has none, and they stay null. Whether a row is on the Pantauan comes from the layout's read (pantauanContext.js).
  * No timer, no cache, no store of business data, no write.
  *
  * @param {number} page 1-based
+ * @param {string} [q] the search text ('' = the whole list)
  */
-export function useMarketPage(page) {
+export function useMarketPage(page, q = '') {
   const api = getMarketApi();
   const authContext = useAuthStore((state) => `auth:${state.generation}`);
   const who = { context: authContext, getContext: authContextNow };
@@ -43,7 +44,7 @@ export function useMarketPage(page) {
   const watchedIds = useWatchedIds(); // from the layout's one read of the Pantauan: null = not known, so the star says nothing
 
   const indices = useReadResource(({ signal }) => api.getIndices({ signal }), { key: 'market:indices', ...who });
-  const list = useReadResource(({ signal }) => api.listInstruments({ page, pageSize: MARKET_PAGE_SIZE, signal }), { key: `market:list:${page}`, ...who });
+  const list = useReadResource(({ signal }) => api.listInstruments({ page, pageSize: MARKET_PAGE_SIZE, q, signal }), { key: `market:list:${page}:${q}`, ...who });
 
   const items = list.hasLoaded ? list.data.items : [];
   const quotes = useReadResource(
@@ -87,10 +88,10 @@ export function useMarketPage(page) {
           last: quote ? quote.lastPrice : null,
           observedAt: quote ? quote.observedAt : null,
           stale: quote ? quote.isStale : false,
-          previous: null,
-          high: null,
-          low: null,
-          volumeLots: null,
+          previous: item.latestDay?.previousClose ?? null,
+          high: item.latestDay?.high ?? null,
+          low: item.latestDay?.low ?? null,
+          volumeLots: item.lotSize && Number.isInteger(item.latestDay?.volume) ? Math.floor(item.latestDay.volume / item.lotSize) : null,
           watched: watchedIds ? watchedIds.has(item.instrumentId) : null,
           suspended: ['SUSPENDED', 'DELISTED'].includes(item.status) ? translate(MARKET_MESSAGES, language, `status.${item.status}`) : null,
         };
@@ -105,12 +106,12 @@ export function useMarketPage(page) {
         to: pageItems.length > 0 ? (page - 1) * pageSize + pageItems.length : 0,
         quotes: { loading: quotesLoading, failed, retry: quotes.refresh },
       };
-      if (total === 0) listView = { ...listSection, status: 'empty', reason: 'catalog' };
+      if (total === 0) listView = { ...listSection, status: 'empty', reason: q === '' ? 'catalog' : 'search' };
       else if (pageItems.length === 0) listView = { ...listSection, status: 'empty', reason: 'range', data: body };
       else listView = { ...listSection, data: body };
     }
 
     const hero = workspace.account ? buildHero(workspace.account, workspace.run, language) : null;
     return { hero, indices: indexView, list: listView };
-  }, [indices, list, quotes, workspace.account, workspace.run, page, watchedIds, language]);
+  }, [indices, list, quotes, workspace.account, workspace.run, page, q, watchedIds, language]);
 }

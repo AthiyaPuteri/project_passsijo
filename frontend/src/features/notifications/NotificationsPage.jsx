@@ -87,10 +87,10 @@ export function NotificationsPage({ view, unreadOnly, invalidFilter = false, onF
           <p role="status" className="text-label text-ink-2">
             {list.status === 'ready' ? t('pages.status', { from: data.from, to: data.to, total: data.total, page: data.page, pages: data.pageCount }) : list.status === 'loading' ? t('pages.loading') : ''}
           </p>
-          <div className="flex flex-wrap gap-3" role="group" aria-label={t('pages.group')}>
+          {data?.pageCount > 1 ? <div className="flex flex-wrap gap-3" role="group" aria-label={t('pages.group')}>
             <Button variant="secondary" disabled={list.status !== 'ready' || data.page <= 1} onClick={() => go(data.page - 1)}>{t('pages.prev')}</Button>
             <Button variant="secondary" disabled={list.status !== 'ready' || data.page >= data.pageCount} onClick={() => go(data.page + 1)}>{t('pages.next')}</Button>
-          </div>
+          </div> : null}
         </div>
       </Card>
     </div>

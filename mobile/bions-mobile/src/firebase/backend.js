@@ -39,6 +39,14 @@ function readQuery(text = '') {
 
 // ----------------------------------------------------------------------------------------- dokumen users/{uid}
 
+let tellOrders = () => {};
+/** Naik setiap perubahan tersimpan: jawaban baca yang dimulai sebelumnya sudah basi untuk jadwal notifikasi. */
+let changes = 0;
+/** @param {(userId: number, upcoming: () => object[]) => void} listener Dipanggil setiap data pengguna dibaca atau disimpan. */
+export const watchOrders = (listener) => {
+  tellOrders = listener;
+};
+
 function openUser(ctx) {
   const path = `users/${ctx.uid}`;
   /** Pengguna yang dokumennya belum ada (mis. koneksi putus saat mendaftar) dibuatkan saat pertama dibaca. */
@@ -67,6 +75,8 @@ function openUser(ctx) {
         if (attempt >= MAX_TRIES) fail(503, 'DATABASE_BUSY');
         continue;
       }
+      changes += 1;
+      tellOrders(user.userId, () => ledger.upcomingNotices(user, ctx.now));
       if (result?.failure) throw result.failure;
       return result;
     }
@@ -74,8 +84,10 @@ function openUser(ctx) {
 
   /** Data terbaru. Order yang maju karena waktu disimpan bila bisa; bila gagal, pembacaan berikutnya menghitung lagi. */
   ctx.readUser = async () => {
+    const seen = changes;
     const { row, user } = await read();
     if (ledger.advance(user, ctx.now) || !row) await ctx.db.commit([writeSet(path, clone(user), row)]).catch(() => {});
+    if (seen === changes) tellOrders(user.userId, () => ledger.upcomingNotices(user, ctx.now));
     return user;
   };
 }

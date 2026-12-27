@@ -74,7 +74,7 @@ describe('the journey: Pasar -> Detail saham -> add -> Kelola pantauan -> Detail
     expect(writes()).toEqual([]); // opening the page created nothing
     await user.click(add);
 
-    expect(await screen.findByText('Daftar Pantauan Utama dibuat dan BNSA ditambahkan.')).toBeInTheDocument();
+    expect(await screen.findByText('Daftar Pantauan Utama dibuat dan BNSA ditambahkan')).toBeInTheDocument();
     expect(writes().map((request) => `${request.method} ${request.path}`)).toEqual(['POST /watchlists', 'POST /watchlists/100/items']);
     expect(writes()[0].body).toEqual({ name: 'Pantauan Utama' });
     expect(writes()[1].body).toEqual({ instrumentId: 1 });
@@ -98,10 +98,10 @@ describe('the journey: Pasar -> Detail saham -> add -> Kelola pantauan -> Detail
     const remove = await within(again).findByRole('button', { name: 'Hapus dari pantauan' });
     await waitFor(() => expect(remove).toBeEnabled());
     await user.click(remove);
-    expect(await screen.findByText('BNSA dihapus dari Pantauan Utama.')).toBeInTheDocument();
+    expect(await screen.findByText('BNSA dihapus dari Pantauan Utama')).toBeInTheDocument();
     expect(writes().at(-1)).toMatchObject({ method: 'DELETE', path: '/watchlists/100/items/1' });
     expect(await within(again).findByRole('button', { name: 'Tambah ke pantauan' })).toBeInTheDocument();
-    expect(await within(strip()).findByText('Belum ada saham di pantauan.')).toBeInTheDocument();
+    expect(await within(strip()).findByText('Belum ada saham di pantauan')).toBeInTheDocument();
   }, LONG_JOURNEY);
 
   it('with a list already there, the add goes to that list and makes no list', async () => {
@@ -111,7 +111,7 @@ describe('the journey: Pasar -> Detail saham -> add -> Kelola pantauan -> Detail
     const add = await within(await quote('BMDK')).findByRole('button', { name: 'Tambah ke pantauan' });
     await waitFor(() => expect(add).toBeEnabled());
     await user.click(add);
-    expect(await screen.findByText('BMDK ditambahkan ke Pantauan utama.')).toBeInTheDocument();
+    expect(await screen.findByText('BMDK ditambahkan ke Pantauan utama')).toBeInTheDocument();
     expect(writes().map((request) => `${request.method} ${request.path}`)).toEqual(['POST /watchlists/1/items']);
   });
 });
@@ -127,7 +127,7 @@ describe('Kelola pantauan', () => {
     await user.click(create);
     expect(await screen.findByRole('region', { name: 'Pantauan Utama' })).toBeInTheDocument();
     expect(writes().map((request) => `${request.method} ${request.path}`)).toEqual(['POST /watchlists']);
-    expect(await screen.findByText('Daftar Pantauan Utama dibuat.')).toBeInTheDocument();
+    expect(await screen.findByText('Daftar Pantauan Utama dibuat')).toBeInTheDocument();
   });
 
   it('the picker pages the instruments (no search in the contract), adds one with one POST, and then says "Sudah ada" for it', async () => {
@@ -137,7 +137,7 @@ describe('Kelola pantauan', () => {
     await user.click(await screen.findByRole('button', { name: 'Tambah saham ke Pantauan utama' }, FIRST_RENDER_WAIT));
     const picker = await screen.findByRole('region', { name: 'Pilih saham untuk Pantauan utama' });
     await user.click(await within(picker).findByRole('button', { name: 'Tambah BMDK ke Pantauan utama' }));
-    expect(await screen.findByText('BMDK ditambahkan ke Pantauan utama.')).toBeInTheDocument();
+    expect(await screen.findByText('BMDK ditambahkan ke Pantauan utama')).toBeInTheDocument();
     expect(writes().map((request) => `${request.method} ${request.path}`)).toEqual(['POST /watchlists/1/items']);
     const card = screen.getByRole('region', { name: 'Pantauan utama' });
     await waitFor(() => expect(within(card).getByRole('row', { name: /BMDK/ })).toBeInTheDocument());
@@ -153,11 +153,32 @@ describe('Kelola pantauan', () => {
     const card = await screen.findByRole('region', { name: 'Pantauan utama' }, FIRST_RENDER_WAIT);
     await within(card).findByRole('row', { name: /TLNK/ });
     await user.click(within(card).getByRole('button', { name: 'Hapus TLNK dari Pantauan utama' }));
-    expect(await screen.findByText('TLNK dihapus dari Pantauan utama.')).toBeInTheDocument();
+    expect(await screen.findByText('TLNK dihapus dari Pantauan utama')).toBeInTheDocument();
     expect(writes().map((request) => `${request.method} ${request.path}`)).toEqual(['DELETE /watchlists/1/items/3']);
     await waitFor(() => expect(within(card).queryByRole('row', { name: /TLNK/ })).toBeNull());
     await waitFor(() => expect(within(strip()).queryByRole('link', { name: /TLNK/ })).toBeNull());
     expect(within(strip()).getByRole('link', { name: /PNGN/ })).toBeInTheDocument();
+  });
+
+  it('"Daftar baru" makes a list with the typed name, and "Hapus daftar" removes it after a question: one write each', async () => {
+    seedList([]);
+    const user = userEvent.setup();
+    renderApp('/app/watchlists', { user: CUSTOMER });
+    await user.click(await screen.findByRole('button', { name: 'Daftar baru' }, FIRST_RENDER_WAIT));
+    const naming = await screen.findByRole('dialog', { name: 'Buat daftar pantauan' });
+    await user.type(within(naming).getByRole('textbox', { name: 'Nama daftar' }), ' Bank besar ');
+    await user.click(within(naming).getByRole('button', { name: 'Buat daftar' }));
+    expect(await screen.findByText('Daftar Bank besar dibuat')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Bank besar' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Hapus daftar Bank besar' }));
+    const asking = await screen.findByRole('dialog', { name: 'Hapus daftar Bank besar?' });
+    expect(writes()).toHaveLength(1); // the question sends nothing
+    await user.click(within(asking).getByRole('button', { name: 'Hapus daftar' }));
+    expect(await screen.findByText('Daftar Bank besar dihapus')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Bank besar' })).toBeNull());
+    expect(writes().map((request) => `${request.method} ${request.path}`)).toEqual(['POST /watchlists', 'DELETE /watchlists/100']);
+    expect(writes()[0].body).toEqual({ name: 'Bank besar' });
   });
 
   it('several lists are several cards (nothing is merged, each says its name), and the strip above is all of them', async () => {
@@ -211,7 +232,7 @@ describe('what the server can answer to a write', () => {
     const add = await within(await quote('BMDK')).findByRole('button', { name: 'Tambah ke pantauan' });
     await waitFor(() => expect(add).toBeEnabled());
     await user.click(add);
-    expect(await screen.findByText('BMDK sudah ada di Pantauan utama.')).toBeInTheDocument();
+    expect(await screen.findByText('BMDK sudah ada di Pantauan utama')).toBeInTheDocument();
   });
 
   it('a full list (409 WATCHLIST_FULL) says so and nothing else; the request is not repeated', async () => {
@@ -336,7 +357,7 @@ describe('double clicks, a second tab\'s write, and a user who leaves', () => {
     const add = await within(await quote('BMDK')).findByRole('button', { name: 'Tambah ke pantauan' });
     await waitFor(() => expect(add).toBeEnabled());
     await user.dblClick(add);
-    await screen.findByText('BMDK ditambahkan ke Pantauan utama.');
+    await screen.findByText('BMDK ditambahkan ke Pantauan utama');
     expect(writes()).toHaveLength(1);
   });
 
@@ -383,7 +404,7 @@ describe('session and account isolation', () => {
       useAuthStore.getState().setSession(sessionOf({ ...CUSTOMER, userId: 9, username: 'orang_lain' }, { accessToken: 'token-other' }));
     });
     await swait(300);
-    expect(screen.queryByText('BMDK ditambahkan ke Pantauan utama.')).toBeNull();
+    expect(screen.queryByText('BMDK ditambahkan ke Pantauan utama')).toBeNull();
     expect(screen.queryByText(/Belum pasti|Gagal:/)).toBeNull();
     expect(writes()).toHaveLength(1);
   });

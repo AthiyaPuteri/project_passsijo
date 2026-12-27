@@ -13,13 +13,15 @@ import { StockListCard } from './StockListCard.jsx';
  * @param {object} props.list see StockListCard
  * @param {number} props.page the page being shown
  * @param {(page: number) => void} props.onPageChange
+ * @param {string} props.search the search the list answers ('' = the whole list)
+ * @param {(text: string) => void} props.onSearch
  */
-export function MarketPage({ hero, indices, list, page, onPageChange }) {
+export function MarketPage({ hero, indices, list, page, onPageChange, search, onSearch }) {
   return (
     <div className="flex flex-col gap-6">
       <MarketHero account={hero} />
       <IndexSummaryCards section={indices} />
-      <StockListCard section={list} page={page} onPageChange={onPageChange} />
+      <StockListCard section={list} page={page} onPageChange={onPageChange} search={search} onSearch={onSearch} />
     </div>
   );
 }

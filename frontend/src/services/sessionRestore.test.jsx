@@ -122,7 +122,7 @@ describe('initial session restore through the real auth composition', () => {
       expect(screen.getByRole('heading', { name: 'Simulasi dan akun asli' })).toBeInTheDocument();
       expect(await bootstrapSession()).toEqual({ kind: 'skipped', status: 'authenticated' });
       // refresh and the profile only: the layout's own read of the Pantauan (Batch 10d) is not part of the session restore, and it carries the restored token.
-      expect(requests.filter(({ path }) => path !== '/api/v1/watchlists' && path !== '/api/v1/notifications')).toHaveLength(2); // the layout's own reads (Pantauan, Batch 10d; the bell's notifications, Batch 17c) come after the restore
+      expect(requests.filter(({ path }) => !['/api/v1/watchlists', '/api/v1/notifications', '/api/v1/me/preferences'].includes(path))).toHaveLength(2); // the layout's own reads (Pantauan, Batch 10d; the bell's notifications, Batch 17c) come after the restore
       for (const request of requests.filter(({ path }) => path === '/api/v1/watchlists' || path === '/api/v1/notifications')) expect(request.authorization).toBe('Bearer ' + store().accessToken);
       expect(localStorage.length + sessionStorage.length).toBe(0);
     } finally {

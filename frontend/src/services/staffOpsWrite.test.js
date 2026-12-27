@@ -21,13 +21,13 @@ function setup({ put, post, auth = { status: 'authenticated', generation: 1 } } 
 const failure = (promise) => promise.then(() => null, (error) => error);
 const refused = (status, code = 'ROLE_REQUIRED') => new AppError('x', { status, code });
 
-describe('the allowlist (closed: one PUT and one POST)', () => {
-  it('names exactly changeServiceControl and replayOutboxEvent', () => {
-    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => [operation.name, operation.method])).toEqual([['changeServiceControl', 'PUT'], ['replayOutboxEvent', 'POST']]);
+describe('the allowlist (closed: nine operations)', () => {
+  it('names exactly the nine operations', () => {
+    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => [operation.name, operation.method])).toEqual([['changeServiceControl', 'PUT'], ['replayOutboxEvent', 'POST'], ['revokeRole', 'POST'], ['setUserStatus', 'PUT'], ['endSessions', 'POST'], ['openIncident', 'POST'], ['addIncidentStep', 'POST'], ['switchAssistant', 'PUT'], ['approveAssistant', 'POST']]);
     expect(Object.isFrozen(STAFF_OPS_WRITE_OPERATIONS)).toBe(true);
   });
 
-  it('matches only those two method and path pairs, with a known service and a plain positive id', () => {
+  it('matches only those method and path pairs, with a known service and plain positive ids', () => {
     expect(matchStaffOpsOperation('PUT', PUT_PATH)).toMatchObject({ param: 'ORDER_SUBMISSION' });
     expect(matchStaffOpsOperation('POST', '/staff/ops/outbox/12/replay')).toMatchObject({ param: 12 });
     for (const [method, path] of [

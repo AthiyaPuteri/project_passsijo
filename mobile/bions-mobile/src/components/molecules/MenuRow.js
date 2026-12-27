@@ -51,7 +51,6 @@ const makeStyles = (colors) => StyleSheet.create({
     gap: space.s16,
     paddingVertical: space.s16,
     paddingHorizontal: space.s20,
-    backgroundColor: colors.panel,
   },
   tall: {
     minHeight: 76,

@@ -12,6 +12,7 @@ import { REVIEW_PREVIEW_VARIANTS, reviewPreviewOf } from './reviewFixture.js';
 afterEach(() => { vi.restoreAllMocks(); document.body.style.overflow = ''; });
 const show = (variant, onClose = vi.fn(), props = {}) => ({ onClose, ...render(<OrderReviewDialog review={reviewPreviewOf(variant)} onClose={onClose} {...props} />) });
 const dialog = () => screen.getByRole('dialog');
+const agree = () => within(dialog()).getByRole('checkbox', { name: /^Saya setuju/ });
 
 describe('Buy review (FigCraft s18)', () => {
   it('is named "Tinjau order beli", described by its first sentence, and lists the instrument, side, order type, limit price, lots and shares', () => {
@@ -19,7 +20,7 @@ describe('Buy review (FigCraft s18)', () => {
     const d = dialog();
     expect(d).toHaveAttribute('aria-modal', 'true');
     expect(d).toHaveAccessibleName('Tinjau order beli');
-    expect(d).toHaveAccessibleDescription('Periksa sekali lagi sebelum dikirim.');
+    expect(d).toHaveAccessibleDescription('Periksa sekali lagi sebelum dikirim');
     for (const [label, value] of [['Saham', 'BNSA'], ['Sisi', 'Beli'], ['Jenis order', 'Limit, berlaku hari ini'], ['Harga limit', 'Rp5.500,00'], ['Jumlah', '5 lot (500 lembar)']]) {
       expect(within(d).getByText(label).nextSibling).toHaveTextContent(value);
     }
@@ -40,10 +41,29 @@ describe('Buy review (FigCraft s18)', () => {
     const { onClose } = show('buy', vi.fn(), { onSend });
     const send = within(dialog()).getByRole('button', { name: 'Kirim order beli' });
     expect(send).toHaveAccessibleDescription(/Uang virtual/);
+    await userEvent.setup().click(agree());
     await userEvent.setup().click(send);
     expect(onSend).toHaveBeenCalledTimes(1);
     expect(onClose).not.toHaveBeenCalled();
     expect(dialog().textContent).not.toMatch(/berhasil|terkirim|sukses/i);
+  });
+  it('nothing is sent without the tick, which names the order; another estimate asks for it again', async () => {
+    const user = userEvent.setup();
+    const onSend = vi.fn();
+    const review = reviewPreviewOf('buy');
+    const { rerender } = render(<OrderReviewDialog review={review} onClose={() => {}} onSend={onSend} />);
+    const send = within(dialog()).getByRole('button', { name: 'Kirim order beli' });
+    expect(agree()).toHaveAccessibleName('Saya setuju membeli BNSA sebanyak 5 lot dengan uang virtual');
+    expect(agree()).not.toBeChecked();
+    expect(send).toBeDisabled();
+    expect(send).toHaveAccessibleDescription(/^Centang persetujuan untuk mengirim\./);
+    await user.click(send);
+    expect(onSend).not.toHaveBeenCalled();
+    await user.click(agree());
+    expect(send).toBeEnabled();
+    rerender(<OrderReviewDialog review={{ ...review, estimates: { ...review.estimates, total: '2754126.00' } }} onClose={() => {}} onSend={onSend} />);
+    expect(agree()).not.toBeChecked();
+    expect(send).toBeDisabled();
   });
   it('an order outside the session says which trading day it waits for', () => {
     show('queued');
@@ -52,7 +72,7 @@ describe('Buy review (FigCraft s18)', () => {
 });
 
 describe('Sell review (FigCraft s36)', () => {
-  it('is named "Tinjau order jual", shows "Bisa dijual" (sellable shares, not what is owned) and never the buying power', () => {
+  it('is named "Tinjau order jual", shows "Bisa dijual" (sellable shares, not what is owned) and never the buying power', async () => {
     show('sell');
     const d = dialog();
     expect(d).toHaveAccessibleName('Tinjau order jual');
@@ -60,6 +80,7 @@ describe('Sell review (FigCraft s36)', () => {
     expect(within(d).getByText('Bisa dijual').nextSibling).toHaveTextContent('1.000 lembar');
     expect(within(d).queryByText('Daya beli')).not.toBeInTheDocument();
     expect(within(d).getByText('Perkiraan diterima').nextSibling).toHaveTextContent('Rp2.745.875,00');
+    await userEvent.setup().click(agree());
     expect(within(d).getByRole('button', { name: 'Kirim order jual' })).toBeEnabled();
   });
 });
@@ -111,18 +132,23 @@ describe('dialog behaviour: focus, keyboard, background', () => {
     expect(title).toHaveAttribute('tabindex', '-1');
     expect(within(dialog()).getByRole('button', { name: 'Ubah order' })).not.toHaveFocus();
   });
-  it('the heading adds no tab stop: the tabbable controls are the close button, "Ubah order" and the send button', () => {
+  it('the heading adds no tab stop: the tabbable controls are the close button, the consent, "Ubah order" and, once ticked, the send button', async () => {
     show('buy');
-    const tabbable = [...dialog().querySelectorAll('[tabindex]:not([tabindex="-1"]), button:not([disabled])')].map((node) => node.textContent);
-    expect(tabbable).toEqual(['×', 'Ubah order', 'Kirim order beli']);
+    const tabbable = () => [...dialog().querySelectorAll('[tabindex]:not([tabindex="-1"]), input:not([disabled]), button:not([disabled])')].map((node) => node.type === 'checkbox' ? 'consent' : node.textContent);
+    expect(tabbable()).toEqual(['×', 'consent', 'Ubah order']);
+    await userEvent.setup().click(agree());
+    expect(tabbable()).toEqual(['×', 'consent', 'Ubah order', 'Kirim order beli']);
   });
-  it('Tab and Shift+Tab stay inside, from the heading and around: heading -> close -> "Ubah order" -> send -> close; Shift+Tab from the heading goes to the last control', async () => {
+  it('Tab and Shift+Tab stay inside, from the heading and around: heading -> close -> consent -> "Ubah order" -> send -> close; Shift+Tab from the heading goes to the last control', async () => {
     const user = userEvent.setup();
     show('buy');
     const close = within(dialog()).getByRole('button', { name: 'Tutup peninjauan order' });
     const change = within(dialog()).getByRole('button', { name: 'Ubah order' });
     await user.tab();
     expect(close).toHaveFocus();
+    await user.tab();
+    expect(agree()).toHaveFocus();
+    await user.keyboard(' ');
     await user.tab();
     expect(change).toHaveFocus();
     const send = within(dialog()).getByRole('button', { name: 'Kirim order beli' });
@@ -151,6 +177,7 @@ describe('dialog behaviour: focus, keyboard, background', () => {
     expect(onClose).toHaveBeenCalledTimes(2);
     await user.click(within(dialog()).getByRole('button', { name: 'Ubah order' }));
     expect(onClose).toHaveBeenCalledTimes(3);
+    await user.click(agree());
     await user.click(within(dialog()).getByRole('button', { name: 'Kirim order beli' }));
     expect(onClose).toHaveBeenCalledTimes(3);
   });
@@ -205,6 +232,7 @@ describe('the dialog sends nothing and knows nothing of the session', () => {
     const user = userEvent.setup();
     const spy = vi.spyOn(globalThis, 'fetch').mockImplementation(() => { throw new Error('no request expected'); });
     show('buy');
+    await user.click(agree());
     await user.click(within(dialog()).getByRole('button', { name: 'Kirim order beli' }));
     await user.keyboard('{Escape}');
     expect(spy).not.toHaveBeenCalled();

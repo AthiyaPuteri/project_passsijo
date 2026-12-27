@@ -14,7 +14,7 @@ import { MARKET_MESSAGES } from './messages.js';
  */
 export function TradingInfoCard({ today, rules }) {
   const t = useT(MARKET_MESSAGES);
-  const price = (value) => (value === null ? <Missing /> : <MoneyText value={value} symbol={false} />);
+  const price = (value) => (value === null ? <Missing /> : <MoneyText value={value} symbol={false} isPrice />);
   return (
     <Card label={t('info.label')}>
       <div className="-my-1.5 flex min-h-11 items-center justify-between gap-3">

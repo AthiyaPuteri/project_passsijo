@@ -126,7 +126,7 @@ describe('the risk questionnaire step', () => {
     expect(bar).toHaveAttribute('aria-valuetext', 'Pertanyaan 1 dari 5');
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Kembali' })).toBeDisabled();
-    expect(screen.getByText('Pilih satu jawaban untuk melanjutkan.')).toBeInTheDocument();
+    expect(screen.getByText('Pilih satu jawaban untuk melanjutkan')).toBeInTheDocument();
     await user.click(radios()[0]);
     expect(radios()[0]).toBeChecked();
     expect(screen.getByRole('button', { name: 'Lanjut' })).toBeEnabled();
@@ -342,7 +342,7 @@ describe('the application step', () => {
     expect(screen.getByText(/Moderat/)).toBeInTheDocument();
     expect(screen.getByRole('main')).toHaveTextContent(/berlaku sampai .*\d{4}/); // the validity is an instant, shown as one
     expect(screen.queryByText(/Waktu tidak valid/)).not.toBeInTheDocument();
-    expect(screen.getByText('Ditentukan server, tampil setelah akun dibuat')).toBeInTheDocument();
+    expect(screen.getByText('Tampil setelah akun aktif')).toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent(/Rp\s?\d/);
     expect(applicationPosts()).toEqual([]);
     expect(applyButton()).toBeEnabled();
@@ -375,7 +375,7 @@ describe('the application step', () => {
     await openApplication();
     await user.type(screen.getByLabelText(/Nama akun/), 'x'.repeat(81));
     expect(applyButton()).toBeDisabled();
-    expect(screen.getAllByText('Nama akun maksimal 80 karakter.').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Nama akun maksimal 80 karakter').length).toBeGreaterThan(0);
     await user.clear(screen.getByLabelText(/Nama akun/));
     await user.type(screen.getByLabelText(/Nama akun/), 'Akun Latihan');
     await user.click(applyButton());
@@ -503,7 +503,7 @@ describe('the application step', () => {
     expect(await screen.findByRole('heading', { name: 'Pengajuan Anda belum diputuskan' })).toBeInTheDocument();
     expect(screen.getByText('Sedang ditinjau')).toBeInTheDocument();
     expect(screen.queryByText('Akun aktif')).not.toBeInTheDocument();
-    expect(screen.queryByText('Kas tersedia')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kas settle')).not.toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent(/Rp\s?\d/);
     expect(applicationPosts()).toHaveLength(1);
   });
@@ -556,7 +556,7 @@ describe('the application step', () => {
     }));
     await openApplication();
     await user.click(applyButton());
-    expect(await screen.findByText('Kas belum dapat dibaca dari server.')).toBeInTheDocument();
+    expect(await screen.findByText('Kas belum dapat dibaca dari server')).toBeInTheDocument();
     expect(screen.getByRole('main')).not.toHaveTextContent(/Rp\s?\d/);
     await user.click(screen.getByRole('button', { name: 'Periksa lagi' }));
     expect(await screen.findByText('Rp100.000.000,00')).toBeInTheDocument();

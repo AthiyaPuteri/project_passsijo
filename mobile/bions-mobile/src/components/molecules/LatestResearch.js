@@ -28,7 +28,6 @@ export default function LatestResearch({ query, onOpen, onSeeAll }) {
   return (
     <SectionCard
       title={texts.researchLatest}
-      pillar={{ tone: 'learn', label: texts.pillarLearn }}
       linkLabel={texts.researchAll}
       onPressLink={onSeeAll}
     >

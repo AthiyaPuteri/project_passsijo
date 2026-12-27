@@ -93,6 +93,14 @@ describe('hydration', () => {
     expect(prefs()).toMatchObject({ theme: 'dark', compactLayout: true, maskBalances: true });
   });
 
+  it('follows a choice made in another tab, so an old tab never writes "shown" over "hidden"', async () => {
+    localStorage.setItem(PREFERENCES_STORAGE_KEY, JSON.stringify({ state: { maskBalances: true }, version: 1 }));
+    window.dispatchEvent(new StorageEvent('storage', { key: PREFERENCES_STORAGE_KEY }));
+    expect(prefs().maskBalances).toBe(true);
+    prefs().setPreferences({ theme: 'dark' });
+    expect(JSON.parse(localStorage.getItem(PREFERENCES_STORAGE_KEY)).state.maskBalances).toBe(true);
+  });
+
   it('ignores invalid values field by field and keeps valid ones', async () => {
     await rehydrate({ state: { theme: 'neon', compactLayout: true, maskBalances: 'yes' }, version: 1 });
     expect(prefs()).toMatchObject({ theme: 'light', compactLayout: true, maskBalances: false });

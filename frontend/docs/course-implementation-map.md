@@ -45,7 +45,7 @@ Pengecekan ini berdasarkan kode, bukan penilaian mutu. Bukti terhadap backend ny
 |---|---|---|
 | Props, `children`, callback props | ADA | `children` di 34 file; callback (`onSubmit`, `onRetry`, dll.) di komponen form/dialog |
 | Kontrak props (PropTypes → JSDoc) | BERBEDA | JSDoc `@param`/`@typedef` di 160 file; tanpa PropTypes dan tanpa TypeScript (ADR 0003) |
-| Atomic Design | ADA | **Atoms (8):** Button, Icon, MockDataBadge, MoneyText, Spinner, StatusBadge, TextInput, Timestamp. **Molecules (5):** DetailRow, FormField, ModeSwitch, QuoteSummary, SearchBar. **Organisms (4):** ComingSoon, ErrorBoundary, SimulationBanner, StateViews. Template/halaman: `app/layouts`, `app/pages`, `features/*` |
+| Atomic Design | ADA | **Atoms (8):** Button, Icon, MockDataBadge, MoneyText, Spinner, StatusBadge, TextInput, Timestamp. **Molecules (5):** DetailRow, FormField, ModeSwitch, QuoteSummary, SearchBar. **Organisms (3):** ErrorBoundary, SimulationBanner, StateViews. Template/halaman: `app/layouts`, `app/pages`, `features/*` |
 | UI kit reusable | ADA | Aturan arsitektur dijaga tes (`components/index.test.js`, `*.architecture.test.js`) |
 
 ## Sesi 5 — State dan Hooks
@@ -78,14 +78,14 @@ Pengecekan ini berdasarkan kode, bukan penilaian mutu. Bukti terhadap backend ny
 
 | Materi | Status | Di proyek |
 |---|---|---|
-| `BrowserRouter`, `Routes`, `Route`, `Link`, `NavLink` | ADA | `app/App.jsx`, `app/routes.jsx`, navigasi di layout |
+| `createBrowserRouter`, `Routes`, `Route`, `Link`, `NavLink` | ADA | `app/App.jsx`, `app/routes.jsx`, navigasi di layout |
 | Nested route, `Outlet`, index route, layout shell | ADA | `app/layouts` (publik, pelanggan, staf) |
 | `useParams` | ADA | Detail saham, detail order (4 file) |
 | `useSearchParams` / URL state | ADA | `MarketRoute`, `OrdersRoute`, `StockDetailRoute` |
 | `useNavigate` | ADA | 3 file |
 | Fallback 404 | ADA | `path="*"` → `NotFoundPage` (2 tempat) |
 | Routing aman (beyond kelas) | ADA | Hanya `src/app` yang mengimpor router; halaman tujuan ada di navigation state, bukan di alamat, dan hanya allowlist (`routePolicy.js`) |
-| Rute yang masih placeholder | SEBAGIAN | register, onboarding, watchlists, funding, documents, research, notifications, support, settings, dan rute staf selain layout |
+| Rute yang masih placeholder | TIDAK ADA | Semua rute pelanggan dan staf punya halaman (27 Des 2026) |
 
 ## Sesi 8 — State global (Zustand + Immer) dan SSR
 
@@ -107,7 +107,7 @@ Pengecekan ini berdasarkan kode, bukan penilaian mutu. Bukti terhadap backend ny
 | `authFetch` Bearer + 401 | ADA (lebih lengkap) | `authTransport.js`, `refreshCoordinator.js`: refresh tunggal, replay GET sekali, lock lintas tab, marker sign-out |
 | Penyimpanan token | ADA (versi produksi) | Token hanya di memori; refresh lewat cookie HttpOnly (tanpa `localStorage`; ada tes) |
 | Role-aware UI | ADA | Guard pelanggan vs staf (`staffRoles`); pembeda Maker/Approver tidak relevan |
-| Masking nomor rekening | SEBAGIAN | Hanya preferensi `maskBalances` di `usePreferencesStore`; masking nomor rekening tidak ditemukan |
+| Masking data pribadi | ADA | Saldo di Beranda, Portofolio, Dana virtual, dan daya beli di Detail saham disembunyikan dengan tombol mata (`app/BalancePrivacy.jsx`, `BalanceToggle`, `MoneyText`); email dan nama pengguna dengan `MaskedValue`. App tidak menampilkan nomor rekening |
 | Dashboard 4 KPI | BERBEDA | Beranda pelanggan (ekuitas, komposisi, indeks, posisi, order terbaru) — `features/dashboard` |
 | Grafik (Recharts) | BERBEDA | Tanpa Recharts; grafik SVG buatan sendiri + tabel alternatif (`features/market/StockChartPanel.jsx`, `chartModel.js`) |
 | Ekspor CSV | SEBAGIAN | `utils/csv.js` (escape, defuse formula, uang) ada dan dites, **belum dipakai fitur mana pun** |

@@ -13,7 +13,7 @@ const listOf = (rows = ORDERS_PREVIEW.rows, { page = 1, pageCount = 1, total = r
 });
 // `data` keeps the 11a shape for the tests of the table itself: { account, runLabel, rows }
 const show = (data = ORDERS_PREVIEW, over = {}) => render(
-  <OrdersPage hero={data.account} list={listOf(data.rows)} page={1} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} {...over} />,
+  <OrdersPage hero={data.account} list={listOf(data.rows)} page={1} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} onGroupChange={vi.fn()} {...over} />,
 );
 const list = () => screen.getByRole('region', { name: 'Daftar order' });
 const table = () => within(list()).getByRole('table', { name: /Daftar order dengan waktu/ });
@@ -24,7 +24,7 @@ describe('the order list follows the FigCraft frame (prototype "Daftar order")',
     show();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Order' })).toBeInTheDocument();
-    expect(screen.getByText('Semua order di run aktif, terbaru di atas.')).toBeInTheDocument();
+    expect(screen.getByText('Semua order di run aktif, terbaru di atas')).toBeInTheDocument();
     const box = screen.getByRole('group', { name: 'Akun yang ditampilkan' });
     expect(within(box).getByText('Akun simulasi utama')).toBeInTheDocument();
     expect(within(box).queryByRole('button')).not.toBeInTheDocument();
@@ -58,15 +58,15 @@ describe('the order list follows the FigCraft frame (prototype "Daftar order")',
     expect(within(row).getByText('Terisi sebagian')).toBeInTheDocument();
   });
 
-  it('a number below 1000 keeps its leading zero ("0987"); a note under the instrument (reason) is shown when there is one', () => {
+  it('the number is the id itself, without leading zeros; a note under the instrument (reason) is shown when there is one', () => {
     show();
-    expect(within(within(table()).getByRole('row', { name: /0987/ })).getByRole('rowheader')).toHaveTextContent('0987');
+    expect(within(within(table()).getByRole('row', { name: / 987 (Beli|Jual)/ })).getByRole('rowheader')).toHaveTextContent(/^987$/);
     const rejected = within(table()).getByRole('row', { name: /1031/ });
     expect(within(rejected).getByText('Jual TLNK')).toBeInTheDocument();
     expect(within(rejected).getByText('Tidak ada TLNK yang bisa dijual')).toBeInTheDocument();
     expect(within(rejected).getByText('Ditolak')).toBeInTheDocument();
     expect(within(within(table()).getByRole('row', { name: /1019/ })).getByText('Kedaluwarsa')).toBeInTheDocument();
-    expect(within(within(table()).getByRole('row', { name: /0987/ })).getByText('Terisi')).toBeInTheDocument();
+    expect(within(within(table()).getByRole('row', { name: / 987 (Beli|Jual)/ })).getByText('Terisi')).toBeInTheDocument();
   });
 
   it('the side is a WORD ("Beli", "Jual") as well as a colour, and a status is a word in a badge', () => {
@@ -81,20 +81,16 @@ describe('the order list follows the FigCraft frame (prototype "Daftar order")',
     show();
     const links = within(table()).getAllByRole('link');
     expect(links.map((link) => link.getAttribute('href'))).toEqual(['/app/orders/1042', '/app/orders/1031', '/app/orders/1019', '/app/orders/987']);
-    expect(links.map((link) => link.textContent)).toEqual(['Lihat detail order 1042', 'Lihat detail order 1031', 'Lihat detail order 1019', 'Lihat detail order 0987']);
+    expect(links.map((link) => link.textContent)).toEqual(['Lihat detail order 1042', 'Lihat detail order 1031', 'Lihat detail order 1019', 'Lihat detail order 987']);
     for (const link of links) expect(link.className).toMatch(/min-h-11/);
     for (const row of within(table()).getAllByRole('row').slice(1)) expect(row.getAttribute('onclick')).toBeNull();
   });
 
-  it('the views: "Semua" is the current one; "Terbuka" and "Selesai" (groups of statuses, not in the contract) are disabled with their reason, and claim no count', () => {
+  it('the views: "Semua" is the current one; without the server\'s counts no number is claimed', () => {
     show();
     const views = within(list()).getByRole('group', { name: 'Tampilan daftar' });
     expect(within(views).getByText('Semua')).toHaveAttribute('aria-current', 'true');
-    for (const name of ['Terbuka', 'Selesai']) {
-      const button = within(views).getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAttribute('title', 'Penyaringan kelompok status belum tersedia');
-    }
+    for (const name of ['Terbuka', 'Selesai']) expect(within(views).getByRole('button', { name })).toBeEnabled();
     expect(views.textContent).not.toMatch(/\d/);
   });
 
@@ -109,23 +105,23 @@ describe('the order list follows the FigCraft frame (prototype "Daftar order")',
     expect(within(list()).getByText('Menampilkan 1–4 dari 4 order di run 2, halaman 1 dari 1')).toBeInTheDocument();
   });
 
-  it('the table scrolls inside a keyboard-reachable region with a name and does not widen the page', () => {
+  it('the table sits in a region with a name and does not widen the page; it fits at every width, so it is not a stop for the keyboard', () => {
     show();
-    const region = within(list()).getByRole('region', { name: 'Tabel daftar order, dapat digeser ke samping' });
-    expect(region).toHaveAttribute('tabindex', '0');
+    const region = within(list()).getByRole('region', { name: 'Tabel daftar order' });
+    expect(region).not.toHaveAttribute('tabindex');
     expect(region.className).toMatch(/overflow-x-auto/);
     expect(region.className).toMatch(/\brelative\b/);
   });
 
-  it('keyboard: Tab reaches the current view, the status filter, then the scroll region, then each "Lihat detail" in order, and never a disabled control', async () => {
+  it('keyboard: Tab reaches the three views, the status filter, then each "Lihat detail" in order, and never a disabled control', async () => {
     show();
     const user = userEvent.setup();
     await user.tab();
     expect(within(list()).getByRole('button', { name: 'Semua' })).toHaveFocus();
     await user.tab();
-    expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveFocus(); // the filters come first, before the table
     await user.tab();
-    expect(within(list()).getByRole('region', { name: /Tabel daftar order/ })).toHaveFocus();
+    await user.tab();
+    expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveFocus(); // the filters come first, before the table
     for (const link of within(table()).getAllByRole('link')) {
       await user.tab();
       expect(link).toHaveFocus();

@@ -19,7 +19,7 @@ export function RevokeDialog({ restriction, username, userId, reason, onReasonCh
   const id = restriction.restrictionId;
   return (
     <ModalFrame labelledBy={titleId} describedBy={descriptionId} returnFocusId={returnFocusId} onClose={onClose}>
-      <h2 id={titleId} tabIndex={-1} className="text-section font-bold text-ink">{t('revoke.title', { id })}</h2>
+      <h2 id={titleId} tabIndex={-1} className="outline-none text-section font-bold text-ink">{t('revoke.title', { id })}</h2>
       <p id={descriptionId} className="text-body text-ink-2">{t('revoke.text')}</p>
       {!allowed ? <Alert>{t('revoke.notAllowed')}</Alert> : null}
       <dl className="m-0 grid gap-3 sm:grid-cols-2">

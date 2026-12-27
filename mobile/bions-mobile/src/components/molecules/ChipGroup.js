@@ -1,5 +1,5 @@
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { radius, space, useTheme } from '../../theme';
+import { cardMargin, radius, space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
 
 /**
@@ -12,6 +12,7 @@ import AppText from '../atoms/AppText';
  * @param {string} props.value
  * @param {(key: string) => void} props.onChange
  * @param {boolean} [props.scroll=false] Digeser ke samping, untuk pilihan yang jumlah dan panjangnya tidak tetap.
+ *   Selebar layar: taruh di wadah berpadding `cardMargin`.
  * @param {boolean} [props.wrap=false] Chip terpisah yang membungkus ke baris berikutnya, untuk pilihan yang tidak muat
  *   sebaris (mis. enam topik kasus bantuan).
  * @returns {JSX.Element}
@@ -52,7 +53,13 @@ export default function ChipGroup({ label, items, value, onChange, scroll = fals
   );
   if (!scroll) return group;
   return (
-    <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      style={styles.edge}
+      contentContainerStyle={styles.edgeContent}
+    >
       {group}
     </ScrollView>
   );
@@ -66,11 +73,19 @@ const makeStyles = (colors) => StyleSheet.create({
     flexWrap: 'wrap',
     padding: space.s4,
     borderRadius: radius.card,
-    backgroundColor: colors.disabled,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.bg,
   },
   free: {
     maxWidth: undefined,
     flexWrap: 'nowrap',
+  },
+  edge: {
+    marginHorizontal: -cardMargin,
+  },
+  edgeContent: {
+    paddingHorizontal: cardMargin,
   },
   wrapRow: {
     flexDirection: 'row',

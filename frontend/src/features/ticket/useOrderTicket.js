@@ -1,16 +1,18 @@
 import { useState } from 'react';
+import { useLeaveGuard } from '../../hooks/leaveGuard.js';
 import { readRequestContext, useRequestContext } from '../../hooks/requestContext.js';
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { getOrderApi, getPortfolioApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
+import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { buildPlaceOrderRequest, fingerprintOf } from '../../utils/placeOrderContract.js';
 import { describeEstimateFailure } from './estimateModel.js';
 import { buildReview } from './reviewModel.js';
-import { evaluateTicket, groupDigits, maxLotsOf } from './ticketModel.js';
+import { evaluateTicket, groupDigits, maxLotsOf, stepLotsText, stepPriceText } from './ticketModel.js';
 import { useOrderSubmission } from './useOrderSubmission.js';
 import { useLanguage } from '../../i18n/index.js';
-import { translate } from '../../i18n/translate.js';
+import { sentences, translate } from '../../i18n/translate.js';
 import { TICKET_MESSAGES } from './messages.js';
 
 const initialForm = (key, side) => ({ key, side, priceText: '', lotsText: '' });
@@ -21,9 +23,9 @@ const NOT_SENT = 'notSent'; // kept as a key: the words are read in the language
 function pendingText(state, say) {
   const order = say('pending.order', { label: state.attempt.label }).trim();
   // Batch 17b-PM: when the note of this order could not be kept in this tab, a reload would lose the handle on it. Say so (the order list of the server is then the place to look).
-  const unprotected = state.attempt.reloadProtected === false ? ` ${say('unprotected')}` : '';
-  if (state.status === 'SUBMITTING') return say('pending.sending', { order }) + unprotected;
-  if (state.status === 'OUTCOME_UNCERTAIN' || state.status === 'RECOVERING') return say('pending.unsure', { order }) + unprotected;
+  const unprotected = state.attempt.reloadProtected === false && say('unprotected');
+  if (state.status === 'SUBMITTING') return sentences(say('pending.sending', { order }), unprotected);
+  if (state.status === 'OUTCOME_UNCERTAIN' || state.status === 'RECOVERING') return sentences(say('pending.unsure', { order }), unprotected);
   return say('pending.done', { order });
 }
 
@@ -75,9 +77,12 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
 
   const cash = useReadResource(({ signal }) => portfolio.getCash({ accountId, paperRunId: runId, signal }), { key: 'ticket:cash', context: requestContext, getContext: readRequestContext, enabled: workspaceKnown });
   const submission = useOrderSubmission({ onAccepted: () => { cash.refresh(); detail.refreshHoldings(); } });
+  const isSending = submission.state.status === 'SUBMITTING';
+  useLeaveGuard(isSending ? 'sending' : null);
 
   const instrument = detail.instrument.status === 'ready' ? detail.instrument.data : null;
   const quote = detail.quote.status === 'ready' ? detail.quote.data : null;
+  const isMasked = usePreferencesStore((state) => state.maskBalances); // the eye button: the sentences of the ticket do not tell the buying power either
 
   // The side's own figure. BUY: the contract's buying power (never the cash balance). SELL: the contract's sellable quantity (never the shares owned). A figure that is not known is "unknown", never zero.
   let funds;
@@ -127,7 +132,7 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
   let estimate = { status: 'loading' };
   if (reviewed && !answer.isLoading) {
     if (answer.error) {
-      const failure = describeEstimateFailure(answer.error, language);
+      const failure = describeEstimateFailure(answer.error, language, isMasked);
       estimate = { status: failure.kind, message: failure.message, field: failure.field ?? null };
     } else if (answer.hasLoaded) estimate = { status: 'ready', data: answer.data };
   }
@@ -146,17 +151,35 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
     sellable,
   });
 
+  const model = reviewed
+    ? buildReview({
+      instrument,
+      request,
+      lots: evaluation.lots.lots,
+      funds: funds.status === 'ready' && funds.stale !== true ? { kind: funds.kind, value: funds.value } : null, // an older answer kept after a failed refresh is not a figure a review may show
+      lastPrice: quote ? quote.lastPrice : null,
+      isPriceOld: quote?.isStale === true,
+      account: detail.account,
+      estimate,
+      language,
+    })
+    : null;
+
+  const stepsOf = (field, textAt) => [{ icon: 'minus', label: say(`step.${field}.down`), text: textAt(-1) }, { icon: 'add', label: say(`step.${field}.up`), text: textAt(1) }];
+
   return {
     side: form.side,
     contextKey: key,
     onSideChange: (side) => change(initialForm(key, side)),
-    price: { text: form.priceText, onChange: (text) => change({ ...form, priceText: text }), error: evaluation.fieldErrors.price ?? (refusal?.field === 'price' ? refusal.message : null), hint: evaluation.priceHint, disabled: !fieldsOpen },
-    lots: { text: form.lotsText, onChange: (text) => change({ ...form, lotsText: text }), error: evaluation.fieldErrors.lots ?? (refusal?.field === 'lots' ? refusal.message : null), reading: evaluation.sharesReading, disabled: !fieldsOpen || lotSize === null },
+    price: { text: form.priceText, onChange: (text) => change({ ...form, priceText: text }), error: evaluation.fieldErrors.price ?? (refusal?.field === 'price' ? refusal.message : null), hint: evaluation.priceHint, disabled: !fieldsOpen,
+      steps: stepsOf('price', (direction) => stepPriceText({ text: form.priceText, steps: instrument?.priceSteps ?? null, lastPrice: quote?.lastPrice ?? null, direction })) },
+    lots: { text: form.lotsText, onChange: (text) => change({ ...form, lotsText: text }), error: evaluation.fieldErrors.lots ?? (refusal?.field === 'lots' ? refusal.message : null), reading: evaluation.sharesReading, disabled: !fieldsOpen || lotSize === null,
+      steps: stepsOf('lots', (direction) => stepLotsText({ text: form.lotsText, direction })) },
     funds,
     max: fieldsOpen && lotSize !== null
       ? {
         label: say(buy ? 'max.buy' : 'max.sell'),
-        note: say(`max.${buy ? 'buy' : 'sell'}.${most.state}`, { lots: most.state === 'ready' ? groupDigits(most.lots) : '' }),
+        note: say(`max.${buy ? 'buy' : 'sell'}.${isMasked && buy && most.state === 'ready' ? 'hidden' : most.state}`, { lots: most.state === 'ready' ? groupDigits(most.lots) : '' }),
         available: most.state === 'ready',
         onPick: () => {
           if (most.state === 'ready') change({ ...form, lotsText: most.lots });
@@ -180,8 +203,11 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
       },
       onClose: () => setAsked((previous) => ({ ...previous, open: false, problem: null })),
       onRetry: answer.refresh,
+      onRefreshPrice: detail.quote.retry,
+      isRefreshingPrice: detail.quote.retrying === true,
+      hasRefreshFailed: detail.quote.stale === true,
       onSend: () => {
-        if (estimate.status !== 'ready') return;
+        if (!model?.confirmable) return;
         if (submission.submit(request, instrument.symbol)) {
           setAsked((previous) => ({ ...previous, open: false, problem: null }));
           setResultOpen(true);
@@ -190,17 +216,7 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
         }
       },
       problem: asked.problem === NOT_SENT ? say(NOT_SENT) : asked.problem,
-      model: reviewed
-        ? buildReview({
-          instrument,
-          request,
-          lots: evaluation.lots.lots,
-          funds: funds.status === 'ready' && funds.stale !== true ? { kind: funds.kind, value: funds.value } : null, // an older answer kept after a failed refresh is not a figure a review may show
-          lastPrice: quote ? quote.lastPrice : null,
-          estimate,
-          language,
-        })
-        : null,
+      model,
     },
     result: {
       open: resultOpen && !submission.idle,
@@ -213,8 +229,9 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
         setResultOpen(false);
         submission.abandon();
       },
-      // Closing a settled result ends the attempt; closing an unsettled one only hides it (the ticket keeps the way back to it).
+      // Closing a settled result ends the attempt; closing an unclear one only hides it (the ticket keeps the way back to it). While the order is being sent it stays, also for the back button.
       onClose: () => {
+        if (isSending) return;
         const accepted = submission.state.status === 'ACCEPTED';
         setResultOpen(false);
         if (submission.dismiss() && accepted) change(initialForm(key, form.side));
