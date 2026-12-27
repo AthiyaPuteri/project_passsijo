@@ -4,6 +4,16 @@
  *
  * Only legalContent.js imports this file, and only for the mock API: a build for a real backend does not contain it.
  */
+/** What each optional consent allows, in one sentence. A draft like the text below. */
+export const DRAFT_CONSENT_TEXT = /* @__PURE__ */ Object.freeze({
+  MARKETING_COMMUNICATIONS: { id: 'BIONS boleh mengirim info produk dan promosi lewat saluran notifikasi yang Anda pilih', en: 'BIONS may send product news and promotions through the notification channels you choose' },
+  OPTIONAL_ANALYTICS: { id: 'BIONS boleh memakai data pemakaian aplikasi untuk memperbaiki layanan. Belum dipakai di versi ini.', en: 'BIONS may use data about how you use the app to improve the service. Not used in this version yet.' },
+  PORTFOLIO_AI: { id: 'AI boleh membaca portofolio simulasi Anda untuk membuat analisis. Belum dipakai di versi ini.', en: 'AI may read your simulated portfolio to make an analysis. Not used in this version yet.' },
+  ACCOUNT_LINK: { id: 'BIONS boleh menautkan akun Anda dengan layanan lain. Belum dipakai di versi ini.', en: 'BIONS may link your account to another service. Not used in this version yet.' },
+  WONDR_IDENTITY_SHARE: { id: 'BIONS boleh berbagi identitas Anda dengan Wondr. Belum dipakai di versi ini.', en: 'BIONS may share your identity with Wondr. Not used in this version yet.' },
+  WONDR_PORTFOLIO_DISPLAY: { id: 'Wondr boleh menampilkan portofolio simulasi Anda. Belum dipakai di versi ini.', en: 'Wondr may show your simulated portfolio. Not used in this version yet.' },
+});
+
 export const DRAFT_LEGAL_TEXT = /* @__PURE__ */ Object.freeze({
   terms: {
     id: {

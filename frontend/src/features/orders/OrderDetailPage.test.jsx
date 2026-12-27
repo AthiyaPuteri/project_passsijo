@@ -3,6 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { OrderDetailPage } from './OrderDetailPage.jsx';
+import { buildFillTotals } from './orderDetailModel.js';
 import { ORDER_DETAIL_PREVIEW } from '../../test/ordersFixtures.js';
 
 afterEach(() => vi.restoreAllMocks());
@@ -78,8 +79,8 @@ describe('the order detail follows the FigCraft frame (prototype "Detail order 1
   it('the fills are a real table (caption, headers, one row per fill) with the quantity in lots and the price', () => {
     show();
     const fills = card('Lot terisi');
-    const table = within(fills).getByRole('table', { name: 'Lot terisi: waktu, jumlah, dan harga' });
-    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Waktu', 'Jumlah', 'Harga']);
+    const table = within(fills).getByRole('table', { name: 'Lot terisi: waktu dan settlement, jumlah, harga, nilai dan biaya' });
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Waktu', 'Jumlah', 'Harga', 'Nilai']);
     const rows = within(table).getAllByRole('row');
     expect(rows).toHaveLength(3);
     expect(rows[1]).toHaveTextContent('10 Des 2026, 14.08 WIB');
@@ -88,11 +89,15 @@ describe('the order detail follows the FigCraft frame (prototype "Detail order 1
     expect(within(fills).getByRole('region', { name: /Tabel lot terisi/ })).toHaveAttribute('tabindex', '0');
   });
 
-  it('a quantity that is not whole lots is in shares; no value or fee is calculated for a fill (this app does not read them yet, ORD-04)', () => {
-    show({ fills: [{ id: 9, executedAt: '2026-12-10T07:08:00Z', quantity: 150, price: '5500.00' }] });
+  it('a quantity that is not whole lots is in shares; the value, the fees and the settlement are the server\'s; the totals add the fee lines per kind (ORD-04)', () => {
+    show({ fills: [{ id: 9, executedAt: '2026-12-10T07:08:00Z', quantity: 150, price: '5500.00', value: '825000.00', fees: '1237.50', settlement: { status: 'SETTLED', date: '2026-12-14' } }],
+      totals: buildFillTotals({ side: 'BUY', fillSummary: { averagePrice: '5500.00', fees: '1237.50', netAmount: '826237.50' }, fills: [{ charges: [{ code: 'BROKER', amount: '1000.00' }, { code: 'LEVY', amount: '37.50' }] }, { charges: [{ code: 'BROKER', amount: '200.00' }] }] }) });
     const row = within(card('Lot terisi')).getAllByRole('row')[1];
     expect(row).toHaveTextContent('150 lembar');
-    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['150 lembar', '5.500,00']);
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual(['150 lembar', '5.500,00', '825.000,00Biaya Rp1.237,50']);
+    const totals = card('Lot terisi').textContent.replace(/\s/g, ' ');
+    for (const text of ['Harga rata-rataRp5.500,00', 'Total dibayarRp826.237,50', 'BrokerRp1.200,00', 'LainnyaRp37,50']) expect(totals).toContain(text);
+    expect(within(row).getByRole('rowheader')).toHaveTextContent('Sudah settle 14 Des 2026');
   });
 
   it('no fills is different from fills not available: one says there are none, the other says they are not available', () => {

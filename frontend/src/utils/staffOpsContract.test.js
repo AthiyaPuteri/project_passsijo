@@ -5,7 +5,7 @@ import { SERVICE_CODES, buildServiceChange, checkReason, isOffsetDateTime, jakar
 const control = (code, extra = {}) => ({ serviceCode: code, enabled: true, lastChange: null, ...extra });
 const six = () => SERVICE_CODES.map((code) => control(code));
 const event = (extra = {}) => ({ outboxEventId: 5, aggregateType: 'notification', aggregateKey: 'REF-1', eventType: 'NOTIFICATION_EMAIL', dedupeKey: 'k:1', status: 'DEAD', attemptCount: 8, lastErrorCode: 'HANDLER_FAILED', lastAttemptAt: '2026-12-12T01:00:00Z', availableAt: '2026-12-12T01:00:00Z', createdAt: '2026-12-12T00:00:00Z', ...extra });
-const status = (extra = {}) => ({ environment: 'staging', asOf: '2026-12-13T03:15:00Z', attention: ['OUTBOX_DEAD'], attentionAfterSeconds: 300, outbox: { due: 1, oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 2 }, settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null }, unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null }, market: { newestQuoteAt: null, newestQuoteAgeSeconds: null }, validation: { violations: 0 }, databasePool: { open: 5, inUse: 1, max: 20 }, ...extra });
+const status = (extra = {}) => ({ environment: 'staging', asOf: '2026-12-13T03:15:00Z', attention: ['OUTBOX_DEAD'], attentionAfterSeconds: 300, outbox: { due: 1, oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 2 }, settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null }, unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null }, market: { newestQuoteAt: null, newestQuoteAgeSeconds: null }, documents: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 }, email: { queued: 0, oldestQueuedAt: null, oldestQueuedAgeSeconds: null }, scans: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 }, validation: { violations: 0 }, databasePool: { open: 5, inUse: 1, max: 20 }, ...extra });
 
 describe('service controls', () => {
   it('knows exactly the six services of the contract', () => {
@@ -42,8 +42,9 @@ describe('service controls', () => {
 
 describe('operations status', () => {
   it('reads every number of the contract and splits the attention codes into known and unknown, without guessing a meaning', () => {
-    const read = normalizeOpsStatus(status({ attention: ['OUTBOX_DEAD', 'OUTBOX_DEAD', 'FUTURE_CODE', 'bad code', 'POOL_FULL'] }));
-    expect(read.attention).toEqual(['OUTBOX_DEAD', 'POOL_FULL']);
+    const read = normalizeOpsStatus(status({ attention: ['OUTBOX_DEAD', 'OUTBOX_DEAD', 'FUTURE_CODE', 'bad code', 'SCANS_FAILED', 'POOL_FULL'], scans: { pending: 2, oldestPendingAt: null, oldestPendingAgeSeconds: 400, failed: 1 } }));
+    expect(read.attention).toEqual(['OUTBOX_DEAD', 'SCANS_FAILED', 'POOL_FULL']);
+    expect(read.scans).toEqual({ waiting: 2, oldestAgeSeconds: 400, failed: 1 });
     expect(read.unknownAttention).toEqual(['FUTURE_CODE']);
     expect(read.outbox.dead).toBe(2);
     expect(read.databasePool).toEqual({ open: 5, inUse: 1, max: 20 });
@@ -54,6 +55,7 @@ describe('operations status', () => {
     ['a text count', { outbox: { due: '1', oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 0 } }],
     ['a negative count', { validation: { violations: -1 } }],
     ['a missing group', { databasePool: undefined }],
+    ['a bad email count', { email: { queued: null } }],
     ['attention not a list', { attention: 'OUTBOX_DEAD' }],
     ['a non-text code', { attention: [5] }],
   ])('refuses %s', (_name, extra) => {

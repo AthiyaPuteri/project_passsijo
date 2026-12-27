@@ -67,7 +67,7 @@ describe('the write boundary', () => {
     expect(STAFF_MODERATION_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['decide', 'grantRestriction', 'revokeRestriction']);
     expect(STAFF_SUPPORT_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['assignCase', 'postMessage', 'resolveCase']);
     expect(SUPPORT_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['openCase', 'replyCase']);
-    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['changeServiceControl', 'replayOutboxEvent']);
+    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['changeServiceControl', 'replayOutboxEvent', 'revokeRole', 'setUserStatus', 'endSessions', 'openIncident', 'addIncidentStep', 'switchAssistant', 'approveAssistant']);
     expect(code('src/services/staffResearchWritePolicy.js')).not.toMatch(/'(PUT|DELETE|GET)'/);
   });
 
@@ -113,7 +113,7 @@ describe('the customer Research is left alone', () => {
   });
 
   it('the customer Research stays GET only: its handler has no write and its services no write transport', () => {
-    expect(code('src/mocks/handlers/research.js').match(/http\.(get|post|put|patch|delete)\(/g)).toEqual(['http.get(', 'http.get(', 'http.get(', 'http.get(']);
+    expect(code('src/mocks/handlers/research.js').match(/http\.(get|post|put|patch|delete)\(/g)).toEqual(Array(5).fill('http.get('));
     expect(code('src/services/researchApi.js')).not.toMatch(/\.(post|put|patch|delete)\(/);
   });
 

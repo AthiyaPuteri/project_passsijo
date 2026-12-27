@@ -1,7 +1,7 @@
 import { http, HttpResponse } from 'msw';
 import { apiPath, errorResponse, fieldIssue, jsonResponse, nextRequestId, notFound, parseId, validationError } from '../http.js';
 import { withScenario } from '../scenarios.js';
-import { WATCHLIST_NAME_MAX, addWatchlistItem, createWatchlist, readWatchlists, removeWatchlistItem } from '../watchlistState.js';
+import { WATCHLIST_NAME_MAX, addWatchlistItem, createWatchlist, deleteWatchlist, readWatchlists, removeWatchlistItem } from '../watchlistState.js';
 import { isIsolatedCaller, ownerOf } from './owner.js';
 
 const bodyOf = async (request) => {
@@ -22,9 +22,10 @@ const bad = (field, issue) => validationError([fieldIssue('body', field, issue, 
  *   GET    /api/v1/watchlists                                      -> { data: [Watchlist] }, oldest list first, each with its items and newest quotes
  *   POST   /api/v1/watchlists            { name }                  -> 201 Watchlist | 409 WATCHLIST_NAME_TAKEN | WATCHLIST_LIMIT_REACHED
  *   POST   /api/v1/watchlists/{id}/items { instrumentId }          -> 201 added | 200 already there | 404 | 409 WATCHLIST_FULL
+ *   DELETE /api/v1/watchlists/{id}                                 -> 204: the list and its items | 404 WATCHLIST_NOT_FOUND
  *   DELETE /api/v1/watchlists/{id}/items/{instrumentId}            -> 204 (also when it was not there) | 404 WATCHLIST_NOT_FOUND
  * These are the only mock writes that are not a sign-in step, and they are not trading: src/mocks/architecture.test.js names them. None takes an Idempotency-Key (the
- * contract has none). The scenarios of the domain "watchlists" apply to the writes too (an error scenario refuses them; nothing changes). Deleting a whole list is not mocked.
+ * contract has none). The scenarios of the domain "watchlists" apply to the writes too (an error scenario refuses them; nothing changes).
  * ASUMSI: the "issue" names of a 400 (INVALID_VALUE) are invented, as everywhere in this mock layer.
  */
 export const watchlistHandlers = [
@@ -55,6 +56,14 @@ export const watchlistHandlers = [
       if (result.missing) return notFound(result.missing, 'Not found.');
       if (result.conflict) return errorResponse({ status: 409, code: result.conflict, message: 'The watchlist is full.' });
       return jsonResponse(result.item, { status: result.created ? 201 : 200 });
+    }),
+  ),
+
+  http.delete(
+    apiPath('/watchlists/:watchlistId'),
+    withScenario('watchlists', ({ request, params }) => {
+      if (!deleteWatchlist(parseId(params.watchlistId), customerOf(request))) return notFound('WATCHLIST_NOT_FOUND', 'The watchlist was not found.');
+      return new HttpResponse(null, { status: 204, headers: { 'X-Request-Id': nextRequestId() } });
     }),
   ),
 

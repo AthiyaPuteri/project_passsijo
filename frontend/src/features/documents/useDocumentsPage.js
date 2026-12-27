@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { readRequestContext, useRequestContext } from '../../hooks/requestContext.js';
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { useLanguage } from '../../i18n/index.js';
@@ -6,7 +6,7 @@ import { getDocumentApi, getPortfolioApi } from '../../services/readTransport.js
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { buildHero, describeSectionError } from '../dashboard/dashboardModel.js';
 import { useWorkspaceAccount } from '../market/useWorkspaceAccount.js';
-import { describeDocument } from './documentModel.js';
+import { describeDocument, statementMonths } from './documentModel.js';
 
 /** Rows of one page of the list (the contract allows 1..100). */
 export const DOCUMENTS_PAGE_SIZE = 10;
@@ -33,6 +33,7 @@ export function useDocumentsPage({ type, page }) {
   const workspace = useWorkspaceAccount();
   const { accountId } = workspace;
   const enabled = accountId !== null;
+  const [now] = useState(() => new Date());
   const storeRuns = useWorkspaceStore((state) => state.runs);
   const accountRuns = useReadResource(({ signal }) => getPortfolioApi().getAccountRuns({ accountId, signal }), { key: 'documents:runs', enabled, context: requestContext, getContext: readRequestContext });
 
@@ -66,6 +67,7 @@ export function useDocumentsPage({ type, page }) {
       else if (rows.length === 0) list = { ...list, status: 'empty', reason: 'range' };
     }
     if (list.error) list.errorMessage = describeSectionError(list.error, language);
-    return { hero, list };
-  }, [read, enabled, workspace, page, type, storeRuns, accountRuns, language]);
+    const months = accountRuns.hasLoaded ? statementMonths(accountRuns.data.runs, now, language) : [];
+    return { hero, list, accountId, months };
+  }, [read, enabled, workspace, accountId, page, type, storeRuns, accountRuns, now, language]);
 }

@@ -1,5 +1,5 @@
 import { isValidId } from '../utils/identifiers.js';
-import { IMAGE_TYPES } from '../utils/postContract.js';
+import { POST_FILE_TYPES } from '../utils/postContract.js';
 import { isProfileHandle } from '../utils/profileContract.js';
 import { AppError, ERROR_CODES } from './appError.js';
 
@@ -10,8 +10,8 @@ import { AppError, ERROR_CODES } from './appError.js';
  *   PUT, DELETE  /profiles/{handle}/follow         /profiles/{handle}/block
  *   PUT, DELETE  /posts/{postId}/reaction
  *   POST         /posts          /posts/{postId}/replies          /posts/{postId}/reports
- *   PUT          /posts/{postId}
- *   POST         /uploads                          the raw bytes of a post's picture (main, ADR 0007 era): the ONE call with a header, and that header is only a Content-Type of IMAGE_TYPES
+ *   PUT, DELETE  /posts/{postId}
+ *   POST         /uploads                          the raw bytes of a post's picture or PDF (main, ADR 0007 era): the ONE call with a header, and that header is only a Content-Type of POST_FILE_TYPES
  *
  * Refused before anything is sent: any other method or path (no order, run, cancellation, funding, watchlist, notification or device path; no query string; no dot segment); a handle that is not a handle
  * (utils/profileContract.js `isProfileHandle`) or a post id that is not a positive whole number; a call without the authentication generation it started under; and any option other than
@@ -30,7 +30,7 @@ export const COMMUNITY_WRITE_OPERATIONS = Object.freeze([
   Object.freeze({ methods: ['PUT', 'DELETE'], pattern: /^\/posts\/([^/]+)\/reaction$/, check: isPostId }),
   Object.freeze({ methods: ['POST'], pattern: /^\/posts$/ }),
   Object.freeze({ methods: ['POST'], pattern: /^\/posts\/([^/]+)\/(?:replies|reports)$/, check: isPostId }),
-  Object.freeze({ methods: ['PUT'], pattern: /^\/posts\/([^/]+)$/, check: isPostId }),
+  Object.freeze({ methods: ['PUT', 'DELETE'], pattern: /^\/posts\/([^/]+)$/, check: isPostId }),
   Object.freeze({ methods: ['POST'], pattern: /^\/uploads$/ }),
 ]);
 
@@ -43,14 +43,14 @@ function allowed(method, path) {
   });
 }
 
-/** The picture upload may name its Content-Type, and nothing else: one header, one of IMAGE_TYPES. */
-const isPictureHeaders = (headers) => isPlain(headers) && Object.keys(headers).length === 1 && Object.keys(headers)[0] === 'Content-Type' && IMAGE_TYPES.includes(headers['Content-Type']);
+/** The upload may name its Content-Type, and nothing else: one header, one of POST_FILE_TYPES. */
+const isFileHeaders = (headers) => isPlain(headers) && Object.keys(headers).length === 1 && Object.keys(headers)[0] === 'Content-Type' && POST_FILE_TYPES.includes(headers['Content-Type']);
 
 function checkOptions(options, path) {
   if (!isPlain(options)) throw invalid('A community write needs options that name its authentication generation.');
   const upload = path === '/uploads';
   if (Object.keys(options).some((name) => name !== 'auth' && name !== 'generation' && name !== 'signal' && !(upload && name === 'headers'))) throw invalid('A community write accepts only auth, generation and signal: no headers.');
-  if (upload && !isPictureHeaders(options.headers)) throw invalid('A picture upload names its image type, and only that.');
+  if (upload && !isFileHeaders(options.headers)) throw invalid('An upload names its file type, and only that.');
   if (options.auth !== 'bearer') throw invalid('A community write is sent as bearer.');
   if (!Number.isInteger(options.generation) || options.generation < 0) throw invalid('A community write needs the authentication generation it started under.');
 }

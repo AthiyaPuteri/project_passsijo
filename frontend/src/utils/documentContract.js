@@ -36,7 +36,8 @@ function periodOf(value) {
   return { month: value.month, start: value.start, end: value.end };
 }
 
-function documentOf(raw, accountId) {
+/** One document of the account that was asked for (the answer of POST /accounts/{accountId}/statements too). */
+export function normalizeDocument(raw, accountId) {
   if (!isObject(raw)) fail('a document must be an object');
   if (!isValidId(raw.documentId)) fail('documentId must be a positive whole number');
   if (raw.accountId !== accountId) fail('a document belongs to another account');
@@ -74,7 +75,7 @@ function documentOf(raw, accountId) {
 /**
  * @param {unknown} body the JSON of GET /accounts/{accountId}/documents
  * @param {number} accountId the account that was asked for
- * @returns {{ documents: ReturnType<typeof documentOf>[], page: number, pageSize: number, total: number }}
+ * @returns {{ documents: ReturnType<typeof normalizeDocument>[], page: number, pageSize: number, total: number }}
  */
 export function normalizeDocuments(body, accountId) {
   if (!isObject(body) || !Array.isArray(body.data)) fail('data must be a list');
@@ -82,7 +83,7 @@ export function normalizeDocuments(body, accountId) {
   if (!Number.isSafeInteger(page) || page < 1) fail('page must be a whole number of at least 1');
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) fail('pageSize must be a whole number from 1 to 100');
   if (!Number.isSafeInteger(total) || total < 0) fail('total must be a whole number');
-  const documents = body.data.map((raw) => documentOf(raw, accountId));
+  const documents = body.data.map((raw) => normalizeDocument(raw, accountId));
   if (documents.length > pageSize) fail('a page holds more than pageSize documents');
   if (new Set(documents.map((item) => item.documentId)).size !== documents.length) fail('a document is listed twice');
   return { documents, page, pageSize, total };

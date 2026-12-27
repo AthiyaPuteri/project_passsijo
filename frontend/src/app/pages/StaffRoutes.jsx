@@ -4,7 +4,11 @@ import { StaffAccessPage } from '../../features/staff/StaffAccessPage.jsx';
 import { StaffGuidePage } from '../../features/staff/StaffGuidePage.jsx';
 import { StaffHomePage } from '../../features/staff/StaffHomePage.jsx';
 import { StaffSettingsPage } from '../../features/staff/StaffSettingsPage.jsx';
+import { AuditLogScreen } from '../../features/staffOps/AuditLogScreen.jsx';
+import { IncidentsScreen } from '../../features/staffOps/IncidentsScreen.jsx';
 import { OpsStatusScreen } from '../../features/staffOps/OpsStatusScreen.jsx';
+import { RoleGrantsSection } from '../../features/staffOps/RoleGrantsSection.jsx';
+import { UserAccessSection } from '../../features/staffOps/UserAccessSection.jsx';
 import { ServiceControlsScreen } from '../../features/staffOps/ServiceControlsScreen.jsx';
 import { AuthorsScreen } from '../../features/staffResearch/AuthorsScreen.jsx';
 import { DocumentScreen } from '../../features/staffResearch/DocumentScreen.jsx';
@@ -16,7 +20,6 @@ import { RestrictionsScreen } from '../../features/staffModeration/RestrictionsS
 import { RevisionScreen } from '../../features/staffModeration/RevisionScreen.jsx';
 import { SupportCaseScreen } from '../../features/staffSupport/SupportCaseScreen.jsx';
 import { SupportQueueScreen } from '../../features/staffSupport/SupportQueueScreen.jsx';
-import { StaffUnavailablePage } from '../../features/staff/StaffUnavailablePage.jsx';
 import { StaffLinkContext } from '../../features/staff/staffLinks.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { useStaffOverviewReads } from '../useStaffOverviewReads.js';
@@ -43,11 +46,17 @@ export function StaffDashboardRoute() {
   return <Dashboard key={keyOf(useAuthStore((state) => state.generation))} />;
 }
 
-/** Route element of /staff/peran-akses (FigCraft s64): what this person holds now, read only. */
+/** Route element of /staff/peran-akses (FigCraft s64): what this person holds now and, for SECURITY_OPS and ADMIN, who holds which role and one user account. Keyed by the session. */
 export function StaffAccessRoute() {
   const user = useAuthStore((state) => state.user);
   const grants = readStaffGrants(user);
-  return <StaffAccessPage username={typeof user?.username === 'string' ? user.username : ''} grants={grants} />;
+  const session = keyOf(useAuthStore((state) => state.generation));
+  return (
+    <StaffAccessPage username={typeof user?.username === 'string' ? user.username : ''} grants={grants}>
+      <RoleGrantsSection key={`grants-${session}`} user={user} />
+      <UserAccessSection key={`account-${session}`} user={user} />
+    </StaffAccessPage>
+  );
 }
 
 /** Route element of /staff/panduan (FigCraft "Panduan staf"): plain text, no read; a link only to the menus this person may open. */
@@ -66,8 +75,17 @@ export function StaffSettingsRoute() {
   return <StaffSettingsPage username={typeof user?.username === 'string' ? user.username : ''} grants={readStaffGrants(user)} />;
 }
 
-/** Route element of /staff/log-audit (FigCraft s63): the server has no way to read the audit records from this console. */
-export const StaffAuditLogRoute = StaffUnavailablePage;
+/** Route element of /staff/log-audit (FigCraft s63): the audit records, read only. Keyed by the session. */
+export function StaffAuditLogRoute() {
+  const user = useAuthStore((state) => state.user);
+  return <AuditLogScreen key={keyOf(useAuthStore((state) => state.generation))} user={user} />;
+}
+
+/** Route element of /staff/insiden: the incidents and their steps. Keyed by the session. */
+export function StaffIncidentsRoute() {
+  const user = useAuthStore((state) => state.user);
+  return <IncidentsScreen key={keyOf(useAuthStore((state) => state.generation))} user={user} />;
+}
 
 /** Route element of /staff/kontrol-simulasi (FigCraft s60-s62): the six service switches. Keyed by the session, so nothing of one staff member (a read, an open dialog, the result of a write) is there for the next. */
 export function ServiceControlsRoute() {

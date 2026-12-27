@@ -6,6 +6,7 @@ import { isCanonicalMoney } from './money.js';
  *   GET /accounts/{accountId}/performance   equity, profit/loss and the valuation of each holding of ONE run
  *   GET /accounts/{accountId}/cash          cash and buying power of ONE run
  *   GET /accounts/{accountId}/positions     the holdings of ONE run
+ *   GET /accounts/{accountId}/cash/activity  the cash history of ONE run, a page at a time
  *   GET /accounts/{accountId}                the account with ALL its runs (the run before the active one)
  *
  * A reader accepts what the contract promises and refuses (TypeError -> INVALID_RESPONSE in the service) what it does not: it never repairs. Money stays the canonical decimal STRING (never a
@@ -56,6 +57,11 @@ function instant(value, name, { nullable = false } = {}) {
   return value;
 }
 
+function percent(value, name) {
+  if (value !== null && (typeof value !== 'string' || !/^-?\d+\.\d{2}$/.test(value))) fail(`${name} must be a percentage with two decimals or null.`);
+  return value;
+}
+
 function currency(value) {
   if (value !== undefined && value !== 'IDR') fail('currency must be IDR.');
 }
@@ -82,6 +88,7 @@ export function normalizePortfolioPerformance(body) {
     netProfitLoss: money(data.netProfitLoss, 'netProfitLoss', { nullable: true }),
     realizedProfitLoss: money(data.realizedProfitLoss, 'realizedProfitLoss'),
     unrealizedProfitLoss: money(data.unrealizedProfitLoss, 'unrealizedProfitLoss', { nullable: true }),
+    returnPercent: percent(data.returnPercent ?? null, 'returnPercent'),
     holdings: holdings.map((item) => {
       const holding = object(item, 'holding');
       const instrumentId = id(holding.instrumentId, 'instrumentId');
@@ -119,6 +126,39 @@ export function normalizePortfolioCash(body) {
     unsettledSellReceivables: money(data.unsettledSellReceivables, 'unsettledSellReceivables'),
     buyingPower: money(data.buyingPower, 'buyingPower'),
     withdrawableCash: money(data.withdrawableCash, 'withdrawableCash'),
+  };
+}
+
+/** `GET /accounts/{id}/cash/activity`: newest first. `amount` carries the sign of its direction (money out is negative). A type the contract does not list is kept and worded neutrally by the screen. */
+export function normalizeCashActivity(body) {
+  const data = object(body, 'cash activity');
+  if (!Array.isArray(data.data)) fail('data must be a list.');
+  const seen = new Set();
+  return {
+    paperRunId: id(data.paperRunId, 'paperRunId'),
+    page: id(data.page, 'page'),
+    pageSize: id(data.pageSize, 'pageSize'),
+    total: whole(data.total, 'total'),
+    lines: data.data.map((item) => {
+      const line = object(item, 'cash line');
+      const journalId = id(line.journalId, 'journalId');
+      if (seen.has(journalId)) fail('A cash line is listed twice.');
+      seen.add(journalId);
+      if (line.direction !== 'IN' && line.direction !== 'OUT') fail('direction must be IN or OUT.');
+      const amount = money(line.amount, 'amount');
+      if (amount.startsWith('-')) fail('amount must not be negative.');
+      const transfer = line.transfer ?? null;
+      const fill = line.fill ?? null;
+      return {
+        journalId,
+        type: text(line.type, 'type', 40),
+        amount: line.direction === 'OUT' ? `-${amount}` : amount,
+        balanceAfter: money(line.balanceAfter, 'balanceAfter'),
+        effectiveAt: instant(line.effectiveAt, 'effectiveAt'),
+        transfer: transfer === null ? null : { direction: text(object(transfer, 'transfer').direction, 'transfer direction', 20) },
+        fill: fill === null ? null : { orderId: id(object(fill, 'fill').orderId, 'orderId'), side: text(fill.side, 'side', 10), symbol: text(fill.symbol, 'symbol', 40) },
+      };
+    }),
   };
 }
 

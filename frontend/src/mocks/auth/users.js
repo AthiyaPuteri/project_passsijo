@@ -56,12 +56,16 @@ function fingerprint(text) {
   return hash.toString(16);
 }
 
-const everyUser = () => [...MOCK_USERS, ...STAFF_FIXTURES, ...registered]; // the staff of Batch 21b (staffUsers.js) are looked up like the others
+const statuses = new Map(); // userId -> the status staff gave this user (PUT /staff/users/{userId}/status)
+const everyUser = () => [...MOCK_USERS, ...STAFF_FIXTURES, ...registered].map((user) => (statuses.has(user.userId) ? { ...user, status: statuses.get(user.userId) } : user)); // the staff of Batch 21b (staffUsers.js) are looked up like the others
 
 export function resetRegisteredUsers() {
   registered.length = 0;
+  statuses.clear();
   fingerprints.clear();
 }
+
+export const setMockUserStatus = (userId, status) => void statuses.set(userId, status);
 
 export const isUsernameTaken = (username) => everyUser().some((candidate) => candidate.username === username);
 export const isEmailTaken = (email) => everyUser().some((candidate) => typeof candidate.email === 'string' && candidate.email.toLowerCase() === email.toLowerCase());

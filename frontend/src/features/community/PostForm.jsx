@@ -7,13 +7,14 @@ import { TextArea } from '../profile/TextArea.jsx';
 import { describeWritingProblem } from './communityModel.js';
 import { COMMUNITY_MESSAGES } from './messages.js';
 import { PictureField } from './PictureField.jsx';
-import { usePicture } from './usePicture.js';
+import { ResearchLinksField } from './ResearchLinksField.jsx';
+import { filesToSend, usePicture } from './usePicture.js';
 import { useDraft } from './useDraft.js';
 import { autoChoice, choiceOf, disclosureText, heldIn, HeldSymbolsContext } from './affiliation.js';
 import { AffiliationField, BodyField, DraftProblems } from './writingParts.jsx';
 
 /** The parts a post can have beside its text. They are behind a button: most posts have none. */
-const MORE = ['title', 'thesis', 'evidenceText', 'riskStatement', 'investmentHorizon', 'symbols', 'topics', 'sponsorName'];
+const MORE = ['title', 'thesis', 'evidenceText', 'riskStatement', 'investmentHorizon', 'symbols', 'topics', 'researchLinks', 'sponsorName'];
 const FIELDS = ['body', 'conflictDisclosure', 'attachments', ...MORE];
 
 const LONG = ['thesis', 'evidenceText', 'riskStatement'];
@@ -65,7 +66,7 @@ function Topics({ draft, topics }) {
  * @param {(body: object, from: object | null) => Promise<object>} props.onSend see useDraft
  * @param {(saved: object) => void} [props.onSaved] an edit was saved
  * @param {() => void} [props.onCancel] closes the form of an edit
- * @param {(file: File) => Promise<object>} [props.onUpload] uploads a picture (see usePicture); without it the form has no picture
+ * @param {(file: File) => Promise<object>} [props.onUpload] uploads a picture or a PDF (see usePicture); without it the form has neither
  * @param {string} [props.labelledBy] the id of a heading outside the form that names it (a popup draws its own); the form then has no heading of its own, and the popup takes care of the focus
  * @param {React.ReactNode} [props.avatar] a new post: the writer's picture, before the post box
  * @param {string} [props.prompt] a new post: what the closed post box asks ("Tulis postingan")
@@ -78,11 +79,12 @@ export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUp
   const language = useLanguage();
   const isEdit = post !== null;
   const [opened, setOpened] = useState(isEdit);
-  const [more, setMore] = useState(() => isEdit && MORE.some((field) => toPostInput(post)[field].length > 0));
+  const [more, setMore] = useState(() => isEdit && (post.files.length > 0 || MORE.some((field) => toPostInput(post)[field].length > 0)));
   const form = useRef(null);
-  const [held, setHeld] = useState(false); // the post was sent while its picture was not uploaded
+  const [held, setHeld] = useState(false); // the post was sent while its picture or PDF was not uploaded
   const holdings = useContext(HeldSymbolsContext);
   const picture = usePicture({ original: post, onUpload, onChange: (differs) => draft.change('attachments', differs ? null : undefined), keepAs: isEdit ? undefined : 'post:picture', language }); // clears what the server said about the picture, and marks the draft as changed
+  const pdf = usePicture({ kind: 'pdf', original: post, onUpload, onChange: (differs) => draft.change('pdf', differs ? null : undefined), keepAs: isEdit ? undefined : 'post:pdf', language });
   const draft = useDraft({
     form,
     original: post,
@@ -94,11 +96,12 @@ export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUp
     },
     fields: FIELDS,
     describe: (error) => describeWritingProblem(error, isEdit ? 'edit' : 'post', language),
-    onSend: (body, from) => onSend({ ...body, ...picture.toSend() }, from),
+    onSend: (body, from) => onSend({ ...body, ...filesToSend(post, [picture, pdf]) }, from),
     onSent: (result) => {
       if (isEdit) onSaved?.(result.answer);
       else {
-        picture.undo(); // it went with the post: words typed meanwhile have none
+        picture.undo(); // they went with the post: words typed meanwhile have none
+        pdf.undo();
         close();
       }
     },
@@ -109,7 +112,7 @@ export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUp
   });
   const { input, problems, change } = draft;
   const hits = hitsOf(holdings, input);
-  const open = opened || input.body !== '' || picture.choice.kind !== 'kept'; // text does not always come with a focus (dictation)
+  const open = opened || input.body !== '' || picture.choice.kind !== 'kept' || pdf.choice.kind !== 'kept'; // text does not always come with a focus (dictation)
   const ownTitleId = useId();
   const titleId = labelledBy ?? ownTitleId;
   const moreId = useId();
@@ -117,12 +120,13 @@ export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUp
   useEffect(() => {
     if (isEdit) heading.current?.focus();
   }, [isEdit]);
-  const toPicture = useRef(false); // the picture button of the closed box: its field gets the focus once the form is open
+  const focusNext = useRef(null); // the name of a field that is not drawn yet: it gets the focus once the form (or its rest) is open
   useEffect(() => {
-    if (!open || !toPicture.current) return;
-    toPicture.current = false;
-    form.current?.elements.namedItem('attachments')?.focus?.();
-  }, [open]);
+    const field = open && focusNext.current ? form.current?.elements.namedItem(focusNext.current) : null;
+    if (!field) return;
+    focusNext.current = null;
+    field.focus?.();
+  }, [open, more]);
   const closed = !isEdit && !open;
 
   const close = () => {
@@ -132,16 +136,20 @@ export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUp
   const submit = (event) => {
     event.preventDefault();
     if (saving) return;
-    const wait = picture.holdsBack();
-    setHeld(wait !== null);
-    if (wait) form.current?.elements.namedItem('attachments')?.focus?.();
-    else draft.submit();
+    const late = [picture, pdf].find((file) => file.holdsBack() !== null);
+    setHeld(late !== undefined);
+    if (late === undefined) draft.submit();
+    else if (late === pdf && !more) {
+      focusNext.current = 'pdf';
+      setMore(true);
+    } else form.current?.elements.namedItem(late === pdf ? 'pdf' : 'attachments')?.focus?.();
   };
   const cancel = () => {
     if (isEdit) onCancel();
     else {
       draft.clear();
       picture.reset();
+      pdf.reset();
       setHeld(false);
       close();
     }
@@ -166,7 +174,7 @@ export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUp
             variant="accent"
             label={t('pic.add')}
             onClick={() => {
-              toPicture.current = true;
+              focusNext.current = 'attachments';
               setOpened(true);
             }}
           />
@@ -194,6 +202,8 @@ export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUp
                   {line('investmentHorizon', t('form.investmentHorizon.hint'))}
                   {line('symbols', t('form.symbols.hint', { max: MAX_SYMBOLS }), t('form.symbols'))}
                   <Topics draft={draft} topics={topics} />
+                  <ResearchLinksField draft={draft} />
+                  {onUpload ? <PictureField picture={pdf} error={(held ? pdf.holdsBack() : null) ?? undefined} saving={saving} /> : null}
                   {line('sponsorName', t('form.sponsorName.hint'))}
                 </div>
               ) : null}

@@ -26,3 +26,14 @@ export const useServiceControls = ({ enabled }) => useOpsRead('controls', ({ sig
 export const useOpsStatus = ({ enabled }) => useOpsRead('status', ({ signal }) => getStaffOpsApi().getOpsStatus({ signal }), { enabled });
 /** One page of the dead outbox (GET /staff/ops/outbox/dead). */
 export const useDeadOutbox = ({ enabled, page }) => useOpsRead('dead', ({ signal }) => getStaffOpsApi().listDeadOutbox({ page, pageSize: LIST_PAGE_SIZE, signal }), { enabled, extraKey: `:${page}` });
+/** One page of the audit log (GET /staff/audit-events). `filter`: { action, from, to }, each left out when it is empty. */
+export const useAuditEvents = ({ enabled, page, filter }) => useOpsRead('audit', ({ signal }) => getStaffOpsApi().listAuditEvents({ ...filter, page, pageSize: LIST_PAGE_SIZE, signal }), { enabled, extraKey: `:${page}:${JSON.stringify(filter)}` });
+/** One page of who holds which role (GET /staff/role-grants). */
+export const useRoleGrants = ({ enabled, page }) => useOpsRead('grants', ({ signal }) => getStaffOpsApi().listRoleGrants({ page, pageSize: LIST_PAGE_SIZE, signal }), { enabled, extraKey: `:${page}` });
+/** The account with exactly this user name (GET /staff/users). */
+export const useStaffUser = ({ enabled, username }) => useOpsRead('user', ({ signal }) => getStaffOpsApi().getUser({ username, signal }), { enabled, extraKey: `:${username}` });
+/** The incidents (GET /staff/ops/incidents, at most 100), and one with its steps. */
+export const useIncidents = ({ enabled, openOnly }) => useOpsRead('incidents', ({ signal }) => getStaffOpsApi().listIncidents({ openOnly, signal }), { enabled, extraKey: `:${openOnly}` });
+export const useIncident = (incidentId) => useOpsRead('incident', ({ signal }) => getStaffOpsApi().getIncident({ incidentId, signal }), { enabled: true, extraKey: `:${incidentId}` });
+/** The learning assistant: on or off, and its model (GET /staff/ai/capabilities). */
+export const useAssistant = ({ enabled }) => useOpsRead('assistant', ({ signal }) => getStaffOpsApi().getAssistant({ signal }), { enabled });

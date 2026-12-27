@@ -132,6 +132,18 @@ export function normalizeResearchPage(body) {
   return { items, page, pageSize, total };
 }
 
+/** GET /research/most-cited: what community posts of the last `days` days link to, most linked first. */
+export function normalizeMostCited(body) {
+  if (!isObject(body) || !Array.isArray(body.data)) fail('data must be a list');
+  if (!Number.isSafeInteger(body.days) || body.days < 1) fail('days must be a whole number of at least 1');
+  const items = body.data.map((raw) => ({
+    ...normalizeResearchListItem(raw),
+    citations: Number.isSafeInteger(raw.citations) && raw.citations > 0 ? raw.citations : fail('citations must be a whole number of at least 1'),
+  }));
+  if (new Set(items.map((item) => item.documentId)).size !== items.length) fail('a document is listed twice');
+  return { days: body.days, items };
+}
+
 /** The ResearchDocument of GET /research/{documentId}: `versions` newest first, the current one (or null) with its authors. */
 export function normalizeResearchDocument(raw) {
   const fields = documentFields(raw);

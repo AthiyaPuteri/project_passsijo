@@ -43,10 +43,9 @@ describe.each([
   ['/staff/peran-akses', 'Peran dan Akses'],
   ['/staff/panduan', 'Panduan Staf'],
   ['/staff/pengaturan', 'Pengaturan'],
-  ['/staff/log-audit', 'Log Audit'],
 ])('UX-1B.8 shared page %s', (path, title) => {
   it('has ONE page heading with the words of the menu, said to assistive technology only (the layout header is the visible title), a heading order without a gap, and no request', async () => {
-    open(path, 'staf_semua_peran');
+    open(path, 'staf_multi_sari');
     await screen.findByRole('heading', { level: 1, name: title }, FIRST);
     expect(h1s()).toHaveLength(1);
     expect(h1s()[0]).toHaveClass('sr-only');
@@ -69,29 +68,30 @@ describe.each([
 });
 
 describe('UX-1B.8 Peran dan Akses', () => {
-  it('draws the table of roles and modules from the permission table: seven roles, five modules, "Ya" only where the server accepts the role', async () => {
+  it('draws the table of roles and modules from the permission table: eight roles, seven modules, "Ya" only where the server accepts the role', async () => {
     open('/staff/peran-akses', 'staf_multi_sari');
     await screen.findByRole('heading', { level: 1, name: 'Peran dan Akses' }, FIRST);
-    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Peran', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi']);
+    expect(within(screen.getByRole('table')).getAllByRole('columnheader').map((cell) => cell.textContent)).toEqual(['Peran', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Log Audit']);
     const rows = rowsOfTable();
-    expect(rows.map((row) => within(row).getByRole('rowheader').textContent.replace('(peran Anda)', ''))).toEqual(['Dukungan', 'Moderator', 'Penerbit riset', 'Operasi trading', 'Operasi AI', 'Keamanan', 'Admin']);
+    expect(rows.map((row) => within(row).getByRole('rowheader').textContent.replace('(peran Anda)', ''))).toEqual(['Dukungan', 'Moderator', 'Penerbit riset', 'Operasi trading', 'Operasi AI', 'Keamanan', 'Kepatuhan', 'Admin']);
     expect(rows.map(cellsOf)).toEqual([
-      ['Ya', 'Tidak', 'Tidak', 'Tidak', 'Tidak'],
-      ['Tidak', 'Ya', 'Tidak', 'Tidak', 'Tidak'],
-      ['Tidak', 'Tidak', 'Ya', 'Tidak', 'Tidak'],
-      ['Tidak', 'Tidak', 'Tidak', 'Ya', 'Ya'],
-      ['Tidak', 'Tidak', 'Tidak', 'Tidak', 'Ya'],
-      ['Tidak', 'Tidak', 'Tidak', 'Ya', 'Ya'],
-      ['Ya', 'Tidak', 'Tidak', 'Ya', 'Ya'],
+      ['Ya', 'Tidak', 'Tidak', 'Tidak', 'Tidak', 'Tidak', 'Tidak'],
+      ['Tidak', 'Ya', 'Tidak', 'Tidak', 'Tidak', 'Tidak', 'Tidak'],
+      ['Tidak', 'Tidak', 'Ya', 'Tidak', 'Tidak', 'Tidak', 'Tidak'],
+      ['Tidak', 'Tidak', 'Tidak', 'Ya', 'Ya', 'Ya', 'Tidak'],
+      ['Tidak', 'Tidak', 'Tidak', 'Tidak', 'Ya', 'Ya', 'Tidak'],
+      ['Tidak', 'Tidak', 'Tidak', 'Ya', 'Ya', 'Ya', 'Ya'],
+      ['Tidak', 'Tidak', 'Tidak', 'Tidak', 'Tidak', 'Tidak', 'Ya'],
+      ['Ya', 'Tidak', 'Tidak', 'Ya', 'Ya', 'Ya', 'Ya'],
     ]);
   });
 
   it('says ADMIN is not full access, and the Admin row has no "Ya" for Moderasi and Penerbitan Riset', async () => {
     open('/staff/peran-akses', 'admin_bayu');
     await screen.findByRole('heading', { level: 1, name: 'Peran dan Akses' }, FIRST);
-    expect(pageMain().getByText(/Admin bukan akses penuh: hanya Dukungan Nasabah, Status Layanan, dan Kontrol Simulasi/)).toBeInTheDocument();
+    expect(pageMain().getByText(/Admin bukan akses penuh: hanya Dukungan Nasabah, Status Layanan, Kontrol Simulasi, Insiden, dan Log Audit/)).toBeInTheDocument();
     const admin = rowsOfTable().find((row) => within(row).getByRole('rowheader').textContent.startsWith('Admin'));
-    expect(cellsOf(admin)).toEqual(['Ya', 'Tidak', 'Tidak', 'Ya', 'Ya']); // the columns: Dukungan, Moderasi, Riset, Status, Kontrol
+    expect(cellsOf(admin)).toEqual(['Ya', 'Tidak', 'Tidak', 'Ya', 'Ya', 'Ya', 'Ya']); // the columns: Dukungan, Moderasi, Riset, Status, Kontrol, Insiden, Log Audit
   });
 
   it('marks the roles of the person with "(peran Anda)" and no other, shows no form or action, and the table can be scrolled by keyboard', async () => {
@@ -102,14 +102,14 @@ describe('UX-1B.8 Peran dan Akses', () => {
     expect(pageMain().queryAllByRole('button')).toEqual([]);
     expect(pageMain().queryAllByRole('textbox')).toEqual([]);
     expect(screen.getByRole('region', { name: /Tabel peran dan modul/ })).toHaveAttribute('tabindex', '0');
-    expect(pageMain().getByRole('heading', { name: 'Pengelolaan peran belum bisa dilakukan di sini' })).toBeInTheDocument();
+    expect(pageMain().getByRole('heading', { name: 'Memberi peran belum bisa dilakukan di sini' })).toBeInTheDocument();
     expect(staffCalls()).toEqual([]);
   });
 
   it('an unknown code is shown as "Peran lain" and is not a marked role of the table', async () => {
     open('/staff/peran-akses', 'staf_lain');
     await screen.findByRole('heading', { level: 1, name: 'Peran dan Akses' }, FIRST);
-    expect(pageMain().getByText(/Peran lain:/)).toHaveTextContent('Peran lain: COMPLIANCE');
+    expect(pageMain().getByText(/Peran lain:/)).toHaveTextContent('Peran lain: FUTURE_ROLE');
     expect(within(screen.getByRole('table')).queryByText('(peran Anda)')).not.toBeInTheDocument();
   });
 });
@@ -124,7 +124,7 @@ describe('UX-1B.8 Panduan Staf', () => {
     expect(text).toContain('Menyetujui versi riset tidak menerbitkannya');
     expect(text).toContain('belum tentu berhasil atau gagal');
     expect(text).toContain('hanya berkas yang lolos pemindaian yang dapat diunduh');
-    expect(text).toContain('Log audit dan pengelolaan peran belum bisa dipakai');
+    expect(text).toContain('Memberi peran belum bisa dilakukan dari konsol ini');
     expect(text).not.toMatch(/Admin (dapat|bisa) (membuka|mengakses) semua/);
     expect(within(pageMain().getByRole('list', { name: 'Hal yang perlu diingat' })).getAllByRole('listitem')).toHaveLength(4);
   });
@@ -132,37 +132,28 @@ describe('UX-1B.8 Panduan Staf', () => {
   it('links to a menu only when the person may open it: every menu for all roles, none for an unknown role', async () => {
     const { unmount } = open('/staff/panduan', 'staf_semua_peran');
     await screen.findByRole('heading', { level: 1, name: 'Panduan Staf' }, FIRST);
-    expect(pageMain().getAllByRole('link').map((link) => link.getAttribute('href')).sort()).toEqual(['/staff/dukungan', '/staff/kontrol-simulasi', '/staff/moderasi', '/staff/riset', '/staff/status-layanan']);
+    expect(pageMain().getAllByRole('link').map((link) => link.getAttribute('href')).sort()).toEqual(['/staff/dukungan', '/staff/insiden', '/staff/kontrol-simulasi', '/staff/log-audit', '/staff/moderasi', '/staff/riset', '/staff/status-layanan']);
     unmount();
     open('/staff/panduan', 'staf_lain');
     await screen.findByRole('heading', { level: 1, name: 'Panduan Staf' }, FIRST);
     expect(pageMain().queryAllByRole('link')).toEqual([]);
-    expect(pageMain().getAllByText('Tidak dibuka peran Anda')).toHaveLength(5);
+    expect(pageMain().getAllByText('Tidak dibuka peran Anda')).toHaveLength(7);
   });
 
   it('an ADMIN is not offered Moderasi or Penerbitan riset', async () => {
     open('/staff/panduan', 'admin_bayu');
     await screen.findByRole('heading', { level: 1, name: 'Panduan Staf' }, FIRST);
-    expect(pageMain().getAllByRole('link').map((link) => link.getAttribute('aria-label')).sort()).toEqual(['Buka Dukungan Nasabah', 'Buka Kontrol Simulasi', 'Buka Status Layanan']);
+    expect(pageMain().getAllByRole('link').map((link) => link.getAttribute('aria-label')).sort()).toEqual(['Buka Dukungan Nasabah', 'Buka Insiden', 'Buka Kontrol Simulasi', 'Buka Log Audit', 'Buka Status Layanan']);
   });
 });
 
-describe('UX-1B.8 Pengaturan, Log Audit, avatar and the cards', () => {
+describe('UX-1B.8 Pengaturan, avatar and the cards', () => {
   it('Pengaturan says in words that nothing can be changed, with no control that suggests a saved change', async () => {
     open('/staff/pengaturan', 'staf_semua_peran');
     await screen.findByRole('heading', { level: 1, name: 'Pengaturan' }, FIRST);
     expect(pageMain().getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Tampilkan Nama pengguna']); // it only unmasks the own name
     for (const role of ['textbox', 'switch', 'checkbox', 'radio', 'combobox']) expect(pageMain().queryAllByRole(role)).toEqual([]);
     expect(pageMain().getByText(/Belum ada pengaturan yang bisa diubah/)).toBeInTheDocument();
-    expect(staffCalls()).toEqual([]);
-  });
-
-  it('Log Audit invents no record: no table, list, filter, field, time or action, and says it is not available', async () => {
-    open('/staff/log-audit', 'staf_semua_peran');
-    await screen.findByRole('heading', { level: 1, name: 'Log Audit' }, FIRST);
-    for (const role of ['table', 'button', 'combobox', 'textbox', 'listitem']) expect(pageMain().queryAllByRole(role)).toEqual([]);
-    expect(pageMain().getByRole('heading', { level: 2, name: 'Log audit belum bisa dibaca dari konsol' })).toBeInTheDocument();
-    expect(document.querySelector('main').textContent).not.toMatch(/\b20\d\d\b|WIB/);
     expect(staffCalls()).toEqual([]);
   });
 

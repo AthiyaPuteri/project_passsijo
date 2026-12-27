@@ -1,5 +1,5 @@
 import { cashByRun, freshCash, freshPerformance, performanceByRun, positionsByRun, runs as seededRuns } from './data/index.js';
-import { shiftMoney, transferDeltaMinor } from './transferLedger.js';
+import { returnPercentOf, shiftMoney, transferDeltaMinor } from './transferLedger.js';
 
 /**
  * The simulation runs of the demo account AS THEY ARE NOW in this page: the dataset's two runs, plus what "Mulai run baru" (POST /accounts/{accountId}/runs, src/mocks/runReset.js) changed. In memory only; loading the page again
@@ -56,7 +56,10 @@ const CASH_FIELDS = ['settledCash', 'buyingPower', 'withdrawableCash'];
 const PERFORMANCE_FIELDS = ['settledCash', 'totalEquity', 'netContributions'];
 const withTransfers = (record, paperRunId, fields) => shiftMoney(record, fields, transferDeltaMinor(paperRunId));
 export const cashWithTransfers = (cash, paperRunId) => withTransfers(cash, paperRunId, CASH_FIELDS);
-export const performanceWithTransfers = (performance, paperRunId) => withTransfers(performance, paperRunId, PERFORMANCE_FIELDS);
+export function performanceWithTransfers(performance, paperRunId) {
+  const now = withTransfers(performance, paperRunId, PERFORMANCE_FIELDS);
+  return now && { ...now, returnPercent: returnPercentOf(now) };
+}
 
 /** The cash of a run before any order placed in this page: the dataset's, or the starting cash of a run started here. */
 export function baseCashOf(paperRunId) {

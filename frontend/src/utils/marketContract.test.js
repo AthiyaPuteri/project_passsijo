@@ -9,11 +9,18 @@ describe('normalizeInstrumentPage', () => {
   it('keeps the checked fields and the paging the server reports; drops what the contract does not promise to every list item', () => {
     const answer = normalizeInstrumentPage(page());
     expect(answer.items).toEqual([
-      { instrumentId: 1, symbol: 'BNSA', name: 'PT Bank Nusa Sentosa Tbk (SIM)', status: 'ACTIVE', lotSize: 100, settlementDays: 2 },
-      { instrumentId: 2, symbol: 'BMDK', name: 'PT Bank Nusa Sentosa Tbk (SIM)', status: 'ACTIVE', lotSize: 100, settlementDays: 2 },
+      { instrumentId: 1, symbol: 'BNSA', name: 'PT Bank Nusa Sentosa Tbk (SIM)', status: 'ACTIVE', lotSize: 100, settlementDays: 2, latestDay: null },
+      { instrumentId: 2, symbol: 'BMDK', name: 'PT Bank Nusa Sentosa Tbk (SIM)', status: 'ACTIVE', lotSize: 100, settlementDays: 2, latestDay: null },
     ]);
     expect([answer.page, answer.pageSize, answer.total]).toEqual([1, 10, 2]);
     expect(answer.items[0]).not.toHaveProperty('venueCode');
+  });
+
+  it('latestDay keeps the previous close, high, low and volume; a price it does not have stays null; an unreadable one is refused', () => {
+    const day = (over) => normalizeInstrumentPage(page({ data: [instrument({ latestDay: { sessionDate: '2026-12-10', lastPrice: '5500.00', previousClose: '5350.00', high: '5525.00', low: null, volume: 1248000, ...over } })] })).items[0].latestDay;
+    expect(day()).toEqual({ previousClose: '5350.00', high: '5525.00', low: null, volume: 1248000 });
+    expect(() => day({ high: 5525 })).toThrow(TypeError);
+    expect(() => day({ volume: -1 })).toThrow(TypeError);
   });
 
   it('an empty page is valid (the total tells whether the catalogue is empty or the page is out of range)', () => {

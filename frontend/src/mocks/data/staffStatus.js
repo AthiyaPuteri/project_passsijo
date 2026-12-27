@@ -13,6 +13,9 @@ export const OPS_STATUS = deepFreeze({
   settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null },
   unknownOrders: { count: 2, oldestSince: '2026-12-13T03:11:00Z', oldestAgeSeconds: 240 },
   market: { newestQuoteAt: '2026-12-13T03:14:30Z', newestQuoteAgeSeconds: 30 },
+  documents: { pending: 1, oldestPendingAt: '2026-12-13T03:14:00Z', oldestPendingAgeSeconds: 60, failed: 0 },
+  email: { queued: 0, oldestQueuedAt: null, oldestQueuedAgeSeconds: null },
+  scans: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 },
   validation: { violations: 0 },
   databasePool: { open: 8, inUse: 3, max: 20 },
 });

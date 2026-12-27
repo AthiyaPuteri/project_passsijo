@@ -34,7 +34,7 @@ describe('Batch 10b/10c: Pasar and Detail saham draw state; the data layer is se
 
   it('the read hooks read through the existing read transport and read hook only: no fetch, no HTTP client, no mock layer, no router, no storage, no timer, no write', () => {
     for (const file of market.filter((p) => DATA.includes(name(p)))) {
-      const text = read(rel(file));
+      const text = read(rel(file)).replace('setTimeout(() => setExpired(quote.data)', ''); // the one timer: it marks the price on screen old after the server's age limit, and reads nothing
       expect(readFileSync(file, 'utf8'), rel(file)).not.toMatch(/from\s+['"]react-router/);
       expect(text, rel(file)).not.toMatch(/\bfetch\s*\(|XMLHttpRequest|createHttpClient|createAuthTransport|authServices|localStorage|sessionStorage|document\.cookie|navigator\.locks|BroadcastChannel|\bset(Timeout|Interval)\s*\(|usePolling|\.(post|put|patch|delete)\s*\(/);
       expect(importsOf(rel(file)).filter((i) => /mocks\/|authServices|httpClient|authTransport/.test(i)), rel(file)).toEqual([]);
@@ -78,10 +78,10 @@ describe('Batch 10b/10c: Pasar and Detail saham draw state; the data layer is se
     expect(code.filter((p) => rel(p).startsWith('src/services/') && /\/instruments|\/market\//.test(read(rel(p)))).map(rel).sort()).toEqual(['src/services/dashboardApi.js', 'src/services/marketApi.js']);
     for (const route of ['MarketRoute.jsx', 'StockDetailRoute.jsx']) expect(importsOf(`src/app/pages/${route}`).filter((i) => /services|stores/.test(i))).toEqual([]);
     const api = read('src/services/marketApi.js');
-    expect(api).not.toMatch(/\.(post|put|patch|delete)\s*\(|\/search|[?&]q=|\/market\/dashboard|interval|resolution/);
+    expect(api).not.toMatch(/\.(post|put|patch|delete)\s*\(|\/search|\/market\/dashboard|interval|resolution/);
     expect(api).toMatch(/\/bars/);
     expect(api).toMatch(/to === undefined \? \{ from \} : \{ from, to \}/); // the only parameters the contract has for the bars
-    expect(api).toMatch(/query: \{ page, pageSize \}/);
+    expect(api).toMatch(/query: \{ page, pageSize, \.\.\.\(q === '' \? \{\} : \{ q \}\) \}/); // MKT-08: the search is the server's
   });
 
   it('no charting library was added (Recharts is not in the project; the chart is SVG, see docs/backend-dependencies.md MKT-18)', () => {

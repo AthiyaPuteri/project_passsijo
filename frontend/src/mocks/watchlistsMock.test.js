@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { setupMockServer } from '../test/mockServer.js';
 import { createHttpClient } from '../services/httpClient.js';
 import { createRegisteredUser, createSession, issueAccessToken } from './auth/index.js';
+import { documentsNow, requestStatement } from './documentState.js';
 import { resetScenario, setScenario } from './scenarios.js';
 import { resetWatchlistMock, setWatchlistLimitsForTests } from './watchlistState.js';
 
@@ -58,8 +59,11 @@ describe('watchlist writes', () => {
     expect((await client.get('/watchlists')).data.data).toEqual([]);
   });
 
-  it('deleting a whole list, renaming and every other watchlist write are NOT mocked', async () => {
-    expect((await fail(client.delete('/watchlists/1'))).code).toBe('NETWORK_ERROR');
+  it('DELETE list: 204 and it is gone with its items, 404 when it is not there; renaming is NOT mocked', async () => {
+    resetWatchlistMock();
+    expect((await client.delete('/watchlists/1')).status).toBe(204);
+    expect((await client.get('/watchlists')).data.data.map((list) => list.watchlistId)).not.toContain(1);
+    expect((await fail(client.delete('/watchlists/1'))).code).toBe('WATCHLIST_NOT_FOUND');
     expect((await fail(client.put('/watchlists/1', { name: 'x' }))).code).toBe('NETWORK_ERROR');
   });
 });
@@ -85,8 +89,23 @@ describe('documents', () => {
     expect((await fail(client.get('/documents/2/download'))).code).toBe('DOCUMENT_FILE_UNAVAILABLE');
   });
 
-  it('asking for a statement is not mocked', async () => {
-    expect((await fail(client.post('/accounts/1/statements', { month: '2026-11' }))).code).toBe('NETWORK_ERROR');
+  it('POST statement: 200 with the one that is there, 409 for a month that is not over or in which the run was not active, 404 for another account or run, 400 for a bad month', async () => {
+    const ask = (body, account = 1) => client.post(`/accounts/${account}/statements`, body);
+    expect(await ask({ month: '2026-11', paperRunId: 1 })).toMatchObject({ status: 200, data: { documentId: 3, status: 'GENERATED' } });
+    expect((await fail(ask({ month: '2026-11', paperRunId: 2 }))).code).toBe('PERIOD_OUTSIDE_RUN');
+    expect((await fail(ask({ month: '2099-01', paperRunId: 2 }))).code).toBe('PERIOD_NOT_FINISHED');
+    expect((await fail(ask({ month: '2026-11', paperRunId: 1 }, 9))).code).toBe('ACCOUNT_NOT_FOUND');
+    expect((await fail(ask({ month: '2026-11', paperRunId: 99 }))).code).toBe('RUN_NOT_FOUND');
+    expect((await fail(ask({ month: '11-2026' }))).status).toBe(400);
+  });
+
+  it('a new statement is PENDING in the answer and ready on the next read; asking again gives the same one', () => {
+    const run = { paperRunId: 2, startedAt: '2026-12-01T02:00:00Z', endedAt: null };
+    const later = new Date('2027-01-05T03:00:00Z');
+    const first = requestStatement({ accountId: 1, run, month: '2026-12' }, later);
+    expect(first).toMatchObject({ created: true, document: { status: 'PENDING', downloadPath: null, period: { start: '2026-12-01', end: '2026-12-31' } } });
+    expect(documentsNow()[0]).toMatchObject({ documentId: first.document.documentId, status: 'GENERATED' });
+    expect(requestStatement({ accountId: 1, run, month: '2026-12' }, later)).toMatchObject({ created: false, document: { documentId: first.document.documentId } });
   });
 });
 

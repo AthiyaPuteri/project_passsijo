@@ -7,13 +7,13 @@ import { ERROR_CODES } from '../../services/appError.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
 import { SETTINGS_MESSAGES } from './messages.js';
-import { describeCurrentDevice, describeDevices, describeRevokeError, deviceStateIn } from './settingsModel.js';
+import { describeChangeError, describeCurrentDevice, describeDevices, describeRevokeError, deviceStateIn } from './settingsModel.js';
 
 const generationNow = () => useAuthStore.getState().generation;
 const authContextNow = () => `auth:${generationNow()}`;
 
 /**
- * The data and actions of the "Perangkat & sesi" tab (Batch 17d; FigCraft s31): GET /me/devices, and the removal of a device that is NOT this session's (K4), through the non-trading write API of Batch 17a
+ * The data and actions of the "Perangkat & sesi" tab (Batch 17d; FigCraft s31): GET /me/devices, the name of a device (PATCH /me/devices/{id}), and the removal of a device that is NOT this session's (K4), through the non-trading write API of Batch 17a
  * (services/accountWriteApi.js revokeDevice: it reads the list again right before and refuses unless exactly one device says `current: true` and the target is another; allowlist unchanged, generation mandatory,
  * sent once, no replay, no Idempotency-Key, and it does not touch the authentication state). The screen rules on top of it:
  *
@@ -44,8 +44,10 @@ export function useDeviceManagement() {
   }, []);
   const { refresh } = read;
 
-  const settleFailure = useCallback(async (error, deviceId, generation) => {
+  const settleFailure = useCallback(async (error, kind, deviceId, generation) => {
     if (error?.code === ERROR_CODES.REQUEST_ABORTED) return { notice: null };
+    // the list is read again after every change, so it shows the name the server has
+    if (kind === 'rename') return { notice: error?.outcomeUncertain ? { tone: 'uncertain', recheck: true, text: say('change.unsure') } : { tone: 'error', recheck: false, text: describeChangeError(error, language) } };
     // 200 with currentSessionEnded: the server ended THIS session, which the check before the write did not expect
     if (error?.outcomeUncertain === true && error?.status === 200) {
       return { notice: { tone: 'uncertain', recheck: false, text: say('notice.sessionEnded') } };
@@ -64,18 +66,18 @@ export function useDeviceManagement() {
     return { notice: { tone: 'error', recheck: false, text: describeRevokeError(error, language) } };
   }, [readApi, say, language]);
 
-  const revoke = useCallback(async (deviceId) => {
+  const perform = useCallback(async (kind, deviceId, write, done) => {
     if (busyRef.current) return;
     busyRef.current = true;
     const generation = generationNow();
-    setBusy({ deviceId });
+    setBusy({ kind, deviceId });
     setNotice(null);
     let result;
     try {
-      await writeApi.revokeDevice({ deviceId, generation });
-      result = { notice: { tone: 'success', recheck: false, text: say('notice.done') } };
+      await write(generation);
+      result = { notice: { tone: 'success', recheck: false, text: say(done) } };
     } catch (error) {
-      result = await settleFailure(error, deviceId, generation);
+      result = await settleFailure(error, kind, deviceId, generation);
     } finally {
       busyRef.current = false;
     }
@@ -84,7 +86,9 @@ export function useDeviceManagement() {
       setBusy(null);
       if (result.notice) setNotice(result.notice);
     }
-  }, [writeApi, settleFailure, refresh, say]);
+  }, [settleFailure, refresh, say]);
+  const revoke = useCallback((deviceId) => perform('revoke', deviceId, (generation) => writeApi.revokeDevice({ deviceId, generation }), 'notice.done'), [perform, writeApi]);
+  const rename = useCallback((deviceId, label) => perform('rename', deviceId, (generation) => writeApi.renameDevice({ deviceId, label, generation }), 'notice.renamed'), [perform, writeApi]);
 
   const view = useMemo(() => {
     const base = { stale: false, error: null, retry: read.refresh, retrying: read.isLoading };
@@ -95,5 +99,5 @@ export function useDeviceManagement() {
     return { ...base, status: 'ready', stale: read.isStale, data: { rows: describeDevices(devices, { stale: read.isStale, writing: busy !== null }, language), currentNotice: describeCurrentDevice(devices, language) } };
   }, [read, busy, language]);
 
-  return { list: view, busy, notice, onDismissNotice: () => setNotice(null), onRecheck: refresh, onRevoke: revoke };
+  return { list: view, busy, notice, onDismissNotice: () => setNotice(null), onRecheck: refresh, onRevoke: revoke, onRename: rename };
 }

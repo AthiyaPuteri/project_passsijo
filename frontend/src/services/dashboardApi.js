@@ -1,6 +1,6 @@
 import { AppError, ERROR_CODES } from './appError.js';
 import {
-  normalizeAccounts, normalizeCash, normalizeFeed, normalizeIndices, normalizeInstruments, normalizeOrders, normalizePerformance,
+  normalizeAccounts, normalizeCash, normalizeFeed, normalizeIndexBars, normalizeIndices, normalizeInstruments, normalizeMarketSummary, normalizeOrders, normalizePerformance,
   normalizePositions, normalizeResearch,
 } from '../utils/dashboardContract.js';
 
@@ -16,6 +16,8 @@ import {
  *   listOrders         GET /orders?accountId&paperRunId&page&pageSize
  *   listInstruments    GET /instruments?pageSize
  *   getIndices         GET /market/indices
+ *   getIndexBars       GET /market/indices/{indexId}/bars?from&to   (daily levels, at most 366 days)
+ *   getMarketSummary   GET /market/summary                          (the newest day with prices; 404 when there is none)
  *   listResearch       GET /research?pageSize
  *   listFeed           GET /feed?pageSize
  *
@@ -47,6 +49,12 @@ export function createDashboardApi(transport) {
     listOrders: ({ accountId, paperRunId, pageSize = 3, signal }) => read('/orders', normalizeOrders, { signal, query: { accountId, paperRunId, page: 1, pageSize } }),
     listInstruments: ({ signal } = {}) => read('/instruments', normalizeInstruments, { signal, query: { page: 1, pageSize: 100 } }),
     getIndices: ({ signal } = {}) => read('/market/indices', normalizeIndices, { signal }),
+    getIndexBars: ({ indexId, from, to, signal }) => read(`/market/indices/${encodeURIComponent(String(indexId))}/bars`, (body) => {
+      const answer = normalizeIndexBars(body);
+      if (answer.indexId !== indexId) throw new TypeError('The answer is about another index.');
+      return answer.closes;
+    }, { signal, query: { from, to } }),
+    getMarketSummary: ({ signal } = {}) => read('/market/summary', normalizeMarketSummary, { signal }),
     listResearch: ({ pageSize = 2, signal } = {}) => read('/research', normalizeResearch, { signal, query: { page: 1, pageSize } }),
     listFeed: ({ pageSize = 2, signal } = {}) => read('/feed', normalizeFeed, { signal, query: { page: 1, pageSize } }),
   });

@@ -66,6 +66,7 @@ export function describeWritingProblem(error, what, language = 'id') {
     const field = String(issue.field ?? '').split('.')[0]; // the server names one code or topic of a list: "symbols.0"
     if (UNKNOWN.includes(field)) problems[field] = say(`unknown.${field}`);
     else if (field === 'attachments') problems.attachments = say('pictureRefused');
+    else if (field === 'researchLinks') problems.researchLinks = say('researchRefused');
     else if (Object.hasOwn(POST_LIMITS, field)) problems[field] = say('fieldRefused', { label: fieldLabel(field, language) });
   }
   if (Object.keys(problems).length > 0) return problems;

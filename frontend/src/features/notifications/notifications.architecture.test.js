@@ -54,9 +54,9 @@ describe('Batch 17c: the notification feature', () => {
     expect(all.filter((file) => /getNotificationApi/.test(read(file)) && !/\.test\./.test(file) && !file.endsWith('readTransport.js')).sort()).toEqual(['src/features/notifications/useNotificationFeed.js', 'src/features/notifications/useNotificationsPage.js']);
   });
 
-  it('the write allowlist was NOT widened by this batch (still the six operations of 17a, POST and DELETE only) and there is no other mutation transport', () => {
+  it('the write allowlist has only the two notification reads-as-read of this feature, and there is no other mutation transport', () => {
     const text = read('src/services/accountWritePolicy.js');
-    expect([...text.matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['addWatchlistItem', 'createWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'revokeDevice']);
+    expect([...text.matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).filter((name) => /^mark/.test(name)).sort()).toEqual(['markAllNotificationsRead', 'markNotificationRead']);
     expect(all.filter((file) => /notification/i.test(file) && /Transport/.test(file) && !/\.test\./.test(file))).toEqual([]);
     expect(read('src/services/notificationApi.js')).not.toMatch(/\.(post|put|patch|delete)\s*\(/);
   });

@@ -5,7 +5,7 @@ import { normalizeOrderDetail, normalizeOrderEstimate, normalizeOrderPage } from
  * Domain service of the order list and the order detail (Batch 11b; FE guide §8.2): one READ function per endpoint of the contract
  * (backend/docs/openapi.yaml, read only), on top of the read transport.
  *
- *   listOrders   GET /orders?accountId&paperRunId[&status]&page&pageSize   (the account and the run are ASKED FOR; `status` is one value of the enum: the contract has no other filter)
+ *   listOrders   GET /orders?accountId&paperRunId[&status|&group]&page&pageSize   (the account and the run are ASKED FOR; `status` is one value of the enum, `group` a tab: never both)
  *   getOrder     GET /orders/{orderId}                                       (no account or run is sent: the answer says which it belongs to, and the screen checks it)
  *   estimateOrder GET /orders/estimate?<the fields of the order>                  what the order would cost now, from the checks the server runs when it is placed; it holds and stores nothing
  *
@@ -37,7 +37,7 @@ export function createOrderApi(transport) {
       return estimate;
     }, { signal, query: Object.fromEntries(ESTIMATED.map((field) => [field, request[field]])) }),
 
-    listOrders: ({ accountId, paperRunId, status = null, page, pageSize, signal }) => read('/orders', (body) => {
+    listOrders: ({ accountId, paperRunId, status = null, group = null, page, pageSize, signal }) => read('/orders', (body) => {
       const answer = normalizeOrderPage(body);
       if (answer.page !== page) throw new TypeError('The answer is about another page.');
       if (answer.paperRunId !== paperRunId) throw new TypeError('The answer is about another run.');
@@ -46,7 +46,7 @@ export function createOrderApi(transport) {
         if (status !== null && order.status !== status) throw new TypeError('The list holds an order that is not of the status asked for.');
       }
       return answer;
-    }, { signal, query: status === null ? { accountId, paperRunId, page, pageSize } : { accountId, paperRunId, status, page, pageSize } }),
+    }, { signal, query: { accountId, paperRunId, ...(status !== null ? { status } : group !== null ? { group } : {}), page, pageSize } }),
 
     getOrder: ({ orderId, signal }) => read(`/orders/${encodeURIComponent(String(orderId))}`, (body) => {
       const order = normalizeOrderDetail(body);

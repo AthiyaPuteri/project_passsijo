@@ -63,9 +63,10 @@ const money = (value) => (isCanonicalMoney(value) ? formatIDR(value) : null);
 /**
  * The words for a transfer that did not complete.
  * `uncertain`: the answer was lost (network, timeout, a 5xx or a success that could not be read), so the money MAY have moved: the same intent is sent again with the same key, never a new one.
+ * @param {boolean} [isMasked] balances are hidden (the eye button), so the available cash is not told
  * @returns {{ tone: 'error' | 'uncertain', text: string, uncertain: boolean, requestId: string | null }}
  */
-export function describeTransferFailure(error, language = 'id') {
+export function describeTransferFailure(error, language = 'id', isMasked = false) {
   const say = (key, values) => translate(FUNDING_MESSAGES, language, key, values);
   const status = error?.status ?? null;
   const code = error?.code ?? '';
@@ -81,7 +82,7 @@ export function describeTransferFailure(error, language = 'id') {
     return definite(limit && used ? say('error.TOP_UP_LIMIT_REACHED', { limit, used }) : say('error.TOP_UP_LIMIT_REACHED.plain'));
   }
   if (code === 'INSUFFICIENT_FUNDS') {
-    const available = money(values.available);
+    const available = isMasked ? null : money(values.available);
     return definite(available ? say('error.INSUFFICIENT_FUNDS', { available }) : say('error.INSUFFICIENT_FUNDS.plain'));
   }
   if (code === 'SERVICE_PAUSED') return definite(say('error.SERVICE_PAUSED'));

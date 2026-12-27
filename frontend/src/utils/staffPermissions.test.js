@@ -7,13 +7,13 @@ import { canUseStaffPage, describeGrant, readStaffGrants, STAFF_DOMAIN_PAGES, ST
 /** Batch 21b: the staff permission model. The grants are independent; ADMIN is not a superuser; an unknown code grants nothing; a bad profile grants nothing. */
 const NOW = Date.parse('2026-12-13T03:00:00Z');
 const staff = (...codes) => ({ role: 'STAFF', status: 'ACTIVE', staffRoles: codes.map((code) => ({ code, expiresAt: null })) });
-const PAGES = ['dashboard', 'moderation', 'support', 'research', 'serviceControls', 'serviceStatus', 'auditLog', 'access', 'guide', 'settings'];
+const PAGES = ['dashboard', 'moderation', 'support', 'research', 'serviceControls', 'serviceStatus', 'incidents', 'auditLog', 'access', 'guide', 'settings'];
 const allowed = (user) => PAGES.filter((page) => canUseStaffPage(user, page, NOW));
 
 describe('the grants of a profile', () => {
   it('reads the ACTIVE grants once each, as exact codes, and tells the known from the unknown', () => {
-    const grants = readStaffGrants(staff('SUPPORT', 'ADMIN', 'SUPPORT', 'COMPLIANCE'), NOW);
-    expect(grants).toEqual({ active: ['SUPPORT', 'ADMIN', 'COMPLIANCE'], known: ['SUPPORT', 'ADMIN'], unknown: ['COMPLIANCE'] });
+    const grants = readStaffGrants(staff('SUPPORT', 'ADMIN', 'SUPPORT', 'FUTURE_ROLE'), NOW);
+    expect(grants).toEqual({ active: ['SUPPORT', 'ADMIN', 'FUTURE_ROLE'], known: ['SUPPORT', 'ADMIN'], unknown: ['FUTURE_ROLE'] });
   });
 
   it('a grant that ended is not active; one that ends in the future is; null never ends', () => {
@@ -34,13 +34,14 @@ describe('the grants of a profile', () => {
 
 describe('the pages each grant opens (ADMIN is NOT a superuser)', () => {
   it.each([
-    ['SUPPORT', ['dashboard', 'support', 'auditLog', 'access', 'guide', 'settings']],
-    ['MODERATOR', ['dashboard', 'moderation', 'auditLog', 'access', 'guide', 'settings']],
-    ['RESEARCH_PUBLISHER', ['dashboard', 'research', 'auditLog', 'access', 'guide', 'settings']],
-    ['TRADING_OPS', ['dashboard', 'serviceControls', 'serviceStatus', 'auditLog', 'access', 'guide', 'settings']],
-    ['AI_OPS', ['dashboard', 'serviceControls', 'auditLog', 'access', 'guide', 'settings']],
-    ['SECURITY_OPS', ['dashboard', 'serviceControls', 'serviceStatus', 'auditLog', 'access', 'guide', 'settings']],
-    ['ADMIN', ['dashboard', 'support', 'serviceControls', 'serviceStatus', 'auditLog', 'access', 'guide', 'settings']],
+    ['SUPPORT', ['dashboard', 'support', 'access', 'guide', 'settings']],
+    ['MODERATOR', ['dashboard', 'moderation', 'access', 'guide', 'settings']],
+    ['RESEARCH_PUBLISHER', ['dashboard', 'research', 'access', 'guide', 'settings']],
+    ['TRADING_OPS', ['dashboard', 'serviceControls', 'serviceStatus', 'incidents', 'access', 'guide', 'settings']],
+    ['AI_OPS', ['dashboard', 'serviceControls', 'incidents', 'access', 'guide', 'settings']],
+    ['COMPLIANCE', ['dashboard', 'auditLog', 'access', 'guide', 'settings']],
+    ['SECURITY_OPS', ['dashboard', 'serviceControls', 'serviceStatus', 'incidents', 'auditLog', 'access', 'guide', 'settings']],
+    ['ADMIN', ['dashboard', 'support', 'serviceControls', 'serviceStatus', 'incidents', 'auditLog', 'access', 'guide', 'settings']],
   ])('%s', (code, pages) => {
     expect(allowed(staff(code))).toEqual(PAGES.filter((page) => pages.includes(page)));
   });
@@ -53,12 +54,12 @@ describe('the pages each grant opens (ADMIN is NOT a superuser)', () => {
   });
 
   it('several grants open the UNION of their pages', () => {
-    expect(allowed(staff('SUPPORT', 'MODERATOR'))).toEqual(['dashboard', 'moderation', 'support', 'auditLog', 'access', 'guide', 'settings']);
+    expect(allowed(staff('SUPPORT', 'MODERATOR'))).toEqual(['dashboard', 'moderation', 'support', 'access', 'guide', 'settings']);
     expect(allowed(staff(...STAFF_GRANTS))).toEqual(PAGES);
   });
 
-  it('a grant this app does not know (COMPLIANCE) opens the pages that need no particular grant and nothing operational', () => {
-    expect(allowed(staff('COMPLIANCE'))).toEqual(['dashboard', 'auditLog', 'access', 'guide', 'settings']);
+  it('a grant this app does not know (FUTURE_ROLE) opens the pages that need no particular grant and nothing operational', () => {
+    expect(allowed(staff('FUTURE_ROLE'))).toEqual(['dashboard', 'access', 'guide', 'settings']);
   });
 
   it('no active grant, an expired one, a suspended user, a customer or an unknown page: nothing opens', () => {
@@ -81,10 +82,10 @@ describe('the menu and the landing cards', () => {
   const labels = (user) => visibleStaffNav(STAFF_NAV_GROUPS, user, NOW).flatMap((group) => group.items.map((item) => translate(SHELL_MESSAGES, 'id', item.labelKey)));
 
   it('shows each person only what their grants open, and drops a group that is left empty', () => {
-    expect(labels(staff('SUPPORT'))).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Peran dan Akses', 'Log Audit']);
-    expect(labels(staff('MODERATOR'))).toEqual(['Ringkasan Operasional', 'Moderasi Komunitas', 'Peran dan Akses', 'Log Audit']);
-    expect(labels(staff('ADMIN'))).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit']);
-    expect(labels(staff(...STAFF_GRANTS))).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit']);
+    expect(labels(staff('SUPPORT'))).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Peran dan Akses']);
+    expect(labels(staff('MODERATOR'))).toEqual(['Ringkasan Operasional', 'Moderasi Komunitas', 'Peran dan Akses']);
+    expect(labels(staff('ADMIN'))).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses', 'Log Audit']);
+    expect(labels(staff(...STAFF_GRANTS))).toEqual(['Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses', 'Log Audit']);
     expect(visibleStaffNav([{ title: 'Kosong', items: [{ label: 'Moderasi', page: 'moderation' }] }], staff('SUPPORT'), NOW)).toEqual([]);
     expect(labels(staff())).toEqual([]);
     expect(labels(null)).toEqual([]);
@@ -102,12 +103,12 @@ describe('the menu and the landing cards', () => {
   it('the landing offers the domain pages of the grants, in the order of the design, never the pages without a grant', () => {
     expect(staffDomainPagesFor(staff('SUPPORT', 'MODERATOR'), NOW)).toEqual(['support', 'moderation']);
     expect(staffDomainPagesFor(staff(...STAFF_GRANTS), NOW)).toEqual([...STAFF_DOMAIN_PAGES]);
-    expect(staffDomainPagesFor(staff('COMPLIANCE'), NOW)).toEqual([]);
+    expect(staffDomainPagesFor(staff('FUTURE_ROLE'), NOW)).toEqual([]);
   });
 
   it('a grant is described in words; an unknown one is only "Peran lain"', () => {
     expect(describeGrant('MODERATOR')).toBe('Moderator');
-    expect(describeGrant('COMPLIANCE')).toBe('Peran lain');
+    expect(describeGrant('FUTURE_ROLE')).toBe('Peran lain');
     expect(describeGrant('constructor')).toBe('Peran lain');
   });
 });

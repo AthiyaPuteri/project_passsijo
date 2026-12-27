@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  normalizeAccounts, normalizeCash, normalizeFeed, normalizeIndices, normalizeInstruments, normalizeOrders, normalizePerformance, normalizePositions,
+  normalizeAccounts, normalizeCash, normalizeFeed, normalizeIndexBars, normalizeIndices, normalizeInstruments, normalizeMarketSummary, normalizeOrders, normalizePerformance, normalizePositions,
   normalizeResearch,
 } from './dashboardContract.js';
 
@@ -101,5 +101,20 @@ describe('indices, research, feed', () => {
     const [post] = normalizeFeed({ data: [{ postId: 7, author: { displayName: 'Nadia', handle: 'n', badge: 'B' }, publishedAt: '2026-12-10T05:06:00Z', content: { title: null, body: '<b>halo</b>', conflictDisclosure: '' }, replyCount: 8, isMine: true, myReaction: 'LIKE' }] });
     expect(post).toEqual({ postId: 7, authorName: 'Nadia', authorHandle: 'n', publishedAt: '2026-12-10T05:06:00Z', title: null, body: '<b>halo</b>', replyCount: 8 });
     expect(() => normalizeFeed({ data: [{ postId: 7, author: null, content: { body: 'x' }, replyCount: 0 }] })).toThrow(TypeError);
+  });
+});
+
+describe('the index history and the market of the day', () => {
+  it('levels come oldest first, a day without a level is left out, and an unreadable one is refused', () => {
+    const bars = (data) => normalizeIndexBars({ indexId: 1, data }).closes;
+    expect(bars([{ sessionDate: '2026-12-10', close: '2.0000' }, { sessionDate: '2026-12-08', close: null }, { sessionDate: '2026-12-09', close: '1.0000' }])).toEqual([{ date: '2026-12-09', close: '1.0000' }, { date: '2026-12-10', close: '2.0000' }]);
+    expect(() => bars([{ sessionDate: '2026-12-10', close: 2 }])).toThrow(TypeError);
+    expect(() => bars([{ sessionDate: '10-12-2026', close: '2.0000' }])).toThrow(TypeError);
+  });
+
+  it('the summary keeps the counts and the value; a missing count is refused, never zero', () => {
+    const body = { sessionDate: '2026-12-10', advancers: 2, decliners: 1, unchanged: 1, notTraded: 0, volume: 100, value: '5000.00', frequency: 3, isFinal: false };
+    expect(normalizeMarketSummary(body)).toEqual({ sessionDate: '2026-12-10', advancers: 2, decliners: 1, unchanged: 1, volume: 100, frequency: 3, value: '5000.00' });
+    expect(() => normalizeMarketSummary({ ...body, decliners: null })).toThrow(TypeError);
   });
 });

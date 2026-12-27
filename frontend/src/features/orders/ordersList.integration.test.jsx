@@ -28,7 +28,7 @@ const observe = ({ request }) => {
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
 // The Pantauan strip of the layout (GET /watchlists) is tested in pantauan.integration.test.jsx; it is not one of the page's own reads.
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|me\/preferences$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const orderRequests = () => dataRequests().filter((request) => request.path === '/orders');
 
 beforeEach(() => {
@@ -216,6 +216,23 @@ describe('the filters are in the address', () => {
     expect(currentLocation()).toBe('/app/orders');
     expect(within(within(list()).getByRole('group', { name: 'Tampilan daftar' })).getByRole('button', { name: 'Semua' })).toHaveAttribute('aria-current', 'true');
     expect(within(views).getByRole('button', { name: 'Semua' })).toHaveFocus(); // the same button: a keyboard user keeps the place
+  });
+
+  it('"Terbuka" and "Selesai" ask the server for that tab; the counts are the server\'s and stay on the tabs; a status then replaces the tab', async () => {
+    const user = userEvent.setup();
+    renderApp('/app/orders', { user: CUSTOMER });
+    const tab = (name) => within(within(list()).getByRole('group', { name: 'Tampilan daftar' })).getByRole('button', { name });
+    await rowsOf();
+    const count = (name) => Number(/\((\d+)\)/.exec(tab(name).textContent)[1]);
+    expect(count(/^Terbuka/) + count(/^Selesai/)).toBe(count(/^Semua/));
+    await user.click(tab(/^Terbuka/));
+    expect(currentLocation()).toBe('/app/orders?group=OPEN');
+    expect(tab(/^Terbuka/)).toHaveAttribute('aria-current', 'true');
+    expect(count(/^Selesai/)).toBeGreaterThan(0); // still there while the tab loads
+    await waitFor(async () => expect(await rowsOf()).toHaveLength(count(/^Terbuka/)));
+    expect(orderRequests().at(-1).search).toContain('group=OPEN');
+    await user.selectOptions(within(list()).getByLabelText('Status'), 'FILLED');
+    expect(currentLocation()).toBe('/app/orders?status=FILLED');
   });
 
   it('the browser\'s Back and Forward move between the filters: each address is its own list', async () => {

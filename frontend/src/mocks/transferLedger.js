@@ -35,6 +35,13 @@ export function topUpsMinor(paperRunId) {
   return transfers.filter((item) => item.paperRunId === paperRunId && item.row.status === 'COMPLETED' && item.row.direction === 'TOP_UP').reduce((sum, item) => sum + moneyToMinor(item.row.amount), 0n);
 }
 
+/** The simple return of a performance answer: net profit or loss over what was paid in, in percent, rounded half away from zero (as the backend's valuation.rules.js). */
+export function returnPercentOf({ netProfitLoss, netContributions }) {
+  const [profit, paid] = [moneyToMinor(netProfitLoss), moneyToMinor(netContributions)];
+  if (paid <= 0n) return null;
+  return minorToMoney((profit * 20000n + (profit >= 0n ? paid : -paid)) / (2n * paid));
+}
+
 /** Adds `delta` sen to the named money fields of `record` (fields that are null stay null). */
 export function shiftMoney(record, names, delta) {
   if (!record || delta === 0n) return record;

@@ -8,3 +8,14 @@ export function parsePageParam(value) {
   if (typeof value !== 'string' || !/^[1-9]\d{0,5}$/.test(value)) return 1;
   return Number(value);
 }
+
+/**
+ * The search text of an address (`?q=bank`) or a search box, as the backend takes it: up to 50 letters, digits, spaces or . & - ( ). Other characters are left out,
+ * so a pasted "bank%" searches "bank" instead of being refused. '' means no search.
+ * @param {unknown} value
+ * @returns {string}
+ */
+export function parseSearchParam(value) {
+  if (typeof value !== 'string') return '';
+  return value.normalize('NFC').replace(/[^\p{L}\p{N} .&()-]/gu, '').trim().slice(0, 50).trim();
+}

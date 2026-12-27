@@ -325,7 +325,7 @@ Batch 10a hanya visual. **Batch 10b** menghubungkan Pasar dan Detail Saham ke da
 | MKT-08 | Pencarian saham | tidak ada parameter pencarian di `GET /instruments` | CONTRACT PENDING | Kotak pencarian tidak digambar. Tidak ada parameter `search`/`q`, tidak ada filter lokal satu halaman, tidak ada pemuatan seluruh katalog. Perlu parameter pencarian server-side di kontrak. |
 | MKT-09 | Paging daftar | `page`, `pageSize` pada MKT-01 | CONNECTED (MSW) | Halaman ada di alamat (`?page=N`, tidak valid → 1). Jumlah halaman = ceil(`total`/`pageSize`) dari server. Halaman di luar jangkauan ≠ katalog kosong (`total` 0). Respons halaman lama dibatalkan/diabaikan. |
 | MKT-10 | Kartu indeks | `GET /api/v1/market/indices` | CONNECTED (MSW) | Jumlah kartu = jumlah indeks dari server (mock hanya SIMCOMP; SIMBANK/SIM30 prototipe tidak ada). Hanya level terbaru, tanpa riwayat. |
-| MKT-11 | Status sesi pasar | `GET /api/v1/market/sessions/today` | NOT USED | Badge sesi memakai `tradingStatus` quote. Endpoint ini belum dibaca. |
+| MKT-11 | Status sesi pasar | `GET /api/v1/market/sessions/today` | NOT USED | Badge sesi memakai `tradingStatus` quote, yang sejak 2026-12-27 dihitung backend dari fase bursa saat ini (`CLOSED` di luar jam terima order). Endpoint ini belum dibaca. |
 | MKT-12 | Pantauan saya / bintang / ticker Pantauan | `GET /api/v1/watchlists` (daftar milik pengguna BESERTA item dan quote terbaru tiap item). Koreksi: `GET /watchlists/{id}/items` yang tertulis pada versi dokumen 10a TIDAK ada di OpenAPI; endpoint item hanya `POST` dan `DELETE`. | CONNECTED (10d, MSW, hanya baca) | Ticker di layout dan bintang di Pasar membaca SATU request ini. Detail di MKT-22. |
 | MKT-13 | Posisi Anda di Detail Saham | `GET /api/v1/accounts/{accountId}/positions?paperRunId`, `GET /api/v1/accounts/{accountId}/performance?paperRunId` | CONNECTED (MSW) | Memakai `totalQuantity`, `sellableQuantity`, `averageCost` (positions) dan `unrealizedProfitLoss` per holding (performance). Akun/run dari `GET /accounts` + workspace store; tanpa akun/run tidak ada request privat. Tombol Jual nonaktif. |
 | MKT-14 | Tiket order | endpoint order | DEFERRED ke Batch 13+ | Panel hanya placeholder tanpa input. |
@@ -352,7 +352,7 @@ Batch 11a hanya visual (fixture mock, kini dipindah ke `src/test/ordersFixtures.
 | ORD-01 | Daftar order (tabel) | `GET /api/v1/orders?accountId&paperRunId&status&page&pageSize` | CONNECTED (11b, MSW) | `accountId` wajib; `paperRunId` default run ACTIVE akun (FE selalu mengirimnya eksplisit dari workspace); terbaru dulu; respons `{data[Order],page,pageSize,total,paperRunId}`. FE memakai `pageSize` 10 (kontrak 1..100), mengirim `status` hanya bila ada filter, dan MENOLAK jawaban yang halamannya/run-nya berbeda, yang memuat order akun/run lain, atau (bila difilter) order berstatus lain (INVALID_RESPONSE). Field `Order`: `orderId, accountId, paperRunId, instrumentId, symbol, side, orderType(LIMIT), quantity(lembar), limitPrice, timeInForce(DAY), status, version, sessionDate, expiresAt, submittedAt, queuedAt, cancelRequestedAt, terminalReasonCode, filledQuantity`. Waktu pada daftar = `submittedAt`, jika null `queuedAt`, jika null "Belum tersedia". |
 | ORD-02 | Detail order | `GET /api/v1/orders/{orderId}` | PARTIAL (11b: hanya Order; events/fills/reservation CONTRACT PENDING, DEFERRED pada 11c) | Skema respons di OpenAPI hanya `Order`; deskripsi menyebut "history, reservation and fills" tetapi bentuknya TIDAK ada di skema, sehingga 11b tidak membaca/menormalisasinya (kartu Dana, Isian, Riwayat menampilkan "belum tersedia"). Bukti kode (`trading.service.getOrder`, bukan kontrak): `reservation{status,reservedCash,reservedQuantity}`, `fills[{fillId,quantity,price,executedAt}]`, `events[{sequenceNo,eventType,occurredAt,reasonCode}]`. Permintaan detail TIDAK membawa akun/run (endpoint tidak punya parameter itu): isolasi dijamin FE dengan membandingkan `accountId`/`paperRunId` pada jawaban dengan akun/run terpilih; order di luar konteks diperlakukan "tidak ditemukan" (kalimat sama dengan 404, tanpa data pribadi). `404 ORDER_NOT_FOUND` juga untuk order pengguna lain. Perlu dokumentasi skema detail di OpenAPI (Batch 11c memeriksa ulang: masih hanya `Order`, sehingga events/fills/reservation DEFERRED). |
 | ORD-03 | Riwayat kejadian (kata-kata) | `events[].eventType` dan `reasonCode` (bukti kode, tidak di OpenAPI) | CONTRACT PENDING | Jenis event teramati di kode: `SUBMITTED, QUEUED, CANCEL_REQUESTED, CANCEL_CONFIRMED, CANCEL_REJECTED, FILL, PARTIAL_FILL, REJECTED, TRADE` (dan lainnya mungkin ada). Pemetaan jenis → kalimat ("Dikirim", "Aktif di pasar", "Terisi 1 lot di 5.500,00") belum dapat diverifikasi; 11a menerima kalimat dari pemanggil dan tidak memilih jenis. Urutan: `sequenceNo` naik; FigCraft menampilkan terbaru di atas. |
-| ORD-04 | Isian (fill): waktu, jumlah, harga, nilai, biaya | `fills[]` (bukti kode) | PARTIAL | Aplikasi ini baru membaca `quantity`, `price`, `executedAt`. **Nilai dan biaya belum dibaca** (backend sudah mengirimnya, lihat 9.5): UI tidak menggambarnya; tidak ada perkalian atau penjumlahan (nilai = jumlah × harga dan biaya per fill butuh rumus/field yang disetujui). Harga rata-rata terisi dan "Biaya terpakai" pada Ringkasan juga belum dibaca. |
+| ORD-04 | Isian (fill): waktu, jumlah, harga, nilai, biaya | `fills[]` (bukti kode) | PARTIAL | Aplikasi membaca `quantity`, `price`, `executedAt`, dan sejak 2026-12-27 `fees` dan `settlement` (tanggal settle atau jatuh temponya, di kartu "Lot terisi"). **Nilai dan rincian pungutan (`value`, `charges`) belum dibaca**; tidak ada perkalian atau penjumlahan. Harga rata-rata terisi dan "Biaya terpakai" pada Ringkasan juga belum dibaca. |
 | ORD-05 | "Dana untuk order ini" (ditahan, terpakai, masih ditahan) | `reservation{reservedCash,reservedQuantity,status}` (bukti kode); `POST /orders` mengembalikan `reservedCash`, `estimatedFees` | CONTRACT PENDING | "Ditahan saat dikirim", "Terpakai untuk N lot terisi" dan "Masih ditahan" tidak sebagai field; formula (ditahan − terpakai) tidak diverifikasi. Kalimat tanggal settlement T+N dari FigCraft tidak dipakai (kontrak hanya `settlementDays` pada instrumen, tanpa jam). Kartu menampilkan "belum tersedia" bila tidak diberi. |
 | ORD-06 | Jumlah dalam lot | `Order.quantity` (lembar); `lotSize` ada di instrumen (`GET /instruments`, `/instruments/{id}`) | CONNECTED (11b, join di FE) | Order tidak membawa ukuran lot. Daftar membaca `GET /instruments?page=1&pageSize=100` (satu request; instrumen di luar 100 pertama = lembar); detail membaca `GET /instruments/{instrumentId}`. Lot hanya bila habis dibagi; bila gagal/null = lembar, bukan error. Field `lotSize` pada Order akan menghilangkan join ini. |
 | ORD-07 | Catatan alasan di bawah saham ("Tidak ada DEMO-C yang bisa dijual", "Harga tidak tercapai sampai tutup") | `terminalReasonCode` (kode tanpa daftar di OpenAPI; contoh kode di backend: `CUSTOMER_CANCEL`) | CONTRACT PENDING | Pemetaan kode → kalimat belum terverifikasi; kalimat prototipe bukan data API. Jangan menampilkan kode mentah. |
@@ -636,7 +636,7 @@ Frontend memanggil 44 dari 120 operasi; 2 di antaranya (`POST /orders/{id}/cance
 
 ### 9.3 Ada di frontend (desain atau UI), belum ada di backend
 
-Diperiksa ulang terhadap `main` pada 21 Desember 2026: semua masih belum tersedia.
+Keadaan pada 21 Desember 2026, sebelum perbaikan backend. Yang berlaku sekarang: 9.5 (backend) dan 9.6 b (layar).
 
 | Kebutuhan UI | Yang kurang di backend | Rujukan |
 |---|---|---|
@@ -669,9 +669,9 @@ Diperiksa ulang terhadap `main` pada 21 Desember 2026: semua masih belum tersedi
 
 Jumlah halaman bacaan komunitas yang dinormalisasi tanpa galat: 226 postingan dan 23 balasan (`PASSSIJO_TEST`, 17 Des 2026).
 
-### 9.5 Perbaikan backend dan database (21 Desember 2026, belum disambungkan ke frontend)
+### 9.5 Perbaikan backend dan database (21 Desember 2026)
 
-Backend dan database sekarang bisa menyimpan dan mengirim data dari 9.1 dan 9.3. Frontend belum diubah: penyambungan dikerjakan terpisah. Rinciannya ada di `backend/docs/openapi.yaml`, `backend/README.md` dan `database_template/README.md`.
+Backend dan database sekarang bisa menyimpan dan mengirim data dari 9.1 dan 9.3. Layarnya disambungkan pada 27 Desember 2026 (9.6 b). Rinciannya ada di `backend/docs/openapi.yaml`, `backend/README.md` dan `database_template/README.md`.
 
 | ID | Status | Yang tersedia sekarang |
 | --- | --- | --- |
@@ -700,48 +700,44 @@ Backend dan database sekarang bisa menyimpan dan mengirim data dari 9.1 dan 9.3.
 
 Yang diperiksa: rute (`src/app/routes.jsx`), semua layanan (`src/services`), catatan di komponen, dan layar pelanggan di desain FigCraft (`A · 10 Prototipe Desktop – Visual Enhancement`, `A · 11 Fitur tambahan`). Konsol staf tidak termasuk. Uji otomatis tidak dijalankan untuk audit ini.
 
-Ringkasnya: setiap layar pelanggan di desain sudah punya halaman, kecuali Dana virtual dan halaman depan publik. Kekurangan terbesar adalah layar yang masih menulis "Belum tersedia" padahal backend sudah mengirim datanya sejak 21 Desember (9.5). Bagian 9.2 di atas mencatat keadaan sebelum PR #28 dan tidak berlaku lagi.
+Ringkasnya (27 Desember 2026): setiap layar pelanggan di desain sudah punya halaman, dan data yang dikirim backend sejak 21 Desember (9.5) sudah tampil. Bagian 9.2 di atas mencatat keadaan sebelum PR #28 dan tidak berlaku lagi.
 
-#### a. Layar yang belum dibangun
+#### a. Layar yang belum dibangun pada 22 Desember
 
 | ID | Layar | Keadaan frontend | Backend |
 |---|---|---|---|
-| CUS-01 | Dana virtual (`/app/funding`) dan tombol "Tarik dana" di Portofolio | Placeholder; tombol nonaktif. Ditunda atas keputusan user (FE-FUND-01). | Siap: `GET/POST /accounts/{id}/transfers` |
-| CUS-02 | Halaman depan publik (`/`) | Placeholder; desain tidak punya frame untuk halaman ini | Tidak perlu |
-| CUS-03 | Lupa sandi | Hanya teks di halaman Masuk. Teks itu menyuruh menghubungi Bantuan, padahal Bantuan hanya bisa dibuka setelah masuk. | Tidak ada endpoint |
+| CUS-01 | Dana virtual (`/app/funding`) | Sudah dibangun | `GET/POST /accounts/{id}/transfers` |
+| CUS-02 | Halaman depan publik (`/`) | Sudah dibangun | Tidak perlu |
+| CUS-03 | Lupa sandi (`/forgot-password`) | Halaman penjelasan saja, tanpa kolom | Tidak ada endpoint |
 | CUS-04 | Masuk lewat BIONS dan pindah mode (`A · 12`). Asisten belajar AI sudah dibangun: lihat DASH-11. | "Segera hadir", sesuai keputusan | Tidak ada |
 
-#### b. Sudah dibangun, masih "Belum tersedia", padahal backend sudah mengirim datanya
+#### b. Disambungkan ke layar (27 Desember 2026)
 
-Mock (MSW) juga belum punya endpoint dan field ini. Menyambungkan setiap baris berarti mengubah mock, normalisasi, dan layarnya.
+Semua baris di bawah ini sebelumnya "Belum tersedia" atau hanya baca. Mock (MSW) punya endpoint yang sama; ke backend nyata belum dicoba.
 
-| ID | Layar | Yang tampil sekarang | Sumber di backend | Kode frontend |
-|---|---|---|---|---|
-| DASH-06 | Beranda: grafik indeks dan pilihan 1 bln, 3 bln, 6 bln, 1 thn | Grafik dan pilihan rentang tidak digambar | `GET /market/indices/{indexId}/bars` | `features/dashboard/IndexCard.jsx` |
-| DASH-07 | Beranda: ringkasan pasar (naik, turun, tetap, volume, nilai, frekuensi) | Tidak tampil | `GET /market/summary` | `features/dashboard/IndexCard.jsx` |
-| MKT-08 | Pasar: kotak cari | Tidak digambar | `GET /instruments?q=` | `features/market/StockListCard.jsx`, `useMarketPage.js` |
-| MKT-06 | Pasar: perubahan, tertinggi, terendah, volume tiap baris | Kolomnya baru digambar bila ada baris yang punya angkanya | `latestDay` pada setiap item `GET /instruments` | `features/market/useMarketPage.js` |
-| MKT-11 | Status hari bursa (buka, tutup) | Tidak dipakai | `GET /market/sessions/today` | — |
-| ORD-09 | Daftar order: tab "Terbuka" dan "Selesai" beserta angkanya | Tab nonaktif | `GET /orders?group=OPEN\|FINISHED`, `counts` | `features/orders/OrderListCard.jsx` |
-| ORD-04 | Detail order: nilai, biaya dan pungutan tiap fill; dana yang ditahan di awal | Tidak tampil | `fills[].value`, `fees`, `charges`; `fillSummary`; `initialReservedCash`, `initialReservedQuantity` | `features/orders/orderDetailModel.js` |
-| PRT-06 | Portofolio: "Mutasi kas" dan "Lihat semua mutasi" | Kartu tidak digambar | `GET /accounts/{id}/cash/activity` | `features/portfolio/LedgerCard.jsx` |
-| PRT-08 | Portofolio: imbal hasil (%) | Tidak digambar: `portfolioModel.js` mengisi `returnPercent: null` sendiri | `returnPercent` di `GET /accounts/{id}/performance` | `features/portfolio/portfolioModel.js` |
-| CUS-11 | Komunitas: "Riset yang sering dirujuk" | Tidak tampil | `GET /research/most-cited` | `features/community/CommunityPage.jsx` |
-| CUS-12 | Komunitas: menghapus postingan sendiri | Tidak ditawarkan; kebijakan tulis tidak mengizinkan `DELETE` | `DELETE /posts/{postId}` | `services/communityWritePolicy.js` |
-| A36 | Profil: gambar sampul | Dipilih dari handle | `coverCode` di `GET/PUT /me/profile` | `features/profile` |
+| ID | Layar sekarang | Endpoint |
+|---|---|---|
+| DASH-06, DASH-07 | Beranda: grafik indeks dengan pilihan rentang, dan ringkasan pasar | `GET /market/indices/{indexId}/bars`, `GET /market/summary` |
+| MKT-06, MKT-08 | Pasar: kotak cari, dan angka harian tiap baris | `GET /instruments?q=` dengan `latestDay` |
+| ORD-04, ORD-09 | Order: tab "Terbuka" dan "Selesai" dengan angkanya; detail order dengan nilai, biaya dan pungutan tiap fill | `GET /orders?group=`, `GET /orders/{id}` |
+| PRT-06, PRT-08 | Portofolio: mutasi kas dan imbal hasil (%) | `GET /accounts/{id}/cash/activity`, `GET /accounts/{id}/performance` |
+| CUS-11, CUS-12, CUS-10 | Komunitas: riset yang sering dirujuk, menghapus tulisan sendiri, lampiran PDF dan tautan riset | `GET /research/most-cited`, `DELETE /posts/{postId}`, `POST /uploads` |
+| A36 | Profil: memilih gambar sampul | `coverCode` di `GET/PUT /me/profile` |
+| CUS-05, CUS-06, CUS-07 | Pengaturan: saluran notifikasi, persetujuan kebijakan, nama perangkat | `PUT /me/notification-preferences`, `POST /me/consents`, `PATCH /me/devices/{deviceId}` |
+| INTG-05 | Tema, bahasa, dan saldo tersembunyi ikut ke perangkat lain. `compactLayout` ikut disimpan tetapi belum dipakai layar web; `textScale` milik aplikasi mobile. | `GET/PUT /me/preferences` |
+| CUS-08 | Pantauan: membuat daftar bernama dan menghapus daftar | `POST /watchlists`, `DELETE /watchlists/{watchlistId}` |
+| CUS-09 | Dokumen: meminta laporan bulanan | `POST /accounts/{id}/statements` |
+| TKT-16 | Tiket order: tombol + dan − untuk harga dan jumlah | Frontend saja |
+| Staf | Log Audit, pemegang peran (dan mencabutnya), akun pengguna (menangguhkan, memulihkan, mengakhiri sesi), Insiden, dan asisten belajar di Kontrol Simulasi | `/staff/audit-events`, `/staff/role-grants`, `/staff/users*`, `/staff/ops/incidents*`, `/staff/ai/capabilities*` |
 
-#### c. Hanya baca, padahal backend bisa mengubah
+#### c. Masih belum ada di layar
 
-| ID | Layar | Keadaan frontend | Endpoint yang belum dipakai |
-|---|---|---|---|
-| CUS-05 | Pengaturan › Notifikasi & izin: saluran notifikasi | Hanya baca | `PUT /me/notification-preferences` |
-| CUS-06 | Pengaturan › Notifikasi & izin: kebijakan | Hanya baca; keputusan hanya bisa diambil di onboarding | `POST /me/consents` (dipakai di onboarding saja) |
-| INTG-05 | Preferensi tampilan | Tema dan bahasa disimpan di browser saja. `maskBalances` dipakai Beranda dan Portofolio (tombol mata); `compactLayout` ada di store tetapi tidak dipakai layar mana pun. | `GET/PUT /me/preferences` |
-| CUS-07 | Pengaturan › Perangkat & sesi | Tidak bisa mengganti nama perangkat | `PATCH /me/devices/{deviceId}` |
-| CUS-08 | Kelola pantauan | Hanya bisa membuat "Pantauan Utama"; tidak bisa membuat daftar bernama lain atau menghapus daftar | `POST /watchlists` dengan nama, `DELETE /watchlists/{watchlistId}` |
-| CUS-09 | Dokumen | Tidak bisa meminta laporan bulanan | `POST /accounts/{id}/statements` |
-| CUS-10 | Lampiran postingan | Hanya gambar | Backend juga menerima PDF |
-| TKT-16 | Tiket order: tombol + dan − harga dan jumlah | Tidak digambar | Frontend saja |
+| ID | Yang belum ada | Yang dibutuhkan |
+|---|---|---|
+| CUS-03 | Mengatur ulang sandi. `/forgot-password` menjelaskan langkah yang bisa dilakukan sekarang. | Endpoint di backend |
+| CUS-04 | Masuk lewat BIONS, akun asli dan pindah mode | Keputusan dan backend |
+| Staf | Memberi peran dan membuat akun staf | Endpoint di backend. Sekarang lewat perintah `npm run staff:create`. |
+| MKT-11 | `GET /market/sessions/today` tidak dibaca | Tidak dibutuhkan: lencana sesi memakai `tradingStatus` pada kuotasi |
 
 #### d. Sudah dibangun, dimatikan, belum dicoba ke backend nyata
 

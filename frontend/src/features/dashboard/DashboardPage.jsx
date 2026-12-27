@@ -23,9 +23,9 @@ export function DashboardPage({ sections, onAskAssistant }) {
   return (
     <div className="flex flex-col gap-6">
       <DashboardHero account={sections.hero.data} />
-      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-golden-end">
+      <div className="grid gap-6 xl:grid-cols-golden-end">
         <EquityCard section={sections.equity} />
-        <IndexCard section={sections.index} />
+        <IndexCard section={sections.index} history={sections.indexHistory} summary={sections.marketSummary} />
       </div>
       <RecentOrdersCard section={sections.orders} />
       <PositionsCard section={sections.positions} />

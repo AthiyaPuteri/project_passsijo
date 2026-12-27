@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { feed, replies, topics } from '../mocks/data/community.js';
-import { checkImageFile, checkPostInput, checkReplyInput, IMAGE_MAX_BYTES, isTopicSlug, normalizeFeedPage, normalizeOnePost, normalizeReplies, normalizeTopics, normalizeWritten, parseSymbols, saysTheSame, toPostInput, toReplyInput } from './postContract.js';
+import { checkImageFile, checkPdfFile, checkPostInput, checkReplyInput, IMAGE_MAX_BYTES, isTopicSlug, normalizeFeedPage, normalizeOnePost, normalizeReplies, normalizeTopics, normalizeWritten, parseSymbols, saysTheSame, toPostInput, toReplyInput } from './postContract.js';
 
 const page = (data) => ({ data: structuredClone(data), page: 1, pageSize: 10, total: data.length });
 const raw = (changes = {}) => ({ ...structuredClone(feed[2]), ...changes });
@@ -101,5 +101,7 @@ describe('a picture for a post', () => {
     expect(checkImageFile({ type: '', size: 10 })).toBe('Pilih gambar PNG, JPG, atau WebP');
     expect(checkImageFile({ type: 'image/png', size: 0 })).toBe('File gambar ini kosong. Pilih gambar lain.');
     expect(checkImageFile({ type: 'image/png', size: IMAGE_MAX_BYTES + 1 })).toBe('Gambar terlalu besar. Paling besar 5 MB.');
+    expect(checkPdfFile({ type: 'application/pdf', size: IMAGE_MAX_BYTES + 1 })).toBeNull();
+    expect(checkPdfFile({ type: 'image/png', size: 1 })).toBe('Pilih file PDF');
   });
 });

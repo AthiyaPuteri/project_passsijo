@@ -2,13 +2,14 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLanguage } from '../../i18n/index.js';
 import { getStaffOpsWriteApi } from '../../services/staffServices.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
+import { buildIncident, buildIncidentStep, buildReason } from '../../utils/staffConsoleContract.js';
 import { buildServiceChange, checkReason, jakartaLocalToOffset } from '../../utils/staffOpsContract.js';
 import { classifyStaffWriteFailure } from '../../utils/staffWriteOutcome.js';
 import { describeNotSent } from '../staff/staffModel.js';
 import { describeRefusal } from './staffOpsModel.js';
 
 /**
- * The state of ONE Staff Ops write, shared by the two hooks below. A write starts only when the person asks for it (`submit`), is sent ONCE (a second call while one is running is ignored: `busy` is a ref, so a double click or a
+ * The state of ONE Staff Ops write, shared by the hooks below. A write starts only when the person asks for it (`submit`), is sent ONCE (a second call while one is running is ignored: `busy` is a ref, so a double click or a
  * second Enter can not start two), is never retried, and is never undone. The dialog can not be closed while it is on the wire, so its answer can not be lost behind a closed dialog. Nothing is changed on the screen before the
  * server answers (no optimistic update). A result that arrives after the screen is gone (another session, another page) is dropped. The outcome is one of: success (the server confirmed), refused (the contract's own refusal: nothing was
  * done), uncertain (it can not be said) and "not sent" (the call did not leave).
@@ -59,7 +60,7 @@ function useGuardedWrite() {
 }
 
 /**
- * Switching a service on or off: `open` (an explicit choice of ONE service and ONE action: the target is a snapshot, so another card can never be changed by mistake), `submit` (the reason and the end time of the form), `close`.
+ * Switching a service on or off: `open` (an explicit choice of ONE service and ONE action: the target is a snapshot, so another card can never be changed by mistake), `submit` (the reason, the end time and the incident of the form), `close`.
  * After a CONFIRMED success `onApplied` runs (the screen reads the six switches again); an uncertain outcome sends nothing more and offers the read, and a new attempt needs `open` again.
  * @param {{ onApplied: () => void }} options
  */
@@ -83,10 +84,10 @@ export function useServiceControlChange({ onApplied }) {
     setRefusal(null);
   }, [submitting, setRefusal]);
 
-  const submit = useCallback(({ reason, expiresLocal }) => {
+  const submit = useCallback(({ reason, expiresLocal, incidentId = null }) => {
     if (target === null) return;
     const local = typeof expiresLocal === 'string' ? expiresLocal.trim() : '';
-    const built = buildServiceChange({ action: target.action, reason, expiresAt: local === '' ? null : (jakartaLocalToOffset(local) ?? 'invalid') }, Date.now(), language);
+    const built = buildServiceChange({ action: target.action, reason, expiresAt: local === '' ? null : (jakartaLocalToOffset(local) ?? 'invalid'), incidentId }, Date.now(), language);
     if (!built.ok) {
       setProblems(built.problems);
       return;
@@ -152,4 +153,47 @@ export function useOutboxReplay({ onApplied }) {
 
   const refusedRefresh = refusal?.refreshHelps === true;
   return { target, open, close, submit, submitting, problems: { ...(refusal?.fields ?? {}), ...problems }, refusal, refusedRefresh, notice, dismissNotice: () => setNotice(null) };
+}
+
+/** The writes of the newer staff tools: how each form is checked and what it sends. `subject` is what the person chose (a grant, an incident, an action). */
+const ACTIONS = Object.freeze({
+  revokeRole: { build: buildReason, send: (grant, body) => getStaffOpsWriteApi().revokeRole({ userId: grant.user.userId, userRoleId: grant.userRoleId, ...body }) },
+  setUserStatus: { build: buildReason, send: ({ userId, status }, body) => getStaffOpsWriteApi().setUserStatus({ userId, status, ...body }) },
+  endSessions: { build: buildReason, send: ({ userId }, body) => getStaffOpsWriteApi().endSessions({ userId, ...body }) },
+  openIncident: { build: buildIncident, send: (_, body) => getStaffOpsWriteApi().openIncident(body) },
+  addIncidentStep: { build: buildIncidentStep, send: (incident, body) => getStaffOpsWriteApi().addIncidentStep({ incidentId: incident.incidentId, ...body }) },
+  switchAssistant: { build: buildReason, send: ({ action }, body) => getStaffOpsWriteApi().switchAssistant({ action, ...body }) },
+  approveAssistant: { build: buildReason, send: (_, body) => getStaffOpsWriteApi().approveAssistant(body) },
+});
+
+/**
+ * One of those writes: `open` names it and its subject (a snapshot), `submit` takes the values of the form, `close` leaves it. One request per confirmation, never repeated by the app.
+ * @param {{ onApplied: () => void }} options runs after a CONFIRMED success (the screen reads again)
+ */
+export function useStaffAction({ onApplied }) {
+  const [target, setTarget] = useState(null); // { name, subject }
+  const [problems, setProblems] = useState({});
+  const { language, submitting, refusal, setRefusal, notice, setNotice, run } = useGuardedWrite();
+  const show = (next) => {
+    if (submitting) return;
+    setRefusal(null);
+    setProblems({});
+    setTarget(next);
+  };
+  const submit = (values) => {
+    const { build, send } = ACTIONS[target.name];
+    const built = build(values, language);
+    setProblems(built.problems ?? {});
+    if (!built.ok) return;
+    run((generation) => send(target.subject, { ...built.body, generation }), {
+      kind: target.name,
+      onSuccess: () => ({ kind: 'success', ...target }),
+      onUncertain: () => ({ kind: 'uncertain', ...target }),
+      onDone: (outcome) => {
+        setTarget(null);
+        if (outcome === 'success') onApplied(); // only a CONFIRMED write reads again by itself; after an uncertain one the person asks
+      },
+    });
+  };
+  return { target, open: (name, subject = null) => { setNotice(null); show({ name, subject }); }, close: () => show(null), submit, submitting, problems: { ...(refusal?.fields ?? {}), ...problems }, refusal, notice, dismissNotice: () => setNotice(null) };
 }

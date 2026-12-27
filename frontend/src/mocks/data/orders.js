@@ -73,18 +73,21 @@ export const orders = deepFreeze([
   order({ orderId: 11, paperRunId: ACTIVE_RUN_ID, instrumentId: 1, side: 'BUY', quantity: 100, limitPrice: '5400.00', status: 'UNKNOWN', version: 3, sessionDate: '2026-12-10', submittedAt: '2026-12-10T06:50:00Z' }),
 ]);
 
+const settled = (dueDate) => ({ status: 'SETTLED', dueDate, dueAt: `${dueDate}T09:00:00Z`, settledAt: `${dueDate}T09:00:00Z` });
+const DUE = { status: 'PENDING', dueDate: '2026-12-14', dueAt: '2026-12-14T09:00:00Z', settledAt: null }; // T+2 of Thursday 10 December
+
 /** The fills by order id, oldest first; the later ones belong to the plans of orderSimulation.js. An order shows as many of them as its filledQuantity covers. */
 export const ILLUSTRATIVE_FILLS = deepFreeze({
-  1: [{ fillId: 1, quantity: 100, price: '3000.00', executedAt: '2026-11-09T02:34:00Z' }],
-  2: [{ fillId: 2, quantity: 100, price: '3060.00', executedAt: '2026-11-24T03:21:00Z' }],
-  3: [{ fillId: 3, quantity: 1000, price: '5000.00', executedAt: '2026-12-02T02:19:00Z' }],
+  1: [{ fillId: 1, quantity: 100, price: '3000.00', executedAt: '2026-11-09T02:34:00Z', settlement: settled('2026-11-11') }],
+  2: [{ fillId: 2, quantity: 100, price: '3060.00', executedAt: '2026-11-24T03:21:00Z', settlement: settled('2026-11-26') }],
+  3: [{ fillId: 3, quantity: 1000, price: '5000.00', executedAt: '2026-12-02T02:19:00Z', settlement: settled('2026-12-04') }],
   7: [
-    { fillId: 4, quantity: 200, price: '1240.00', executedAt: '2026-12-10T03:12:00Z' },
-    { fillId: 5, quantity: 300, price: '1250.00', executedAt: '2026-12-10T07:06:06Z' },
+    { fillId: 4, quantity: 200, price: '1240.00', executedAt: '2026-12-10T03:12:00Z', settlement: DUE },
+    { fillId: 5, quantity: 300, price: '1250.00', executedAt: '2026-12-10T07:06:06Z', settlement: DUE },
   ],
   8: [
-    { fillId: 6, quantity: 100, price: '5600.00', executedAt: '2026-12-10T07:06:05Z' },
-    { fillId: 7, quantity: 200, price: '5600.00', executedAt: '2026-12-10T07:06:10Z' },
+    { fillId: 6, quantity: 100, price: '5600.00', executedAt: '2026-12-10T07:06:05Z', settlement: DUE },
+    { fillId: 7, quantity: 200, price: '5600.00', executedAt: '2026-12-10T07:06:10Z', settlement: DUE },
   ],
 });
 

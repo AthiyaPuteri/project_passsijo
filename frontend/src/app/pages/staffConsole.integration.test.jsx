@@ -1,25 +1,24 @@
 // @vitest-environment jsdom
-import { act, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as mockAuth from '../../mocks/auth/index.js';
+import { apiPath, errorResponse } from '../../mocks/http.js';
 import { server } from '../../mocks/server.js';
-import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.js';
+import { resetAuthStoreForTests } from '../../stores/useAuthStore.js';
 import { resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
-import { sessionOf } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
 import { renderApp } from '../../test/routerHelpers.jsx';
 import { STAFF_USERS } from '../../test/staffFixtures.js';
 
-/**
- * Batch 21g: the Staff Console as one application. Who sees which menu item, what the landing page asks the server, what a direct address does without the grant, and what happens to the screen of one staff member when the session
- * becomes another one's (support, moderation, research, ADMIN, a member with every grant), through the real route tree, the guards, the layout and the mock behind them. The behaviour of the MOCK; the backend stays the judge.
- */
+/** The audit log, the role holders, the incidents and the learning assistant through the real routes, guards and the staff mock: what each role sees, and one write of each kind. */
 setupMockServer();
 let calls;
-const observe = ({ request }) => calls.push({ method: request.method, path: new URL(request.url).pathname.replace('/api/v1', '') });
-const staffCalls = () => calls.filter((call) => call.path.startsWith('/staff') || call.path.startsWith('/uploads'));
+const observe = ({ request }) => calls.push({ method: request.method, url: new URL(request.url) });
+const sent = (method) => calls.filter((call) => call.method === method && call.url.pathname.startsWith('/api/v1/staff')).map((call) => call.url.pathname.replace('/api/v1', ''));
 const FIRST = { timeout: 4000 };
+const REASON = 'Peran ini tidak lagi diperlukan';
 
 beforeEach(() => {
   resetAuthStoreForTests();
@@ -37,138 +36,184 @@ afterEach(() => {
 });
 
 const open = (path, username) => renderApp(path, { user: STAFF_USERS[username] });
-const switchTo = (username) => {
-  const user = STAFF_USERS[username];
-  const token = mockAuth.issueAccessToken(mockAuth.createSession({ userId: user.userId, mfaVerified: true }).sessionId).token;
-  act(() => { useAuthStore.getState().clearSession(); useAuthStore.getState().setSession(sessionOf(user, { accessToken: token })); });
-};
-const setGrants = (codes) => act(() => { useAuthStore.setState((state) => ({ user: { ...state.user, staffRoles: codes.map((code) => ({ code, expiresAt: null })) } })); });
-const sidebar = () => within_nav().map((link) => link.textContent);
-const within_nav = () => [...document.querySelectorAll('nav a[href^="/staff"]')];
+const list = (name) => screen.findByRole('list', { name }, FIRST);
+const titles = (records) => [...records.children].map((item) => item.querySelector('.font-bold').textContent);
+const dialog = async () => within(await screen.findByRole('dialog', {}, FIRST));
 
-describe('the landing page and the menu follow the grants', () => {
-  // UX-1B.3: the landing page now reads the figures of its panels, through the existing domain reads, only for the grants held.
-  const SUPPORT_READS = ['/staff/support/cases'];
-  const OPS_READS = ['/staff/ops/service-controls', '/staff/ops/status'];
-  const CASES = [
-    ['sinta_ops', ['Dukungan'], SUPPORT_READS],
-    ['moderator_dina', ['Moderasi'], ['/staff/moderation/queue']],
-    ['penerbit_hadi', ['Penerbitan Riset'], ['/staff/research/documents']],
-    ['ops_trading_aji', ['Kontrol Simulasi', 'Status Layanan'], OPS_READS],
-    ['ops_ai_maya', ['Kontrol Simulasi'], ['/staff/ops/service-controls']],
-    ['ops_keamanan_tio', ['Kontrol Simulasi', 'Status Layanan'], OPS_READS],
-    ['admin_bayu', ['Dukungan', 'Kontrol Simulasi', 'Status Layanan'], [...SUPPORT_READS, ...OPS_READS]],
-    ['staf_multi_sari', ['Moderasi', 'Dukungan'], [...SUPPORT_READS, '/staff/moderation/queue']],
-    ['staf_lain', [], []],
-    ['staf_semua_peran', ['Moderasi', 'Dukungan', 'Penerbitan Riset', 'Kontrol Simulasi', 'Status Layanan'], [...SUPPORT_READS, '/staff/moderation/queue', '/staff/research/documents', ...OPS_READS]],
-  ];
+describe('Log Audit', () => {
+  it('COMPLIANCE reads who did what, and narrows it by action and by day', async () => {
+    open('/staff/log-audit', 'kepatuhan_wira');
+    expect(titles(await list('Catatan audit'))).toHaveLength(6);
+    expect(screen.getByText('Halaman 1 dari 2, 12 catatan')).toBeInTheDocument();
+    await userEvent.selectOptions(screen.getByLabelText('Tindakan'), 'Mengubah saklar layanan');
+    await waitFor(() => expect(titles(screen.getByRole('list', { name: 'Catatan audit' }))).toEqual(['Mengubah saklar layanan', 'Mengubah saklar layanan']));
+    fireEvent.change(screen.getByLabelText('Sampai'), { target: { value: '2020-01-01' } });
+    expect(await screen.findByText('Tidak ada catatan', {}, FIRST)).toBeInTheDocument();
+    expect(calls.at(-1).url.searchParams.get('to')).toBe('2020-01-01T16:59:59.999Z');
+    expect(sent('POST')).toEqual([]);
+  });
 
-  it.each(CASES)('%s: the menu holds %j and the landing page asks the server only for %j', async (username, domains, asks) => {
-    open('/staff', username);
-    await screen.findByRole('heading', { level: 1 }, FIRST);
-    await new Promise((resolve) => { setTimeout(resolve, 150); });
-    const items = sidebar();
-    for (const domain of ['Moderasi', 'Dukungan', 'Penerbitan Riset', 'Kontrol Simulasi', 'Status Layanan']) expect(items.some((text) => text.includes(domain)), `${username} ${domain}`).toBe(domains.includes(domain));
-    expect([...new Set(staffCalls().map((call) => call.path))].sort()).toEqual([...asks].sort());
-    expect(staffCalls().every((call) => call.method === 'GET')).toBe(true); // the landing page never writes
+  it('keeps the range in order: a start after the end moves the end', async () => {
+    open('/staff/log-audit', 'kepatuhan_wira');
+    await list('Catatan audit');
+    fireEvent.change(screen.getByLabelText('Sampai'), { target: { value: '2026-12-01' } });
+    fireEvent.change(screen.getByLabelText('Sejak'), { target: { value: '2026-12-05' } });
+    expect(screen.getByLabelText('Sampai')).toHaveValue('2026-12-05');
   });
 });
 
-describe('a direct address without the grant', () => {
-  const EVERYONE = ['sinta_ops', 'moderator_dina', 'penerbit_hadi', 'penerbit_rina', 'ops_trading_aji', 'ops_ai_maya', 'ops_keamanan_tio', 'admin_bayu', 'staf_multi_sari', 'staf_lain', 'staf_semua_peran'];
-  const ALL = 'staf_semua_peran';
-  // who may open each address: written out here from the backend's grants, not taken from the app's own table
-  const PAGES = [
-    ['/staff/moderasi', '/staff/moderation', ['moderator_dina', 'staf_multi_sari', ALL]],
-    ['/staff/moderasi/revisi/202001', '/staff/moderation', ['moderator_dina', 'staf_multi_sari', ALL]],
-    ['/staff/dukungan', '/staff/support', ['sinta_ops', 'admin_bayu', 'staf_multi_sari', ALL]],
-    ['/staff/riset', '/staff/research', ['penerbit_hadi', 'penerbit_rina', ALL]],
-    ['/staff/riset/107', '/staff/research', ['penerbit_hadi', 'penerbit_rina', ALL]],
-    ['/staff/status-layanan', '/staff/ops', ['ops_trading_aji', 'ops_keamanan_tio', 'admin_bayu', ALL]],
-    ['/staff/kontrol-simulasi', '/staff/ops', ['ops_trading_aji', 'ops_ai_maya', 'ops_keamanan_tio', 'admin_bayu', ALL]],
-  ];
-
-  it.each(PAGES)('%s: nobody without the grant sees content or sends a request to that area; one rightful member does', async (path, area, owners) => {
-    const rightful = open(path, owners[0]);
-    await screen.findByRole('heading', { level: 1 }, FIRST);
-    await waitFor(() => expect(staffCalls().some((call) => call.path.startsWith(area))).toBe(true), FIRST);
-    rightful.unmount();
-    for (const username of EVERYONE.filter((name) => !owners.includes(name))) {
-      calls = [];
-      const view = open(path, username);
-      await screen.findByRole('heading', { level: 1 }, FIRST);
-      await new Promise((resolve) => { setTimeout(resolve, 100); });
-      expect(staffCalls().filter((call) => call.path.startsWith(area)), `${username} ${path}`).toEqual([]);
-      view.unmount();
-    }
+describe('Pemegang peran', () => {
+  it('ADMIN revokes the role of somebody else: the role is gone from the list and the audit log says it', async () => {
+    const view = open('/staff/peran-akses', 'admin_bayu');
+    await list('Daftar pemegang peran');
+    expect(screen.queryByRole('button', { name: 'Cabut Admin dari admin_bayu' })).toBeNull(); // never the own role
+    await userEvent.click(screen.getByRole('button', { name: 'Cabut Operasi AI dari ops_ai_maya' }));
+    const form = await dialog();
+    await userEvent.click(form.getByRole('button', { name: 'Cabut peran' }));
+    expect(sent('POST')).toEqual([]); // a reason is needed first
+    await userEvent.type(form.getByLabelText(/Alasan/), REASON);
+    await userEvent.click(form.getByRole('button', { name: 'Cabut peran' }));
+    expect(await screen.findByText('Peran dicabut', {}, FIRST)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Cabut Operasi AI dari ops_ai_maya' })).toBeNull());
+    expect(sent('POST')).toHaveLength(1);
+    view.unmount();
+    open('/staff/log-audit', 'admin_bayu');
+    expect(titles(await list('Catatan audit'))[0]).toBe('Mencabut peran staf');
   });
-});
 
-describe('a denial is not a logout', () => {
-  it('a grant taken away while a page is open turns the page into a refusal, keeps the session, and asks the server for nothing more', async () => {
-    open('/staff/moderasi', 'moderator_dina');
-    await screen.findAllByRole('link', { name: /^Tinjau / }, FIRST);
+  it('SECURITY_OPS sees the holders without a revoke button, and SUPPORT sees and asks nothing', async () => {
+    const view = open('/staff/peran-akses', 'ops_keamanan_tio');
+    await list('Daftar pemegang peran');
+    expect(screen.queryByRole('button', { name: /^Cabut/ })).toBeNull();
+    view.unmount();
     calls = [];
-    setGrants(['ADMIN']);
-    await waitFor(() => expect(screen.queryByRole('link', { name: /^Tinjau / })).not.toBeInTheDocument(), FIRST);
-    expect(useAuthStore.getState().status).toBe('authenticated');
-    expect(staffCalls().filter((call) => call.path.startsWith('/staff/moderation'))).toEqual([]);
-    setGrants(['ADMIN', 'MODERATOR']); // and a grant ADDED to the same session opens it again
-    await screen.findAllByRole('link', { name: /^Tinjau / }, FIRST);
-  });
-
-  it('a server that answers ROLE_REQUIRED on a read is worded as an access problem, not as a failure of the session', async () => {
-    open('/staff/dukungan', 'sinta_ops');
-    await screen.findAllByRole('link', { name: /^Kasus / }, FIRST);
-    mockAuth.setStaffGrantsForTests(STAFF_USERS.sinta_ops.userId, [{ code: 'MODERATOR', expiresAt: null }]); // the backend's grants changed; the profile on this screen did not
-    await userEvent.click(screen.getByRole('button', { name: 'Muat ulang' }));
-    expect(await screen.findByText(/Peran Anda tidak lagi mengizinkan membaca data ini/, {}, FIRST)).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent('Tidak bisa melihat portofolio setelah masuk'); // the older answer is not left on the screen as "stale"
-    expect(screen.queryByRole('link', { name: /^Kasus / })).not.toBeInTheDocument();
-    expect(useAuthStore.getState().status).toBe('authenticated');
+    open('/staff/peran-akses', 'sinta_ops');
+    await screen.findByRole('heading', { level: 1, name: 'Peran dan Akses' }, FIRST);
+    expect(screen.queryByRole('heading', { name: 'Pemegang peran' })).toBeNull();
+    expect(sent('GET')).toEqual([]);
   });
 });
 
-describe('one staff member after another, across the domains', () => {
-  it('SUPPORT, then MODERATOR, then RESEARCH_PUBLISHER, then ADMIN, then a member with every grant: nothing of the earlier one is on the screen, each menu is its own, and each page reads again', async () => {
-    open('/staff/dukungan', 'sinta_ops');
-    await screen.findAllByRole('link', { name: /^Kasus / }, FIRST);
-    expect(document.body).toHaveTextContent('Tidak bisa melihat portofolio setelah masuk');
-    switchTo('moderator_dina');
-    await waitFor(() => expect(document.body).not.toHaveTextContent('Tidak bisa melihat portofolio setelah masuk'), FIRST);
-    expect(screen.queryByRole('link', { name: /^Kasus / })).not.toBeInTheDocument();
-    expect(sidebar().some((text) => text.includes('Dukungan'))).toBe(false);
-    await userEvent.click(await screen.findByRole('link', { name: /Moderasi/ }, FIRST));
-    await screen.findAllByRole('link', { name: /^Tinjau / }, FIRST);
-    expect(document.body).toHaveTextContent('penulis @arif_s');
-    switchTo('penerbit_hadi');
-    await waitFor(() => expect(screen.queryByRole('link', { name: /^Tinjau / })).not.toBeInTheDocument(), FIRST);
-    expect(document.body).not.toHaveTextContent('penulis @arif_s');
-    expect(sidebar().some((text) => text.includes('Moderasi'))).toBe(false);
-    await userEvent.click(await screen.findByRole('link', { name: /Penerbitan Riset/ }, FIRST));
-    await screen.findAllByRole('link', { name: /Draf siap diajukan|Terbitan yang sudah ditarik|Draf dengan/ }, FIRST);
-    switchTo('admin_bayu');
-    await waitFor(() => expect(screen.queryByRole('link', { name: /Draf dengan file/ })).not.toBeInTheDocument(), FIRST);
-    expect(document.body).not.toHaveTextContent('Draf siap diajukan');
-    expect(sidebar().some((text) => text.includes('Penerbitan Riset'))).toBe(false);
-    await userEvent.click(await screen.findByRole('link', { name: /Dukungan/ }, FIRST));
-    await screen.findAllByRole('link', { name: /^Kasus / }, FIRST);
-    switchTo('staf_semua_peran');
-    await waitFor(() => expect(sidebar().some((text) => text.includes('Penerbitan Riset'))).toBe(true), FIRST);
-    await screen.findAllByRole('link', { name: /^Kasus / }, FIRST);
-    const asked = staffCalls().filter((call) => call.path === '/staff/support/cases');
-    expect(asked.length).toBeGreaterThanOrEqual(3); // each session read it for itself
+describe('Akun pengguna', () => {
+  const openAccount = async (name) => {
+    const field = await screen.findByRole('textbox', { name: 'Nama pengguna' }, FIRST);
+    await userEvent.clear(field);
+    await userEvent.type(field, `${name}{Enter}`);
+  };
+
+  it('SECURITY_OPS suspends a customer: the sessions end, the account cannot be used, and it can be reinstated', async () => {
+    const session = mockAuth.createSession({ userId: 2 });
+    open('/staff/peran-akses', 'ops_keamanan_tio');
+    await openAccount('pengguna_baru');
+    expect(await screen.findByText('pe***u', {}, FIRST)).toBeInTheDocument(); // a customer's name comes back masked
+    expect(screen.getByRole('button', { name: 'Keluarkan dari semua perangkat' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Tangguhkan akun' }));
+    const form = await dialog();
+    await userEvent.type(form.getByLabelText(/Alasan/), 'Laporan pengambilalihan akun');
+    await userEvent.click(form.getByRole('button', { name: 'Tangguhkan akun' }));
+    expect(await screen.findByText('Akun ditangguhkan', {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Pulihkan akun' }, FIRST)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Keluarkan dari semua perangkat' })).toBeNull(); // no session is left
+    expect(mockAuth.isSessionUsable(session.sessionId)).toBe(false);
+    expect(sent('PUT')).toEqual(['/staff/users/2/status']);
   });
 
-  it('a customer session after a staff session: no staff route answers it and nothing of the staff screen is left; a staff session after a customer sees no customer data', async () => {
-    open('/staff/riset', 'penerbit_hadi');
-    await screen.findAllByRole('link', { name: /Draf dengan/ }, FIRST);
-    const customer = mockAuth.findMockUserByUsername('raka_demo');
-    const token = mockAuth.issueAccessToken(mockAuth.createSession({ userId: customer.userId, mfaVerified: true }).sessionId).token;
-    calls = [];
-    act(() => { useAuthStore.getState().clearSession(); useAuthStore.getState().setSession(sessionOf({ userId: customer.userId, username: customer.username, role: 'CUSTOMER', status: 'ACTIVE', email: customer.email, emailVerified: true, staffRoles: [] }, { accessToken: token })); });
-    await waitFor(() => expect(screen.queryByRole('link', { name: /Draf dengan/ })).not.toBeInTheDocument(), FIRST);
-    expect(document.body).not.toHaveTextContent(/Draf dengan file|penerbit_hadi/);
-    expect(staffCalls().filter((call) => call.path.startsWith('/staff/research'))).toEqual([]);
+  it('signs a user out everywhere without suspending the account', async () => {
+    const session = mockAuth.createSession({ userId: 2 });
+    open('/staff/peran-akses', 'admin_bayu');
+    await openAccount('pengguna_baru');
+    await userEvent.click(await screen.findByRole('button', { name: 'Keluarkan dari semua perangkat' }, FIRST));
+    const form = await dialog();
+    await userEvent.type(form.getByLabelText(/Alasan/), 'Ponsel pengguna hilang');
+    await userEvent.click(form.getByRole('button', { name: 'Keluarkan dari semua perangkat' }));
+    expect(await screen.findByText('Semua sesi diakhiri', {}, FIRST)).toBeInTheDocument();
+    expect(mockAuth.isSessionUsable(session.sessionId)).toBe(false);
+    expect(mockAuth.findMockUserById(2).status).toBe('ACTIVE');
+  });
+
+  it('offers no change for a staff account to SECURITY_OPS, nor for the own account, and says when a name is unknown', async () => {
+    const view = open('/staff/peran-akses', 'ops_keamanan_tio');
+    await openAccount('moderator_dina');
+    expect(await screen.findByText('Peran Anda tidak dapat mengubah akun ini', {}, FIRST)).toBeInTheDocument();
+    await openAccount('tidak_ada');
+    expect(await screen.findByText('Akun tidak ditemukan', {}, FIRST)).toBeInTheDocument();
+    view.unmount();
+    open('/staff/peran-akses', 'admin_bayu');
+    await openAccount('admin_bayu');
+    expect(await screen.findByText('Peran Anda tidak dapat mengubah akun ini', {}, FIRST)).toBeInTheDocument();
+    expect([...sent('PUT'), ...sent('POST')]).toEqual([]);
+  });
+});
+
+describe('Insiden', () => {
+  it('records an incident, adds the step that closes it, and then offers no more steps', async () => {
+    open('/staff/insiden', 'ops_trading_aji');
+    expect(titles(await list('Daftar insiden'))).toEqual(['INC-DEMO-0041']);
+    await userEvent.click(screen.getByRole('button', { name: 'Catat insiden' }));
+    let form = await dialog();
+    await userEvent.selectOptions(form.getByLabelText(/Layanan/), 'Data pasar');
+    await userEvent.type(form.getByLabelText(/Ringkasan/), 'Harga berhenti diperbarui sejak pagi');
+    await userEvent.click(form.getByRole('button', { name: 'Catat insiden' }));
+    expect(await screen.findByText('Insiden dicatat', {}, FIRST)).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Lihat langkah INC-DEMO-0042' }, FIRST));
+    await userEvent.click(await screen.findByRole('button', { name: 'Tambah langkah' }, FIRST));
+    form = await dialog();
+    await userEvent.selectOptions(form.getByLabelText(/Langkah/), 'Ditutup');
+    await userEvent.type(form.getByLabelText(/Keterangan/), 'Harga kembali normal');
+    await userEvent.click(form.getByRole('button', { name: 'Tambah langkah' }));
+    expect(await screen.findByText('Langkah dicatat', {}, FIRST)).toBeInTheDocument();
+    await waitFor(() => expect(titles(screen.getByRole('list', { name: 'Daftar insiden' }))).toEqual(['INC-DEMO-0041'])); // closed: no longer under "Berjalan"
+    await userEvent.click(screen.getByRole('tab', { name: 'Semua' }));
+    expect(await screen.findByText('Harga kembali normal', {}, FIRST)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tambah langkah' })).toBeNull();
+    expect(sent('POST')).toEqual(['/staff/ops/incidents', '/staff/ops/incidents/42/events']);
+  });
+
+  it('a switch can name an open incident of the same service, and the incident then lists the switch', async () => {
+    const view = open('/staff/kontrol-simulasi', 'admin_bayu');
+    const card = (await screen.findByRole('heading', { level: 3, name: 'Posting komunitas' }, FIRST)).closest('li');
+    await userEvent.click(within(card).getByRole('button', { name: /Nyalakan/ }));
+    const form = await dialog();
+    await userEvent.selectOptions(await form.findByLabelText('Terkait insiden (opsional)', {}, FIRST), 'INC-DEMO-0041');
+    await userEvent.type(form.getByLabelText(/Alasan/), 'Spam sudah dibersihkan');
+    await userEvent.click(form.getByRole('button', { name: /^Nyalakan/ }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), FIRST);
+    view.unmount();
+    open('/staff/insiden', 'admin_bayu');
+    await userEvent.click(await screen.findByRole('button', { name: 'Lihat langkah INC-DEMO-0041' }, FIRST));
+    const steps = await list('Langkah INC-DEMO-0041');
+    expect(steps.children).toHaveLength(4); // two steps and one switch, then the new switch: the server's note about it says the same
+    expect(steps).not.toHaveTextContent(/opened for|Service switch/);
+  });
+});
+
+describe('Asisten belajar', () => {
+  it('is switched off with a reason; the demo assistant then does not answer', async () => {
+    open('/staff/kontrol-simulasi', 'ops_ai_maya');
+    await userEvent.click(await screen.findByRole('button', { name: 'Matikan asisten belajar' }, FIRST));
+    const form = await dialog();
+    await userEvent.type(form.getByLabelText(/Alasan/), 'Jawaban sedang diperiksa ulang');
+    await userEvent.click(form.getByRole('button', { name: 'Matikan asisten belajar' }));
+    expect(await screen.findByText('Asisten belajar dimatikan', {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Nyalakan asisten belajar' }, FIRST)).toBeInTheDocument();
+    expect(sent('PUT')).toEqual(['/staff/ai/capabilities/EDUCATION']);
+  });
+
+  it('a model whose newest evaluation did not pass is not approved, and the reason is said in words', async () => {
+    server.use(http.post(apiPath('/staff/ai/capabilities/EDUCATION/approval'), () => errorResponse({ status: 409, code: 'EVALUATION_NOT_PASSED', message: 'x' })));
+    open('/staff/kontrol-simulasi', 'ops_ai_maya');
+    await userEvent.click(await screen.findByRole('button', { name: 'Setujui model' }, FIRST));
+    const form = await dialog();
+    await userEvent.type(form.getByLabelText(/Alasan/), 'Hasil evaluasi sudah dibaca');
+    await userEvent.click(form.getByRole('button', { name: 'Setujui model' }));
+    expect(await form.findByText(/Evaluasi terbaru model ini belum lulus/, {}, FIRST)).toBeInTheDocument();
+    expect(sent('POST')).toHaveLength(1);
+  });
+
+  it('TRADING_OPS uses the switches but is not shown the assistant, and nothing is asked about it', async () => {
+    open('/staff/kontrol-simulasi', 'ops_trading_aji');
+    await screen.findByRole('heading', { level: 3, name: 'Data pasar' }, FIRST);
+    expect(screen.queryByRole('heading', { name: 'Asisten belajar' })).toBeNull();
+    expect(sent('GET')).toEqual(['/staff/ops/service-controls']);
   });
 });

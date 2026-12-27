@@ -5,6 +5,7 @@ import { useLanguage } from '../../i18n/index.js';
 import { translate } from '../../i18n/translate.js';
 import { getTransferApi, isTransfersEnabled } from '../../services/orderTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
+import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { newIdempotencyKey } from '../../utils/idempotencyKey.js';
 import { formatIDR } from '../../utils/money.js';
 import { buildTransferRequest, transferFingerprintOf } from '../../utils/transferContract.js';
@@ -75,7 +76,7 @@ export function useTransfer({ onSettled } = {}) {
       settle({ status: 'done', intent: null, notice: { tone: 'success', text: say(`${replayed ? 'replayed' : 'done'}.${transfer.direction}`, { amount: formatIDR(transfer.amount) }) } });
       return { ok: true };
     } catch (error) {
-      const { uncertain: isLost, tone, text, requestId } = describeTransferFailure(error, language);
+      const { uncertain: isLost, tone, text, requestId } = describeTransferFailure(error, language, usePreferencesStore.getState().maskBalances);
       const uncertain = isLost || (last === intent && error?.status === 401); // an expired sign-in says nothing about the FIRST send of this key
       settle({ status: uncertain ? 'uncertain' : 'failed', intent: uncertain ? intent : null, retry: uncertain ? input : null, notice: { tone, text, requestId } });
       return { ok: false };

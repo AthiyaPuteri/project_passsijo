@@ -90,7 +90,7 @@ describe('uploading a picture', () => {
   it('sends the raw file once, with its own type, and keeps the file id and its scan state', async () => {
     const file = new Blob([new Uint8Array([1, 2, 3])], { type: 'image/webp' });
     const { post, api } = writing({ fileId: 9001, status: 'PENDING', purpose: 'POST_ATTACHMENT', sha256: 'abc' });
-    expect(await api.uploadPicture({ file, generation: 4 })).toEqual({ fileId: 9001, status: 'PENDING' });
+    expect(await api.uploadFile({ file, generation: 4 })).toEqual({ fileId: 9001, status: 'PENDING' });
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith('/uploads', expect.any(ArrayBuffer), { auth: 'bearer', generation: 4, headers: { 'Content-Type': 'image/webp' } });
     expect([...new Uint8Array(post.mock.calls[0][1])]).toEqual([1, 2, 3]);
@@ -99,13 +99,13 @@ describe('uploading a picture', () => {
   it('a file that can no longer be read is not sent', async () => {
     const { post, api } = writing({ fileId: 1, status: 'CLEAN' });
     const gone = { type: 'image/png', arrayBuffer: () => Promise.reject(new DOMException('gone', 'NotReadableError')) };
-    await expect(api.uploadPicture({ file: gone, generation: 1 })).rejects.toMatchObject({ code: 'FILE_UNREADABLE' });
+    await expect(api.uploadFile({ file: gone, generation: 1 })).rejects.toMatchObject({ code: 'FILE_UNREADABLE' });
     expect(post).not.toHaveBeenCalled();
   });
 
   it('an answer without a usable file id may still have stored the file: it is said to be uncertain', async () => {
     for (const answer of [null, {}, { fileId: 0, status: 'CLEAN' }, { fileId: 3, status: 'GOOD' }]) {
-      await expect(writing(answer).api.uploadPicture({ file: new Blob([]), generation: 1 })).rejects.toMatchObject({ code: 'INVALID_RESPONSE', outcomeUncertain: true });
+      await expect(writing(answer).api.uploadFile({ file: new Blob([]), generation: 1 })).rejects.toMatchObject({ code: 'INVALID_RESPONSE', outcomeUncertain: true });
     }
   });
 });

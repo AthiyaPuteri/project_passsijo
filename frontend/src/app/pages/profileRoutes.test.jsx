@@ -140,11 +140,12 @@ describe('/app/profile, my own profile', () => {
     expect(writes).toEqual([]);
     await userEvent.type(screen.getByRole('textbox', { name: /Nama yang ditampilkan/ }), 'Raka Baru');
     await userEvent.type(screen.getByRole('textbox', { name: /Handle/ }), 'Raka_Baru');
+    await userEvent.click(screen.getByRole('radio', { name: 'Pasar' }));
     await press('Buat profil', within(main()));
     expect(await person('Raka Baru')).toBeInTheDocument();
-    expect(writes).toEqual([{ call: 'PUT /me/profile', body: { handle: 'raka_baru', displayName: 'Raka Baru', bio: null } }]);
+    expect(writes).toEqual([{ call: 'PUT /me/profile', body: { handle: 'raka_baru', displayName: 'Raka Baru', bio: null, coverCode: 'pasar' } }]);
     expect(screen.getByText('Profil tersimpan')).toBeInTheDocument();
-    expect(cover(main())).not.toBe('none');
+    expect(cover(main())).toBe('pasar');
   });
 
   it.each([['nadia_p', /sudah dipakai orang lain/], ['raka_resmi', /mirip akun resmi BIONS/]])('the handle %s is refused by the server at its field, and what was typed stays', async (handle, message) => {
@@ -194,7 +195,7 @@ describe('/app/community/profiles/:handle, a public profile', () => {
     expect(within(post).getByText('Diedit')).toBeInTheDocument();
     expect(await within(post).findByRole('img', { name: 'Gambar dari Dimas W.' })).toBeInTheDocument(); // its one picture is shown, not counted
     expect(within(post).queryByText(/lampiran/)).not.toBeInTheDocument();
-    expect(within(post).getByRole('link', { name: 'Cara membaca laporan keuangan emiten' })).toHaveAttribute('href', '/app/research/101?version=2');
+    expect(within(post).getByRole('link', { name: 'Sektor sintetis: membaca laporan keuangan BNSA dan BMDK' })).toHaveAttribute('href', '/app/research/104?version=1');
     expect(within(post).getByText('tidak lagi tersedia')).toBeInTheDocument();
     expect(screen.getByText('Disponsori oleh Sekolah Pasar Demo')).toBeInTheDocument();
   });

@@ -61,7 +61,7 @@ describe('what a reader is told', () => {
       expect(control, control.outerHTML.slice(0, 80)).toHaveAccessibleName();
       if (control.disabled) expect(control, control.textContent).toHaveAccessibleDescription();
     }
-    expect(screen.getAllByRole('button').filter((b) => b.disabled).map((b) => b.textContent.trim().replace(/\s+/g, ' '))).toEqual(['Mulai run baru', 'Lihat semua mutasi']);
+    expect(screen.getAllByRole('button').filter((b) => b.disabled).map((b) => b.textContent.trim().replace(/\s+/g, ' '))).toEqual(['Mulai run baru']);
   });
 
   it('every link and enabled button shows a focus ring (the shared focus style), so keyboard focus is visible', () => {

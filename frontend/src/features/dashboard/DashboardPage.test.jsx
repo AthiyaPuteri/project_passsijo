@@ -68,18 +68,34 @@ describe('the Beranda follows the FigCraft frame (prototype "Beranda · Nav atas
   it('the index card shows the last close, its change and the as-of notice', () => {
     show();
     const index = card('Indeks komposit simulasi');
-    expect(within(index).getByText('1.248,37')).toBeInTheDocument();
+    expect(within(index).getAllByText('1.248,37')).toHaveLength(2); // the level, and the top of the chart
     expect(within(index).getByText(/\+19,85 \(\+1,62%\)/)).toBeInTheDocument();
     expect(within(index).getByText('Penutupan 2 Mar 2026')).toBeInTheDocument();
+    expect(within(index).getByText('Penutupan indeks dari 26 Feb 2026 (1.230,00) sampai 2 Mar 2026 (1.248,37). Tertinggi 1.248,37, terendah 1.228,52.')).toBeInTheDocument();
     expect(within(index).getByText('Data indeks terakhir per 2 Mar 2026. Angka ini bisa berbeda dengan kondisi simulasi hari ini.')).toBeInTheDocument();
   });
 
-  it('the index history is not read yet: no empty chart area and no invented series', () => {
-    show();
+  it('the index history: another range cuts the same levels again; one level is not drawn as a line; without a history there is no chart', async () => {
+    const closes = [{ date: '2025-06-02', close: '1000.0000' }, { date: '2025-06-03', close: '1300.0000' }, { date: '2026-03-02', close: '1248.3700' }];
+    const view = show({ indexHistory: ready(closes) });
     const index = card('Indeks komposit simulasi');
-    expect(within(index).queryByText(/belum tersedia/i)).not.toBeInTheDocument();
-    expect(index.querySelector('path, polyline, line')).toBeNull();
-    expect(within(index).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(index).getByText('Belum ada riwayat pada rentang ini')).toBeInTheDocument(); // one month back there is only the newest level
+    await userEvent.setup().click(within(index).getByRole('radio', { name: '1 thn' }));
+    expect(within(index).getByText(/dari 2 Jun 2025 \(1\.000,00\) sampai 2 Mar 2026/)).toBeInTheDocument();
+    view.unmount();
+    show({ indexHistory: empty() });
+    expect(within(card('Indeks komposit simulasi')).queryByRole('radio')).not.toBeInTheDocument();
+  });
+
+  it('the market of the day: stocks up, down and unchanged, with value, volume and trades; a day without prices has no summary', () => {
+    const view = show();
+    const index = card('Indeks komposit simulasi');
+    for (const [term, value] of [['Saham naik', '2'], ['Saham turun', '1'], ['Tetap', '1'], ['Nilai transaksi', 'Rp9.915.254.000,00'], ['Volume', '2.941.700 lembar'], ['Frekuensi', '1.131 kali']]) {
+      expect(within(index).getByText(term).parentElement.querySelector('dd').textContent.replace(/\s/g, ' '), term).toContain(value);
+    }
+    view.unmount();
+    show({ marketSummary: empty() });
+    expect(within(card('Indeks komposit simulasi')).queryByText('Saham naik')).not.toBeInTheDocument();
   });
 
   it('the index card has no control that can not be used and no row that never has a value', () => {

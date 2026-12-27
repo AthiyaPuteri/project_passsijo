@@ -29,7 +29,7 @@ export function TransferReviewDialog({ direction, amount, account, cash, after, 
         <p id={`${id}-text`} role="status" className="mt-1 text-body text-ink-2">{t(sending ? 'review.sending' : 'review.text')}</p>
       </div>
       <dl className="flex flex-col gap-3 rounded-md bg-bg p-4 text-body sm:p-5">
-        <DetailRow label={t('review.amount')}><MoneyText value={amount} className="font-bold" /></DetailRow>
+        <DetailRow label={t('review.amount')}><MoneyText value={amount} isPrice className="font-bold" /></DetailRow>
         {account ? <DetailRow label={t(direction === 'TOP_UP' ? 'review.to' : 'review.from')}>{account}</DetailRow> : null}
         <DetailRow label={t('review.cashNow')}><MoneyText value={cash} /></DetailRow>
         {after ? <DetailRow label={t('review.cashAfter')}><MoneyText value={after} className="font-bold" /></DetailRow> : null}

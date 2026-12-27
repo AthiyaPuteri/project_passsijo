@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
-import { Button, Icon, MockDataBadge, ModeSwitch } from '../../components/index.js';
+import { Button, Icon, MockDataBadge, ModeSwitch, StatusBadge } from '../../components/index.js';
 import { getConfig } from '../../config.js';
 import { AssistantChat } from '../../features/education/AssistantChat.jsx';
 import { PantauanContext } from '../../features/market/pantauanContext.js';
@@ -12,6 +12,7 @@ import { useNotificationFeed } from '../../features/notifications/useNotificatio
 import { useT } from '../../i18n/index.js';
 import { isAiEnabled } from '../../services/educationApi.js';
 import { CUSTOMER_NAV } from '../navigation.js';
+import { ListLink } from '../ReturnLink.jsx';
 import { usePageEntrance } from '../usePageEntrance.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { AccountMenu } from './AccountMenu.jsx';
@@ -21,7 +22,7 @@ import { SiteFooter } from './SiteFooter.jsx';
 import { NotificationMenu } from './NotificationMenu.jsx';
 import { useOverlayMenu } from './useOverlayMenu.js';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ListLink {...props} />;
 const FRAME = 'mx-auto w-full max-w-[1440px] px-4 md:px-6 xl:px-20';
 
 /**
@@ -33,7 +34,7 @@ const FRAME = 'mx-auto w-full max-w-[1440px] px-4 md:px-6 xl:px-20';
  * strip (Batch 10d: ONE read of the customer's watchlists, drawn by PantauanStrip, and shared with Pasar and Detail saham through PantauanContext), the page, and the disclaimer.
  * The layout is only ever rendered for a signed-in customer (the route guard), so the read starts and stops with that session.
  *
- * The simulation strip (SimulationBanner) is not drawn (2026-12-22, at the owner's request); the header's ModeSwitch still says "Simulasi".
+ * The simulation strip (SimulationBanner) is not drawn (2026-12-22, at the owner's request); the header still says "Simulasi": the ModeSwitch from 1280px, a small badge under the logo below that.
  * MockDataBadge (where the data comes from) appears only while the mock API is in use.
  * The learning assistant (AssistantChat) is drawn only in a build that switches it on: its round button from 1280px, where the margin has room for it, and an entry of the menu below that. A page opens it with the function in the Outlet's context, which is undefined when there is no assistant.
  */
@@ -58,9 +59,13 @@ export function CustomerLayout() {
       </a>
       <header ref={boxRef} onBlur={onBlur} className="relative bg-panel">
         <div className={`${FRAME} flex flex-wrap items-center gap-x-4 gap-y-2 py-3 xl:flex-nowrap`}>
-          <Link to="/app" aria-label={t('home')} className="focus-ring inline-flex min-h-11 shrink-0 items-center rounded-sm">
-            <BrandLogo />
-          </Link>
+          {/* the badge sits under the logo (a phone has no room beside it) and the negative margin keeps the header at 4.25rem */}
+          <div className="flex shrink-0 flex-col items-start max-xl:-my-1.5">
+            <Link to="/app" aria-label={t('home')} className="focus-ring inline-flex min-h-11 items-center rounded-sm">
+              <BrandLogo />
+            </Link>
+            <StatusBadge tone="simulasi" className="-mt-1.5 !min-h-0 !py-0 xl:hidden">{t('simulation')}</StatusBadge>
+          </div>
 
           <div className="ml-auto flex items-center gap-3 xl:order-3 xl:ml-0">
             <NotificationMenu />

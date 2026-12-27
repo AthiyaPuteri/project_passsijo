@@ -4,7 +4,7 @@ import { buildAllocation, buildEquity, buildHoldings, buildRun, isPerformanceCon
 const NOW = '2026-12-10T07:06:00Z';
 const performance = (over = {}) => ({
   accountId: 1, paperRunId: 2, asOf: NOW, valuationComplete: true, valuationStale: false, settledCash: '4992500.00', unsettledSellReceivables: '0.00', unsettledBuyPayables: '248372.00',
-  marketValue: '5750000.00', totalEquity: '10494128.00', netContributions: '10000000.00', netProfitLoss: '494128.00', realizedProfitLoss: '0.00', unrealizedProfitLoss: '494128.00',
+  marketValue: '5750000.00', totalEquity: '10494128.00', netContributions: '10000000.00', netProfitLoss: '494128.00', realizedProfitLoss: '0.00', unrealizedProfitLoss: '494128.00', returnPercent: '4.94',
   holdings: [{ instrumentId: 1, symbol: 'BNSA', totalQuantity: 1000, price: '5500.00', priceAsOf: NOW, isStale: false, marketValue: '5500000.00', unrealizedProfitLoss: '492500.00' }], ...over,
 });
 const cash = { settledCash: '4992500.00', buyingPower: '3427155.50', withdrawableCash: '3427155.50' };
@@ -15,7 +15,7 @@ describe('the equity card is COPIED from the contract fields, never computed', (
     expect(equity.totalEquity).toBe('10494128.00');
     expect(equity.cash).toEqual({ settled: '4992500.00', buyingPower: '3427155.50', withdrawable: '3427155.50' });
     expect(equity.stocks).toEqual({ marketValue: '5750000.00', payableUnsettled: '248372.00', receivableUnsettled: '0.00' });
-    expect(equity.profitLoss).toEqual({ unrealized: '494128.00', realized: '0.00', returnPercent: null });
+    expect(equity.profitLoss).toEqual({ unrealized: '494128.00', realized: '0.00', returnPercent: '4.94' });
   });
 
   it('the formula line appears only when the contract identities hold for the numbers that came', () => {

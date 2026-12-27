@@ -1,7 +1,7 @@
 import { http } from 'msw';
 import { FEED_SCOPES, isTopicSlug } from '../../utils/postContract.js';
 import { isProfileHandle } from '../../utils/profileContract.js';
-import { editPost, listFollows, listRevisions, listTopics, profileExists, readAttachment, readMyProfile, readPost, readProfile, receiveUpload, refuseInvalidWrite, reportPost, saveMyProfile, setReaction, setRelation, visiblePosts, visibleReplies, writePost } from '../communityState.js';
+import { deletePost, editPost, listFollows, listRevisions, listTopics, profileExists, readAttachment, readMyProfile, readPost, readProfile, receiveUpload, refuseInvalidWrite, reportPost, saveMyProfile, setReaction, setRelation, visiblePosts, visibleReplies, writePost } from '../communityState.js';
 import { findMockUserById } from '../auth/index.js';
 import { apiPath, errorResponse, fieldIssue, jsonResponse, notFound, paginate, parseId, readPagination, validationError } from '../http.js';
 import { withScenario } from '../scenarios.js';
@@ -12,18 +12,18 @@ import { authenticateBearer } from './bearer.js';
  *
  *   GET  /feed?scope&topic&page&pageSize           published top-level posts, newest first
  *   GET  /community/topics
- *   POST /posts, GET and PUT /posts/{id}           write, read and edit a post or reply (the contract has no route that deletes one)
+ *   POST /posts, GET, PUT, DELETE /posts/{id}      write, read, edit and delete a post or reply
  *   GET, POST /posts/{id}/replies                  oldest first; answer a post
  *   GET  /me/profile, PUT /me/profile              my profile (404 until there is one); create or change it
  *   GET  /profiles/{handle}, /profiles/{handle}/posts, /profiles/{handle}/followers, /profiles/{handle}/following
  *   PUT, DELETE /profiles/{handle}/follow, /profiles/{handle}/block, /posts/{id}/reaction
  *   POST /posts/{id}/reports
- *   POST /uploads                                  the raw file of a picture (PNG, JPEG, WebP), for a post to name
- *   GET  /posts/{id}/attachments/{attachmentId}    the picture of a post
+ *   POST /uploads                                  the raw file of a picture (PNG, JPEG, WebP) or a PDF, for a post to name
+ *   GET  /posts/{id}/attachments/{attachmentId}    a picture or PDF of a post
  *
  *   GET  /posts/{id}/revisions                     the revisions of a post this reader may see, oldest first (Batch 20c; read only)
  *
- * Research links are not mocked for writing; a post's picture is (POST /uploads, then its fileId in the post; GET /posts/{id}/attachments/{id} gives it back). What changes is kept in src/mocks/communityState.js.
+ * A post's files are mocked too (POST /uploads, then its fileId in the post; GET /posts/{id}/attachments/{id} gives it back). What changes is kept in src/mocks/communityState.js.
  *
  * FAIL-CLOSED (Batch 20c, COM-01; backend/src/modules/community read only): every route first asks the Bearer check of handlers/bearer.js: no token 401 AUTH_REQUIRED, a token the mock never issued 401 TOKEN_INVALID, an expired one 401
  * TOKEN_EXPIRED, an ended session 401 SESSION_ENDED. There is NO fallback to the dataset's customer any more (the old `userId ?? USER_ID` was the permissive pattern of ASUMSI A40). READING is for every signed-in user, staff included (a staff
@@ -123,6 +123,7 @@ export const communityHandlers = [
   })),
   http.get(apiPath('/posts/:postId'), onPost(({ userId, postId }) => readPost(userId, postId))),
   http.put(apiPath('/posts/:postId'), onPost(async ({ request, userId, postId }) => editPost(userId, postId, await bodyOf(request)), WRITES_OF('edit'))),
+  http.delete(apiPath('/posts/:postId'), onPost(({ userId, postId }) => deletePost(userId, postId), WRITES)),
   http.get(apiPath('/posts/:postId/revisions'), onPost(({ userId, postId }) => listRevisions(userId, postId))),
   http.get(
     apiPath('/posts/:postId/replies'),

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { checkProfileInput, isProfileHandle, normalizeMyProfile, normalizeProfilePosts, normalizePublicProfile, normalizeReactions, normalizeRelation } from './profileContract.js';
 
 const profile = (changes = {}) => ({
-  handle: 'nadia_p', displayName: 'Nadia P.', bio: null, badge: 'NONE', joinedAt: '2026-08-03T04:30:00Z', stats: { followers: 1, following: 2, posts: 3 }, isMe: false,
+  handle: 'nadia_p', displayName: 'Nadia P.', bio: null, badge: 'NONE', coverCode: null, joinedAt: '2026-08-03T04:30:00Z', stats: { followers: 1, following: 2, posts: 3 }, isMe: false,
   relation: { handle: 'nadia_p', following: false, followedBy: true, blocking: false }, ...changes,
 });
 const post = (changes = {}) => ({
@@ -16,7 +16,8 @@ const page = (data) => ({ data, page: 1, pageSize: 5, total: data.length });
 describe('a profile', () => {
   it('keeps what the contract gives and drops the rest', () => {
     expect(normalizePublicProfile(profile({ userId: 9, email: 'x@example.test' }))).toEqual(profile());
-    expect(normalizeMyProfile({ handle: 'raka', displayName: 'Raka', bio: 'hai', badge: 'NONE', createdAt: '2026-08-03T04:30:00Z' })).toEqual({ handle: 'raka', displayName: 'Raka', bio: 'hai', badge: 'NONE' });
+    expect(normalizeMyProfile({ handle: 'raka', displayName: 'Raka', bio: 'hai', badge: 'NONE', coverCode: 'pasar', createdAt: '2026-08-03T04:30:00Z' })).toEqual({ handle: 'raka', displayName: 'Raka', bio: 'hai', badge: 'NONE', coverCode: 'pasar' });
+    expect(normalizePublicProfile(profile({ coverCode: 'hutan' })).coverCode).toBeNull(); // a cover this version does not have
   });
 
   it('a relation is null for my own profile and for a viewer without one', () => {
@@ -36,7 +37,7 @@ describe('the posts of a profile', () => {
   it('keeps the revision, the text as plain text, and the numbers', () => {
     const { posts, total } = normalizeProfilePosts(page([post()]), 'nadia_p');
     expect(total).toBe(1);
-    expect(posts[0]).toMatchObject({ postId: 7, revisionNo: 3, edited: true, body: '<b>halo</b>', attachmentCount: 1, symbols: ['BNSA'], reactions: { LIKE: 1, USEFUL: 0 }, myReaction: 'LIKE' });
+    expect(posts[0]).toMatchObject({ postId: 7, revisionNo: 3, edited: true, body: '<b>halo</b>', files: [{ status: 'CLEAN' }], symbols: ['BNSA'], reactions: { LIKE: 1, USEFUL: 0 }, myReaction: 'LIKE' });
   });
 
   it('a research link that is no longer available has no document, even when the server sends one', () => {
@@ -58,21 +59,21 @@ describe('the posts of a profile', () => {
 describe('the files of a post', () => {
   const read = (attachments, changes = {}) => normalizeProfilePosts(page([post({ attachments, ...changes })]), 'nadia_p').posts[0];
 
-  it('shows its first picture and counts the other files; others see clean files without a state or file id', () => {
+  it('shows its first picture and lists the other files; others see clean files without a state or file id', () => {
     const answer = read([{ attachmentId: 1, type: 'application/pdf', sizeBytes: 10 }, { attachmentId: 2, type: 'image/PNG', sizeBytes: 20, url: 'https://elsewhere.example/x.png' }, { attachmentId: 3, type: 'image/jpeg' }]);
     expect(answer.image).toEqual({ attachmentId: 2, type: 'image/png', status: 'CLEAN', fileId: null }); // the address is made from the ids, never taken from the answer
-    expect(answer.attachmentCount).toBe(2);
+    expect(answer.files.map((file) => file.attachmentId)).toEqual([1, 3]);
     expect(answer.attachments.map((file) => file.attachmentId)).toEqual([1, 2, 3]);
   });
 
-  it('the writer sees the scan state and the file ids; a deleted file is neither shown nor counted', () => {
+  it('the writer sees the scan state and the file ids; a deleted file is neither shown nor listed', () => {
     const answer = read([{ attachmentId: 4, type: 'image/png', status: 'DELETED', fileId: 40 }, { attachmentId: 5, type: 'image/webp', status: 'PENDING', fileId: 50 }], { isMine: true });
     expect(answer.image).toEqual({ attachmentId: 5, type: 'image/webp', status: 'PENDING', fileId: 50 });
-    expect(answer.attachmentCount).toBe(0);
+    expect(answer.files).toEqual([]);
   });
 
-  it('no picture, no count; an unknown scan state or an impossible id makes the answer unreadable', () => {
-    expect(read([])).toMatchObject({ image: null, attachmentCount: 0, attachments: [] });
+  it('no picture, no files; an unknown scan state or an impossible id makes the answer unreadable', () => {
+    expect(read([])).toMatchObject({ image: null, files: [], attachments: [] });
     for (const bad of [[{ attachmentId: 1, type: 'image/png', status: 'MAYBE' }], [{ attachmentId: 0, type: 'image/png' }], [{ attachmentId: 1, type: 'image/png', fileId: -2 }], {}]) {
       expect(() => read(bad)).toThrow(TypeError);
     }

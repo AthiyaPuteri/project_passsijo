@@ -4,10 +4,12 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as mockAuth from '../../mocks/auth/index.js';
+import { quotes } from '../../mocks/data/quotes.js';
 import { resetScenario } from '../../mocks/scenarios.js';
 import { server } from '../../mocks/server.js';
 import { UNRESOLVED_ORDERS_KEY } from '../../services/unresolvedOrderStore.js';
 import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.js';
+import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { resetWorkspaceStoreForTests, useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER } from '../../test/authFixtures.js';
 import { createFakeLockManager, installLocks } from '../../test/fakeLocks.js';
@@ -351,4 +353,40 @@ describe('no secure random generator (a page that is not https)', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('tidak ada yang terkirim');
     expect(posts()).toEqual([]);
   });
+});
+
+describe('a price that is too old while the market is open', () => {
+  it.each([['the server said so', { isStale: true }], ['the time ran out on the page', { ageSeconds: 299 }]])('%s: it has to be refreshed first, then the order can be agreed to and sent', async (_, first) => {
+    let reads = 0;
+    server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ ...quotes[0], ...(reads++ === 0 ? first : {}) })));
+    const { user, dialog } = await review();
+    expect(line(dialog, 'Akun')).toHaveTextContent(/Run 2/);
+    expect(line(dialog, 'Saham')).toHaveTextContent('PT Bank Nusa Sentosa Tbk');
+    expect(await within(dialog).findByText('Harga terakhir sudah lama, jadi perbarui dulu sebelum mengirim', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Kirim order beli' })).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Perbarui harga' }));
+    const agree = await within(dialog).findByRole('checkbox');
+    expect(agree).not.toBeChecked();
+    await user.click(agree);
+    await user.click(within(dialog).getByRole('button', { name: 'Kirim order beli' }));
+    await waitFor(() => expect(posts()).toHaveLength(1));
+  });
+});
+
+it('hidden balances: the buying power is hidden in the ticket and the review, the terms of the order are not', async () => {
+  usePreferencesStore.getState().setPreferences({ maskBalances: true });
+  try {
+    const { user, p, dialog } = await review();
+    expect(line(p, 'Daya beli')).toHaveTextContent('Rp••••••');
+    expect(p).toHaveTextContent('Lot terbanyak yang cukup dengan daya beli');
+    expect(line(dialog, 'Daya beli')).toHaveTextContent('Rp••••••');
+    expect(line(dialog, 'Harga limit')).toHaveTextContent('Rp5.500,00');
+    await waitFor(() => expect(line(dialog, 'Total dana ditahan')).toHaveTextContent('Rp2.754.125,00'));
+    await user.click(within(dialog).getByRole('button', { name: 'Ubah order' }));
+    await user.click(within(p).getByRole('button', { name: 'Tampilkan saldo' }));
+    expect(line(p, 'Daya beli')).toHaveTextContent(/\d/);
+  } finally {
+    usePreferencesStore.getState().setPreferences({ maskBalances: false });
+  }
 });

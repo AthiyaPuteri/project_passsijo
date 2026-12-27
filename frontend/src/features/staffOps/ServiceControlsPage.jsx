@@ -12,7 +12,7 @@ export const CONTROLS_HEADING_ID = 'staff-controls-heading';
  *
  * @param {{ roleText?: string, read: { status: string, data: any[] | null, error: any, retry: () => void, refreshing: boolean, retrying: boolean, stale: boolean }, canSwitch: (serviceCode: string) => boolean, writing: boolean, notice: object | null, onSwitch: Function, onDismissNotice: () => void }} props
  */
-export function ServiceControlsPage({ roleText, read, canSwitch, writing, notice, onSwitch, onDismissNotice }) {
+export function ServiceControlsPage({ roleText, read, canSwitch, writing, notice, onSwitch, onDismissNotice, children }) {
   const t = useT(OPS_MESSAGES);
   const ready = read.status === 'ready';
   return (
@@ -26,6 +26,7 @@ export function ServiceControlsPage({ roleText, read, canSwitch, writing, notice
           {read.data.map((control) => <ServiceControlCard key={control.serviceCode} control={control} canSwitch={canSwitch(control.serviceCode)} disabled={writing} onSwitch={onSwitch} />)}
         </ul>
       ) : null}
+      {children}
     </div>
   );
 }

@@ -25,8 +25,8 @@ describe('who does what on the community pages', () => {
     for (const file of folder) expect(read(file), file).not.toMatch(/localStorage|sessionStorage|\bset(Timeout|Interval)\s*\(|usePolling|\bfetch\s*\(/);
   });
 
-  it('three hooks (the page, the post, the holdings the affiliation starts from), the edit history and the sender reach the data; posts, replies and edits are written by the sender only', () => {
-    expect(folder.filter((p) => importsOf(p).some((i) => /services\/|stores\//.test(i))).sort()).toEqual(['src/features/community/useCommunityPage.js', 'src/features/community/useHeldSymbols.js', 'src/features/community/usePostDetail.js', 'src/features/community/usePostRevisions.js', 'src/features/community/writing.js']);
+  it('four hooks (the page, the post, the research a post can cite, the holdings the affiliation starts from), the edit history and the sender reach the data; posts, replies and edits are written by the sender only', () => {
+    expect(folder.filter((p) => importsOf(p).some((i) => /services\/|stores\//.test(i))).sort()).toEqual(['src/features/community/useCitableResearch.js', 'src/features/community/useCommunityPage.js', 'src/features/community/useHeldSymbols.js', 'src/features/community/usePostDetail.js', 'src/features/community/usePostRevisions.js', 'src/features/community/writing.js']);
     expect(app.filter((p) => /\.(createPost|createReply|editPost)\(/.test(read(p)))).toEqual(['src/features/community/writing.js']);
     expect(read('src/features/community/writing.js').match(/\.(createPost|createReply|editPost)\(/g)).toHaveLength(3); // each is sent at one place, once
   });

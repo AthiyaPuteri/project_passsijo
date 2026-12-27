@@ -11,14 +11,14 @@ const opensOf = (code) => STAFF_DOMAIN_PAGES.filter((page) => STAFF_PAGES[page].
 
 /**
  * "Peran dan Akses" (FigCraft "Peran dan akses"): what THIS person can open now, from the profile of the session (GET /me): the user name and the ACTIVE grants, and a table of which role opens which module, drawn from the same table
- * as the menu and the route guard (so it cannot drift from them). Read only, and nothing here changes a role: making, changing, giving or taking away a role is not offered by the server to this console, and the page says so. A grant
+ * as the menu and the route guard (so it cannot drift from them). Read only: giving a role is not offered by the server to this console, and the page says so. `children` is the list of who holds which role, for the people who may see it. A grant
  * this app does not know is shown as "Peran lain" with its code as plain text; it opens no page. It fetches nothing.
  *
  * @param {object} props
  * @param {string} props.username
  * @param {{ known: string[], unknown: string[] }} props.grants see readStaffGrants
  */
-export function StaffAccessPage({ username, grants }) {
+export function StaffAccessPage({ username, grants, children }) {
   const t = useT(STAFF_MESSAGES);
   const language = useLanguage();
   const held = STAFF_GRANTS.filter((code) => grants.known.includes(code));
@@ -60,7 +60,7 @@ export function StaffAccessPage({ username, grants }) {
           <CardHead icon="admin-panel-settings" id="peran-modul" title={t('access.table')} />
           <p className="text-label text-ink-2">{t('access.adminNote', { pages: adminPages })}</p>
           <div role="region" aria-label={t('access.scroll')} tabIndex={0} className="focus-ring relative overflow-x-auto rounded-sm">
-            <table className="w-full min-w-[500px] table-fixed border-collapse text-left text-label">
+            <table className="w-full min-w-[600px] table-fixed border-collapse text-left text-label">
               <caption className="sr-only">{t('access.caption')}</caption>
               <thead>
                 <tr className="border-b border-line align-bottom">
@@ -96,6 +96,7 @@ export function StaffAccessPage({ username, grants }) {
           </div>
         </section>
       </div>
+      {children}
     </div>
   );
 }

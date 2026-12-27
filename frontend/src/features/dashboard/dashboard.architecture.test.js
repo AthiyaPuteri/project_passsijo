@@ -16,7 +16,7 @@ const importsOf = (p) => [...read(p).matchAll(/(?:from|import)\s*\(?\s*['"]([^'"
 describe('Batch 9a/9b: the Beranda is presentation on top of a data layer', () => {
   it('has the expected files in src/features/dashboard: no fixture, no preview, no chart of an invented series', () => {
     expect(dashboard.map((p) => p.split(sep).pop()).sort()).toEqual([
-      'CommunityCard.jsx', 'DashboardHero.jsx', 'DashboardLink.jsx', 'DashboardPage.jsx', 'EquityCard.jsx', 'IndexCard.jsx', 'Missing.jsx', 'NextStepCards.jsx',
+      'CommunityCard.jsx', 'DashboardHero.jsx', 'DashboardLink.jsx', 'DashboardPage.jsx', 'EquityCard.jsx', 'IndexCard.jsx', 'IndexHistory.jsx', 'Missing.jsx', 'NextStepCards.jsx',
       'Panel.jsx', 'PositionsCard.jsx', 'RecentOrdersCard.jsx', 'ResearchCard.jsx', 'SectionView.jsx', 'dashboardFormat.js', 'dashboardLinks.js', 'dashboardModel.js',
       'messages.js', 'useDashboardData.js',
     ]);
@@ -38,7 +38,7 @@ describe('Batch 9a/9b: the Beranda is presentation on top of a data layer', () =
     expect(users).toEqual(['src/features/dashboard/useDashboardData.js']);
     expect(importsOf('src/features/dashboard/useDashboardData.js').sort()).toEqual([
       '../../hooks/requestContext.js', '../../hooks/syncWorkspaceAccounts.js', '../../hooks/useReadResource.js', '../../i18n/index.js', '../../services/readTransport.js', '../../stores/useAuthStore.js', '../../stores/useWorkspaceStore.js',
-      './dashboardModel.js', 'react',
+      '../market/chartRanges.js', './dashboardModel.js', 'react',
     ]);
   });
 

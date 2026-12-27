@@ -42,8 +42,8 @@ describe('Batch 19b/19c: the customer Support feature', () => {
 
   it('the router lives only in src/app: the routes supply the links and the two pages through one context', () => {
     expect(all.filter((file) => /^src\/features\//.test(file) && !isTest(file) && /from\s+['"]react-router/.test(readFileSync(join(root, file), 'utf8')) && file.startsWith('src/features/support/'))).toEqual([]);
-    expect(importsOf('src/app/pages/SupportRoute.jsx').sort()).toEqual(['../../features/support/SupportPage.jsx', '../../features/support/supportLinks.js', '../../features/support/useOpenSupportCase.js', '../../features/support/useSupportCases.js', '../../utils/pageParam.js', 'react', 'react-router']);
-    expect(importsOf('src/app/pages/SupportCaseRoute.jsx').sort()).toEqual(['../../features/support/SupportCasePage.jsx', '../../features/support/supportLinks.js', '../../features/support/useReplySupportCase.js', '../../features/support/useSupportCase.js', '../../utils/identifiers.js', './NotFoundPage.jsx', 'react-router']);
+    expect(importsOf('src/app/pages/SupportRoute.jsx').sort()).toEqual(['../../features/support/SupportPage.jsx', '../../features/support/supportLinks.js', '../../features/support/useOpenSupportCase.js', '../../features/support/useSupportCases.js', '../../utils/pageParam.js', '../ReturnLink.jsx', 'react', 'react-router']);
+    expect(importsOf('src/app/pages/SupportCaseRoute.jsx').sort()).toEqual(['../../features/support/SupportCasePage.jsx', '../../features/support/supportLinks.js', '../../features/support/useReplySupportCase.js', '../../features/support/useSupportCase.js', '../../utils/identifiers.js', '../ReturnLink.jsx', './NotFoundPage.jsx', 'react-router']);
   });
 
   it('text is drawn as plain text: no HTML injection, no Markdown, no automatic link, no way to open an address; the only anchors are the internal links of SupportLink', () => {
@@ -93,8 +93,8 @@ describe('Batch 19b/19c: the customer Support feature', () => {
     expect(read('src/features/support/SupportReplyForm.jsx')).not.toMatch(/type="file"|tutup|buka kembali|prioritas|hapus/i);
   });
 
-  it('the existing write allowlists were NOT widened: still the six operations of 17a, the three of onboarding, one of registration; the order and community policies do not mention Support', () => {
-    expect([...read('src/services/accountWritePolicy.js').matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['addWatchlistItem', 'createWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'revokeDevice']);
+  it('the existing write allowlists were NOT widened: the twelve operations of the account, the three of onboarding, one of registration; the order and community policies do not mention Support', () => {
+    expect([...read('src/services/accountWritePolicy.js').matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
     expect([...read('src/services/onboardingWritePolicy.js').matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['recordConsent', 'submitApplication', 'submitRiskAssessment']);
     for (const file of ['src/services/accountWritePolicy.js', 'src/services/onboardingWritePolicy.js', 'src/services/orderWritePolicy.js', 'src/services/communityWritePolicy.js', 'src/services/registrationWritePolicy.js']) expect(read(file), file).not.toMatch(/\/support/);
   });

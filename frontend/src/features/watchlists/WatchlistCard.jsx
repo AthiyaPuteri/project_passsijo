@@ -17,12 +17,13 @@ import { WatchlistLink } from './WatchlistLink.jsx';
  * @param {boolean} props.busy a write is running: every write button waits
  * @param {object | null} props.picker the picker of THIS list when it is open (see InstrumentPicker), else null
  * @param {() => void} props.onOpenPicker
+ * @param {() => void} props.onDelete asks whether this whole list may go
  * @param {(item: { id: number, symbol: string }) => void} props.onRemove
  * @param {(instrument: { id: number, symbol: string }) => void} props.onAdd
  * @param {(page: number) => void} props.onPickerPage
  * @param {() => void} props.onClosePicker
  */
-export function WatchlistCard({ card, busy, picker, onOpenPicker, onRemove, onAdd, onPickerPage, onClosePicker }) {
+export function WatchlistCard({ card, busy, picker, onDelete, onOpenPicker, onRemove, onAdd, onPickerPage, onClosePicker }) {
   const titleId = useId();
   const pickerId = useId();
   const count = card.items.length;
@@ -35,10 +36,13 @@ export function WatchlistCard({ card, busy, picker, onOpenPicker, onRemove, onAd
           <h2 id={titleId} className="text-section text-ink">{card.name}</h2>
           <p className="text-label text-ink-2">{t('stocks', { count })}</p>
         </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Button variant="link" className="min-h-11" disabled={busy} aria-label={t('deleteListOf', { list })} onClick={onDelete}>{t('deleteList')}</Button>
         <Button variant="secondary" aria-expanded={picker !== null} aria-controls={picker !== null ? pickerId : undefined} aria-label={t('addStockTo', { list })} onClick={picker !== null ? onClosePicker : onOpenPicker}>
           {t('addStock')}
           <span className="mo-chevron"><Icon name="chevron-down" size={16} /></span>
         </Button>
+        </div>
       </div>
 
       {count === 0 ? (

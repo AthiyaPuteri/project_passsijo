@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { SupportLinkContext } from '../../features/support/supportLinks.js';
 import { SupportPage } from '../../features/support/SupportPage.jsx';
 import { useOpenSupportCase } from '../../features/support/useOpenSupportCase.js';
 import { useSupportCases } from '../../features/support/useSupportCases.js';
 import { parsePageParam } from '../../utils/pageParam.js';
+import { ListLink } from '../ReturnLink.jsx';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ListLink {...props} />;
 
 /**
  * Route element of /app/support (Batch 19b): "Bantuan" with the list of the customer's cases. The page is part of the address (`?page=2`), so a reload, the back button and a shared link all give the same list; changing it asks the

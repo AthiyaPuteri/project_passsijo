@@ -1,9 +1,10 @@
 import { useLanguage } from '../../i18n/index.js';
+import { AssistantSection } from './AssistantSection.jsx';
 import { describeOpsRole } from './staffOpsModel.js';
 import { ServiceChangeDialog } from './ServiceChangeDialog.jsx';
 import { CONTROLS_HEADING_ID, ServiceControlsPage } from './ServiceControlsPage.jsx';
 import { useServiceControlChange } from './useStaffOpsWrites.js';
-import { useServiceControls } from './useStaffOpsReads.js';
+import { useIncidents, useServiceControls } from './useStaffOpsReads.js';
 import { canReadServiceControls, canSwitchService } from '../../utils/staffOpsPermissions.js';
 
 /**
@@ -15,13 +16,17 @@ export function ServiceControlsScreen({ user }) {
   const language = useLanguage();
   const read = useServiceControls({ enabled: canReadServiceControls(user) });
   const change = useServiceControlChange({ onApplied: () => read.retry() });
+  const incidents = useIncidents({ enabled: change.target !== null, openOnly: true }); // only for the choice in the dialog: without them the switch works as before
   return (
     <>
-      <ServiceControlsPage roleText={describeOpsRole(user, 'controls', language)} read={read} canSwitch={(code) => canSwitchService(user, code)} writing={change.submitting} notice={change.notice} onSwitch={change.open} onDismissNotice={change.dismissNotice} />
+      <ServiceControlsPage roleText={describeOpsRole(user, 'controls', language)} read={read} canSwitch={(code) => canSwitchService(user, code)} writing={change.submitting} notice={change.notice} onSwitch={change.open} onDismissNotice={change.dismissNotice}>
+        <AssistantSection user={user} />
+      </ServiceControlsPage>
       {change.target ? (
         <ServiceChangeDialog
           serviceCode={change.target.serviceCode}
           action={change.target.action}
+          incidents={(incidents.data ?? []).filter((incident) => incident.serviceCode === change.target.serviceCode)}
           allowed={canSwitchService(user, change.target.serviceCode)}
           submitting={change.submitting}
           problems={change.problems}

@@ -59,7 +59,7 @@ export function ProfileHeader({ profile, actions, editing = false, onEdit = null
   }
   return (
     <section aria-labelledby="profil-title" className="mt-2 overflow-hidden rounded-[36px] bg-panel shadow-card">
-      <ProfileCover handle={profile.handle} size="page" />
+      <ProfileCover handle={profile.handle} coverCode={profile.coverCode} size="page" />
       <div className="px-5 pb-6 sm:px-8 sm:pb-8">
         <div className="-mt-12 sm:-mt-14">
           <ProfileAvatar name={profile.displayName} size="page" />

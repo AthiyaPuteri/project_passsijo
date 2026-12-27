@@ -18,7 +18,7 @@ const listOf = (over = {}) => ({
   data: { rows: ORDERS_PREVIEW.rows, page: 2, pageCount: 3, total: 25, from: 11, to: 20, runNumber: 2 }, ...over,
 });
 const showList = (list = listOf(), over = {}) => render(
-  <OrdersPage hero={ORDERS_PREVIEW.account} list={list} page={2} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} {...over} />,
+  <OrdersPage hero={ORDERS_PREVIEW.account} list={list} page={2} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} onGroupChange={vi.fn()} {...over} />,
 );
 const listCard = () => screen.getByRole('region', { name: 'Daftar order' });
 const detail = ORDER_DETAIL_PREVIEW[1042];
@@ -48,20 +48,8 @@ describe('paging says where it goes (screen reader description; the visible word
   });
 });
 
-describe('the views that are not available explain themselves', () => {
-  it('"Terbuka" and "Selesai" are disabled and are described by the same sentence that points to the Status filter (not by a tooltip only)', () => {
-    showList();
-    for (const name of ['Terbuka', 'Selesai']) {
-      const button = within(listCard()).getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(describedBy(button)).toBe('Penyaringan kelompok status belum tersedia. Gunakan pilihan Status di samping.');
-    }
-    expect(within(listCard()).getByLabelText('Status')).toBeInTheDocument();
-  });
-});
-
 describe('the list is reached and read by keyboard in the order it is drawn', () => {
-  it('Tab: the current view, the Status filter, each "Lihat detail", then the paging buttons; the disabled views are skipped', async () => {
+  it('Tab: the three views, the Status filter, each "Lihat detail", then the paging buttons', async () => {
     const user = userEvent.setup();
     showList();
     const filter = within(listCard()).getByLabelText('Status');
@@ -73,12 +61,10 @@ describe('the list is reached and read by keyboard in the order it is drawn', ()
       stops.push(active === filter ? 'Status' : active.getAttribute('aria-label') ?? active.textContent.trim().replace(/\s+/g, ' ').slice(0, 30));
       if (stops.at(-1) === 'Berikutnya') break;
     }
-    expect(stops.slice(0, 2)).toEqual(['Semua', 'Status']); // the filters come first
-    expect(stops[2]).toMatch(/^Lihat detail/); // the table fits, so it is not a stop itself
+    expect(stops.slice(0, 4)).toEqual(['Semua', 'Terbuka', 'Selesai', 'Status']); // the filters come first
+    expect(stops[4]).toMatch(/^Lihat detail/); // the table fits, so it is not a stop itself
     expect(stops.indexOf('Sebelumnya')).toBeGreaterThan(stops.findLastIndex((s) => s.startsWith('Lihat detail')));
     expect(stops.at(-1)).toBe('Berikutnya');
-    expect(stops).not.toContain('Terbuka');
-    expect(stops).not.toContain('Selesai');
   });
 });
 

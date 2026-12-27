@@ -126,7 +126,7 @@ describe('E1: the account changes while the first account\'s answers are on the 
     expect(text()).not.toContain(rupiah(cashOf(1, 2)));
     await holding('P2R5');
     expect(card('Posisi saham').textContent).not.toMatch(/P1R2/);
-    expect(scoped().filter((r) => r.key === '2/5').map((r) => r.path).sort()).toEqual(['/accounts/2/cash', '/accounts/2/performance', '/accounts/2/positions']);
+    expect(scoped().filter((r) => r.key === '2/5').map((r) => r.path).sort()).toEqual(['/accounts/2/cash', '/accounts/2/cash/activity', '/accounts/2/performance', '/accounts/2/positions']);
     expect(scoped().filter((r) => /^2\//.test(r.key) && r.key !== '2/5')).toEqual([]); // never account B with another run
   });
 });
@@ -144,7 +144,7 @@ describe('E2: the run changes', () => {
     expect(text()).not.toContain(rupiah(cashOf(1, 2)));
     await holding('P1R3');
     expect(card('Posisi saham').textContent).not.toMatch(/P1R2/);
-    expect(scoped().filter((r) => r.key === '1/3').map((r) => r.path).sort()).toEqual(['/accounts/1/cash', '/accounts/1/performance', '/accounts/1/positions']);
+    expect(scoped().filter((r) => r.key === '1/3').map((r) => r.path).sort()).toEqual(['/accounts/1/cash', '/accounts/1/cash/activity', '/accounts/1/performance', '/accounts/1/positions']);
   });
 });
 

@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { Button, EmptyState, ErrorState, Icon, LoadingState, MoneyText, Reveal, StatusBadge, StockLogo, Timestamp } from '../../components/index.js';
+import { useRef, useState } from 'react';
+import { Button, EmptyState, ErrorState, Icon, LoadingState, MoneyText, Reveal, SearchBar, StatusBadge, StockLogo, Timestamp } from '../../components/index.js';
 import { cx } from '../../utils/cx.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
 import { Card } from './Card.jsx';
@@ -39,20 +39,40 @@ function PriceCell({ row, loading }) {
 
 const dash = (value, render) => (value === null ? <Missing /> : render(value));
 
+/** The search box: Enter searches, and emptying it shows the whole list again. When the search of the address changes (the back button), the box follows it. */
+function StockSearch({ search, onSearch }) {
+  const t = useT(MARKET_MESSAGES);
+  const [draft, setDraft] = useState({ of: search, text: search });
+  return (
+    <SearchBar
+      label={t('list.search')}
+      placeholder={t('list.searchHint')}
+      value={draft.of === search ? draft.text : search}
+      onValueChange={(text) => {
+        setDraft({ of: search, text });
+        if (text === '' && search !== '') onSearch('');
+      }}
+      onSubmit={onSearch}
+    />
+  );
+}
+
 /**
  * "Daftar saham" card (FigCraft "Pasar"): the title, the table of ONE page of instruments, and the page footer. It draws the
  * state of the read it is given (loading, failed, empty, or the page); what the contract does not give a row (change, high, low, volume, watch status) is "—"
  * with "Belum tersedia" for a screen reader, never a zero; a column that no row of the page has a figure for is not drawn. A row opens its detail through the ticker link. Paging is the server's: the buttons ask the
- * caller for the previous or next page.
+ * caller for the previous or next page; so is the search (the code starts with it, or the name contains it).
  *
  * @param {object} props
- * @param {{ status: 'loading' | 'error' | 'empty' | 'ready', reason?: 'catalog' | 'range', error?: any, retry?: () => void, retrying?: boolean, stale?: boolean,
+ * @param {{ status: 'loading' | 'error' | 'empty' | 'ready', reason?: 'catalog' | 'search' | 'range', error?: any, retry?: () => void, retrying?: boolean, stale?: boolean,
  *   data: null | { rows: { id: number, symbol: string, name: string, last: string | null, observedAt?: string | null, stale?: boolean, previous: string | null, high: string | null, low: string | null, volumeLots: number | null, watched: boolean | null, suspended?: string | null }[],
  *   page: number, pageCount: number, total: number, from: number, to: number, quotes: { loading: boolean, failed: number, retry: () => void } } }} props.section
  * @param {number} props.page the page being shown or loading (1-based)
  * @param {(page: number) => void} props.onPageChange
+ * @param {string} props.search
+ * @param {(text: string) => void} props.onSearch
  */
-export function StockListCard({ section, page, onPageChange }) {
+export function StockListCard({ section, page, onPageChange, search, onSearch }) {
   const titleRef = useRef(null);
   const t = useT(MARKET_MESSAGES);
   const language = useLanguage();
@@ -64,12 +84,18 @@ export function StockListCard({ section, page, onPageChange }) {
   const pageCount = data ? data.pageCount : page;
   const has = (field) => data.rows.some((row) => row[field] !== null);
   const cell = 'px-2 py-3 text-right sm:px-4';
+  const wide = 'max-sm:hidden'; // on a phone: the stock, its price, its change and the star
   const busy = section.status === 'loading';
 
   return (
     <Card labelledBy="daftar-saham-title">
-      <h2 id="daftar-saham-title" ref={titleRef} tabIndex={-1} className="text-section text-ink outline-none">{t('list.title')}</h2>
-      <p className="mt-1 text-label text-ink-2">{t('list.intro')}</p>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
+        <div>
+          <h2 id="daftar-saham-title" ref={titleRef} tabIndex={-1} className="text-section text-ink outline-none">{t('list.title')}</h2>
+          <p className="mt-1 text-label text-ink-2">{t('list.intro')}</p>
+        </div>
+        <StockSearch search={search} onSearch={onSearch} />
+      </div>
 
       <Reveal status={section.status}>
         {section.status === 'loading' ? <LoadingState embedded label={t('list.loading')} shape="table" rows={5} columns={6} className="mt-6 min-h-[360px]" /> : null}
@@ -77,6 +103,9 @@ export function StockListCard({ section, page, onPageChange }) {
           <ErrorState embedded className="mt-6 justify-center" title={t('list.error')} message={describeSectionError(section.error, language)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
         ) : null}
         {section.status === 'empty' && section.reason === 'catalog' ? <EmptyState embedded className="mt-6 justify-center" title={t('list.emptyCatalog')} description={t('list.emptyCatalogText')} /> : null}
+        {section.status === 'empty' && section.reason === 'search' ? (
+          <EmptyState embedded className="mt-6 justify-center" title={t('list.emptySearch', { search })} action={<Button variant="secondary" onClick={() => onSearch('')}>{t('list.showAll')}</Button>} />
+        ) : null}
         {section.status === 'empty' && section.reason === 'range' ? (
           <EmptyState embedded className="mt-6 justify-center" title={t('list.emptyPage')} description={t('list.emptyPageText', { count: pageCount })} action={<Button variant="secondary" onClick={() => go(1)}>{t('list.firstPage')}</Button>} />
         ) : null}
@@ -92,9 +121,9 @@ export function StockListCard({ section, page, onPageChange }) {
                     <th scope="col" className="rounded-l-md px-2 py-3 text-left font-normal max-sm:w-full sm:px-4">{t('col.stock')}</th>
                     <th scope="col" className={cx(cell, 'font-normal max-sm:whitespace-normal')}>{t('col.last')}</th>
                     {has('previous') ? <th scope="col" className={cx(cell, 'font-normal')}>{t('col.change')}</th> : null}
-                    {has('high') ? <th scope="col" className={cx(cell, 'font-normal')}>{t('col.high')}</th> : null}
-                    {has('low') ? <th scope="col" className={cx(cell, 'font-normal')}>{t('col.low')}</th> : null}
-                    {has('volumeLots') ? <th scope="col" className={cx(cell, 'font-normal')}>{t('col.volumeLots')}</th> : null}
+                    {has('high') ? <th scope="col" className={cx(cell, wide, 'font-normal')}>{t('col.high')}</th> : null}
+                    {has('low') ? <th scope="col" className={cx(cell, wide, 'font-normal')}>{t('col.low')}</th> : null}
+                    {has('volumeLots') ? <th scope="col" className={cx(cell, wide, 'font-normal')}>{t('col.volumeLots')}</th> : null}
                     <th scope="col" className="rounded-r-md px-2 py-3 sm:px-4 text-center font-normal">{t('col.watch')}</th>
                   </tr>
                 </thead>
@@ -113,9 +142,9 @@ export function StockListCard({ section, page, onPageChange }) {
                       </th>
                       <td className={cx(cell, 'text-ink')}><PriceCell row={row} loading={data.quotes.loading} /></td>
                       {has('previous') ? <td className={cell}><PriceChange last={row.last} previous={row.previous} /></td> : null}
-                      {has('high') ? <td className={cx(cell, 'text-ink-2')}>{dash(row.high, (value) => <MoneyText value={value} symbol={false} />)}</td> : null}
-                      {has('low') ? <td className={cx(cell, 'text-ink-2')}>{dash(row.low, (value) => <MoneyText value={value} symbol={false} />)}</td> : null}
-                      {has('volumeLots') ? <td className={cx(cell, 'text-ink-2')}>{dash(row.volumeLots, (value) => NUMBER.format(value))}</td> : null}
+                      {has('high') ? <td className={cx(cell, wide, 'text-ink-2')}>{dash(row.high, (value) => <MoneyText value={value} symbol={false} />)}</td> : null}
+                      {has('low') ? <td className={cx(cell, wide, 'text-ink-2')}>{dash(row.low, (value) => <MoneyText value={value} symbol={false} />)}</td> : null}
+                      {has('volumeLots') ? <td className={cx(cell, wide, 'text-ink-2')}>{dash(row.volumeLots, (value) => NUMBER.format(value))}</td> : null}
                       <td className="rounded-r-md px-2 py-3 sm:px-4 text-center">{row.watched === null ? <Missing /> : <Star watched={row.watched} />}</td>
                     </tr>
                   ))}

@@ -15,13 +15,14 @@ describe('the data service of Pasar and Detail saham', () => {
     expect(() => createMarketApi({})).toThrow(TypeError);
   });
 
-  it('listInstruments reads GET /instruments with page and pageSize only (the contract has no search)', async () => {
+  it('listInstruments reads GET /instruments with page and pageSize, and q only for a search', async () => {
     const { get, api } = make({ data: [instrument()], page: 2, pageSize: 10, total: 11 });
     const signal = new AbortController().signal;
     const answer = await api.listInstruments({ page: 2, pageSize: 10, signal });
     expect(get).toHaveBeenCalledExactlyOnceWith('/instruments', { signal, query: { page: 2, pageSize: 10 } });
-    expect(Object.keys(get.mock.calls[0][1].query).sort()).toEqual(['page', 'pageSize']);
     expect(answer.total).toBe(11);
+    await api.listInstruments({ page: 2, pageSize: 10, q: 'bank' });
+    expect(get.mock.calls[1][1].query).toEqual({ page: 2, pageSize: 10, q: 'bank' });
   });
 
   it('listInstruments refuses an answer for another page than the one asked (it would be shown under the wrong number)', async () => {

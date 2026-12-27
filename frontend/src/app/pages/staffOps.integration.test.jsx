@@ -69,7 +69,7 @@ describe('Kontrol simulasi: the six switches, as the server reports them', () =>
     expect(within(community).getByText('Mati')).toBeInTheDocument();
     expect(within(community).getByText(/Dimatikan sejak .*Berakhir otomatis/)).toBeInTheDocument();
     expect(within(community).getByText(/Alasan terakhir: Gelombang spam/)).toBeInTheDocument();
-    expect(calls.filter((call) => call.path.startsWith('/staff')).map((call) => `${call.method} ${call.path}`)).toEqual(['GET /staff/ops/service-controls']);
+    expect(calls.filter((call) => call.path.startsWith('/staff')).map((call) => `${call.method} ${call.path}`)).toEqual(['GET /staff/ai/capabilities', 'GET /staff/ops/service-controls']);
   });
 
   it.each([
@@ -320,14 +320,14 @@ describe('Status layanan: the numbers of the server, no conclusions', () => {
   });
 
   it('a code of a later contract is plain text with no meaning guessed', async () => {
-    server.use(http.get(apiPath('/staff/ops/status'), () => HttpResponse.json({ asOf: '2026-12-13T03:15:00Z', attention: ['POOL_FULL', 'BRAND_NEW_CODE'], outbox: { due: 0, oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 0 }, settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null }, unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null }, market: { newestQuoteAt: null, newestQuoteAgeSeconds: null }, validation: { violations: 0 }, databasePool: { open: 1, inUse: 0, max: 5 } })));
+    server.use(http.get(apiPath('/staff/ops/status'), () => HttpResponse.json({ asOf: '2026-12-13T03:15:00Z', attention: ['POOL_FULL', 'BRAND_NEW_CODE'], outbox: { due: 0, oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 0 }, settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null }, unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null }, market: { newestQuoteAt: null, newestQuoteAgeSeconds: null }, documents: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 }, email: { queued: 0, oldestQueuedAt: null, oldestQueuedAgeSeconds: null }, scans: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 }, validation: { violations: 0 }, databasePool: { open: 1, inUse: 0, max: 5 } })));
     open('/staff/status-layanan', 'admin_bayu');
     expect(await screen.findByText('koneksi database penuh', {}, FIRST)).toBeInTheDocument();
     expect(screen.getByText(/Kode yang belum dikenal aplikasi ini: BRAND_NEW_CODE/)).toBeInTheDocument();
   });
 
   it('an empty list says the server reports nothing', async () => {
-    server.use(http.get(apiPath('/staff/ops/status'), () => HttpResponse.json({ asOf: '2026-12-13T03:15:00Z', attention: [], outbox: { due: 0, oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 0 }, settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null }, unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null }, market: { newestQuoteAt: null, newestQuoteAgeSeconds: null }, validation: { violations: 0 }, databasePool: { open: 1, inUse: 0, max: 5 } })));
+    server.use(http.get(apiPath('/staff/ops/status'), () => HttpResponse.json({ asOf: '2026-12-13T03:15:00Z', attention: [], outbox: { due: 0, oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 0 }, settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null }, unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null }, market: { newestQuoteAt: null, newestQuoteAgeSeconds: null }, documents: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 }, email: { queued: 0, oldestQueuedAt: null, oldestQueuedAgeSeconds: null }, scans: { pending: 0, oldestPendingAt: null, oldestPendingAgeSeconds: null, failed: 0 }, validation: { violations: 0 }, databasePool: { open: 1, inUse: 0, max: 5 } })));
     open('/staff/status-layanan', 'admin_bayu');
     expect(await screen.findByText('Server tidak melaporkan hal yang perlu perhatian', {}, FIRST)).toBeInTheDocument();
   });
@@ -340,7 +340,7 @@ describe('Status layanan: the numbers of the server, no conclusions', () => {
     server.use(http.get(apiPath('/staff/ops/status'), () => error(500, 'INTERNAL_ERROR'), { once: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Muat ulang' }));
     expect(await screen.findByText(/Pembaruan terakhir gagal/, {}, FIRST)).toBeInTheDocument();
-    expect(screen.getByText('Menunggu diproses')).toBeInTheDocument();
+    expect(screen.getAllByText('Menunggu diproses')).toHaveLength(4); // send queue, documents, email, file checks
   });
 
   it('403 ROLE_REQUIRED is an error in words about the access, and a malformed answer is an error: no invented figure', async () => {

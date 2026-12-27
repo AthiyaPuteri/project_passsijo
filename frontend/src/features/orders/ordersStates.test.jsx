@@ -13,7 +13,7 @@ const ready = (rows = ORDERS_PREVIEW.rows, { page = 1, pageCount = 3, total = 25
   status: 'ready', stale: false, error: null, retry: vi.fn(),
   data: { rows, page, pageCount, total, from: rows.length ? (page - 1) * 10 + 1 : 0, to: (page - 1) * 10 + rows.length, runNumber: 2 },
 });
-const show = (over = {}) => render(<OrdersPage hero={ORDERS_PREVIEW.account} list={ready()} page={1} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} {...over} />);
+const show = (over = {}) => render(<OrdersPage hero={ORDERS_PREVIEW.account} list={ready()} page={1} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} onGroupChange={vi.fn()} {...over} />);
 const list = () => screen.getByRole('region', { name: 'Daftar order' });
 
 describe('the order list by the state of its read', () => {
@@ -92,11 +92,11 @@ describe('the order list by the state of its read', () => {
   });
 
   it('the filter and the views agree: with a status "Semua" is a button that clears it; without one it is the current view', async () => {
-    const onStatusChange = vi.fn();
-    const first = show({ status: 'FILLED', onStatusChange });
+    const onGroupChange = vi.fn();
+    const first = show({ status: 'FILLED', onGroupChange });
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('FILLED');
     await userEvent.setup().click(within(list()).getByRole('button', { name: 'Semua' }));
-    expect(onStatusChange).toHaveBeenCalledExactlyOnceWith(null);
+    expect(onGroupChange).toHaveBeenCalledExactlyOnceWith(null);
     first.unmount();
     show({ status: null });
     expect(within(list()).getByText('Semua')).toHaveAttribute('aria-current', 'true');

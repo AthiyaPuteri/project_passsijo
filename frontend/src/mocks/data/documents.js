@@ -46,8 +46,5 @@ export const documents = deepFreeze([
   confirmation({ documentId: 1, paperRunId: 1, orderId: 1, status: 'GENERATED', createdAt: '2026-11-09T09:00:00Z', hex: 'd' }),
 ]);
 
-/** The document with this id, or null (a document that is not the user's is also null: the contract answers 404 for it). */
-export const findDocument = (documentId) => documents.find((item) => item.documentId === documentId) ?? null;
-
 /** The document whose file the mock calls missing or damaged (503 DOCUMENT_FILE_UNAVAILABLE). ASUMSI: a mock choice, not data. */
 export const UNAVAILABLE_FILE_DOCUMENT_ID = 2;

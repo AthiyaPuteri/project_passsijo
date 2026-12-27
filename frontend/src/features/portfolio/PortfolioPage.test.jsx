@@ -183,15 +183,13 @@ describe('the allocation ring draws only a whole it can trust', () => {
 });
 
 describe('the actions of later batches are drawn, disabled, explained, and do nothing', () => {
-  it('"Mulai run baru" and "Lihat semua mutasi" are disabled and described; the only links are "Tambah dana virtual" and "Tarik dana" (funding), the instrument of a holding (its Stock Detail) and its "Jual"', async () => {
+  it('"Mulai run baru" is disabled and described; the only links are "Tambah dana virtual" and "Tarik dana" (funding), the instrument of a holding (its Stock Detail) and its "Jual"', async () => {
     const user = userEvent.setup();
     show();
-    for (const [name, reason] of [['Mulai run baru', 'Memulai run baru belum tersedia'], ['Lihat semua mutasi', 'Daftar lengkap mutasi kas belum tersedia']]) {
-      const button = screen.getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAccessibleDescription(reason);
-      await user.click(button);
-    }
+    const button = screen.getByRole('button', { name: 'Mulai run baru' });
+    expect(button).toBeDisabled();
+    expect(button).toHaveAccessibleDescription('Memulai run baru belum tersedia');
+    await user.click(button);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     const links = screen.queryAllByRole('link');
     expect(links.map((l) => [l.textContent, l.getAttribute('href')])).toEqual([['Tambah dana virtual', '/app/funding'], ['Tarik dana', '/app/funding?direction=WITHDRAW'], ['BNSA, lihat detail saham', '/app/market/1'], ['Jual BNSA', '/app/market/1?side=sell']]);
@@ -223,13 +221,13 @@ describe('the states other than ready', () => {
   });
 
   it('empty ledger: the card says there are no movements; it does not invent an entry', () => {
-    show({ ledger: section({ runLabel: 'Run 2', entries: [] }) });
+    show({ ledger: section({ entries: [] }) });
     expect(card('Mutasi kas')).toHaveTextContent('Belum ada mutasi kas');
     expect(within(card('Mutasi kas')).queryByRole('list')).not.toBeInTheDocument();
   });
 
   it('a ledger entry without a time or an amount says so (never a made-up time or a zero)', () => {
-    show({ ledger: section({ runLabel: null, entries: [{ id: 1, title: 'Mutasi', occurredAt: null, detail: null, amount: null }] }) });
+    show({ ledger: section({ entries: [{ id: 1, title: 'Mutasi', occurredAt: null, detail: null, amount: null }] }) });
     expect(card('Mutasi kas')).toHaveTextContent('Waktu belum tersedia');
     expect(card('Mutasi kas')).toHaveTextContent('Belum tersedia');
     expect(card('Mutasi kas')).not.toHaveTextContent('Rp0');

@@ -17,7 +17,7 @@ function RequestRows({ request, label }) {
   return (
     <>
       <TicketRow label={t('result.order')}>{sideWord(t, request.side)} {label}</TicketRow>
-      <TicketRow label={t('row.quantity')}>{t('result.quantityAt', { count: request.quantity })} <MoneyText value={request.limitPrice} /></TicketRow>
+      <TicketRow label={t('row.quantity')}>{t('result.quantityAt', { count: request.quantity })} <MoneyText value={request.limitPrice} isPrice /></TicketRow>
     </>
   );
 }
@@ -30,11 +30,11 @@ function AcceptedRows({ order, label }) {
     <>
       <TicketRow label={t('result.number')}>{order.orderId}</TicketRow>
       <TicketRow label={t('result.order')}>{sideWord(t, order.side)} {label}</TicketRow>
-      <TicketRow label={t('row.quantity')}>{t('result.quantityAt', { count: order.quantity })} <MoneyText value={order.limitPrice} /></TicketRow>
+      <TicketRow label={t('row.quantity')}>{t('result.quantityAt', { count: order.quantity })} <MoneyText value={order.limitPrice} isPrice /></TicketRow>
       <TicketRow label={t('result.status')}><StatusBadge tone={status.tone} className="text-label">{status.label}</StatusBadge></TicketRow>
-      {order.side === 'BUY' && order.reservedCash !== null && order.reservedCash !== undefined ? <TicketRow label={t('result.cashHeld')}><MoneyText value={order.reservedCash} /></TicketRow> : null}
+      {order.side === 'BUY' && order.reservedCash !== null && order.reservedCash !== undefined ? <TicketRow label={t('result.cashHeld')}><MoneyText value={order.reservedCash} isPrice /></TicketRow> : null}
       {order.side === 'SELL' && order.reservedQuantity !== null && order.reservedQuantity !== undefined ? <TicketRow label={t('result.sharesHeld')}>{t('shares', { count: order.reservedQuantity })}</TicketRow> : null}
-      {order.estimatedFees !== null && order.estimatedFees !== undefined ? <TicketRow label={t('result.fees')}><MoneyText value={order.estimatedFees} /></TicketRow> : null}
+      {order.estimatedFees !== null && order.estimatedFees !== undefined ? <TicketRow label={t('result.fees')}><MoneyText value={order.estimatedFees} isPrice /></TicketRow> : null}
       {order.expiresAt ? <TicketRow label={t('result.validUntil')}><Timestamp value={order.expiresAt} /></TicketRow> : null}
     </>
   );

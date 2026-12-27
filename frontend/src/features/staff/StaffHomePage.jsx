@@ -2,7 +2,7 @@ import { InlineNotice } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { STAFF_PAGES } from '../../utils/staffPermissions.js';
 import { STAFF_MESSAGES } from './messages.js';
-import { AttentionLine, DashboardSection, RolesPanel, ServicesPanel } from './OverviewSections.jsx';
+import { AttentionLine, DashboardSection, PagePanel, RolesPanel, ServicesPanel } from './OverviewSections.jsx';
 import { formatDateLine } from './overviewModel.js';
 import { StaffLink } from './StaffLink.jsx';
 import { GOLDEN, PAGE } from './StaffParts.jsx';
@@ -15,7 +15,7 @@ import { GOLDEN, PAGE } from './StaffParts.jsx';
  * The heading of the page is for a screen reader only: the layout header already shows the name of the page.
  *
  * @param {object} props
- * @param {Array<'support' | 'moderation' | 'research' | 'serviceStatus' | 'serviceControls'>} props.pages the domain pages this user may open
+ * @param {string[]} props.pages the domain pages this user may open
  * @param {boolean} props.hasKnownGrant false: the account holds only grants this app does not know
  * @param {object} props.dashboard see describeDashboard
  * @param {Date} [props.now] replace in tests
@@ -39,6 +39,7 @@ export function StaffHomePage({ pages, hasKnownGrant, dashboard, now = new Date(
           <div className="flex min-w-0 flex-col gap-5">
             {sections.map((section) => <DashboardSection key={section.key} section={section} />)}
             {sections.length === 0 && services ? <ServicesPanel services={services} /> : null}
+            {sections.length === 0 && !services ? pages.map((page) => <PagePanel key={page} page={page} />) : null}
           </div>
           <div className="flex min-w-0 flex-col gap-5">
             {sections.length > 0 && services ? <ServicesPanel services={services} /> : null}

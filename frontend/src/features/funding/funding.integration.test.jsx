@@ -234,3 +234,25 @@ describe('switched on (VITE_ENABLE_TRANSFERS=true)', () => {
     expect(screen.getByRole('button', { name: 'Review top-up' })).toBeInTheDocument();
   });
 });
+
+it('hidden balances: no balance on the page, not in the sentences of the form either; the eye button shows them again', async () => {
+  vi.stubEnv('VITE_ENABLE_TRANSFERS', 'true');
+  usePreferencesStore.getState().setPreferences({ maskBalances: true });
+  try {
+    renderApp('/app/funding?direction=WITHDRAW', { user: CUSTOMER });
+    const user = userEvent.setup();
+    await screen.findByText('Bisa ditarik', {}, { timeout: 3000 });
+    await waitFor(() => expect(amount()).toBeEnabled());
+    await user.type(amount(), '1.000');
+    expect(document.body).not.toHaveTextContent(/4\.99|3\.427/);
+    await user.clear(amount());
+    await user.type(amount(), '9.000.000');
+    await user.tab();
+    expect(screen.getByText('Dana yang bisa ditarik tidak cukup')).toBeInTheDocument();
+    await user.click(balance().getByRole('button', { name: 'Tampilkan saldo' }));
+    expect(balance().getByText('Rp4.992.500,00')).toBeInTheDocument();
+    expect(screen.getByText(/Lebih besar dari yang bisa ditarik \(Rp3\.427/)).toBeInTheDocument();
+  } finally {
+    usePreferencesStore.getState().setPreferences({ maskBalances: false });
+  }
+});

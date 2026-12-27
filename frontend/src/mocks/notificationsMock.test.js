@@ -65,8 +65,7 @@ describe('the two POSTs', () => {
     expect((await client.get('/notifications')).data).toMatchObject({ data: [], total: 0, unreadCount: 0 });
   });
 
-  it('no other notification write is mocked (no delete, no preferences)', async () => {
+  it('no other notification write is mocked (no delete)', async () => {
     expect((await fail(client.delete('/notifications/1'))).code).toBe('NETWORK_ERROR');
-    expect((await fail(client.put('/me/notification-preferences', {}))).code).toBe('NETWORK_ERROR');
   });
 });

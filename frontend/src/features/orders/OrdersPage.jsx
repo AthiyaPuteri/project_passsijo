@@ -13,17 +13,19 @@ import { ORDERS_MESSAGES } from './messages.js';
  * @param {object} props.list see OrderListCard
  * @param {number} props.page the page being shown
  * @param {string | null} props.status the status filter
+ * @param {string | null} [props.group] the tab: 'OPEN', 'FINISHED' or null (all)
  * @param {boolean} [props.invalidStatus] the address held a status filter this screen does not know; it was ignored, and this says so
  * @param {(page: number) => void} props.onPageChange
  * @param {(status: string | null) => void} props.onStatusChange
+ * @param {(group: string | null) => void} props.onGroupChange
  */
-export function OrdersPage({ hero, list, page, status = null, invalidStatus = false, onPageChange, onStatusChange }) {
+export function OrdersPage({ hero, list, page, status = null, group = null, invalidStatus = false, onPageChange, onStatusChange, onGroupChange }) {
   const t = useT(ORDERS_MESSAGES);
   return (
     <div className="flex flex-col gap-6">
       <OrdersHero account={hero} />
       {invalidStatus ? <p role="status" className="rounded-card bg-warning-soft px-5 py-4 text-label text-warning sm:px-8">{t('page.invalidStatus')}</p> : null}
-      <OrderListCard section={list} page={page} status={status} onPageChange={onPageChange} onStatusChange={onStatusChange} />
+      <OrderListCard section={list} page={page} status={status} group={group} onPageChange={onPageChange} onStatusChange={onStatusChange} onGroupChange={onGroupChange} />
     </div>
   );
 }

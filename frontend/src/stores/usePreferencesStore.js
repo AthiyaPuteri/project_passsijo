@@ -8,8 +8,8 @@ import { LANGUAGES } from '../i18n/translate.js';
  * Allowlist (FE guide §7.1: "Theme, compact layout, balance masking preference"):
  *   theme          'light' | 'dark' | 'system'   ASUMSI: the guide names "theme" but not its values. Default 'light' (most conservative).
  *                                                Drawn by src/app/usePreferenceEffects.js; the colours are in src/styles/index.css.
- *   language       'id' | 'en'                   the language of the screens (src/i18n). Default 'id'. The backend keeps the same
- *                                                choice as languageCode in /me/preferences; they are not linked yet.
+ *   language       'id' | 'en'                   the language of the screens (src/i18n). Default 'id'. For a signed-in user
+ *                                                the server keeps all four too (src/app/usePreferenceSync.js).
  *   compactLayout  boolean
  *   maskBalances   boolean                       hide the balances of Beranda and Portofolio
  *

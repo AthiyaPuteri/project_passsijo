@@ -20,6 +20,9 @@ describe('an order the server would not take: which field, and what to write ins
     expect(describeEstimateFailure(conflict('INSUFFICIENT_SHARES', { required: 1000, available: 600 }))).toEqual({ kind: 'refused', field: 'lots', message: 'Saham yang bisa dijual hanya 600 lembar' });
   });
   it.each(['INSTRUMENT_SUSPENDED', 'PAPER_RUN_CLOSED', 'ACCOUNT_NOT_ACTIVE'])('%s is no field\'s fault', (code) => expect(describeEstimateFailure(conflict(code))).toMatchObject({ kind: 'refused', field: null }));
+  it('while balances are hidden, missing cash does not tell how much there is', () => {
+    expect(describeEstimateFailure(conflict('INSUFFICIENT_BUYING_POWER', { required: '540810.00', available: '100000.00' }), 'id', true).message).toBe('Daya beli tidak cukup untuk order ini');
+  });
   it('a figure that is missing or malformed is left out, never shown as it came', () => {
     expect(describeEstimateFailure(field('PRICE_OUTSIDE_LIMIT', { lowerLimit: 4320 })).message).toBe('Harga di luar batas harian');
     expect(describeEstimateFailure(conflict('INSUFFICIENT_BUYING_POWER')).message).toBe('Daya beli tidak cukup untuk order ini');

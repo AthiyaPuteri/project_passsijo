@@ -207,7 +207,7 @@ describe('empty', () => {
     const cash = (await get('/accounts/1/cash')).data;
     expect(cash.buyingPower).toBe(cash.settledCash);
     expect(cash.reservedForBuyOrders).toBe('0.00');
-    expect((await get('/accounts/1/performance')).data).toMatchObject({ netProfitLoss: '0.00', holdings: [], returnPercent: null });
+    expect((await get('/accounts/1/performance')).data).toMatchObject({ netProfitLoss: '0.00', holdings: [], returnPercent: '0.00' });
   });
 
   it('a missing single resource is the documented 404', async () => {

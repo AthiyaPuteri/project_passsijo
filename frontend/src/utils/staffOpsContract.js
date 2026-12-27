@@ -32,7 +32,7 @@ export const SERVICE_ALWAYS_GRANTS = Object.freeze(['SECURITY_OPS', 'ADMIN']);
 
 const isObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
 const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?Z$/;
-const isInstant = (value) => typeof value === 'string' && value.length <= 40 && UTC_INSTANT.test(value) && !Number.isNaN(Date.parse(value));
+export const isInstant = (value) => typeof value === 'string' && value.length <= 40 && UTC_INSTANT.test(value) && !Number.isNaN(Date.parse(value));
 const isCount = (value) => Number.isSafeInteger(value) && value >= 0;
 const fail = (message) => {
   throw new TypeError(`Invalid staff ops data: ${message}`);
@@ -106,11 +106,15 @@ export function normalizeOpsStatus(body) {
   const settlements = part('settlements');
   const unknownOrders = part('unknownOrders');
   const market = part('market');
+  const [documents, email, scans] = ['documents', 'email', 'scans'].map(part);
   const validation = part('validation');
   const pool = part('databasePool');
   if (!isCount(outbox.due) || !isCount(outbox.expiredClaims) || !isCount(outbox.dead)) fail('outbox');
   if (!isCount(settlements.overdue)) fail('settlements');
   if (!isCount(unknownOrders.count)) fail('unknownOrders');
+  if (!isCount(documents.pending) || !isCount(documents.failed)) fail('documents');
+  if (!isCount(email.queued)) fail('email');
+  if (!isCount(scans.pending) || !isCount(scans.failed)) fail('scans');
   if (!isCount(validation.violations)) fail('validation');
   if (!isCount(pool.open) || !isCount(pool.inUse) || !isCount(pool.max)) fail('databasePool');
   const attentionAfterSeconds = body.attentionAfterSeconds === undefined ? null : nullableCount(body.attentionAfterSeconds, 'attentionAfterSeconds');
@@ -123,6 +127,9 @@ export function normalizeOpsStatus(body) {
     settlements: { overdue: settlements.overdue, oldestDueAt: nullableInstant(settlements.oldestDueAt ?? null, 'settlements.oldestDueAt'), oldestDueAgeSeconds: nullableCount(settlements.oldestDueAgeSeconds ?? null, 'settlements.oldestDueAgeSeconds') },
     unknownOrders: { count: unknownOrders.count, oldestSince: nullableInstant(unknownOrders.oldestSince ?? null, 'unknownOrders.oldestSince'), oldestAgeSeconds: nullableCount(unknownOrders.oldestAgeSeconds ?? null, 'unknownOrders.oldestAgeSeconds') },
     market: { newestQuoteAt: nullableInstant(market.newestQuoteAt ?? null, 'market.newestQuoteAt'), newestQuoteAgeSeconds: nullableCount(market.newestQuoteAgeSeconds ?? null, 'market.newestQuoteAgeSeconds') },
+    documents: { waiting: documents.pending, oldestAgeSeconds: nullableCount(documents.oldestPendingAgeSeconds ?? null, 'documents.oldestPendingAgeSeconds'), failed: documents.failed },
+    email: { waiting: email.queued, oldestAgeSeconds: nullableCount(email.oldestQueuedAgeSeconds ?? null, 'email.oldestQueuedAgeSeconds') },
+    scans: { waiting: scans.pending, oldestAgeSeconds: nullableCount(scans.oldestPendingAgeSeconds ?? null, 'scans.oldestPendingAgeSeconds'), failed: scans.failed },
     validation: { violations: validation.violations },
     databasePool: { open: pool.open, inUse: pool.inUse, max: pool.max },
   };
@@ -153,15 +160,16 @@ export function normalizeOutboxEvent(item) {
   };
 }
 
-/** @returns {{ items: object[], page: number, pageSize: number, total: number }} */
-export function normalizeDeadOutbox(body) {
+/** One page of a staff list. A row that appears twice refuses the answer. @returns {{ items: object[], page: number, pageSize: number, total: number }} */
+export function normalizePage(body, normalizeItem, idKey) {
   if (!isObject(body) || !Array.isArray(body.data) || body.data.length > 100) fail('the answer must have a data list');
   if (!Number.isSafeInteger(body.page) || body.page < 1 || !Number.isSafeInteger(body.pageSize) || body.pageSize < 1 || !isCount(body.total)) fail('page, pageSize and total');
-  const items = body.data.map(normalizeOutboxEvent);
-  const ids = new Set(items.map((item) => item.outboxEventId));
-  if (ids.size !== items.length) fail('an event appears twice');
+  const items = body.data.map(normalizeItem);
+  const ids = new Set(items.map((item) => item[idKey]));
+  if (ids.size !== items.length) fail('a row appears twice');
   return { items, page: body.page, pageSize: body.pageSize, total: body.total };
 }
+export const normalizeDeadOutbox = (body) => normalizePage(body, normalizeOutboxEvent, 'outboxEventId');
 
 /** The answer of a replay: the event that was asked for, and it is no longer DEAD. */
 export function normalizeReplayedEvent(body, outboxEventId) {
@@ -173,14 +181,14 @@ export function normalizeReplayedEvent(body, outboxEventId) {
 
 const utf8Bytes = (text) => new TextEncoder().encode(text).length;
 
-/** The reason as the server reads it: trimmed (z.string().trim()), 10 to 400 characters AND at most 400 bytes. Returns `{ ok, value, problem }`. */
-export function checkReason(raw, language = 'id') {
+/** The reason (or another text with a `label`) as the server reads it: trimmed (z.string().trim()), 10 to 400 characters AND at most 400 bytes. Returns `{ ok, value, problem }`. */
+export function checkReason(raw, language = 'id', { label: labelKey = 'label.reason', min = REASON_MIN, max = REASON_MAX } = {}) {
   const say = wordsIn(STAFF_CONTRACT_MESSAGES, language);
-  const label = say('label.reason');
+  const label = say(labelKey);
   if (typeof raw !== 'string') return { ok: false, value: '', problem: say('required', { label }) };
   const value = raw.trim();
-  if (value.length < REASON_MIN) return { ok: false, value, problem: say('min', { label, min: REASON_MIN }) };
-  if (value.length > REASON_MAX || utf8Bytes(value) > REASON_MAX) return { ok: false, value, problem: say('max', { label, max: REASON_MAX }) };
+  if (value.length < min) return { ok: false, value, problem: say('min', { label, min }) };
+  if (value.length > max || utf8Bytes(value) > max) return { ok: false, value, problem: say('max', { label, max }) };
   return { ok: true, value, problem: null };
 }
 
@@ -189,10 +197,10 @@ const OFFSET_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z
 export const isOffsetDateTime = (value) => typeof value === 'string' && OFFSET_DATE_TIME.test(value) && !Number.isNaN(Date.parse(value));
 
 /**
- * The body of a PUT as the server accepts it (`action`, `reason`, and `expiresAt` only for DISABLE and only in the future), or the problems found. `now` is milliseconds.
+ * The body of a PUT as the server accepts it (`action`, `reason`, `expiresAt` only for DISABLE and only in the future, and the incident it belongs to when one was chosen), or the problems found. `now` is milliseconds.
  * @returns {{ ok: true, body: object } | { ok: false, problems: Record<string, string> }}
  */
-export function buildServiceChange({ action, reason, expiresAt = null }, now, language = 'id') {
+export function buildServiceChange({ action, reason, expiresAt = null, incidentId = null }, now, language = 'id') {
   const say = wordsIn(STAFF_CONTRACT_MESSAGES, language);
   const problems = {};
   if (!SERVICE_ACTIONS.includes(action)) problems.action = say('action');
@@ -205,7 +213,7 @@ export function buildServiceChange({ action, reason, expiresAt = null }, now, la
     else if (Date.parse(expiresAt) <= now) problems.expiresAt = say('expiry.past');
   }
   if (Object.keys(problems).length > 0) return { ok: false, problems };
-  return { ok: true, body: { action, reason: checked.value, ...(hasExpiry ? { expiresAt } : {}) } };
+  return { ok: true, body: { action, reason: checked.value, ...(hasExpiry ? { expiresAt } : {}), ...(incidentId === null ? {} : { incidentId }) } };
 }
 
 /** The value of a datetime-local input ("2026-12-20T14:30") read as Jakarta time, the time zone every staff screen shows (Indonesia has no daylight saving), as the date-time with an offset the contract wants. null when it is not a valid local date-time. */

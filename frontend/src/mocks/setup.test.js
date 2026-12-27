@@ -75,7 +75,7 @@ describe('an API request without a handler never reaches a real backend', () => 
   it('onUnhandledFrame errors for an API request, and lets everything else pass', () => {
     const defaults = { error: vi.fn(), warn: vi.fn() };
     const frame = (url, protocol = 'http') => ({ protocol, data: { request: { url } } });
-    onUnhandledFrame({ frame: frame('http://localhost/api/v1/x'), defaults });
+    expect(() => onUnhandledFrame({ frame: frame('http://localhost/api/v1/x'), defaults })).toThrow(expect.objectContaining({ type: 'error' })); // printing alone would let it through
     expect(defaults.error).toHaveBeenCalledTimes(1);
     onUnhandledFrame({ frame: frame('http://localhost/src/App.jsx'), defaults });
     onUnhandledFrame({ frame: frame('http://localhost/api/v1/x', 'ws'), defaults });

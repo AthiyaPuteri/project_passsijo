@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { EmptyState, ErrorState, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
 import { FollowPopup } from './FollowPopup.jsx';
-import { BlockDialog, ReportDialog } from './ProfileDialogs.jsx';
+import { BlockDialog, DeleteDialog, ReportDialog } from './ProfileDialogs.jsx';
 import { ProfileForm } from './ProfileForm.jsx';
 import { ProfileHeader } from './ProfileHeader.jsx';
 import { ProfileLink } from './ProfileLink.jsx';
@@ -43,7 +43,7 @@ function WithoutProfile({ profile, making, saving, onSave }) {
  */
 export function ProfilePage({ profile, posts, follows, actions, editing = false, onEditingChange = null, onPageChange }) {
   const t = useT(PROFILE_MESSAGES);
-  const [dialog, setDialog] = useState(null); // { kind: 'block' } | { kind: 'report', post }
+  const [dialog, setDialog] = useState(null); // { kind: 'block' } | { kind: 'report' | 'delete', post }
   const [saved, setSaved] = useState(false);
   const own = onEditingChange !== null;
   const saving = actions.pending.save === true;
@@ -86,9 +86,10 @@ export function ProfilePage({ profile, posts, follows, actions, editing = false,
       />
       {saved && !formOpen ? <p role="status" className="rounded-md bg-gain-soft px-4 py-3 text-label text-gain">{t('page.saved')}</p> : null}
       {formOpen ? <ProfileForm profile={person} saving={saving} onSave={save} onCancel={closeForm} /> : null}
-      <ProfilePosts section={posts} isMe={person.isMe} canReact={person.isMe || person.relation !== null} actions={actions} onPageChange={onPageChange} onReport={(post) => open({ kind: 'report', post })} />
+      <ProfilePosts section={posts} isMe={person.isMe} canReact={person.isMe || person.relation !== null} actions={actions} onPageChange={onPageChange} onReport={(post) => open({ kind: 'report', post })} onDelete={(post) => open({ kind: 'delete', post })} />
       {follows.view ? <FollowPopup follows={follows} actions={actions} /> : null}
       {dialog?.kind === 'block' ? <BlockDialog name={person.displayName} pending={actions.pending.block === true} message={actions.messages.block} onConfirm={block} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === 'delete' ? <DeleteDialog post={dialog.post} actions={actions} onClose={() => setDialog(null)} /> : null}
       {dialog?.kind === 'report' ? <ReportDialog post={dialog.post} pending={actions.pending.report === true} message={actions.messages.report} onReport={actions.report} onClose={() => setDialog(null)} /> : null}
     </Reveal>
   );

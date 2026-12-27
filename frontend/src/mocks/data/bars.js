@@ -18,10 +18,11 @@ import { priceLimitsFor } from './priceRules.js';
  * ASUMSI: weekdays are all trading days. The settlement calendar (holidays) is NOT DOCUMENTED.
  */
 
-function weekdaysUntil(lastDate) {
+/** The weekdays from `firstDate` up to and including `lastDate`. */
+export function weekdaysUntil(lastDate, firstDate = '2026-11-09') {
   const days = [];
   const last = Date.parse(`${lastDate}T00:00:00Z`);
-  for (let time = Date.parse('2026-11-09T00:00:00Z'); time <= last; time += 86_400_000) {
+  for (let time = Date.parse(`${firstDate}T00:00:00Z`); time <= last; time += 86_400_000) {
     const weekday = new Date(time).getUTCDay();
     if (weekday !== 0 && weekday !== 6) days.push(new Date(time).toISOString().slice(0, 10));
   }

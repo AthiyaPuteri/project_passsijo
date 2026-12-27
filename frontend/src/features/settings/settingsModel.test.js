@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { describeAccount, describeConsents, describeCurrentDevice, describeDevices, describeRevokeError, deviceStateIn, summarizeChannels } from './settingsModel.js';
+import { describeAccount, describeChangeError, describeConsents, describeCurrentDevice, describeDevices, describeRevokeError, deviceStateIn, summarizeChannels } from './settingsModel.js';
 
 const device = (id, over = {}) => ({ deviceId: id, label: `D${id}`, clientType: 'WEB', status: 'TRUSTED', current: false, pushRegistered: false, createdAt: '2026-12-01T00:00:00Z', lastSeenAt: null, trustedAt: null, ...over });
 const FRESH = { stale: false, writing: false };
@@ -81,19 +81,39 @@ describe('summarizeChannels (s32: Di BIONS, Email, Push)', () => {
   it('a channel that is not deliverable is never "Aktif", even with switches on (the contract: push switches are kept for later)', () => {
     expect(summarizeChannels([row('PUSH', { deliveryAvailable: false })])[2]).toMatchObject({ status: 'Belum tersedia', tone: 'netral' });
   });
-  it('counts the locked (required) notices of a channel', () => {
-    expect(summarizeChannels([row('IN_APP', { locked: true }), row('IN_APP', { category: 'CASH', locked: true }), row('IN_APP', { category: 'SECURITY' })])[0].locked).toBe(2);
+  it('the switches of a channel: a required one is locked, one that lacks its consent says so, and an undelivered channel has none', () => {
+    const [inApp, , push] = summarizeChannels([row('IN_APP', { category: 'SECURITY', locked: true }), row('IN_APP'), row('IN_APP', { category: 'MARKETING', enabled: false, consentGiven: false }), row('PUSH', { deliveryAvailable: false })]);
+    expect(inApp.rows).toEqual([
+      { category: 'SECURITY', label: 'Keamanan (wajib)', enabled: true, locked: true },
+      { category: 'ORDER', label: 'Order', enabled: true, locked: false },
+      { category: 'MARKETING', label: 'Info dan promosi (perlu izin di bawah)', enabled: false, locked: false },
+    ]);
+    expect(push.rows).toEqual([]);
   });
 });
 
 describe('describeConsents', () => {
-  const consent = (over) => ({ purposeCode: 'TERMS_ACCEPTANCE', version: 2, status: 'ACCEPTED', publishedAt: null, lastDecision: null, ...over });
+  const consent = (over) => ({ purposeCode: 'TERMS_ACCEPTANCE', policyKind: 'TERMS', version: 2, status: 'ACCEPTED', permitted: true, allowedActions: ['ACCEPT', 'DECLINE'], publishedAt: null, lastDecision: null, ...over });
   it('names the policy and the status in words, and keeps no link', () => {
-    const [a, b] = describeConsents([consent({ lastDecision: { action: 'ACCEPT', version: 2, decidedAt: '2026-12-01T00:00:00Z' } }), consent({ purposeCode: 'PORTFOLIO_AI', status: 'NO_DECISION' })]);
+    const [a, b] = describeConsents([consent({ lastDecision: { action: 'ACCEPT', version: 2, decidedAt: '2026-12-01T00:00:00Z' } }), consent({ purposeCode: 'PORTFOLIO_AI', status: 'NO_DECISION' })], () => null);
     expect(a).toMatchObject({ label: 'Syarat dan ketentuan', version: 2, decidedAt: '2026-12-01T00:00:00Z' });
     expect(a.status).toEqual({ label: 'Disetujui', tone: 'aktif' });
     expect(b).toMatchObject({ label: 'Analisis portofolio dengan AI', decidedAt: null });
     expect(b.status.label).toBe('Belum ada keputusan');
     expect(JSON.stringify([a, b])).not.toMatch(/uri|http/i);
+  });
+  it('an optional consent is given only when its text can be read, and is always withdrawn; the terms are not decided here', () => {
+    const optional = (over) => consent({ purposeCode: 'PORTFOLIO_AI', policyKind: 'CONSENT', status: 'NO_DECISION', permitted: false, allowedActions: ['GRANT', 'REVOKE'], ...over });
+    const changeOf = (item, text) => describeConsents([item], () => text)[0].change;
+    expect(changeOf(optional(), 'AI boleh …')).toBe('GRANT');
+    expect(changeOf(optional(), null)).toBeNull();
+    expect(changeOf(optional({ status: 'GRANTED', permitted: true }), null)).toBe('REVOKE');
+    expect(changeOf(consent(), 'teks')).toBeNull();
+  });
+  it('describeChangeError gives words, never the server text', () => {
+    expect(describeChangeError({ code: 'POLICY_VERSION_OUTDATED', status: 409 })).toMatch(/versi baru/);
+    expect(describeChangeError({ code: 'TOKEN_EXPIRED', status: 401 })).toMatch(/kedaluwarsa/);
+    expect(describeChangeError({ status: 429 })).toMatch(/Terlalu banyak/);
+    expect(describeChangeError(new Error('raw text'))).toBe('Perubahan belum disimpan. Coba lagi.');
   });
 });

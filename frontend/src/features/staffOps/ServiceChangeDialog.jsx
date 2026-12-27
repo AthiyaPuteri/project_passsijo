@@ -1,7 +1,8 @@
 import { useId, useState } from 'react';
 import { FormField, ModalFrame, TextInput } from '../../components/index.js';
 import { sentences, useLanguage, useT } from '../../i18n/index.js';
-import { Alert, AREA, DialogActions, RefusalAlert } from '../staff/StaffParts.jsx';
+import { Alert, AREA, DialogActions, FIELD, RefusalAlert } from '../staff/StaffParts.jsx';
+import { CONSOLE_MESSAGES } from './consoleMessages.js';
 import { OPS_MESSAGES } from './messages.js';
 import { switchWord } from './staffOpsModel.js';
 
@@ -10,19 +11,21 @@ import { switchWord } from './staffOpsModel.js';
  * end time (Jakarta time) at which the server switches the service on again. It sends nothing itself: the confirmation button only calls `onSubmit`, once per press (it is disabled while the write is on the wire). When the person
  * no longer holds a grant that allows this switch, the confirmation is off and says so.
  *
- * @param {{ serviceCode: string, action: 'ENABLE' | 'DISABLE', allowed: boolean, submitting: boolean, problems: object, refusal: object | null, onSubmit: (values: { reason: string, expiresLocal: string }) => void, onClose: () => void, returnFocusId?: string }} props
+ * @param {{ serviceCode: string, action: 'ENABLE' | 'DISABLE', incidents?: object[], allowed: boolean, submitting: boolean, problems: object, refusal: object | null, onSubmit: (values: { reason: string, expiresLocal: string, incidentId?: number }) => void, onClose: () => void, returnFocusId?: string }} props
  */
-export function ServiceChangeDialog({ serviceCode, action, allowed, submitting, problems, refusal, onSubmit, onClose, returnFocusId }) {
+export function ServiceChangeDialog({ serviceCode, action, incidents = [], allowed, submitting, problems, refusal, onSubmit, onClose, returnFocusId }) {
   const t = useT(OPS_MESSAGES);
+  const say = useT(CONSOLE_MESSAGES);
   const language = useLanguage();
   const titleId = useId();
   const descriptionId = useId();
   const label = switchWord(serviceCode, action, language);
   const [reason, setReason] = useState('');
   const [expiresLocal, setExpiresLocal] = useState('');
+  const [incidentId, setIncidentId] = useState('');
   const submit = (event) => {
     event.preventDefault();
-    onSubmit({ reason, expiresLocal });
+    onSubmit({ reason, expiresLocal, ...(incidentId === '' ? {} : { incidentId: Number(incidentId) }) });
   };
   return (
     <ModalFrame labelledBy={titleId} describedBy={descriptionId} returnFocusId={returnFocusId} onClose={onClose}>
@@ -36,6 +39,16 @@ export function ServiceChangeDialog({ serviceCode, action, allowed, submitting, 
         {action === 'DISABLE' ? (
           <FormField label={t('dialog.expiry')} error={problems.expiresAt} hint={t('dialog.expiryHint')}>
             {(control) => <TextInput {...control} type="datetime-local" value={expiresLocal} onChange={(event) => setExpiresLocal(event.target.value)} disabled={submitting} />}
+          </FormField>
+        ) : null}
+        {incidents.length > 0 ? (
+          <FormField label={say('dialog.incident')}>
+            {({ invalid, ...control }) => (
+              <select {...control} aria-invalid={invalid ? 'true' : undefined} value={incidentId} onChange={(event) => setIncidentId(event.target.value)} disabled={submitting} className={FIELD}>
+                <option value="">{say('dialog.noIncident')}</option>
+                {incidents.map((incident) => <option key={incident.incidentId} value={incident.incidentId}>{incident.incidentNumber}</option>)}
+              </select>
+            )}
           </FormField>
         ) : null}
         <RefusalAlert refusal={refusal} />

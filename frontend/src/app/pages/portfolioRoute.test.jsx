@@ -59,7 +59,7 @@ describe('/app/portfolio behind the route guard', () => {
     await main().findByText('Rp10.494.128,00');
     await main().findByRole('table', { name: /Saham yang dimiliki pada run aktif/ });
     const own = requests.filter((r) => /^\/accounts\/1/.test(r.path));
-    expect(own.map((r) => r.path).sort()).toEqual(['/accounts/1', '/accounts/1/cash', '/accounts/1/performance', '/accounts/1/positions']);
+    expect(own.map((r) => r.path).sort()).toEqual(['/accounts/1', '/accounts/1/cash', '/accounts/1/cash/activity', '/accounts/1/performance', '/accounts/1/positions']);
     expect(requests.filter((r) => r.method !== 'GET' && !/^\/auth\//.test(r.path))).toEqual([]);
     for (const r of own) expect(r.authorization).toBe(currentBearer());
   });

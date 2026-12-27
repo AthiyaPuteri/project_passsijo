@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as mockAuth from '../../mocks/auth/index.js';
-import { editPost, moderatePost, receiveUpload, resetCommunity, writePost } from '../../mocks/communityState.js';
+import { deletePost, editPost, moderatePost, receiveUpload, resetCommunity, writePost } from '../../mocks/communityState.js';
 import { apiPath, errorResponse, jsonResponse } from '../../mocks/http.js';
 import { server } from '../../mocks/server.js';
 import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.js';
@@ -72,7 +72,7 @@ const open = (path) => renderApp(path, { user: CUSTOMER });
 const press = async (name, where = screen) => userEvent.click(await where.findByRole('button', { name }));
 /** Edit and Laporkan stand in the "…" list of a post: open it, then choose. */
 const option = async (name) => {
-  await press(`Pilihan untuk ${name.replace(/^(Edit|Laporkan) /, '')}`);
+  await press(`Pilihan untuk ${name.replace(/^(Edit|Laporkan|Hapus) /, '')}`);
   return screen.queryByRole('link', { name }) ?? screen.getByRole('button', { name }); // Edit: a link in a list, a button on the page of the post
 };
 const pick = async (name) => userEvent.click(await option(name));
@@ -195,6 +195,38 @@ describe('/app/community, reading', () => {
     await press('Kirim laporan');
     expect(await screen.findByRole('dialog', { name: 'Laporan terkirim' })).toBeInTheDocument();
     expect(writes).toEqual([{ call: 'PUT /posts/201/reaction', body: { type: 'LIKE' } }, { call: 'POST /posts/203/reports', body: { revisionNo: 2, reasonCode: 'SPAM', detail: null } }]);
+  });
+
+  it('my own post is deleted only after the question; a refusal is said there, and an answer that got lost is made good by pressing again', async () => {
+    open('/app/community');
+    await pick('Hapus postingan nomor 204');
+    await press('Batal', within(await screen.findByRole('dialog', { name: 'Hapus postingan ini?' })));
+    expect(writes).toEqual([]);
+    await pick('Hapus postingan nomor 204');
+    const dialog = await screen.findByRole('dialog', { name: 'Hapus postingan ini?' });
+    server.use(http.delete(apiPath('/posts/204'), () => { deletePost(1, 204); return HttpResponse.error(); }, { once: true })); // deleted, but the answer is lost
+    await press('Hapus', within(dialog));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Belum pasti');
+    await press('Hapus', within(dialog));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByRole('article', { name: 'Postingan nomor 204' })).not.toBeInTheDocument();
+    expect(writes.map(({ call }) => call)).toEqual(['DELETE /posts/204', 'DELETE /posts/204']);
+  });
+
+  it('beside the feed stands the research that posts cite most, with a link to it; without any there is no card, and a failure does not take the feed away', async () => {
+    open('/app/community');
+    const card = await screen.findByRole('region', { name: 'Riset yang sering dirujuk' });
+    expect(await within(card).findByRole('link', { name: 'Sektor sintetis: membaca laporan keuangan BNSA dan BMDK' })).toHaveAttribute('href', '/app/research/104');
+    expect(within(card).getByText('2 postingan dalam 30 hari')).toBeInTheDocument();
+    cleanup();
+    refuse('get', '/research/most-cited', { status: 503, code: 'SERVICE_UNAVAILABLE' });
+    open('/app/community');
+    expect(await screen.findByText('Riset belum bisa dimuat')).toBeInTheDocument();
+    expect(await screen.findByRole('article', { name: /nomor 201|Order/ })).toBeInTheDocument();
+    cleanup();
+    server.use(http.get(apiPath('/research/most-cited'), () => jsonResponse({ days: 30, since: null, asOf: null, data: [] })));
+    open('/app/community');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Riset yang sering dirujuk' })).not.toBeInTheDocument());
   });
 
   it('a broken answer is a failure, not half a page', async () => {
@@ -503,7 +535,7 @@ describe('/app/community, a post with a picture', () => {
     open('/app/community');
     await writeNew();
     await choose(png());
-    expect(await screen.findByText('Unggah gambar belum tersedia saat ini. Anda tetap bisa mengirim tanpa gambar.')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByText('Unggah file belum tersedia saat ini. Anda tetap bisa mengirim tanpa file.')).toHaveAttribute('role', 'alert');
     expect(screen.queryByText(/secret/)).not.toBeInTheDocument();
     await press('Posting');
     expect(await screen.findByText('Gambar belum terunggah. Unggah lagi, atau hapus gambarnya.')).toBeInTheDocument();
@@ -534,6 +566,58 @@ describe('/app/community, a post with a picture', () => {
     expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     expect(writes[1].body.attachments).toEqual([]);
     expect(screen.queryByRole('img', { name: 'Gambar dari Raka D.' })).not.toBeInTheDocument();
+  });
+
+  const PDF = new TextEncoder().encode('%PDF-1.4 catatan');
+  const pdfPicker = () => document.querySelector('input[type="file"][accept="application/pdf"]');
+  const cite = (title) => screen.findByRole('option', { name: title }).then((option) => userEvent.selectOptions(option.closest('select'), option));
+
+  it('a PDF and the research a post cites go with it; both are then on the post, and the PDF can be saved', async () => {
+    const saved = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} }));
+    open('/app/community');
+    await writeNew();
+    await press('Tambah judul, saham, dan rincian');
+    await userEvent.upload(pdfPicker(), new File([PDF], 'catatan.pdf', { type: 'application/pdf' }));
+    expect(await screen.findByText(/Siap dikirim. PDF/)).toBeInTheDocument();
+    await cite('Membaca order limit: kapan order Anda terisi');
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: /^Sikap Anda terhadap riset Membaca order limit/ }), 'SUPPORTS');
+    await press('Posting');
+    expect(await screen.findByText('Postingan Anda sudah terbit')).toBeInTheDocument();
+    expect(writes.map((write) => write.call)).toEqual(['POST /uploads', 'POST /posts']);
+    expect(writes[1].body).toMatchObject({ attachments: [9001], researchLinks: [{ documentId: 101, versionNo: 2, relationship: 'SUPPORTS' }] });
+    const mine = screen.getAllByRole('article')[0];
+    expect(await within(mine).findByRole('link', { name: 'Membaca order limit: kapan order Anda terisi' })).toBeInTheDocument();
+    await userEvent.click(within(mine).getByRole('button', { name: /^Unduh PDF/ }));
+    await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+    expect(saved.mock.contexts[0].download).toMatch(/^BIONS-lampiran-\d+\.pdf$/);
+    saved.mockRestore();
+  });
+
+  it('research that can not be cited any more is said at its field, and nothing is lost', async () => {
+    open('/app/community');
+    await writeNew();
+    await press('Tambah judul, saham, dan rincian');
+    await cite('Membaca order limit: kapan order Anda terisi');
+    refuse('post', '/posts', { status: 400, code: 'RESEARCH_NOT_CITABLE', details: [{ location: 'body', field: 'researchLinks', issue: 'NOT_CITABLE' }] });
+    await press('Posting');
+    expect(await screen.findByText('Riset ini tidak dapat dirujuk lagi. Hapus, lalu pilih yang lain.')).toHaveAttribute('role', 'alert');
+    await press('Hapus rujukan ke Membaca order limit: kapan order Anda terisi');
+    expect(screen.queryByText('Riset ini tidak dapat dirujuk lagi. Hapus, lalu pilih yang lain.')).not.toBeInTheDocument();
+  });
+
+  it('an edit that takes the PDF away keeps the picture and the research', async () => {
+    const upload = async (contentType, bytes) => (await receiveUpload(RAKA, { contentType, bytes }).json()).fileId;
+    const [picture, pdf] = [await upload('image/png', PNG), await upload('application/pdf', PDF)];
+    const postId = (await writePost(RAKA, { ...TEXT, attachments: [picture, pdf], researchLinks: [{ documentId: 101, versionNo: 2, relationship: 'DISCUSSES' }] }).json()).postId;
+    open(`/app/community/posts/${postId}?edit=1`);
+    await press('Hapus PDF');
+    await press('Simpan perubahan');
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
+    expect(writes[0].body.attachments).toEqual([picture]);
+    expect(writes[0].body).not.toHaveProperty('researchLinks');
+    expect(await screen.findByRole('link', { name: 'Membaca order limit: kapan order Anda terisi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Unduh PDF/ })).not.toBeInTheDocument();
   });
 });
 
@@ -702,6 +786,8 @@ describe('/app/community/posts/:postId, replying', () => {
     expect(await screen.findByText('Jelas sekali.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: '13 balasan' })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: /Isi balasan/ })).toHaveValue('');
+    await userEvent.click(within(screen.getByText('Jelas sekali.').closest('article')).getByRole('button', { name: /^Hapus balasan/ }));
+    expect(screen.queryByText('Balasan Anda sudah terbit')).not.toBeInTheDocument(); // it would be untrue once the reply is gone
   });
 
   it('a draft survives another page of replies and a refused send', async () => {
@@ -747,6 +833,21 @@ describe('/app/community/posts/:postId, replying', () => {
     await press('Edit balasan nomor 303');
     await press('Batal');
     expect(screen.getByRole('heading', { name: '8 balasan' })).toHaveFocus();
+  });
+
+  it('my own reply and my own post can be deleted here; the page of a deleted post says so and leads back', async () => {
+    open('/app/community/posts/201');
+    expect(screen.queryByRole('button', { name: 'Hapus balasan nomor 301' })).not.toBeInTheDocument();
+    await press('Hapus balasan nomor 303');
+    await press('Hapus', within(await screen.findByRole('dialog', { name: 'Hapus balasan ini?' })));
+    await waitFor(() => expect(screen.queryByRole('article', { name: 'Balasan nomor 303' })).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: '7 balasan' })).toBeInTheDocument();
+    cleanup();
+    open('/app/community/posts/204');
+    await pick('Hapus postingan nomor 204');
+    await press('Hapus', within(await screen.findByRole('dialog', { name: 'Hapus postingan ini?' })));
+    expect(await title('Sudah dihapus')).toBeInTheDocument();
+    expect(writes.map(({ call }) => call)).toEqual(['DELETE /posts/303', 'DELETE /posts/204']);
   });
 
   it('without a profile there is no form, but the way to one', async () => {

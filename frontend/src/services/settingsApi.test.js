@@ -8,9 +8,9 @@ const transportOf = (data) => ({ get: vi.fn(async () => ({ data })) });
 const ME = { userId: 1, username: 'raka_demo', role: 'CUSTOMER', status: 'ACTIVE', email: 'raka@example.test', emailVerified: true, staffRoles: [] };
 
 describe('createSettingsApi (read only)', () => {
-  it('needs a read transport and offers three reads and nothing that writes', () => {
+  it('needs a read transport and offers four reads and nothing that writes', () => {
     expect(() => createSettingsApi(null)).toThrow(TypeError);
-    expect(Object.keys(createSettingsApi(transportOf({}))).sort()).toEqual(['getAccount', 'listConsents', 'listNotificationPreferences']);
+    expect(Object.keys(createSettingsApi(transportOf({}))).sort()).toEqual(['getAccount', 'getPreferences', 'listConsents', 'listNotificationPreferences']);
   });
   it('reads the three endpoints with GET only and returns the normalized data', async () => {
     const calls = [];
@@ -28,7 +28,7 @@ describe('createSettingsApi (read only)', () => {
     expect(transport.get).toHaveBeenCalledWith('/me/consents', { signal });
   });
   it('an answer that is not what the contract promises is INVALID_RESPONSE, for each read', async () => {
-    for (const [method, body] of [['getAccount', { nope: 1 }], ['listNotificationPreferences', { data: 'x' }], ['listConsents', { data: [{ purposeCode: 'X' }] }]]) {
+    for (const [method, body] of [['getAccount', { nope: 1 }], ['listNotificationPreferences', { data: 'x' }], ['listConsents', { data: [{ purposeCode: 'X' }] }], ['getPreferences', { languageCode: 'fr', theme: 'DARK', hideBalances: false, compactLayout: false }]]) {
       await expect(createSettingsApi(transportOf(body))[method]()).rejects.toMatchObject({ code: ERROR_CODES.INVALID_RESPONSE });
     }
   });

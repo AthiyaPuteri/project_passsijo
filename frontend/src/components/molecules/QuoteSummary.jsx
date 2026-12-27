@@ -78,13 +78,13 @@ export function QuoteSummary({
 
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <div className="relative w-fit max-w-full">
-            <MoneyText value={price} symbol={false} size="display" />
+            <MoneyText value={price} symbol={false} isPrice size="display" />
             <ChangeMark key={symbol} value={price} paused={stale} className="inset-y-1.5 -right-3" />
           </div>
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
             {change ? (
               <span className={cx('flex flex-wrap items-baseline gap-x-2 text-label', directionToneClass(change.amount))}>
-                <MoneyText value={change.amount} symbol={false} signed tone="auto" size="label" />
+                <MoneyText value={change.amount} symbol={false} isPrice signed tone="auto" size="label" />
                 {change.percent ? <span>({change.percent})</span> : null}
               </span>
             ) : (

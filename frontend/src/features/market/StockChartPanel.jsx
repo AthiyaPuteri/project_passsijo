@@ -108,7 +108,7 @@ function CloseLine({ candles, up }) {
 function BarsTable({ symbol, bars, id, entering }) {
   const t = useT(MARKET_MESSAGES);
   const language = useLanguage();
-  const price = (value) => (value === null ? <Missing /> : <MoneyText value={value} symbol={false} />);
+  const price = (value) => (value === null ? <Missing /> : <MoneyText value={value} symbol={false} isPrice />);
   return (
     <div role="region" id={id} aria-label={t('bars.region', { symbol })} tabIndex={0} className={cx('focus-ring mt-4 max-h-80 overflow-auto rounded-sm', entering && 'mo-enter')}>
       <table className="w-full min-w-[640px] border-collapse whitespace-nowrap text-label">
@@ -351,8 +351,8 @@ export function StockChartPanel({ symbol, section, lastPrice, range }) {
               <Fact label={t('chart.changeOf', { range: long })}>
                 {chart.summary.change ? <PriceChange last={chart.rows.at(-1).close} previous={chart.rows[0].open} withAmount /> : <span className="text-ink-2">{t('notAvailable')}</span>}
               </Fact>
-              <Fact label={t('col.high')}><MoneyText value={chart.summary.highest} symbol={false} /></Fact>
-              <Fact label={t('col.low')}><MoneyText value={chart.summary.lowest} symbol={false} /></Fact>
+              <Fact label={t('col.high')}><MoneyText value={chart.summary.highest} symbol={false} isPrice /></Fact>
+              <Fact label={t('col.low')}><MoneyText value={chart.summary.lowest} symbol={false} isPrice /></Fact>
               <Fact label={t('chart.avgVolume')}>{NUMBER.format(chart.summary.averageVolume)}</Fact>
             </dl>
           </>

@@ -59,8 +59,8 @@ const decision = (id, action) => ({ consentEventId: id, action, version: 1, deci
 
 export const consents = deepFreeze([
   consent(1, 'TERMS_ACCEPTANCE', 'TERMS', 'ACCEPTED', true, ['ACCEPT', 'DECLINE'], decision(1, 'ACCEPT')),
-  consent(2, 'MARKETING_COMMUNICATIONS', 'CONSENT', 'REVOKED', false, ['GRANT'], decision(2, 'REVOKE')),
-  consent(3, 'OPTIONAL_ANALYTICS', 'CONSENT', 'NO_DECISION', false, ['GRANT'], null),
-  consent(4, 'PORTFOLIO_AI', 'CONSENT', 'NO_DECISION', false, ['GRANT'], null),
+  consent(2, 'MARKETING_COMMUNICATIONS', 'CONSENT', 'REVOKED', false, ['GRANT', 'REVOKE'], decision(2, 'REVOKE')),
+  consent(3, 'OPTIONAL_ANALYTICS', 'CONSENT', 'NO_DECISION', false, ['GRANT', 'REVOKE'], null),
+  consent(4, 'PORTFOLIO_AI', 'CONSENT', 'NO_DECISION', false, ['GRANT', 'REVOKE'], null),
   consent(5, 'ACCOUNT_LINK', 'CONSENT', 'OUTDATED', false, ['GRANT', 'REVOKE'], decision(3, 'GRANT')),
 ]);

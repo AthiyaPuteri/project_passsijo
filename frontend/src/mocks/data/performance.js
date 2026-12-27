@@ -9,7 +9,7 @@ import { deepFreeze } from './freeze.js';
 /**
  * totalEquity = settledCash + unsettledSellReceivables - unsettledBuyPayables + marketValue
  * netProfitLoss = totalEquity - netContributions = realizedProfitLoss + unrealizedProfitLoss
- * returnPercent is always null (the contract: "until a method ... is approved").
+ * returnPercent = netProfitLoss / netContributions x 100, 2 decimals, rounded half away from zero (openapi.yaml)
  */
 export const performanceByRun = deepFreeze({
   [ARCHIVED_RUN_ID]: {
@@ -31,7 +31,7 @@ export const performanceByRun = deepFreeze({
     realizedProfitLoss: '5091.00',
     unrealizedProfitLoss: '0.00',
     carryingCost: '0.00',
-    returnPercent: null,
+    returnPercent: '0.05',
     holdings: [],
   },
   [ACTIVE_RUN_ID]: {
@@ -53,7 +53,7 @@ export const performanceByRun = deepFreeze({
     realizedProfitLoss: '0.00',
     unrealizedProfitLoss: '494128.00',
     carryingCost: '5255872.00', // ASUMSI: carryingCost is the sum of the costs of the holdings
-    returnPercent: null,
+    returnPercent: '4.94',
     holdings: [
       {
         instrumentId: 1,
@@ -104,7 +104,7 @@ export function freshPerformance(paperRunId) {
     realizedProfitLoss: '0.00',
     unrealizedProfitLoss: '0.00',
     carryingCost: '0.00',
-    returnPercent: null,
+    returnPercent: '0.00',
     holdings: [],
   };
 }

@@ -31,8 +31,6 @@ function StaffNavLink({ item, onNavigate }) {
       <span className="mo-icon shrink-0"><Icon name={item.icon} size={22} /></span>
       <span className="min-w-0 break-words">
         {t(item.labelKey)}
-        {item.noteKey ? ' ' : null}
-        {item.noteKey ? <span className="block text-label font-normal text-nav-ink">{t(item.noteKey)}</span> : null}
       </span>
     </NavLink>
   );

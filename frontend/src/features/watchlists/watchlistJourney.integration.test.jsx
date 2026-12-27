@@ -160,6 +160,27 @@ describe('Kelola pantauan', () => {
     expect(within(strip()).getByRole('link', { name: /PNGN/ })).toBeInTheDocument();
   });
 
+  it('"Daftar baru" makes a list with the typed name, and "Hapus daftar" removes it after a question: one write each', async () => {
+    seedList([]);
+    const user = userEvent.setup();
+    renderApp('/app/watchlists', { user: CUSTOMER });
+    await user.click(await screen.findByRole('button', { name: 'Daftar baru' }, FIRST_RENDER_WAIT));
+    const naming = await screen.findByRole('dialog', { name: 'Buat daftar pantauan' });
+    await user.type(within(naming).getByRole('textbox', { name: 'Nama daftar' }), ' Bank besar ');
+    await user.click(within(naming).getByRole('button', { name: 'Buat daftar' }));
+    expect(await screen.findByText('Daftar Bank besar dibuat')).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Bank besar' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Hapus daftar Bank besar' }));
+    const asking = await screen.findByRole('dialog', { name: 'Hapus daftar Bank besar?' });
+    expect(writes()).toHaveLength(1); // the question sends nothing
+    await user.click(within(asking).getByRole('button', { name: 'Hapus daftar' }));
+    expect(await screen.findByText('Daftar Bank besar dihapus')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('region', { name: 'Bank besar' })).toBeNull());
+    expect(writes().map((request) => `${request.method} ${request.path}`)).toEqual(['POST /watchlists', 'DELETE /watchlists/100']);
+    expect(writes()[0].body).toEqual({ name: 'Bank besar' });
+  });
+
   it('several lists are several cards (nothing is merged, each says its name), and the strip above is all of them', async () => {
     resetWatchlistMock({ lists: [
       { watchlistId: 1, name: 'Bank', createdAt: '2026-12-01T02:00:00Z', items: [] },

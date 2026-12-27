@@ -147,9 +147,9 @@ describe('every Staff operation, every identity: the gate and the grants', () =>
     expect(await call('GET', '/staff/ops/status', person.token)).toMatchObject({ status: 403, code: 'ROLE_REQUIRED' }); // and nothing that the union does not contain
   });
 
-  it('an unknown grant code (COMPLIANCE or invented) opens nothing, whatever it is called', async () => {
+  it('an unknown grant code (FUTURE_ROLE or invented) opens nothing, whatever it is called', async () => {
     const person = signIn('staf_lain');
-    setStaffGrantsForTests(person.userId, [{ code: 'COMPLIANCE', expiresAt: null }, { code: 'SUPERUSER', expiresAt: null }, { code: 'admin', expiresAt: null }]);
+    setStaffGrantsForTests(person.userId, [{ code: 'FUTURE_ROLE', expiresAt: null }, { code: 'SUPERUSER', expiresAt: null }, { code: 'admin', expiresAt: null }]);
     for (const [method, path] of OPERATIONS) expect(await call(method, path, person.token), `${method} ${path}`).toMatchObject({ status: 403, code: 'ROLE_REQUIRED' });
   });
 });

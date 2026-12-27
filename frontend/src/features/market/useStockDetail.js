@@ -1,8 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { readRequestContext, useRequestContext } from '../../hooks/requestContext.js';
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { getDashboardApi, getMarketApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
+import { useLanguage } from '../../i18n/index.js';
+import { buildHero } from '../dashboard/dashboardModel.js';
 import { CHART_RANGES, DEFAULT_RANGE_ID, isDefaultRange, rangeById, rangeFrom } from './chartRanges.js';
 import { sessionReference } from './sessionReference.js';
 import { useWatchedIds } from './pantauanContext.js';
@@ -44,7 +46,7 @@ function chartOf({ longer, base, ranged }) {
  * range aborts the old read and clears its bars, and a late answer of another range or instrument is dropped. The chart does NOT depend on the quote: the default bars
  * read (no parameters) is answered on the server's clock and names its `to`, the server's day, which the longer ranges count back from; this device's clock is never used.
  * When that day is not known (the default read failed, or did not name it) the longer ranges say so (`unavailable`) and send nothing; 1 bln needs no date. A failed chart
- * is the chart's own: identity, price and position are not affected. No timer, no cache, no write.
+ * is the chart's own: identity, price and position are not affected. No cache, no write; one timer, that marks the price stale when the server's age limit goes by while the page is open.
  *
  * @param {number} instrumentId a valid id (the route has checked it)
  */
@@ -54,6 +56,7 @@ export function useStockDetail(instrumentId) {
   const authContext = useAuthStore((state) => `auth:${state.generation}`);
   const requestContext = useRequestContext();
   const workspace = useWorkspaceAccount();
+  const language = useLanguage();
   const watchedIds = useWatchedIds(); // from the layout's one read of the Pantauan; null = not known
   const { accountId, runId, ready } = workspace;
 
@@ -70,6 +73,13 @@ export function useStockDetail(instrumentId) {
   const serverToday = base.hasLoaded ? base.data.to : null;
   const longer = !isDefaultRange(range);
   const ranged = useReadResource(({ signal }) => market.getBars({ instrumentId, from: rangeFrom(range, serverToday), to: serverToday, signal }), { key: `market:bars:${instrumentId}:${rangeId}`, enabled: longer && serverToday !== null, ...who });
+  // shortcut: a computer that sleeps stops this timer; compare with the server's clock if the price must be exact after that (the server checks every order again either way).
+  const [expired, setExpired] = useState(null); // the very quote whose time ran out: a new one starts fresh
+  useEffect(() => {
+    if (!quote.data || quote.data.isStale || quote.data.ageSeconds === null || quote.data.maxQuoteAgeSeconds === null) return undefined;
+    const timer = setTimeout(() => setExpired(quote.data), (quote.data.maxQuoteAgeSeconds - quote.data.ageSeconds) * 1000);
+    return () => clearTimeout(timer);
+  }, [quote.data]);
   const positions = useReadResource(({ signal }) => dashboard.listPositions({ accountId, paperRunId: runId, signal }), { key: 'market:positions', ...where });
   const performance = useReadResource(({ signal }) => dashboard.getPerformance({ accountId, paperRunId: runId, signal }), { key: 'market:performance', ...where });
 
@@ -81,9 +91,11 @@ export function useStockDetail(instrumentId) {
         ? { status: isMissing(instrument.error) ? 'notFound' : 'error', error: instrument.error, retry: retryAll, retrying: instrument.isLoading }
         : { status: 'loading' };
 
+    const read = quote.hasLoaded ? quote.data : null;
+    const quoteData = read !== null && read === expired ? { ...read, isStale: true, ageSeconds: read.maxQuoteAgeSeconds } : read;
     // A quote answers for THIS instrument or not at all (the service refuses an answer about another one).
     const price = quote.hasLoaded
-      ? { status: 'ready', data: quote.data, stale: quote.isStale, retry: quote.refresh }
+      ? { status: 'ready', data: quoteData, stale: quote.isStale, retry: quote.refresh, retrying: quote.isLoading }
       : quote.error
         ? { status: isMissing(quote.error) ? 'missing' : 'error', error: quote.error, retry: quote.refresh, retrying: quote.isLoading }
         : { status: 'loading' };
@@ -110,10 +122,10 @@ export function useStockDetail(instrumentId) {
     const chart = chartOf({ longer, base, ranged });
 
     // What the quote and the latest session may say together (sessionReference.js). The "today" is the SERVER's (the `to` of the default read), never the quote's day or this device's.
-    const quoteData = quote.hasLoaded ? quote.data : null;
     const reference = base.hasLoaded ? sessionReference(quoteData, base.data.bars, base.data.to) : { change: null, previousClose: null, today: null };
 
     return {
+      account: buildHero(workspace.account, workspace.run, language), // the review of an order names it
       instrument: identity,
       quote: price,
       position,
@@ -123,5 +135,5 @@ export function useStockDetail(instrumentId) {
       range: { id: rangeId, long: range.long, options: CHART_RANGES, onChange: setRangeId },
       refreshHoldings: () => { positions.refresh(); performance.refresh(); }, // after an order was accepted: the shares that can be sold changed
     };
-  }, [instrument, quote, base, ranged, longer, range, rangeId, watchedIds, positions, performance, instrumentId, ready, workspace.accountsStatus, workspace.accountId]);
+  }, [instrument, quote, expired, base, ranged, longer, range, rangeId, watchedIds, positions, performance, instrumentId, ready, language, workspace.accountsStatus, workspace.accountId, workspace.account, workspace.run]);
 }

@@ -5,13 +5,14 @@ import { useReadResource } from '../../hooks/useReadResource.js';
 import { getDashboardApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
-import { buildCommunity, buildEquity, buildHero, buildIndex, buildOrders, buildPositions, buildResearch } from './dashboardModel.js';
+import { buildCommunity, buildEquity, buildHero, buildIndex, buildOrders, buildPositions, buildResearch, mainIndex } from './dashboardModel.js';
+import { CHART_RANGES, rangeFrom } from '../market/chartRanges.js';
 import { useLanguage } from '../../i18n/index.js';
 
 /**
  * The data of the customer Beranda (Batch 9b): independent reads, one per endpoint of the contract, shown section by section.
  *
- *   who   (auth generation)           accounts, instruments, indices, research, feed
+ *   who   (auth generation)           accounts, instruments, indices, the main index's year of levels (once the indices are known), the market's day, research, feed
  *   where (+ account and run)         performance, cash, positions, orders
  *
  * The account and run come from GET /accounts, handed to the workspace store (which already forgets everything when the session
@@ -41,6 +42,12 @@ export function useDashboardData() {
   const accounts = useReadResource(({ signal }) => api.listAccounts({ signal }), { key: 'dashboard:accounts', ...who });
   const instruments = useReadResource(({ signal }) => api.listInstruments({ signal }), { key: 'dashboard:instruments', ...who });
   const indices = useReadResource(({ signal }) => api.getIndices({ signal }), { key: 'dashboard:indices', ...who });
+  const index = indices.hasLoaded ? mainIndex(indices.data.indices) : null;
+  const levels = useReadResource(
+    ({ signal }) => api.getIndexBars({ indexId: index.indexId, from: rangeFrom(CHART_RANGES[CHART_RANGES.length - 1], index.sessionDate), to: index.sessionDate, signal }),
+    { key: `dashboard:levels:${index?.indexId}:${index?.sessionDate}`, enabled: Boolean(index?.sessionDate), ...who },
+  );
+  const day = useReadResource(({ signal }) => api.getMarketSummary({ signal }), { key: 'dashboard:day', ...who });
   const research = useReadResource(({ signal }) => api.listResearch({ signal }), { key: 'dashboard:research', ...who });
   const feed = useReadResource(({ signal }) => api.listFeed({ signal }), { key: 'dashboard:feed', ...who });
   const performance = useReadResource(({ signal }) => api.getPerformance({ accountId, paperRunId: runId, signal }), { key: 'dashboard:performance', ...where });
@@ -105,11 +112,13 @@ export function useDashboardData() {
     return {
       hero: accounts.hasLoaded ? { status: 'ready', data: buildHero(account, run, language), stale: false, error: null, retry: accountsRetry } : { status: accounts.error ? 'error' : 'loading', data: null, stale: false, error: accounts.error, retry: accountsRetry },
       equity,
+      indexHistory: index && !index.sessionDate ? { status: 'empty' } : view(levels, (closes) => closes, { key: 'levels', empty: (closes) => closes.length === 0 }),
+      marketSummary: day.error?.status === 404 ? { status: 'empty' } : view(day, (data) => data, { key: 'day' }), // 404: no prices for any day yet, which is not a failure
       index: indexView.status === 'ready' ? { ...indexView, data: buildIndex({ indices: indexView.data }) } : indexView,
       positions: positionRows,
       orders: orderRows,
       research: view(research, (items) => buildResearch(items, language), { key: 'research', empty: (rows) => rows.length === 0 }),
       community: view(feed, (items) => buildCommunity(items, language), { key: 'feed', empty: (rows) => rows.length === 0 }),
     };
-  }, [accounts, account, accountId, cash, feed, guard, indices, instruments, orders, performance, positions, ready, research, run, runId, language]);
+  }, [accounts, account, accountId, cash, day, feed, guard, index, indices, instruments, levels, orders, performance, positions, ready, research, run, runId, language]);
 }

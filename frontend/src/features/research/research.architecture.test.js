@@ -34,13 +34,13 @@ describe('Batch 20b: the customer Research feature (read only)', () => {
 
   it('only the three hooks reach the data, through the read services (research, and the stock list as the Komunitas does); no second HTTP client, no auth service, no storage, no write call', () => {
     for (const name of HOOKS) expect(read(`src/features/research/${name}`), name).not.toMatch(/createHttpClient|\bfetch\s*\(|authServices|authTransport|localStorage|sessionStorage|indexedDB|document\.cookie|\.(post|put|patch|delete)\s*\(/);
-    expect(all.filter((file) => /getResearchApi/.test(read(file)) && !isTest(file) && !file.endsWith('readTransport.js')).sort()).toEqual(['src/features/research/useResearchDetail.js', 'src/features/research/useResearchDownload.js', 'src/features/research/useResearchList.js']);
+    expect(all.filter((file) => /getResearchApi/.test(read(file)) && !isTest(file) && !file.endsWith('readTransport.js')).sort()).toEqual(['src/features/community/useCitableResearch.js', 'src/features/community/useCommunityPage.js', 'src/features/research/useResearchDetail.js', 'src/features/research/useResearchDownload.js', 'src/features/research/useResearchList.js']);
     expect(importsOf('src/services/researchApi.js').sort()).toEqual(['../utils/identifiers.js', '../utils/researchContract.js', '../utils/researchFilters.js', './appError.js']);
   });
 
   it('the router lives only in src/app, which supplies the links through one context', () => {
-    expect(importsOf('src/app/pages/ResearchRoute.jsx').sort()).toEqual(['../../features/research/ResearchPage.jsx', '../../features/research/researchLinks.js', '../../features/research/useResearchList.js', '../../utils/researchFilters.js', 'react-router']);
-    expect(importsOf('src/app/pages/ResearchDetailRoute.jsx').sort()).toEqual(['../../features/research/ResearchDetailPage.jsx', '../../features/research/researchLinks.js', '../../features/research/useResearchDetail.js', '../../features/research/useResearchDownload.js', '../../utils/identifiers.js', '../../utils/researchFilters.js', './NotFoundPage.jsx', 'react-router']);
+    expect(importsOf('src/app/pages/ResearchRoute.jsx').sort()).toEqual(['../../features/research/ResearchPage.jsx', '../../features/research/researchLinks.js', '../../features/research/useResearchList.js', '../../utils/researchFilters.js', '../ReturnLink.jsx', 'react-router']);
+    expect(importsOf('src/app/pages/ResearchDetailRoute.jsx').sort()).toEqual(['../../features/research/ResearchDetailPage.jsx', '../../features/research/researchLinks.js', '../../features/research/useResearchDetail.js', '../../features/research/useResearchDownload.js', '../../utils/identifiers.js', '../../utils/researchFilters.js', '../ReturnLink.jsx', './NotFoundPage.jsx', 'react-router']);
   });
 
   it('text is drawn as plain text: no HTML injection, no Markdown, no auto link, no way to open an address; the only anchors are the internal links of ResearchLink', () => {
@@ -66,13 +66,13 @@ describe('Batch 20b: the customer Research feature (read only)', () => {
   });
 
   it('Community and Profile were left alone: no file of features/community or features/profile imports the Research feature, and Research imports neither', () => {
-    for (const file of all.filter((item) => /^src\/features\/(community|profile)\//.test(item))) expect(importsOf(file).some((spec) => /research/i.test(spec)), file).toBe(false);
+    for (const file of all.filter((item) => /^src\/features\/(community|profile)\//.test(item))) expect(importsOf(file).some((spec) => /\/research\//i.test(spec)), file).toBe(false);
     for (const file of own) expect(importsOf(file).some((spec) => /features\/(community|profile)|\.\.\/(community|profile)\//.test(spec)), file).toBe(false);
   });
 
   it('the mock Research state and fixtures are imported only by the mock layer and tests; the hooks are not on window.bionsMock', () => {
     const importers = all.filter((file) => /researchState|researchDocuments/.test(read(file)) && !/researchState|researchDocuments/.test(file)).filter((file) => !isTest(file) || file === 'src/test/mockServer.js').sort();
-    expect(importers).toEqual(['src/mocks/handlers/research.js', 'src/mocks/researchStaffState.js', 'src/services/staffReadTransport.js', 'src/test/mockServer.js']); // the staff read list names its operation "researchDocuments" (a name, not an import) // Batch 21f: the staff research state is the one more importer (it opens the seams of researchState.js)
+    expect(importers).toEqual(['src/mocks/communityState.js', 'src/mocks/handlers/research.js', 'src/mocks/researchStaffState.js', 'src/services/staffReadTransport.js', 'src/test/mockServer.js']); // the staff read list names its operation "researchDocuments" (a name, not an import) // Batch 21f: the staff research state is the one more importer (it opens the seams of researchState.js)
     expect(read('src/mocks/browser.js')).not.toMatch(/research|grantResearchTo|seedResearchDocuments/i);
   });
 

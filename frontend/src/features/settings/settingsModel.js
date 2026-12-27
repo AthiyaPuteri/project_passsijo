@@ -55,6 +55,7 @@ export function describeDevices(devices, { stale, writing }, language = 'id') {
     return {
       id: device.deviceId,
       name: device.label ?? say('device.unnamed'),
+      named: device.label !== null,
       typeLabel: CLIENT_TYPES.includes(device.clientType) ? say(`client.${device.clientType}`) : say('client.unknown'),
       trusted: device.status === 'TRUSTED',
       statusLabel: DEVICE_STATUSES.includes(device.status) ? say(`device.${device.status}`) : undefined,
@@ -94,6 +95,17 @@ export function describeRevokeError(error, language = 'id') {
   return say('failed');
 }
 
+const CHANGE_CODES = ['TOKEN_EXPIRED', 'POLICY_VERSION_OUTDATED', 'NOTIFICATION_REQUIRED', 'DEVICE_NOT_FOUND'];
+
+/** Words for a change that was not made: a device name, a notification switch or a consent. Never the server's own text. */
+export function describeChangeError(error, language = 'id') {
+  const say = wordsOf(language);
+  if (CHANGE_CODES.includes(error?.code)) return say(`change.${error.code}`);
+  if (error?.status === 429) return say('error.429');
+  if (error?.status === 401 || error?.status === 403) return say('error.denied');
+  return say('change.failed');
+}
+
 // ---------------------------------------------------------------- notification preferences (GET /me/notification-preferences)
 
 export const CHANNELS = Object.freeze([
@@ -107,7 +119,7 @@ export const CHANNELS = Object.freeze([
  *   no row at all           -> "Belum tersedia" (the server did not offer the channel)
  *   no row is deliverable   -> "Belum tersedia" (`deliveryAvailable` is false for all: for PUSH the contract says the switches are only kept for later)
  *   every row enabled       -> "Aktif"; none enabled -> "Nonaktif"; otherwise "Sebagian aktif (n dari m jenis)"
- * `locked` rows are counted separately ("n wajib"): a required notice is not a choice. Rows that are enabled but not deliverable are not described as active.
+ * `rows` are the switches of a channel that is delivered; a locked one is a required notice, not a choice. Rows that are enabled but not deliverable are not described as active, and are no switch either.
  * @param {ReturnType<typeof import('../../utils/settingsContract.js').normalizeNotificationPreferences>} preferences
  */
 export function summarizeChannels(preferences, language = 'id') {
@@ -116,7 +128,6 @@ export function summarizeChannels(preferences, language = 'id') {
     const rows = preferences.filter((row) => row.channel === channel.id);
     const deliverable = rows.filter((row) => row.deliveryAvailable);
     const enabled = deliverable.filter((row) => row.enabled).length;
-    const locked = deliverable.filter((row) => row.locked).length;
     let status;
     let tone;
     if (rows.length === 0 || deliverable.length === 0) {
@@ -132,7 +143,11 @@ export function summarizeChannels(preferences, language = 'id') {
       status = say('channel.some', { on: enabled, total: deliverable.length });
       tone = 'netral';
     }
-    return { id: channel.id, label: say(`channel.${channel.id}`), status, tone, locked, total: deliverable.length };
+    return { id: channel.id, label: say(`channel.${channel.id}`), status, tone, rows: deliverable.map((row) => {
+      const name = say(`category.${row.category}`);
+      const label = row.locked ? say('category.locked', { name }) : row.consentGiven === false ? say('category.needsConsent', { name }) : name;
+      return { category: row.category, label, enabled: row.enabled, locked: row.locked };
+    }) };
   });
 }
 
@@ -141,13 +156,23 @@ export function summarizeChannels(preferences, language = 'id') {
 const PURPOSES = ['TERMS_ACCEPTANCE', 'MARKETING_COMMUNICATIONS', 'OPTIONAL_ANALYTICS', 'PORTFOLIO_AI', 'ACCOUNT_LINK', 'WONDR_IDENTITY_SHARE', 'WONDR_PORTFOLIO_DISPLAY'];
 const CONSENT_TONE = Object.freeze({ NO_DECISION: 'netral', OUTDATED: 'menunggu', GRANTED: 'aktif', REVOKED: 'netral', ACCEPTED: 'aktif', DECLINED: 'netral' });
 
-/** @param {ReturnType<typeof import('../../utils/settingsContract.js').normalizeConsents>} consents */
-export function describeConsents(consents, language = 'id') {
+/**
+ * `change` is what the customer can do here: an optional consent (kind CONSENT) is given or withdrawn. It is only given when there is a text that says what it allows (`textOf`); the terms are decided where they are read
+ * (Buka akun), so they have no change.
+ * @param {ReturnType<typeof import('../../utils/settingsContract.js').normalizeConsents>} consents
+ * @param {(purposeCode: string, language: string) => string | null} textOf
+ */
+export function describeConsents(consents, textOf, language = 'id') {
   const say = wordsOf(language);
   return consents.map((consent) => {
     const status = Object.hasOwn(CONSENT_TONE, consent.status ?? '') ? consent.status : 'NO_DECISION';
+    const text = textOf(consent.purposeCode, language);
+    const action = consent.permitted ? 'REVOKE' : 'GRANT';
+    const possible = consent.policyKind === 'CONSENT' && consent.allowedActions.includes(action) && (action === 'REVOKE' || text !== null);
     return {
     id: consent.purposeCode,
+    text,
+    change: possible ? action : null,
     label: PURPOSES.includes(consent.purposeCode) ? say(`purpose.${consent.purposeCode}`) : consent.purposeCode,
     version: consent.version,
     status: { label: say(`consent.${status}`), tone: CONSENT_TONE[status] },

@@ -7,7 +7,7 @@ import { ProfileLink } from './ProfileLink.jsx';
 const ITEM = 'mo-control mo-tint focus-ring flex min-h-11 w-full items-center gap-3 rounded-sm px-3 text-left text-body text-ink hover:bg-bg';
 
 /**
- * The "…" button in the head of a post, and the short list it opens: Edit (my own post) and Laporkan (someone else's).
+ * The "…" button in the head of a post, and the short list it opens: Edit and Hapus (my own post) or Laporkan (someone else's).
  * Choosing an item puts the focus back on "…" first, so a dialog it opens returns the focus there when it closes.
  * Disclosure pattern, as the account menu (app/layouts/AccountMenu.jsx): a button with aria-expanded; Escape closes it and puts the focus back on the button, a click outside closes it,
  * choosing an item closes it. Each item says in words which post it is about, so a list of posts never has two items with the same name.
@@ -16,8 +16,9 @@ const ITEM = 'mo-control mo-tint focus-ring flex min-h-11 w-full items-center ga
  * @param {string} props.label the post in words, e.g. "postingan nomor 203" ("post number 203"): its first word is the noun the items say
  * @param {{ to?: string, onClick?: () => void } | null} props.edit
  * @param {(() => void) | null} props.onReport
+ * @param {(() => void) | null} [props.onDelete]
  */
-export function PostOptions({ label, edit, onReport }) {
+export function PostOptions({ label, edit, onReport, onDelete = null }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
   const button = useRef(null);
@@ -42,7 +43,7 @@ export function PostOptions({ label, edit, onReport }) {
     };
   }, [open]);
 
-  if (!edit && !onReport) return null;
+  if (!edit && !onReport && !onDelete) return null;
   const [noun, ...rest] = label.split(' ');
   const close = () => setOpen(false);
   return (
@@ -63,6 +64,14 @@ export function PostOptions({ label, edit, onReport }) {
                   <span>{t('editNoun', { noun })}</span>{' '}<span className="sr-only">{rest.join(' ')}</span>
                 </button>
               )}
+            </li>
+          ) : null}
+          {onDelete ? (
+            <li>
+              <button type="button" onClick={() => { button.current?.focus(); close(); onDelete(); }} className={ITEM}>
+                <span className="mo-icon"><Icon name="close" size={20} /></span>
+                <span>{t('deleteNoun', { noun })}</span>{' '}<span className="sr-only">{rest.join(' ')}</span>
+              </button>
             </li>
           ) : null}
           {onReport ? (

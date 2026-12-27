@@ -271,10 +271,10 @@ describe('StaffLayout', () => {
     expect(STAFF_NAV_GROUPS.map((group) => say(group.titleKey))).toEqual(['Utama', 'Operasional', 'Akses & informasi']);
     for (const group of STAFF_NAV_GROUPS) {
       expect(within(nav).getByText(say(group.titleKey))).toBeInTheDocument();
-      for (const item of group.items) expect(within(nav).getByRole('link', { name: item.noteKey ? `${say(item.labelKey)} ${say(item.noteKey)}` : say(item.labelKey) })).toHaveAttribute('href', item.to);
+      for (const item of group.items) expect(within(nav).getByRole('link', { name: say(item.labelKey) })).toHaveAttribute('href', item.to);
     }
     expect(within(nav).getAllByRole('link').map((link) => link.textContent)).toEqual([
-      'Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Peran dan Akses', 'Log Audit Belum tersedia',
+      'Ringkasan Operasional', 'Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Peran dan Akses', 'Log Audit',
     ]);
     expect(screen.getByRole('link', { name: 'Panduan Staf' })).toHaveAttribute('href', '/staff/panduan');
     expect(screen.getByRole('link', { name: 'Pengaturan' })).toHaveAttribute('href', '/staff/pengaturan');
@@ -299,7 +299,7 @@ describe('StaffLayout', () => {
 
   it('marks the current page in the sidebar', () => {
     renderApp('/staff/log-audit', { user: STAFF_ALL });
-    expect(screen.getByRole('link', { name: 'Log Audit Belum tersedia' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Log Audit' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Ringkasan Operasional' })).not.toHaveAttribute('aria-current');
   });
 

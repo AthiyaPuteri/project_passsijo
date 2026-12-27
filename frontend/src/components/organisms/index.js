@@ -2,4 +2,5 @@
 export { SimulationBanner } from './SimulationBanner.jsx';
 export { ErrorBoundary } from './ErrorBoundary.jsx';
 export { ModalFrame } from './ModalFrame.jsx';
+export { NameDialog } from './NameDialog.jsx';
 export { EmptyState, ErrorState, LoadingState, StaleNotice, UnavailableState } from './StateViews.jsx';

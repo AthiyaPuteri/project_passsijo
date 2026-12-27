@@ -15,8 +15,9 @@ import { PROFILE_MESSAGES } from './profileMessages.js';
  * @param {object} props.actions see useProfilePage
  * @param {(page: number) => void} props.onPageChange
  * @param {(post: object) => void} props.onReport
+ * @param {(post: object) => void} props.onDelete
  */
-export function ProfilePosts({ section, isMe, canReact, actions, onPageChange, onReport }) {
+export function ProfilePosts({ section, isMe, canReact, actions, onPageChange, onReport, onDelete }) {
   const t = useT(PROFILE_MESSAGES);
   const BLOCKED = { title: t('posts.blocked'), description: t('posts.blockedText') };
   const NONE_OF_MINE = { title: t('posts.noneMine'), description: t('posts.noneMineText') };
@@ -36,6 +37,7 @@ export function ProfilePosts({ section, isMe, canReact, actions, onPageChange, o
           message={actions.messages[`post:${post.postId}`]}
           onReact={canReact ? actions.react : null}
           onReport={onReport}
+          onDelete={onDelete}
         />
       )}
     />

@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Batch 17d boundaries of Settings: it is READ-ONLY except the removal of a verified non-current device through the Batch 17a write API; the Community profile stays separate; nothing asks the browser for permission, polls or subscribes.
+ * Batch 17d boundaries of Settings: it writes only through the write API of Batch 17a (devices, notification switches, optional consents); the Community profile stays separate; nothing asks the browser for permission, polls or subscribes.
  */
 const root = join(import.meta.dirname, '..', '..', '..');
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
@@ -22,7 +22,7 @@ const importsOf = (file) => [...read(file).matchAll(/from\s+'([^']+)'/g)].map((m
 describe('Batch 17d: Settings boundaries', () => {
   it('the feature has exactly the files that were designed (no stray module)', () => {
     expect(feature.map((f) => f.split('/').pop()).sort()).toEqual([
-      'DevicesPanel.jsx', 'NotificationSettingsPanel.jsx', 'ProfilePanel.jsx', 'RevokeDeviceDialog.jsx', 'SettingsCard.jsx', 'SettingsPage.jsx', 'SettingsTabs.jsx', 'messages.js', 'settingsModel.js', 'useDeviceManagement.js', 'useSettingsReads.js',
+      'DevicesPanel.jsx', 'NotificationSettingsPanel.jsx', 'ProfilePanel.jsx', 'RevokeDeviceDialog.jsx', 'SettingsCard.jsx', 'SettingsPage.jsx', 'SettingsTabs.jsx', 'messages.js', 'settingsModel.js', 'useDeviceManagement.js', 'useSettingChanges.js', 'useSettingsReads.js',
     ]);
   });
 
@@ -44,18 +44,18 @@ describe('Batch 17d: Settings boundaries', () => {
       expect(text, file).not.toMatch(/\.(post|put|patch|delete)\(/);
       expect(text, file).not.toMatch(/Idempotency-Key|\/me\/profile|\/me\/preferences|notification-preferences|\/me\/consents/);
     }
-    // the one write: the revocation, through the 17a write API (only this hook imports the write setup)
+    // the writes go through the 17a write API, and only these two hooks import its setup
     expect(read('src/features/settings/useDeviceManagement.js')).toMatch(/writeApi\.revokeDevice\(/);
-    expect(feature.filter((f) => importsOf(f).some((i) => /accountWriteSetup/.test(i)))).toEqual(['src/features/settings/useDeviceManagement.js']);
+    expect(feature.filter((f) => importsOf(f).some((i) => /accountWriteSetup/.test(i)))).toEqual(['src/features/settings/useDeviceManagement.js', 'src/features/settings/useSettingChanges.js']);
   });
 
-  it('the read service has GET only; the preferences are never written and consents never changed (K5, K6)', () => {
+  it('the read service has GET only; the write allowlist has no Community profile, deep link or push registration, and a consent there is never the terms', () => {
     const api = code('src/services/settingsApi.js');
     expect(api).not.toMatch(/\.(post|put|patch|delete|request)\(/);
     expect(api).not.toMatch(/transport\.(post|put|patch|delete)/);
     const policy = code('src/services/accountWritePolicy.js');
-    expect(policy).not.toMatch(/notification-preferences|\/me\/consents|\/me\/profile|\/me\/preferences|deep-links|push-registration/);
-    expect(policy.match(/name: '/g)).toHaveLength(6); // the 17a allowlist is unchanged: six operations
+    expect(policy).not.toMatch(/\/me\/profile|deep-links|push-registration/);
+    expect(policy).toMatch(/body\.purposeCode !== 'TERMS_ACCEPTANCE'/);
   });
 
   it('Settings and the Community profile share nothing: no import of the profile or community features, no store of the Community profile', () => {
@@ -74,7 +74,7 @@ describe('Batch 17d: Settings boundaries', () => {
     }
   });
 
-  it('the server preferences stay disconnected: the preferences store is not imported by Settings (K5)', () => {
+  it('the display preferences are not a matter of Settings: src/app/usePreferenceSync.js keeps them with the user, and Settings does not import their store', () => {
     for (const file of [...feature, 'src/services/settingsApi.js']) expect(code(file), file).not.toMatch(/usePreferencesStore/);
   });
 

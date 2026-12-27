@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it } from 'vitest';
+import { notificationPreferences } from './data/index.js';
 import { normalizeDevices } from '../utils/deviceContract.js';
 import { normalizeConsents, normalizeNotificationPreferences } from '../utils/settingsContract.js';
 import { setScenario } from './scenarios.js';
@@ -49,9 +50,27 @@ describe('the Settings mock handlers (through a real HTTP client; NOT the real b
     expect((await fail(client.post('/me/devices/0/revoke'))).status).toBe(400);
     expect((await client.get('/me/devices')).data.data.map((d) => d.deviceId)).not.toContain(3);
   });
-  it('there is no PUT of the preferences and no POST of a consent in the mock (K6): such requests have no handler', async () => {
-    await expect(client.put('/me/notification-preferences', { preferences: [] })).rejects.toBeDefined();
-    await expect(client.post('/me/consents', {})).rejects.toBeDefined();
+  it('PATCH /me/devices/{id}: 200 with the new name, 404 for an unknown device, 400 for a bad name', async () => {
+    expect((await client.patch('/me/devices/2', { label: ' Ponsel lama ' })).data).toMatchObject({ deviceId: 2, label: 'Ponsel lama' });
+    expect((await client.get('/me/devices')).data.data.find((d) => d.deviceId === 2).label).toBe('Ponsel lama');
+    expect((await fail(client.patch('/me/devices/99', { label: 'x' }))).code).toBe('DEVICE_NOT_FOUND');
+    for (const body of [{}, { label: ' ' }, { label: 'x'.repeat(61) }, { label: 'x', trusted: true }]) expect((await fail(client.patch('/me/devices/2', body))).status).toBe(400);
+  });
+  it('PUT /me/notification-preferences changes all of them or none: a required one refuses the whole request', async () => {
+    const switchOf = async (category, channel) => (await client.get('/me/notification-preferences')).data.data.find((row) => row.category === category && row.channel === channel).enabled;
+    const locked = notificationPreferences.find((row) => row.locked);
+    const wanted = { category: 'COMMUNITY', channel: 'EMAIL', enabled: true };
+    expect((await fail(client.put('/me/notification-preferences', { preferences: [wanted, { category: locked.category, channel: locked.channel, enabled: false }] }))).code).toBe('NOTIFICATION_REQUIRED');
+    expect(await switchOf('COMMUNITY', 'EMAIL')).toBe(false);
+    expect((await client.put('/me/notification-preferences', { preferences: [wanted] })).data.data).toHaveLength(24);
+    expect(await switchOf('COMMUNITY', 'EMAIL')).toBe(true);
+    expect((await fail(client.put('/me/notification-preferences', { preferences: [] }))).status).toBe(400);
+  });
+  it('GET and PUT /me/preferences: the defaults until something is saved, then what was saved', async () => {
+    expect((await client.get('/me/preferences')).data).toMatchObject({ theme: 'SYSTEM', languageCode: 'id', updatedAt: null });
+    expect((await client.put('/me/preferences', { theme: 'DARK' })).data).toMatchObject({ theme: 'DARK', languageCode: 'id' });
+    expect((await client.get('/me/preferences')).data.updatedAt).not.toBeNull();
+    expect((await fail(client.put('/me/preferences', { theme: 'BLUE' }))).status).toBe(400);
   });
   it('the scenario domain "settings": an error refuses (nothing changes), empty gives empty lists', async () => {
     setScenario({ name: 'error', status: 503, domains: ['settings'] });

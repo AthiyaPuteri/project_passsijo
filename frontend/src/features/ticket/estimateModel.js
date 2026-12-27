@@ -36,8 +36,11 @@ const UNAVAILABLE = new Set(['SERVICE_PAUSED', 'TRADING_RULES_MISSING', 'FEE_SCH
 
 const refused = ([field, message]) => ({ kind: 'refused', field, message });
 
-/** @returns {{ kind: 'refused', field: 'price' | 'lots' | null, message: string } | { kind: 'failed', message: string }} */
-export function describeEstimateFailure(error, language = 'id') {
+/**
+ * @param {boolean} [isMasked] balances are hidden (the eye button), so the buying power is not told
+ * @returns {{ kind: 'refused', field: 'price' | 'lots' | null, message: string } | { kind: 'failed', message: string }}
+ */
+export function describeEstimateFailure(error, language = 'id', isMasked = false) {
   const say = (key, values) => translate(TICKET_MESSAGES, language, key, values);
   const shares = sharesIn(say);
   if (error instanceof AppError) {
@@ -45,7 +48,7 @@ export function describeEstimateFailure(error, language = 'id') {
       const known = error.details.fieldErrors.find((item) => Object.hasOwn(ISSUES, item.issue ?? ''));
       return refused(known ? ISSUES[known.issue](known.values ?? {}, say, shares) : [null, say('refused.input')]);
     }
-    if (error.status === 409 && Object.hasOwn(CONFLICTS, error.code)) return refused(CONFLICTS[error.code](error.details.values, say, shares));
+    if (error.status === 409 && Object.hasOwn(CONFLICTS, error.code)) return refused(CONFLICTS[error.code](isMasked && error.code === 'INSUFFICIENT_BUYING_POWER' ? {} : error.details.values, say, shares));
     if (error.status === 404) return refused([null, say('refused.notFound')]);
     if (UNAVAILABLE.has(error.code)) return { kind: 'failed', message: sentences(say(`unavailable.${error.code}`), say('unavailable.later')) };
   }

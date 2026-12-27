@@ -7,7 +7,7 @@ import { buildReview } from './reviewModel.js';
 const INSTRUMENT = Object.freeze({ symbol: 'BNSA', name: 'PT Bank Nusa Sentosa Tbk (SIM)' });
 const requestOf = (side) => ({ accountId: 1, paperRunId: 2, instrumentId: 1, side, orderType: 'LIMIT', quantity: 500, limitPrice: '5500.00', timeInForce: 'DAY' });
 const estimateOf = (side, extra = {}) => ({ status: 'ready', data: { grossValue: '2750000.00', estimatedFees: '4125.00', estimatedTotal: side === 'BUY' ? '2754125.00' : '2745875.00', firstStatus: 'PENDING_ACK', sessionDate: '2026-12-10', expiresAt: '2026-12-10T09:00:00Z', ...extra } });
-const reviewOf = (side, estimate) => buildReview({ instrument: INSTRUMENT, request: requestOf(side), lots: '5', funds: side === 'BUY' ? { kind: 'money', value: '4992500.00' } : { kind: 'text', value: '1.000 lembar' }, lastPrice: '5500.00', estimate });
+const reviewOf = (side, estimate) => buildReview({ account: { name: 'Akun simulasi', detail: 'Run 2' }, instrument: INSTRUMENT, request: requestOf(side), lots: '5', funds: side === 'BUY' ? { kind: 'money', value: '4992500.00' } : { kind: 'text', value: '1.000 lembar' }, lastPrice: '5500.00', estimate });
 
 const VARIANTS = {
   buy: () => reviewOf('BUY', estimateOf('BUY')),

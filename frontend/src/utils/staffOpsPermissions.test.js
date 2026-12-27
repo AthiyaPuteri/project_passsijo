@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SERVICE_CODES } from './staffOpsContract.js';
-import { canReadDeadOutbox, canReadOpsStatus, canReadServiceControls, canReplayOutbox, canSwitchService, switchableServices } from './staffOpsPermissions.js';
+import { canChangeAccount, canReadDeadOutbox, canReadOpsStatus, canReadRoleGrants, canReadServiceControls, canReplayOutbox, canRevokeRole, canRunAssistant, canSwitchService, switchableServices } from './staffOpsPermissions.js';
 
 /** Batch 21c: what a grant allows in Staff Ops (the matrix of the backend, written out). Reading is never writing, and ADMIN is not a superuser. */
 const staff = (...codes) => ({ userId: 1, username: 'x', role: 'STAFF', status: 'ACTIVE', staffRoles: codes.map((code) => ({ code, expiresAt: null })) });
@@ -32,6 +32,17 @@ describe('the matrix', () => {
     expect(canSwitchService(staff('TRADING_OPS'), 'AI')).toBe(false);
     expect(canSwitchService(staff('TRADING_OPS'), 'COMMUNITY_POSTING')).toBe(false);
     expect(canSwitchService(staff('TRADING_OPS'), 'UPLOADS')).toBe(false);
+  });
+
+  it('SECURITY_OPS and ADMIN see roles and change customers; only ADMIN changes staff; nobody changes the own or a SYSTEM account', () => {
+    const [security, admin, ai] = [staff('SECURITY_OPS'), staff('ADMIN'), staff('AI_OPS')];
+    expect([security, admin, ai].map((user) => canReadRoleGrants(user))).toEqual([true, true, false]);
+    expect([security, admin].map((user) => canRevokeRole(user, 2))).toEqual([false, true]);
+    expect(canRevokeRole(admin, 1)).toBe(false);
+    expect([security, admin, ai].map((user) => canChangeAccount(user, { userId: 2, role: 'CUSTOMER' }))).toEqual([true, true, false]);
+    expect([security, admin].map((user) => canChangeAccount(user, { userId: 2, role: 'STAFF' }))).toEqual([false, true]);
+    expect([{ userId: 1, role: 'STAFF' }, { userId: 2, role: 'SYSTEM' }].map((target) => canChangeAccount(admin, target))).toEqual([false, false]);
+    expect([security, admin, ai].map((user) => canRunAssistant(user))).toEqual([false, true, true]);
   });
 
   it('several grants have the union of what each allows, and nothing more', () => {

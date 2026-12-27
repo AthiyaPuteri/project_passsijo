@@ -13,7 +13,7 @@ const listOf = (rows = ORDERS_PREVIEW.rows, { page = 1, pageCount = 1, total = r
 });
 // `data` keeps the 11a shape for the tests of the table itself: { account, runLabel, rows }
 const show = (data = ORDERS_PREVIEW, over = {}) => render(
-  <OrdersPage hero={data.account} list={listOf(data.rows)} page={1} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} {...over} />,
+  <OrdersPage hero={data.account} list={listOf(data.rows)} page={1} status={null} onPageChange={vi.fn()} onStatusChange={vi.fn()} onGroupChange={vi.fn()} {...over} />,
 );
 const list = () => screen.getByRole('region', { name: 'Daftar order' });
 const table = () => within(list()).getByRole('table', { name: /Daftar order dengan waktu/ });
@@ -86,15 +86,11 @@ describe('the order list follows the FigCraft frame (prototype "Daftar order")',
     for (const row of within(table()).getAllByRole('row').slice(1)) expect(row.getAttribute('onclick')).toBeNull();
   });
 
-  it('the views: "Semua" is the current one; "Terbuka" and "Selesai" (groups of statuses, not in the contract) are disabled with their reason, and claim no count', () => {
+  it('the views: "Semua" is the current one; without the server\'s counts no number is claimed', () => {
     show();
     const views = within(list()).getByRole('group', { name: 'Tampilan daftar' });
     expect(within(views).getByText('Semua')).toHaveAttribute('aria-current', 'true');
-    for (const name of ['Terbuka', 'Selesai']) {
-      const button = within(views).getByRole('button', { name });
-      expect(button).toBeDisabled();
-      expect(button).toHaveAttribute('title', 'Penyaringan kelompok status belum tersedia');
-    }
+    for (const name of ['Terbuka', 'Selesai']) expect(within(views).getByRole('button', { name })).toBeEnabled();
     expect(views.textContent).not.toMatch(/\d/);
   });
 
@@ -117,11 +113,13 @@ describe('the order list follows the FigCraft frame (prototype "Daftar order")',
     expect(region.className).toMatch(/\brelative\b/);
   });
 
-  it('keyboard: Tab reaches the current view, the status filter, then each "Lihat detail" in order, and never a disabled control', async () => {
+  it('keyboard: Tab reaches the three views, the status filter, then each "Lihat detail" in order, and never a disabled control', async () => {
     show();
     const user = userEvent.setup();
     await user.tab();
     expect(within(list()).getByRole('button', { name: 'Semua' })).toHaveFocus();
+    await user.tab();
+    await user.tab();
     await user.tab();
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveFocus(); // the filters come first, before the table
     for (const link of within(table()).getAllByRole('link')) {

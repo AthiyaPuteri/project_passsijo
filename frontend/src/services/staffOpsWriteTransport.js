@@ -2,10 +2,10 @@ import { AppError, ERROR_CODES } from './appError.js';
 import { matchStaffOpsOperation } from './staffOpsWritePolicy.js';
 
 /**
- * The AUTHENTICATED write transport of Staff Operations (Batch 21c). It sits on an auth transport the CALLER gives it, like the Support write transport, but it is a separate module with its own closed allowlist of TWO operations
+ * The AUTHENTICATED write transport of Staff Operations (Batch 21c). It sits on an auth transport the CALLER gives it, like the Support write transport, but it is a separate module with its own closed allowlist of operations
  * (staffOpsWritePolicy.js): nothing of the customer write policies is widened, and nothing allowed there is reachable here. It is NOT a generic staff client.
  *
- *   - ALLOWLIST: only PUT /staff/ops/service-controls/{serviceCode} and POST /staff/ops/outbox/{outboxEventId}/replay, each with exactly the body of its policy. Any other method, path, query, header or option is INVALID_REQUEST and nothing is sent.
+ *   - ALLOWLIST: only the operations of staffOpsWritePolicy.js, each with exactly the body of its policy. Any other method, path, query, header or option is INVALID_REQUEST and nothing is sent.
  *   - Bearer only (`auth: 'bearer'`) and NO header at all from the caller: not an Authorization, not an Idempotency-Key (the contract has none and none is made up).
  *   - `replay: 'never'` and no loop of its own: a write is sent ONCE. A timeout, a lost connection, a malformed success or a status the contract does not document for the operation is marked `outcomeUncertain`: it is never read as "failed".
  *   - AUTH GENERATION: `generation` is required. The call is refused before it leaves when the session is not authenticated or is not the generation the caller started under (REQUEST_ABORTED, sent: false). An answer (or a failure) that arrives

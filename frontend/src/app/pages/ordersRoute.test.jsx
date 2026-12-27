@@ -110,14 +110,6 @@ describe('/app/orders, the order list, behind the route guard', () => {
     expect(document.body.textContent).not.toMatch(/test-only-token|Bearer|refresh|cookie/i);
   });
 
-  it('every deferred control is inert: "Terbuka" and "Selesai" are disabled and nothing changes when they are pressed', async () => {
-    const user = userEvent.setup();
-    renderApp('/app/orders', { user: CUSTOMER });
-    const table = await list();
-    for (const name of ['Terbuka', 'Selesai']) await user.click(screen.getByRole('button', { name })).catch(() => {});
-    expect(within(table).getAllByRole('row')).toHaveLength(10);
-    expect(currentLocation()).toBe('/app/orders');
-  });
 });
 
 describe('/app/orders/:orderId, the order detail', () => {
@@ -156,5 +148,26 @@ describe('/app/orders/:orderId, the order detail', () => {
       expect(screen.queryByText('Lot terisi')).not.toBeInTheDocument();
       unmount();
     }
+  });
+});
+
+describe('the "Order" link above an order', () => {
+  const crumb = () => within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Order' });
+
+  it('goes back to the list as it was, when the order was opened from it', async () => {
+    renderApp('/app/orders?status=FILLED', { user: CUSTOMER });
+    const user = userEvent.setup();
+    await user.click(within(await list()).getAllByRole('link')[0]);
+    await waitFor(() => expect(currentLocation()).toMatch(/^\/app\/orders\/\d+$/));
+    await waitFor(() => crumb());
+    await user.click(crumb());
+    await waitFor(() => expect(currentLocation()).toBe('/app/orders?status=FILLED'));
+  });
+
+  it('opens the whole list, when the order was opened in another way', async () => {
+    renderApp('/app/orders/7', { user: CUSTOMER });
+    await screen.findByRole('heading', { level: 1, name: 'Order 7' });
+    await userEvent.setup().click(crumb());
+    await waitFor(() => expect(currentLocation()).toBe('/app/orders'));
   });
 });

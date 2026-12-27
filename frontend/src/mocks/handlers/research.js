@@ -1,14 +1,17 @@
 import { HttpResponse, http } from 'msw';
 import { findMockUserById } from '../auth/index.js';
+import { countCitations } from '../communityState.js';
+import { MOCK_NOW } from '../data/index.js';
 import { DOCUMENT_TYPES } from '../../utils/researchContract.js';
 import { apiPath, errorResponse, fieldIssue, jsonResponse, nextRequestId, notFound, parseId, readPagination, validationError } from '../http.js';
-import { downloadResearchFor, getResearchFor, getResearchVersionFor, listResearchFor } from '../researchState.js';
+import { downloadResearchFor, getResearchFor, getResearchVersionFor, listMostCitedFor, listResearchFor } from '../researchState.js';
 import { withScenario } from '../scenarios.js';
 import { authenticateBearer } from './bearer.js';
 
 /**
  * The customer RESEARCH, READ side (OpenAPI Research, backend/docs/openapi.yaml read only; backend/src/modules/research, read only):
  *   GET /api/v1/research[?documentType&symbol&page&pageSize]                -> { data: [ResearchListItem], page, pageSize, total }, newest publication first
+ *   GET /api/v1/research/most-cited[?days&limit]                              -> { days, since, asOf, data: [ResearchListItem + citations] }, most cited by community posts first
  *   GET /api/v1/research/{documentId}                                        -> 200 ResearchDocument | 404 RESEARCH_NOT_FOUND (also when the reader may not read it)
  *   GET /api/v1/research/{documentId}/versions/{versionNo}                  -> 200 ResearchVersionDetail | 404 RESEARCH_NOT_FOUND | 404 VERSION_NOT_FOUND
  *   GET /api/v1/research/{documentId}/versions/{versionNo}/download         -> 200 the PDF (attachment, no-store, X-Document-SHA256) | 404 | 409 FILE_NOT_AVAILABLE | 503 FILE_UNAVAILABLE
@@ -57,6 +60,32 @@ export const researchHandlers = [
           const { data, total } = await listResearchFor(reader, { documentType, symbol, page: pagination.page, pageSize: pagination.pageSize });
           return jsonResponse({ data, page: pagination.page, pageSize: pagination.pageSize, total });
         },
+      );
+    }),
+  ),
+
+  // before /research/:documentId, which would take "most-cited" for an id
+  http.get(
+    apiPath('/research/most-cited'),
+    withScenario('research', ({ request, empty }) => {
+      const search = new URL(request.url).searchParams;
+      const days = Number(search.get('days') ?? 30);
+      const limit = Number(search.get('limit') ?? 5);
+      const outside = (value, max) => !Number.isInteger(value) || value < 1 || value > max;
+      return asReader(
+        request,
+        () => {
+          const details = [];
+          if (outside(days, 365)) details.push(fieldIssue('query', 'days', 'INVALID_VALUE', 'days must be a whole number from 1 to 365.'));
+          if (outside(limit, 20)) details.push(fieldIssue('query', 'limit', 'INVALID_VALUE', 'limit must be a whole number from 1 to 20.'));
+          return details.length > 0 ? validationError(details) : null;
+        },
+        async (reader) => jsonResponse({
+          days,
+          since: new Date(Date.parse(MOCK_NOW) - days * 86_400_000).toISOString(),
+          asOf: MOCK_NOW,
+          data: empty ? [] : await listMostCitedFor(reader, countCitations(days), limit),
+        }),
       );
     }),
   ),

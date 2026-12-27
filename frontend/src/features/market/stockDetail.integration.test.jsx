@@ -81,6 +81,7 @@ describe('Detail saham reads what the contract offers, through the authenticated
       'GET /instruments/1',
       'GET /instruments/1/bars', // 1 bln AND the latest session AND the server's day: the contract's default (no parameters), so no date is computed here
       'GET /instruments/1/quote',
+      'GET /me/preferences', // the layout: theme and language follow the account
     ]);
     for (const request of dataRequests()) expect(request.authorization, request.path).toBe(currentBearer());
     expect(dataRequests().filter((request) => request.method !== 'GET')).toEqual([]);
@@ -95,12 +96,13 @@ describe('Detail saham reads what the contract offers, through the authenticated
     expect(within(panel).queryByText('Riwayat harga harian belum tersedia')).not.toBeInTheDocument();
   });
 
-  it('the order ticket takes text but sends nothing: every button disabled, the order type only said, no form, no submit, no order request', async () => {
+  it('the order ticket takes text but sends nothing: every button disabled but the eye of the buying power and the − and + of a field, the order type only said, no form, no submit, no order request', async () => {
     renderApp('/app/market/1', { user: CUSTOMER });
     await summary('BNSA');
     const panel = card('Order BNSA');
     await waitFor(() => expect(within(panel).getByRole('textbox', { name: /^Jumlah \(lot\)/ })).toBeEnabled());
-    for (const button of within(panel).getAllByRole('button')) expect(button).toBeDisabled();
+    const eye = within(panel).getByRole('button', { name: 'Sembunyikan saldo' });
+    for (const button of within(panel).getAllByRole('button')) if (button !== eye && !/^(Naikkan|Turunkan|Tambah|Kurangi)/.test(button.getAttribute('aria-label') ?? '')) expect(button).toBeDisabled();
     expect(within(panel).getByText('Jenis order').nextSibling).toHaveTextContent('Limit, berlaku hari ini');
     expect(screen.getByRole('main').querySelectorAll('form, [type="submit"]')).toHaveLength(0);
     expect(dataRequests().some((request) => /orders/.test(request.path) || request.method !== 'GET')).toBe(false);

@@ -1,12 +1,13 @@
-import { Link, useParams } from 'react-router';
+import { useParams } from 'react-router';
 import { SupportCasePage } from '../../features/support/SupportCasePage.jsx';
 import { SupportLinkContext } from '../../features/support/supportLinks.js';
 import { useReplySupportCase } from '../../features/support/useReplySupportCase.js';
 import { useSupportCase } from '../../features/support/useSupportCase.js';
 import { parseRouteId } from '../../utils/identifiers.js';
+import { ReturnLink } from '../ReturnLink.jsx';
 import { NotFoundPage } from './NotFoundPage.jsx';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ReturnLink {...props} />;
 
 function Case({ caseId }) {
   const view = useSupportCase(caseId);

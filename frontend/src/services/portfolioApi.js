@@ -1,5 +1,5 @@
 import { AppError, ERROR_CODES } from './appError.js';
-import { normalizeAccountRuns, normalizePortfolioCash, normalizePortfolioPerformance, normalizePortfolioPositions } from '../utils/portfolioContract.js';
+import { normalizeAccountRuns, normalizeCashActivity, normalizePortfolioCash, normalizePortfolioPerformance, normalizePortfolioPositions } from '../utils/portfolioContract.js';
 
 /**
  * Domain service of the Portofolio (Batch 12b; FE guide §8.2): one READ function per endpoint of the contract (backend/docs/openapi.yaml, read only), on top of the read transport.
@@ -37,6 +37,11 @@ export function createPortfolioApi(transport) {
   return Object.freeze({
     getPerformance: ({ accountId, paperRunId, signal }) => read(accountPath(accountId, '/performance'), (body) => belongsTo(normalizePortfolioPerformance(body), accountId, paperRunId), { signal, query: { paperRunId } }),
     getCash: ({ accountId, paperRunId, signal }) => read(accountPath(accountId, '/cash'), (body) => belongsTo(normalizePortfolioCash(body), accountId, paperRunId), { signal, query: { paperRunId } }),
+    listCashActivity: ({ accountId, paperRunId, page, pageSize, signal }) => read(accountPath(accountId, '/cash/activity'), (body) => {
+      const answer = normalizeCashActivity(body);
+      if (answer.paperRunId !== paperRunId) throw new TypeError('The answer is about another run.');
+      return answer;
+    }, { signal, query: { paperRunId, page, pageSize } }),
     listPositions: ({ accountId, paperRunId, signal }) => read(accountPath(accountId, '/positions'), (body) => belongsTo(normalizePortfolioPositions(body), accountId, paperRunId), { signal, query: { paperRunId } }),
     getAccountRuns: ({ accountId, signal }) => read(accountPath(accountId), (body) => {
       const answer = normalizeAccountRuns(body);

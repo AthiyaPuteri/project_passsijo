@@ -2,7 +2,7 @@ import { NUMBER_LOCALES, translate } from '../../i18n/translate.js';
 import { STAFF_MESSAGES } from './messages.js';
 
 /** The icon of each domain page, the same one as in the menu (app/navigation.js). */
-export const PAGE_ICONS = Object.freeze({ support: 'support-agent', moderation: 'gavel', research: 'menu-book', serviceStatus: 'monitor-heart', serviceControls: 'toggle-on' });
+export const PAGE_ICONS = Object.freeze({ support: 'support-agent', moderation: 'gavel', research: 'menu-book', serviceStatus: 'monitor-heart', serviceControls: 'toggle-on', incidents: 'priority-high', auditLog: 'receipt-long' });
 
 /** Rows per page of every staff list: a screenful a person can keep in mind (at most seven), and even in two columns. */
 export const LIST_PAGE_SIZE = 6;

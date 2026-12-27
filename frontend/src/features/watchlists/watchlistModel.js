@@ -34,7 +34,7 @@ export function toggleModeOf(lists, instrumentId) {
   return { mode: 'manage', holder: null };
 }
 
-/** Words for a failed write. A string, never the server's own text. `kind`: 'create' | 'add' | 'remove'. */
+/** Words for a failed write. A string, never the server's own text. `kind`: 'create' | 'delete' | 'add' | 'remove'. */
 const CODES = ['WATCHLIST_FULL', 'WATCHLIST_NAME_TAKEN', 'WATCHLIST_LIMIT_REACHED', 'WATCHLIST_NOT_FOUND', 'INSTRUMENT_NOT_FOUND', 'TOKEN_EXPIRED', 'INVALID_RESPONSE'];
 
 export function describeWriteError(error, kind, language = 'id') {
@@ -45,7 +45,7 @@ export function describeWriteError(error, kind, language = 'id') {
   if (status === 429) return say('429');
   if (status === 401 || status === 403) return say('denied');
   if (status === 404) return say('404');
-  if (kind === 'remove' || kind === 'create') return say(kind);
+  if (['remove', 'create', 'delete'].includes(kind)) return say(kind);
   return say('add');
 }
 

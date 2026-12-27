@@ -22,7 +22,7 @@ export function ProfileCard({ section, user, onNavigate }) {
   const profile = section.data;
   return (
     <div>
-      <ProfileCover handle={profile?.handle ?? null} size="card" />
+      <ProfileCover handle={profile?.handle ?? null} coverCode={profile?.coverCode} size="card" />
       <div className="px-4 pb-4">
         <div className="-mt-8">
           <ProfileAvatar name={profile?.displayName ?? user?.username} size="card" />

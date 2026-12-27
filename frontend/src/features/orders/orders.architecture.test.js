@@ -75,7 +75,6 @@ describe('Batch 11b: the order screens draw state; the data layer is separate', 
       if (name(file) === 'OrderListCard.jsx' || name(file) === 'OrderHeaderCard.jsx') continue; // page buttons, "Semua", and the retry: the caller decides what they do
       expect(text, rel(file)).not.toMatch(/onClick/);
     }
-    expect(read('src/features/orders/OrderListCard.jsx')).toMatch(/<button key=\{name\} type="button" disabled/);
   });
 
   it('no mock figure is part of the application: the preview files and fixture are gone, and no application file reads the test fixture or the mock layer', () => {
@@ -92,7 +91,7 @@ describe('Batch 11b: the order screens draw state; the data layer is separate', 
     for (const route of ['OrdersRoute.jsx', 'OrderDetailRoute.jsx']) expect(importsOf(`src/app/pages/${route}`).filter((i) => /services|stores/.test(i))).toEqual([]);
     const api = read('src/services/orderApi.js');
     expect(api).not.toMatch(/\.(post|put|patch|delete)\s*\(|\/cancel|Idempotency|\/market\/|\/orders\/\$\{[^}]*\}\/(events|fills)/);
-    expect(api).toMatch(/\{ accountId, paperRunId, status, page, pageSize \}/); // the only parameters the contract has for the list
+    expect(api).toMatch(/status !== null \? \{ status \} : group !== null \? \{ group \}/); // a status or a tab, never both: the contract refuses that
     expect(api).toMatch(/\/orders\/\$\{encodeURIComponent/);
   });
 

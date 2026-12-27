@@ -41,12 +41,15 @@ export function PositionCard({ section, lotSize, onSell = null }) {
         {section.status === 'unavailable' ? <p className="mt-3 text-body text-ink-2">{['noAccount', 'noRun'].includes(section.reason) ? t(`position.${section.reason}`) : null}</p> : null}
         {section.status === 'none' ? <p className="mt-3 text-body text-ink-2">{t('position.none')}</p> : null}
         {section.status === 'ready' ? (
-          <dl className="m-0 mt-5 grid grid-cols-2 gap-x-4 gap-y-5">
-            <Fact label={t('position.held')}>{holding(t, section.data.shares, lotSize)}</Fact>
-            <Fact label={t('position.sellable')}>{section.data.sellableShares === null ? <Missing /> : holding(t, section.data.sellableShares, lotSize)}</Fact>
-            <Fact label={t('position.average')}>{section.data.averageCost === null ? <Missing /> : <MoneyText value={section.data.averageCost} symbol={false} />}</Fact>
-            <Fact label={t('position.unrealized')}>{section.data.unrealizedProfitLoss === null ? <Missing /> : <MoneyText value={section.data.unrealizedProfitLoss} symbol={false} tone="auto" signed />}</Fact>
-          </dl>
+          <>
+            <dl className="m-0 mt-5 grid grid-cols-2 gap-x-4 gap-y-5">
+              <Fact label={t('position.held')}>{holding(t, section.data.shares, lotSize)}</Fact>
+              <Fact label={t('position.sellable')}>{section.data.sellableShares === null ? <Missing /> : holding(t, section.data.sellableShares, lotSize)}</Fact>
+              <Fact label={t('position.average')}>{section.data.averageCost === null ? <Missing /> : <MoneyText value={section.data.averageCost} symbol={false} isPrice />}</Fact>
+              <Fact label={t('position.unrealized')}>{section.data.unrealizedProfitLoss === null ? <Missing /> : <MoneyText value={section.data.unrealizedProfitLoss} symbol={false} tone="auto" signed />}</Fact>
+            </dl>
+            {section.data.sellableShares !== null && section.data.sellableShares < section.data.shares ? <p className="mt-5 text-label text-ink-2">{t('position.locked')}</p> : null}
+          </>
         ) : null}
       </Reveal>
     </Card>

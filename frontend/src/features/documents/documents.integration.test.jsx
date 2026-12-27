@@ -298,11 +298,25 @@ describe('the download', () => {
   });
 });
 
-describe('what this batch does not do', () => {
-  it('never asks for a statement (POST /accounts/{id}/statements is deferred) and offers no such button', async () => {
+describe('asking for a monthly statement', () => {
+  const asks = () => requests.filter((request) => request.method !== 'GET' && !request.path.startsWith('/auth/'));
+
+  it('opening the page asks for nothing; a month that has its statement says so, with one POST', async () => {
     renderApp('/app/documents', { user: CUSTOMER });
     await table();
-    expect(screen.queryByRole('button', { name: /minta|buat laporan|ajukan/i })).toBeNull();
-    expect(requests.filter((request) => request.method !== 'GET')).toEqual([]);
+    const send = await screen.findByRole('button', { name: 'Minta laporan' });
+    expect(asks()).toEqual([]);
+    await userEvent.setup().selectOptions(screen.getByRole('combobox', { name: 'Laporan bulanan' }), '1:2026-11');
+    await userEvent.setup().click(send);
+    expect(await screen.findByText(/Laporan November 2026 sudah ada di daftar/)).toBeInTheDocument();
+    expect(asks().map((request) => `${request.method} ${request.path}`)).toEqual(['POST /accounts/1/statements']);
+  });
+
+  it('a refusal is said in words, never with the server text', async () => {
+    server.use(http.post('*/api/v1/accounts/1/statements', () => HttpResponse.json({ error: { code: 'PERIOD_NOT_FINISHED', message: 'raw server text', details: [], requestId: 'r-1' } }, { status: 409 })));
+    renderApp('/app/documents', { user: CUSTOMER });
+    await userEvent.setup().click(await screen.findByRole('button', { name: 'Minta laporan' }, FIRST_RENDER_WAIT));
+    expect(await screen.findByText(/Bulan ini belum selesai/)).toBeInTheDocument();
+    expect(screen.queryByText(/raw server text/)).toBeNull();
   });
 });

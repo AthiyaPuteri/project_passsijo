@@ -18,7 +18,7 @@ describe('component folders follow Atomic Design', () => {
   it('organisms', () => {
     // Batch 3: SimulationBanner. Batch 7 added the state views and ErrorBoundary. ModalFrame came from the order ticket when the profile pages needed a dialog too.
     expect(Object.keys(organisms).sort()).toEqual(
-      ['EmptyState', 'ErrorBoundary', 'ErrorState', 'LoadingState', 'ModalFrame', 'SimulationBanner', 'StaleNotice', 'UnavailableState'],
+      ['EmptyState', 'ErrorBoundary', 'ErrorState', 'LoadingState', 'ModalFrame', 'NameDialog', 'SimulationBanner', 'StaleNotice', 'UnavailableState'],
     );
   });
 

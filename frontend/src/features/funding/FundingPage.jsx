@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
-import { Button, ChoiceGroup, EmptyState, ErrorState, FormField, Icon, InlineNotice, LoadingState, MoneyText, Reveal, StatusBadge, TextInput, Timestamp } from '../../components/index.js';
+import { useContext, useId, useState } from 'react';
+import { BalanceToggle, Button, ChoiceGroup, EmptyState, ErrorState, FormField, Icon, InlineNotice, LoadingState, MoneyText, Reveal, StatusBadge, TextInput, Timestamp } from '../../components/index.js';
+import { MoneyPrivacyContext } from '../../components/moneyPrivacy.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { formatInstant } from '../../utils/dates.js';
 import { formatIDR } from '../../utils/money.js';
@@ -88,12 +89,13 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
   const [text, setText] = useState('');
   const [reviewing, setReviewing] = useState(false);
   const [shown, setShown] = useState(false); // a problem is shown once the customer has tried to send, or left the field with something typed
+  const isMasked = useContext(MoneyPrivacyContext)?.hidden ?? false; // the sentences of the form do not tell a balance either
   const cash = balance.status === 'ready' ? balance.data : null;
   const check = checkAmount(text, direction, cash?.withdrawableCash ?? null);
   const sending = transfer.status === 'sending';
   const ready = transfer.enabled && canMove && cash !== null && target !== null;
   const after = check.ok && cash ? cashAfter(cash.settledCash, direction, check.value) : null;
-  const problem = shown && !check.ok ? t(check.key, check.values) : undefined;
+  const problem = shown && !check.ok ? t(isMasked && check.values ? 'error.INSUFFICIENT_FUNDS.plain' : check.key, check.values) : undefined;
 
   let blocked = null;
   if (!transfer.enabled) blocked = t('form.off');
@@ -132,7 +134,7 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
           onChange={changeDirection}
           options={['TOP_UP', 'WITHDRAW'].map((value) => ({ value, label: t(`direction.${value}`) }))}
         />
-        <FormField label={t('form.amount')} hint={t('form.hint')} error={problem} more={Boolean(after)}>
+        <FormField label={t('form.amount')} hint={t('form.hint')} error={problem} more={Boolean(after) && !isMasked}>
           {(control) => (
             <TextInput
               {...control}
@@ -143,7 +145,7 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
               disabled={!ready || sending}
               onChange={(event) => setText(event.target.value)}
               onBlur={() => setShown(text.trim() !== '')}
-              aria-describedby={[control['aria-describedby'], after ? afterId : null].filter(Boolean).join(' ') || undefined}
+              aria-describedby={[control['aria-describedby'], after && !isMasked ? afterId : null].filter(Boolean).join(' ') || undefined}
             />
           )}
         </FormField>
@@ -159,7 +161,7 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
             </button>
           ) : null}
         </div>
-        <p id={afterId} aria-live="polite" className="text-label text-ink-2 empty:hidden">{after ? t(`form.after.${direction}`, { after: formatIDR(after) }) : null}</p>
+        <p id={afterId} aria-live="polite" className="text-label text-ink-2 empty:hidden">{after && !isMasked ? t(`form.after.${direction}`, { after: formatIDR(after) }) : null}</p>
         {blocked ? <p role="status" className="rounded-md bg-bg px-4 py-3 text-label text-ink-2">{blocked}</p> : null}
         <Button type="submit" fullWidth disabled={!ready} loading={sending} loadingLabel={t('sending')}>
           {t(`review.${direction}`)}
@@ -202,7 +204,10 @@ function BalanceCard({ balance }) {
   }
   return (
     <Card labelledBy={titleId}>
-      <h2 id={titleId} className="mb-4 text-section text-ink">{t('balance.title')}</h2>
+      <div className="mb-4 flex items-center justify-between gap-3">
+        <h2 id={titleId} className="text-section text-ink">{t('balance.title')}</h2>
+        <BalanceToggle />
+      </div>
       <Reveal status={balance.status}>{body}</Reveal>
     </Card>
   );

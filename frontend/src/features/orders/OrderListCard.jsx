@@ -11,7 +11,6 @@ import { OrderLink } from './OrderLink.jsx';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { ORDERS_MESSAGES } from './messages.js';
 
-
 /** "10 Des 2026" over "14.06 WIB", as the prototype stacks them. */
 function When({ value }) {
   const t = useT(ORDERS_MESSAGES);
@@ -32,12 +31,14 @@ function When({ value }) {
   );
 }
 
+/** The tabs of the list: every order, the ones not finished yet, the finished ones. `count` is the name of its number in the server's answer. */
+const TABS = [{ group: null, word: 'list.all', count: 'all' }, { group: 'OPEN', word: 'list.open', count: 'open' }, { group: 'FINISHED', word: 'list.done', count: 'finished' }];
+
 const EMPTY = ['none', 'filtered', 'noAccount', 'noRun'];
 
 /**
  * "Daftar order" card (FigCraft "Daftar order"): the views, the status filter, the table of ONE page of orders, and the footer. It draws the state of the read it is given (loading, failed,
- * empty in its several ways, or the page) and fetches nothing. "Semua" clears the filter; "Terbuka" and "Selesai" (groups of statuses) are not in the contract (its filter takes ONE status), so
- * they stay drawn and disabled with their reason, and the status select is the filter that exists. Paging is the server's: the buttons ask the caller for the previous or next page. A row opens
+ * empty in its several ways, or the page) and fetches nothing. The tabs show every order, the ones not finished yet or the finished ones, each with its number; the status select narrows to ONE status instead. Paging is the server's: the buttons ask the caller for the previous or next page. A row opens
  * its detail through the "Lihat detail" link. On a phone each row is a small card of two columns instead of a table to scroll sideways; the roles are written out because a browser may drop them
  * from a table that is laid out as a grid. The reason of a finished order and the quantities in lots come from data the caller may not have: a missing one is "Belum tersedia" or shares.
  *
@@ -46,10 +47,12 @@ const EMPTY = ['none', 'filtered', 'noAccount', 'noRun'];
  *   data: null | { rows: object[], page: number, pageCount: number, total: number, from: number, to: number, runNumber?: number | null } }} props.section
  * @param {number} props.page the page being shown or loading (1-based)
  * @param {string | null} props.status the status filter (null = all)
+ * @param {'OPEN' | 'FINISHED' | null} props.group the tab (null = all); a status filter takes its place
  * @param {(page: number) => void} props.onPageChange
  * @param {(status: string | null) => void} props.onStatusChange
+ * @param {(group: 'OPEN' | 'FINISHED' | null) => void} props.onGroupChange
  */
-export function OrderListCard({ section, page, status = null, onPageChange, onStatusChange }) {
+export function OrderListCard({ section, page, status = null, group = null, onPageChange, onStatusChange, onGroupChange }) {
   const titleRef = useRef(null);
   const t = useT(ORDERS_MESSAGES);
   const language = useLanguage();
@@ -66,14 +69,14 @@ export function OrderListCard({ section, page, status = null, onPageChange, onSt
       <h2 id="daftar-order-title" ref={titleRef} tabIndex={-1} className="sr-only">{t('list.title')}</h2>
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3">
         <div role="group" aria-label={t('list.view')} className="inline-flex max-w-full rounded-pill bg-disabled">
-          {/* one button, chosen or not: a pressed view keeps the focus */}
-          <button type="button" aria-current={status === null ? 'true' : undefined} onClick={status === null ? undefined : () => onStatusChange(null)} className={cx('mo-tint focus-ring min-h-11 rounded-pill px-3 text-label text-ink sm:px-4', status === null ? 'bg-panel font-bold shadow-card' : 'hover:bg-panel/60')}>{t('list.all')}</button>
-          {['open', 'done'].map((name) => (
-            <button key={name} type="button" disabled aria-describedby="kelompok-catatan" title={t('list.groupSoon')} className="focus-ring min-h-11 cursor-not-allowed rounded-pill px-3 text-label text-ink-3 sm:px-4">
-              {t(`list.${name}`)}
-            </button>
-          ))}
-          <span id="kelompok-catatan" className="sr-only">{t('list.groupNote')}</span>
+          {TABS.map((tab) => {
+            const chosen = status === null && tab.group === group;
+            return (
+              <button key={tab.word} type="button" aria-current={chosen ? 'true' : undefined} onClick={chosen ? undefined : () => onGroupChange(tab.group)} className={cx('mo-tint focus-ring min-h-11 whitespace-nowrap rounded-pill px-3 text-label text-ink sm:px-4', chosen ? 'bg-panel font-bold shadow-card' : 'hover:bg-panel/60')}>
+                {t(tab.word)}{section.counts ? ` (${section.counts[tab.count]})` : ''}
+              </button>
+            );
+          })}
         </div>
         <OrderFilter value={status} onChange={onStatusChange} />
       </div>

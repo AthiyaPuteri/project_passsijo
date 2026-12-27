@@ -39,8 +39,9 @@ export function OrderFundsCard({ funds, lotSize = null }) {
         <>
           <dl className="mt-4 flex flex-col gap-3 text-label">
             {funds.held === undefined ? null : <Row label={t('funds.held')}>{money(funds.held)}</Row>}
+            {funds.heldShares === undefined ? null : <Row label={t('funds.held')}>{formatQuantity(funds.heldShares, lotSize, language)}</Row>}
             {funds.used === undefined ? null : <Row label={funds.usedLabel ?? t('funds.used')}>{funds.used === null ? <Missing /> : `${MINUS}${formatIDR(funds.used)}`}</Row>}
-            <div className={funds.held === undefined && funds.used === undefined ? '' : 'border-t border-line pt-3'}>
+            <div className={funds.held === undefined && funds.heldShares === undefined && funds.used === undefined ? '' : 'border-t border-line pt-3'}>
               <Row label={funds.remainingLabel ?? t(shares ? 'funds.sharesHeld' : 'funds.stillHeld')} strong>{shares ? formatQuantity(funds.remainingShares, lotSize, language) : money(funds.remaining)}</Row>
             </div>
           </dl>

@@ -23,7 +23,7 @@ const observe = ({ request }) => {
   const url = new URL(request.url);
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|me\/preferences$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const seen = () => dataRequests().map((request) => `${request.method} ${request.path}${request.search}`);
 
 beforeEach(() => {
@@ -60,24 +60,27 @@ const event = (sequenceNo, eventType, occurredAt) => ({ sequenceNo, eventType, o
 describe('what the order holds, its fills and its history (schema OrderDetail)', () => {
   it('a buy that is partly filled: the money still held, the fill, and the history newest first', async () => {
     serveOrder(7, {
-      reservation: { status: 'ACTIVE', reservedCash: '1652475.00', reservedQuantity: 0 },
-      fills: [{ fillId: 1, quantity: 200, price: '5490.00', executedAt: '2026-12-10T07:07:00Z' }],
+      reservation: { status: 'ACTIVE', reservedCash: '1652475.00', reservedQuantity: 0, initialReservedCash: '2754125.00', initialReservedQuantity: 0 },
+      fills: [{ fillId: 1, quantity: 200, price: '5490.00', executedAt: '2026-12-10T07:07:00Z', value: '1098000.00', fees: '1647.00', charges: [], settlement: { status: 'PENDING', dueDate: '2026-12-14', dueAt: '2026-12-14T09:00:00Z', settledAt: null } }],
       events: [event(1, 'SUBMITTED', '2026-12-10T07:06:00Z'), event(2, 'ACK', '2026-12-10T07:06:05Z'), event(3, 'PARTIAL_FILL', '2026-12-10T07:07:00Z'), event(4, 'SOMETHING_NEW', '2026-12-10T07:08:00Z')],
     });
     renderApp('/app/orders/7', { user: CUSTOMER });
     await heading('Order 7');
     const funds = card('Dana untuk order ini');
     expect(within(funds).getByText('Masih ditahan').nextSibling).toHaveTextContent('Rp1.652.475,00');
-    expect(funds.textContent).not.toMatch(/Ditahan saat dikirim|Terpakai/); // not in the contract: left out, not "Belum tersedia"
+    expect(within(funds).getByText('Ditahan saat dikirim').nextSibling).toHaveTextContent('Rp2.754.125,00');
+    expect(funds.textContent).not.toMatch(/Terpakai/); // not in the contract: left out, not "Belum tersedia"
     const fills = card('Lot terisi');
     await within(fills).findByText('2 lot');
     expect(within(fills).getByText('5.490,00')).toBeInTheDocument();
+    expect(fills).toHaveTextContent('1.098.000,00Biaya Rp1.647,00');
+    expect(fills).toHaveTextContent('Settle 14 Des 2026');
     expect(within(card('Riwayat kejadian')).getAllByRole('listitem').map((item) => item.lastChild.textContent)).toEqual(['Kejadian lain pada order', 'Terisi sebagian', 'Diterima pasar simulasi', 'Order dikirim']);
   });
 
   it('an expired order holds nothing, even though the server still records the amount; a history over several days shows the days', async () => {
     serveOrder(7, {
-      status: 'EXPIRED', filledQuantity: 0, reservation: { status: 'RELEASED', reservedCash: '535802.50', reservedQuantity: 0 }, fills: [],
+      status: 'EXPIRED', filledQuantity: 0, reservation: { status: 'RELEASED', reservedCash: '535802.50', reservedQuantity: 0, initialReservedCash: '600000.00', initialReservedQuantity: 0 }, fills: [],
       events: [event(1, 'SUBMITTED', '2026-12-09T07:06:00Z'), event(2, 'EXPIRED', '2026-12-10T09:00:00Z')],
     });
     renderApp('/app/orders/7', { user: CUSTOMER });
@@ -91,10 +94,11 @@ describe('what the order holds, its fills and its history (schema OrderDetail)',
   });
 
   it('a sell holds shares, not money', async () => {
-    serveOrder(7, { side: 'SELL', reservation: { status: 'ACTIVE', reservedCash: '0.00', reservedQuantity: 300 }, fills: [], events: [] });
+    serveOrder(7, { side: 'SELL', reservation: { status: 'ACTIVE', reservedCash: '0.00', reservedQuantity: 300, initialReservedCash: '0.00', initialReservedQuantity: 500 }, fills: [], events: [] });
     renderApp('/app/orders/7', { user: CUSTOMER });
     await heading('Order 7');
     await waitFor(() => expect(within(card('Saham untuk order ini')).getByText('Saham masih ditahan').nextSibling).toHaveTextContent('3 lot'));
+    expect(within(card('Saham untuk order ini')).getByText('Ditahan saat dikirim').nextSibling).toHaveTextContent('5 lot');
     expect(card('Saham untuk order ini').textContent).not.toMatch(/Rp/);
   });
 });

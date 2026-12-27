@@ -146,8 +146,11 @@ export const COMPOSITE_INDEX = 'SIMCOMP';
  * The composite index, or the first index of the answer when it is not there (the contract does not name a primary one; `isComposite` keeps the card from calling another index the counterpart of IHSG). The change and the percent come from the two closes with exact integer
  * arithmetic (to 2 decimals), and only when both are positive levels; otherwise they are null, never computed from nothing.
  */
+export const mainIndex = (indices) => indices.find((item) => item.code === COMPOSITE_INDEX) ?? indices[0] ?? null;
+
+/** The card's figures of the main index (above). */
 export function buildIndex({ indices }) {
-  const index = indices.indices.find((item) => item.code === COMPOSITE_INDEX) ?? indices.indices[0] ?? null;
+  const index = mainIndex(indices.indices);
   if (index === null) return null;
   const close = levelNumber(index.close);
   let change = null;
@@ -161,6 +164,20 @@ export function buildIndex({ indices }) {
     }
   }
   return { code: index.code, isComposite: index.code === COMPOSITE_INDEX, title: index.name, close, sessionDate: index.sessionDate, isStale: index.isStale, change, percent };
+}
+
+/**
+ * The closing levels from `from` on as a line in a 100 × 100 box (y grows downwards), or null when there are fewer than two (one level is not a line).
+ * The levels are turned into numbers only to place the points; the words use the same figures as the card.
+ */
+export function buildIndexLine(closes, from) {
+  const shown = closes.filter((item) => item.date >= from).map((item) => ({ date: item.date, value: Number(item.close) }));
+  if (shown.length < 2) return null;
+  const values = shown.map((item) => item.value);
+  const high = Math.max(...values);
+  const low = Math.min(...values);
+  const points = shown.map((item, index) => `${((index / (shown.length - 1)) * 100).toFixed(2)} ${(high === low ? 50 : ((high - item.value) / (high - low)) * 100).toFixed(2)}`);
+  return { line: `M${points.join(' L')}`, high, low, first: shown[0], last: shown[shown.length - 1], count: shown.length, up: shown[shown.length - 1].value >= shown[0].value };
 }
 
 export function buildResearch(items, language = 'id') {

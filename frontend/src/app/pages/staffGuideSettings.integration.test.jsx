@@ -34,19 +34,20 @@ const open = (path, username) => renderApp(path, { user: STAFF_USERS[username] }
 const main = () => screen.getByRole('main');
 
 describe('Panduan staf', () => {
-  it.each(['sinta_ops', 'moderator_dina', 'staf_semua_peran'])('%s reads the guide: no placeholder, the five menus with their roles, and the three rules', async (username) => {
+  it.each(['sinta_ops', 'moderator_dina', 'staf_semua_peran'])('%s reads the guide: no placeholder, the seven menus with their roles, and the three rules', async (username) => {
     open('/staff/panduan', username);
     await screen.findByRole('heading', { level: 1, name: 'Panduan Staf' }, FIRST);
     expect(within(main()).queryByText('Halaman ini sedang disiapkan')).not.toBeInTheDocument();
     const menus = within(screen.getByRole('list', { name: 'Menu dan peran yang membukanya' })).getAllByRole('listitem');
-    expect(menus.map((item) => item.querySelector('p').textContent)).toEqual(['Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi']);
-    const [support, moderation, research, status, controls] = menus.map((item) => item.textContent);
+    expect(menus.map((item) => item.querySelector('p').textContent)).toEqual(['Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi', 'Insiden', 'Log Audit']);
+    const [support, moderation, research, status, controls, , audit] = menus.map((item) => item.textContent);
     expect(moderation).toContain('Moderator');
     expect(support).toContain('Dukungan, Admin');
     expect(research).toContain('Penerbit riset');
     expect(controls).toContain('Operasi trading, Operasi AI, Keamanan, Admin');
     expect(status).toContain('Operasi trading, Keamanan, Admin');
     expect(status).not.toContain('Operasi AI');
+    expect(audit).toContain('Keamanan, Kepatuhan, Admin');
     const rules = within(screen.getByRole('list', { name: 'Aturan penting' })).getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent);
     expect(rules).toEqual(['Admin bukan akses penuh', 'Riset diperiksa dua orang', 'Jika akses ditolak']);
     expect(main()).toHaveTextContent('Data simulasi dan uang virtual.');

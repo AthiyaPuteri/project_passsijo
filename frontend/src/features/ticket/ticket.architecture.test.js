@@ -184,8 +184,8 @@ describe('an order is sent from one button only, and the ticket itself never say
     const writeWords = /<form|type="submit"|onSubmit|\bPOST\b|\bPUT\b|\bPATCH\b|\bDELETE\b|window\.open|createOrder|submitOrder|placeOrder|reviewOrder|confirmOrder/;
     const handlers = (file) => [...strip(read(`src/features/ticket/${file}`)).matchAll(/onClick=\{([^}]*)\}/g)].map((m) => m[1]);
     for (const file of PRESENTATION) expect(strip(read(`src/features/ticket/${file}`)), file).not.toMatch(writeWords);
-    for (const file of [...MOLECULES, 'OrderDialogs.jsx']) expect(handlers(file), file).toEqual([]);
-    expect(handlers('OrderReviewDialog.jsx')).toEqual(['onClose', 'onClose', 'onRetry', 'onSend']);
+    for (const file of [...MOLECULES, 'OrderDialogs.jsx']) expect(handlers(file), file).toEqual(file === 'TicketField.jsx' ? ['() => onChange(step.text)'] : []); // the − and + of a field change its text, as typing does
+    expect(handlers('OrderReviewDialog.jsx')).toEqual(['onClose', 'onClose', 'onRetry', 'refreshPrice', 'onSend']);
     expect(read('src/features/ticket/OrderReviewDialog.jsx')).toMatch(/<Button disabled=\{!isAgreed\}[^>]*onClick=\{onSend\}/);
     expect(read('src/features/ticket/OrderReviewDialog.jsx')).toContain('const isAgreed = review.confirmable && agreedTotal === total;'); // sending needs the server's estimate and the customer's consent to it
     expect(handlers('OrderTicket.jsx').sort()).toEqual(['funds.retry', 'max.onPick', 'ticket.expiredNote.onDismiss', 'ticket?.pending ? ticket.pending.onOpen : ticket?.review.onOpen']); // Batch 17b-PM: "Mengerti" on the note of an expired order record

@@ -3,7 +3,7 @@ import { Button, EmptyState, ErrorState, Icon, IconButton, LoadingState, ModalFr
 import { useLanguage, useT } from '../../i18n/index.js';
 import { PostCard } from '../profile/PostCard.jsx';
 import { ProfileAvatar } from '../profile/ProfileAvatar.jsx';
-import { ReportDialog } from '../profile/ProfileDialogs.jsx';
+import { DeleteDialog, ReportDialog } from '../profile/ProfileDialogs.jsx';
 import { canEdit, describeReadError, formatCount } from '../profile/profileModel.js';
 import { describeSent } from './communityModel.js';
 import { COMMUNITY_MESSAGES } from './messages.js';
@@ -15,7 +15,7 @@ const REPLIES_ID = 'popup-balasan-title';
 const PAD = 'px-4 sm:px-6';
 
 /** The replies, oldest first, as comments; one of mine can be changed in its place. */
-function Replies({ replies, actions, isOpen, onPageChange, onReport, done, setDone, about }) {
+function Replies({ replies, actions, isOpen, onPageChange, onReport, onDelete, done, setDone, about }) {
   const t = useT(COMMUNITY_MESSAGES);
   const language = useLanguage();
   const [editing, setEditing] = useState(null); // the id of one of my replies
@@ -58,6 +58,7 @@ function Replies({ replies, actions, isOpen, onPageChange, onReport, done, setDo
                 message={actions.messages[`post:${reply.postId}`]}
                 onReact={actions.canReact ? actions.react : null}
                 onReport={onReport}
+                onDelete={(own) => { setDone(null); onDelete(own); }}
                 onEdit={() => { setDone(null); setEditing(reply.postId); }}
               />
             ),
@@ -135,6 +136,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
   const t = useT(COMMUNITY_MESSAGES);
   const language = useLanguage();
   const [reported, setReported] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [done, setDone] = useState(null); // { what, post }
   const body = useRef(null);
   const post = section.data;
@@ -143,6 +145,10 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
     actions.clearMessages(); // an old failure does not belong to the dialog that opens now
     setReported(target);
   };
+  const askDelete = (target) => {
+    actions.clearMessages();
+    setDeleting(target);
+  };
   const sent = (result) => {
     setDone({ what: 'reply', post: result.answer });
     if (result.page !== replies.data?.page) onPageChange(result.page); // a new reply stands at the end
@@ -150,7 +156,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
   };
   let title = t('popup.titleLoading');
   if (section.status === 'ready') title = t('popup.title', { name: post.authorName });
-  else if (section.status === 'gone') title = t('popup.gone');
+  else if (section.status === 'gone') title = t(section.deleted ? 'deleted.title' : 'popup.gone');
   return (
     <ModalFrame shape="sheet" inAddress labelledBy={POPUP_TITLE_ID} onClose={onClose}>
       <header className={`flex shrink-0 items-center gap-2 border-b border-line py-2 ${PAD}`}>
@@ -162,7 +168,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {section.status === 'loading' ? <div className={`py-6 ${PAD}`}><LoadingState embedded label={t('loadingPost')} shape="text" rows={5} /></div> : null}
         {section.status === 'error' ? <div className={`py-6 ${PAD}`}><ErrorState embedded title={t('postError')} message={describeReadError(section.error, language)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying} /></div> : null}
-        {section.status === 'gone' ? <div className={`py-6 ${PAD}`}><EmptyState embedded title={t('goneTitle')} description={t('goneText')} /></div> : null}
+        {section.status === 'gone' ? <div className={`py-6 ${PAD}`}><EmptyState embedded title={t(section.deleted ? 'deleted.title' : 'goneTitle')} description={t(section.deleted ? 'deleted.text' : 'goneText')} /></div> : null}
         {section.status === 'ready' ? (
           <>
             <PostCard
@@ -172,8 +178,9 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
               message={actions.messages[`post:${post.postId}`]}
               onReact={withMe.canReact ? actions.react : null}
               onReport={report}
+              onDelete={askDelete}
             />
-            <Replies replies={replies} actions={withMe} isOpen={post.status === 'PUBLISHED'} onPageChange={onPageChange} onReport={report} done={done} setDone={setDone} about={post.symbols} />
+            <Replies replies={replies} actions={withMe} isOpen={post.status === 'PUBLISHED'} onPageChange={onPageChange} onReport={report} onDelete={askDelete} done={done} setDone={setDone} about={post.symbols} />
           </>
         ) : null}
       </div>
@@ -183,6 +190,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
           <Composer me={me} actions={actions} onSent={sent} keepAs={`reply:${post.postId}`} about={post.symbols} />
         </footer>
       ) : null}
+      {deleting ? <DeleteDialog post={deleting} actions={actions} onClose={() => setDeleting(null)} returnFocusId={POPUP_TITLE_ID} /> : null}
       {reported ? <ReportDialog post={reported} pending={actions.pending.report === true} message={actions.messages.report} onReport={actions.report} onClose={() => setReported(null)} returnFocusId={POPUP_TITLE_ID} /> : null}
     </ModalFrame>
   );

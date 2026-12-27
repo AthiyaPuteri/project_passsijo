@@ -3,6 +3,7 @@ import { authClock } from '../auth/index.js';
 import { OPS_ENVIRONMENT } from '../data/staffOps.js';
 import { apiPath, clone, errorResponse, fieldIssue, jsonResponse, validationError } from '../http.js';
 import { allServiceControlViews, commitReplay, commitServiceChange, findOutboxEvent, listDeadEvents, takeStaffOpsFault } from '../staffOpsState.js';
+import { linkSwitch, readIncident, recordAudit } from '../staffConsoleState.js';
 import { authenticateStaff } from './staffGate.js';
 
 /**
@@ -15,7 +16,7 @@ import { authenticateStaff } from './staffGate.js';
  *   GET  /staff/ops/outbox/dead                    TRADING_OPS, SECURITY_OPS, ADMIN
  *   POST /staff/ops/outbox/{id}/replay             TRADING_OPS, ADMIN
  *
- * A write is applied ONCE per request and never undone. The mock keeps no Idempotency-Key and no audit trail (A54). A test can make the answer of a write that WAS committed get lost, fail with a 500 or arrive unreadable
+ * A write is applied ONCE per request and never undone. The mock keeps no Idempotency-Key; each write adds an audit record (staffConsoleState.js). A test can make the answer of a write that WAS committed get lost, fail with a 500 or arrive unreadable
  * (`setStaffOpsFaultForTests`), to prove that the screen does not call that "failed" and does not send again. Not scenario-aware.
  */
 const READ_CONTROLS = ['TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN'];
@@ -73,7 +74,7 @@ export const staffOpsHandlers = [
     const problems = [];
     if (!isObject(body)) problems.push(fieldIssue('body', null, 'INVALID_TYPE', 'The body must be an object.'));
     else {
-      for (const key of Object.keys(body)) if (!['action', 'reason', 'expiresAt'].includes(key)) problems.push(fieldIssue('body', key, 'UNRECOGNIZED_KEY', 'Unknown field.'));
+      for (const key of Object.keys(body)) if (!['action', 'reason', 'expiresAt', 'incidentId'].includes(key)) problems.push(fieldIssue('body', key, 'UNRECOGNIZED_KEY', 'Unknown field.'));
       if (!['ENABLE', 'DISABLE'].includes(body.action)) problems.push(fieldIssue('body', 'action', 'INVALID_ENUM', 'Use ENABLE or DISABLE.'));
       const reason = reasonIssue(body.reason);
       if (reason) problems.push(fieldIssue('body', 'reason', 'INVALID_LENGTH', reason));
@@ -85,7 +86,11 @@ export const staffOpsHandlers = [
     }
     if (body.expiresAt !== undefined && body.action !== 'DISABLE') return validationError([fieldIssue('body', 'expiresAt', 'ONLY_FOR_DISABLE', 'Remove expiresAt or use DISABLE.')]);
     if (body.expiresAt !== undefined && Date.parse(body.expiresAt) <= authClock.now()) return validationError([fieldIssue('body', 'expiresAt', 'NOT_IN_FUTURE', 'Use a time after now.')]);
+    const incident = body.incidentId === undefined ? null : readIncident(body.incidentId);
+    if (body.incidentId !== undefined && (incident === null || incident.status === 'CLOSED' || incident.serviceCode !== code)) return validationError([fieldIssue('body', 'incidentId', 'INCIDENT_NOT_USABLE', 'Choose an open incident of this service.')]);
     const state = commitServiceChange(code, { action: body.action, reason: body.reason.trim(), expiresAt: body.expiresAt === undefined ? null : new Date(body.expiresAt).toISOString().replace(/\.\d{3}Z$/, 'Z') }); // the server keeps and answers a UTC instant
+    if (incident) linkSwitch(gate.userId, incident.incidentId, code, body.action);
+    recordAudit(gate.userId, 'SERVICE_CONTROL_CHANGED', 'service_control', code, { action: body.action, reason: body.reason.trim() });
     return (await faultAfterCommit()) ?? jsonResponse({ environment: OPS_ENVIRONMENT, ...state });
   }),
 
@@ -124,6 +129,7 @@ export const staffOpsHandlers = [
     if (!found) return errorResponse({ status: 404, code: 'OUTBOX_EVENT_NOT_FOUND', message: 'Outbox event not found.' });
     if (found.status !== 'DEAD') return errorResponse({ status: 409, code: 'OUTBOX_EVENT_NOT_DEAD', message: `Only a DEAD event can be replayed; this one is ${found.status}.`, details: { status: found.status } });
     const replayed = commitReplay(id);
+    recordAudit(gate.userId, 'OUTBOX_EVENT_REPLAYED', 'outbox_event', id, { reason: body.reason.trim() });
     return (await faultAfterCommit()) ?? jsonResponse(clone(replayed));
   }),
 ];

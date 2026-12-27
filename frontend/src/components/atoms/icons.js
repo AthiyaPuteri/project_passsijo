@@ -23,6 +23,7 @@ export const ICON_FILES = {
   'watchlist-fill': 'icon-watchlist-fill.svg', // the same star, filled: the stock is on a list
   mail: 'icon-mail.svg',
   sidebar: 'icon-sidebar.svg',
+  minus: 'icon-minus.svg',
   pause: 'icon-pause.svg',
   play: 'icon-play.svg',
 };

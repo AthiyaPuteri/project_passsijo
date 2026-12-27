@@ -48,7 +48,7 @@ const value = (name, label) => within(card(name)).getByText(label).nextSibling;
 const ERROR = (status = 503) => HttpResponse.json({ error: { code: 'SERVICE_UNAVAILABLE', message: 'raw server text', details: [], requestId: 'r-9' }, status }, { status });
 
 describe('success: every figure is the contract field it is mapped to (docs/batches/batch-12-portfolio.md)', () => {
-  it('Total ekuitas: equity and profit/loss from the performance read, cash and buying power from the cash read; no return in percent', async () => {
+  it('Total ekuitas: equity and profit/loss from the performance read, cash and buying power from the cash read; the return is the server\'s', async () => {
     renderApp('/app/portfolio', { user: CUSTOMER });
     await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Rp10.494.128,00');
     expect(card('Total ekuitas')).toHaveTextContent('Kas + nilai saham + piutang jual − utang beli yang belum settle');
@@ -60,7 +60,7 @@ describe('success: every figure is the contract field it is mapped to (docs/batc
     expect(value('Total ekuitas', 'Piutang jual belum settle')).toHaveTextContent('Rp0,00');
     expect(value('Total ekuitas', 'Belum terealisasi')).toHaveTextContent('naik +Rp494.128,00');
     expect(value('Total ekuitas', 'Sudah terealisasi')).toHaveTextContent('Rp0,00');
-    expect(card('Total ekuitas')).not.toHaveTextContent('%');
+    expect(value('Total ekuitas', 'Imbal hasil run')).toHaveTextContent('+4,94%');
   });
 
   it('Posisi saham: the holdings of the run, in lots from the instruments read, valued by the performance read; "Bisa dijual" is the contract\'s sellable quantity', async () => {
@@ -94,13 +94,32 @@ describe('success: every figure is the contract field it is mapped to (docs/batc
     await waitFor(() => expect(value('Run simulasi', 'Run sebelumnya')).toHaveTextContent('Run 1, ditutup 1 Des 2026'));
   });
 
-  it('Komposisi aset comes from the performance read; Mutasi kas is not read yet, so it is not drawn and no request is made for it', async () => {
+  it('Mutasi kas: the cash history of the run, newest first with the cash after each line; its buttons ask for the next page and keep the place', async () => {
+    const line = (journalId, over = {}) => ({ journalId, type: 'TRANSFER', direction: 'OUT', amount: '1000.00', balanceAfter: '9000.00', effectiveAt: '2026-12-10T07:06:00Z', transfer: { transferId: 1, direction: 'WITHDRAW' }, fill: null, ...over });
+    const asked = [];
+    server.use(http.get('*/api/v1/accounts/1/cash/activity', ({ request }) => {
+      const page = Number(new URL(request.url).searchParams.get('page'));
+      asked.push(new URL(request.url).search);
+      const data = page === 1 ? [6, 5, 4, 3, 2].map((id) => line(id, id === 6 ? { type: 'NEW_KIND', transfer: null } : {})) : [line(1, { type: 'SEED', direction: 'IN', transfer: null })];
+      return HttpResponse.json({ paperRunId: 2, page, pageSize: 5, total: 6, data });
+    }));
+    const user = userEvent.setup();
+    renderApp('/app/portfolio', { user: CUSTOMER });
+    const ledger = await screen.findByRole('region', { name: 'Mutasi kas' });
+    await waitFor(() => expect(within(ledger).getAllByRole('listitem')).toHaveLength(5));
+    expect(within(ledger).getAllByRole('listitem')[0]).toHaveTextContent('Mutasi kas lain');
+    expect(within(ledger).getAllByRole('listitem')[1]).toHaveTextContent('Tarik dana10 Des 2026, 14.06 WIB−Rp1.000,00Kas Rp9.000,00');
+    await user.click(within(ledger).getByRole('button', { name: 'Lebih lama' }));
+    expect(within(ledger).getByRole('heading', { name: 'Mutasi kas' })).toHaveFocus();
+    expect(await within(ledger).findByText('Modal awal run')).toBeInTheDocument();
+    expect(within(ledger).getByRole('button', { name: 'Lebih lama' })).toBeDisabled();
+    expect(asked).toEqual(['?paperRunId=2&page=1&pageSize=5', '?paperRunId=2&page=2&pageSize=5']);
+  });
+
+  it('Komposisi aset comes from the performance read', async () => {
     renderApp('/app/portfolio', { user: CUSTOMER });
     await ready();
     expect(await within(card('Komposisi aset')).findByRole('img', { name: 'Komposisi aset: Kas 46,5%, Saham 53,5%' })).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Mutasi kas' })).not.toBeInTheDocument();
-    await within(card('Posisi saham')).findByRole('table');
-    expect(requests.filter((r) => /transfers|ledger|allocation|portfolio|statements/.test(r.path))).toEqual([]);
   });
 
   it('the reads are exactly the five of the contract, each once, and all GET (no write; the instruments read is the lot size)', async () => {
@@ -245,10 +264,10 @@ describe('what the contract allows to be null, or contradicts, is shown as it is
   });
 
   it('fields the contract does not have are never shown', async () => {
-    server.use(http.get('*/api/v1/accounts/1/performance', () => HttpResponse.json(performance({ secretNote: 'JANGAN TAMPIL', returnPercent: '12.50' }))));
+    server.use(http.get('*/api/v1/accounts/1/performance', () => HttpResponse.json(performance({ secretNote: 'JANGAN TAMPIL' }))));
     renderApp('/app/portfolio', { user: CUSTOMER });
     await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Rp10.494.128,00');
-    expect(document.body.textContent).not.toMatch(/JANGAN TAMPIL|12,50|12\.50/);
+    expect(document.body.textContent).not.toMatch(/JANGAN TAMPIL/);
   });
 
   it('a malformed answer is a failure of that card (a safe sentence), never a half-read figure', async () => {

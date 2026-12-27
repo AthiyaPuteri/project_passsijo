@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { MAX_ORDER_SHARES, ORDER_TYPE, TIME_IN_FORCE, evaluateTicket, groupDigits, maxLotsOf, parseLimitPrice, parseLots, sharesOf, tradabilityOf } from './ticketModel.js';
+import { MAX_ORDER_SHARES, ORDER_TYPE, TIME_IN_FORCE, evaluateTicket, groupDigits, maxLotsOf, parseLimitPrice, parseLots, sharesOf, stepLotsText, stepPriceText, tradabilityOf } from './ticketModel.js';
 
 /**
  * Batch 13b: the pure rules of the order ticket, tested against what the API contract states (PlaceOrderRequest, Instrument, Quote, CashView, PositionView). node evidence: no DOM, no network.
@@ -9,6 +9,26 @@ const STEPS = [{ below: '200.00', tick: '1.00' }, { below: '5000.00', tick: '10.
 const ACTIVE = { status: 'ACTIVE', lotSize: 100, priceSteps: STEPS };
 const TRADING = { tradingStatus: 'TRADING' };
 const base = { side: 'BUY', priceText: '5.500', lotsText: '5', instrument: ACTIVE, quote: TRADING, fundsKnown: true, workspaceKnown: true };
+
+describe('the − and + of the fields', () => {
+  const price = (text, direction, over = {}) => stepPriceText({ text, steps: STEPS, lastPrice: '5500.00', direction, ...over });
+  it('the price moves by its step, also across a band; an empty field starts at the last price', () => {
+    expect([price('5.500', 1), price('5.500', -1), price('5.000', -1), price('5.510', 1)]).toEqual(['5.525', '5.475', '4.990', '5.525']);
+    expect([price('', 1), price('', -1)]).toEqual(['5.500', '5.500']);
+  });
+  it('nothing is written when the step, the last price or the text is not known, or no price is left', () => {
+    expect(price('5.500', 1, { steps: null })).toBeNull();
+    expect(price('', 1, { lastPrice: null })).toBeNull();
+    expect(price('5 500', 1)).toBeNull();
+    expect(price('1', -1)).toBeNull();
+  });
+  it('the lots move by one, never under one and never over what the field takes', () => {
+    expect(['', '1', '9'].map((text) => stepLotsText({ text, direction: 1 }))).toEqual(['1', '2', '10']);
+    expect(['', '1', '2'].map((text) => stepLotsText({ text, direction: -1 }))).toEqual([null, null, '1']);
+    expect(stepLotsText({ text: '999999999', direction: 1 })).toBeNull();
+    expect(stepLotsText({ text: '1,5', direction: 1 })).toBeNull();
+  });
+});
 
 describe('the order the contract admits', () => {
   it('is a LIMIT order for the DAY (PlaceOrderRequest: both are constants)', () => {
@@ -58,7 +78,11 @@ describe('limit price: Money, exact, above zero; its shape only (TKT-01)', () =>
   it.each(['0', '0,00', '-5', '5.5', '5,123', '5e3', 'Rp5.500', '5 500', '5,5,5', '.5', ',5', 'abc', '1.2345.678'])('"%s" is refused (no rounding, no guess)', (text) => {
     expect(parseLimitPrice(text).state).toBe('invalid');
   });
-  it.each([' 5.500', '5.500 ', '\t5500', '5500\n', '5.500,00,', '1E3', '5.500e0'])('Batch 13d: "%s" (whitespace, scientific notation, stray marks) is refused, never trimmed or repaired', (text) => {
+  it.each([' 5.500', '5.500 ', '\t5500', '5500\n', '\u00a05500 '])('"%s": spaces around a price are ignored', (text) => {
+    expect(parseLimitPrice(text)).toEqual({ state: 'valid', price: '5500.00' });
+  });
+  it('only spaces is an empty price', () => expect(parseLimitPrice('  ')).toEqual({ state: 'empty' }));
+  it.each([' 5 500 ', '5. 500', '5.500,00,', '1E3', '5.500e0'])('Batch 13d: "%s" (a space inside, scientific notation, stray marks) is refused, never repaired', (text) => {
     expect(parseLimitPrice(text).state).toBe('invalid');
   });
   it('Batch 13d: the largest accepted price has 13 integer digits and stays an exact string; one more digit is refused (no Number is built)', () => {

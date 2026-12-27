@@ -20,9 +20,10 @@ import { ORDERS_MESSAGES } from './messages.js';
  *   orderType?: string, timeInForce?: string, submittedAt: string | null, expiresAt: string | null }} props.order
  * @param {object | null} props.funds see OrderFundsCard
  * @param {object[] | null} props.fills see OrderFillsCard
+ * @param {object | null} props.totals see OrderFillsCard
  * @param {object[] | null} props.events see OrderEventsCard
  */
-export function OrderDetailPage({ order, cancelAction = null, funds = null, fills = null, events = null }) {
+export function OrderDetailPage({ order, cancelAction = null, funds = null, fills = null, totals = null, events = null }) {
   const t = useT(ORDERS_MESSAGES);
   const language = useLanguage();
   const rest = remainingQuantity(order.filledQuantity, order.quantity);
@@ -42,7 +43,7 @@ export function OrderDetailPage({ order, cancelAction = null, funds = null, fill
         <OrderFundsCard funds={funds} lotSize={order.lotSize} />
       </div>
       <div className="grid gap-6 lg:grid-cols-golden">
-        <OrderFillsCard fills={fills} lotSize={order.lotSize} />
+        <OrderFillsCard fills={fills} lotSize={order.lotSize} totals={totals} />
         <OrderEventsCard events={events} />
       </div>
     </div>

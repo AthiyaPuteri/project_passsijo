@@ -1,12 +1,14 @@
 import { afterAll, afterEach, beforeAll } from 'vitest';
 import { resetAuthMock, resetStaffGrants } from '../mocks/auth/index.js';
 import { resetCommunity } from '../mocks/communityState.js';
+import { resetDocumentMock } from '../mocks/documentState.js';
 import { resetRequestIds } from '../mocks/http.js';
 import { resetOrderSimulation } from '../mocks/orderSimulation.js';
 import { resetResearchMock } from '../mocks/researchState.js';
 import { resetScenario } from '../mocks/scenarios.js';
 import { resetNotificationMock } from '../mocks/notificationState.js';
 import { resetSettingsMock } from '../mocks/settingsState.js';
+import { resetStaffConsoleMock } from '../mocks/staffConsoleState.js';
 import { resetStaffOpsMock } from '../mocks/staffOpsState.js';
 import { resetSupportMock } from '../mocks/supportState.js';
 import { resetTradingWrites } from '../mocks/tradingWrites.js';
@@ -32,9 +34,11 @@ export function setupMockServer() {
     resetCommunity();
     resetWatchlistMock();
     resetNotificationMock();
+    resetDocumentMock();
     resetSettingsMock();
     resetSupportMock();
     resetStaffOpsMock();
+    resetStaffConsoleMock();
     resetResearchMock();
     resetAuthMock();
     resetStaffGrants();

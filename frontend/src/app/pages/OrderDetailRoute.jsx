@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Link, useNavigate, useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 import { OrderCancelDialogs } from '../../features/cancellation/OrderCancelDialogs.jsx';
 import { useOrderCancel } from '../../features/cancellation/useOrderCancel.js';
 import { ORDERS_MESSAGES } from '../../features/orders/messages.js';
@@ -8,9 +8,10 @@ import { OrdersLinkContext } from '../../features/orders/ordersLinks.js';
 import { useOrderDetail } from '../../features/orders/useOrderDetail.js';
 import { useT } from '../../i18n/index.js';
 import { parseRouteId } from '../../utils/identifiers.js';
+import { ReturnLink } from '../ReturnLink.jsx';
 import { NotFoundPage } from './NotFoundPage.jsx';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ReturnLink {...props} />;
 
 /**
  * The order page joins two features that do not know each other: the order (features/orders) and "Batalkan order" (features/cancellation, behind VITE_ENABLE_ORDER_CANCEL). The orders feature only gets a plain `cancelAction`;

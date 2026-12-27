@@ -4,11 +4,12 @@ import { readRequestContext, useRequestContext } from '../../hooks/requestContex
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { getOrderApi, getPortfolioApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
+import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { buildPlaceOrderRequest, fingerprintOf } from '../../utils/placeOrderContract.js';
 import { describeEstimateFailure } from './estimateModel.js';
 import { buildReview } from './reviewModel.js';
-import { evaluateTicket, groupDigits, maxLotsOf } from './ticketModel.js';
+import { evaluateTicket, groupDigits, maxLotsOf, stepLotsText, stepPriceText } from './ticketModel.js';
 import { useOrderSubmission } from './useOrderSubmission.js';
 import { useLanguage } from '../../i18n/index.js';
 import { sentences, translate } from '../../i18n/translate.js';
@@ -81,6 +82,7 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
 
   const instrument = detail.instrument.status === 'ready' ? detail.instrument.data : null;
   const quote = detail.quote.status === 'ready' ? detail.quote.data : null;
+  const isMasked = usePreferencesStore((state) => state.maskBalances); // the eye button: the sentences of the ticket do not tell the buying power either
 
   // The side's own figure. BUY: the contract's buying power (never the cash balance). SELL: the contract's sellable quantity (never the shares owned). A figure that is not known is "unknown", never zero.
   let funds;
@@ -130,7 +132,7 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
   let estimate = { status: 'loading' };
   if (reviewed && !answer.isLoading) {
     if (answer.error) {
-      const failure = describeEstimateFailure(answer.error, language);
+      const failure = describeEstimateFailure(answer.error, language, isMasked);
       estimate = { status: failure.kind, message: failure.message, field: failure.field ?? null };
     } else if (answer.hasLoaded) estimate = { status: 'ready', data: answer.data };
   }
@@ -149,17 +151,35 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
     sellable,
   });
 
+  const model = reviewed
+    ? buildReview({
+      instrument,
+      request,
+      lots: evaluation.lots.lots,
+      funds: funds.status === 'ready' && funds.stale !== true ? { kind: funds.kind, value: funds.value } : null, // an older answer kept after a failed refresh is not a figure a review may show
+      lastPrice: quote ? quote.lastPrice : null,
+      isPriceOld: quote?.isStale === true,
+      account: detail.account,
+      estimate,
+      language,
+    })
+    : null;
+
+  const stepsOf = (field, textAt) => [{ icon: 'minus', label: say(`step.${field}.down`), text: textAt(-1) }, { icon: 'add', label: say(`step.${field}.up`), text: textAt(1) }];
+
   return {
     side: form.side,
     contextKey: key,
     onSideChange: (side) => change(initialForm(key, side)),
-    price: { text: form.priceText, onChange: (text) => change({ ...form, priceText: text }), error: evaluation.fieldErrors.price ?? (refusal?.field === 'price' ? refusal.message : null), hint: evaluation.priceHint, disabled: !fieldsOpen },
-    lots: { text: form.lotsText, onChange: (text) => change({ ...form, lotsText: text }), error: evaluation.fieldErrors.lots ?? (refusal?.field === 'lots' ? refusal.message : null), reading: evaluation.sharesReading, disabled: !fieldsOpen || lotSize === null },
+    price: { text: form.priceText, onChange: (text) => change({ ...form, priceText: text }), error: evaluation.fieldErrors.price ?? (refusal?.field === 'price' ? refusal.message : null), hint: evaluation.priceHint, disabled: !fieldsOpen,
+      steps: stepsOf('price', (direction) => stepPriceText({ text: form.priceText, steps: instrument?.priceSteps ?? null, lastPrice: quote?.lastPrice ?? null, direction })) },
+    lots: { text: form.lotsText, onChange: (text) => change({ ...form, lotsText: text }), error: evaluation.fieldErrors.lots ?? (refusal?.field === 'lots' ? refusal.message : null), reading: evaluation.sharesReading, disabled: !fieldsOpen || lotSize === null,
+      steps: stepsOf('lots', (direction) => stepLotsText({ text: form.lotsText, direction })) },
     funds,
     max: fieldsOpen && lotSize !== null
       ? {
         label: say(buy ? 'max.buy' : 'max.sell'),
-        note: say(`max.${buy ? 'buy' : 'sell'}.${most.state}`, { lots: most.state === 'ready' ? groupDigits(most.lots) : '' }),
+        note: say(`max.${buy ? 'buy' : 'sell'}.${isMasked && buy && most.state === 'ready' ? 'hidden' : most.state}`, { lots: most.state === 'ready' ? groupDigits(most.lots) : '' }),
         available: most.state === 'ready',
         onPick: () => {
           if (most.state === 'ready') change({ ...form, lotsText: most.lots });
@@ -183,8 +203,11 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
       },
       onClose: () => setAsked((previous) => ({ ...previous, open: false, problem: null })),
       onRetry: answer.refresh,
+      onRefreshPrice: detail.quote.retry,
+      isRefreshingPrice: detail.quote.retrying === true,
+      hasRefreshFailed: detail.quote.stale === true,
       onSend: () => {
-        if (estimate.status !== 'ready') return;
+        if (!model?.confirmable) return;
         if (submission.submit(request, instrument.symbol)) {
           setAsked((previous) => ({ ...previous, open: false, problem: null }));
           setResultOpen(true);
@@ -193,17 +216,7 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
         }
       },
       problem: asked.problem === NOT_SENT ? say(NOT_SENT) : asked.problem,
-      model: reviewed
-        ? buildReview({
-          instrument,
-          request,
-          lots: evaluation.lots.lots,
-          funds: funds.status === 'ready' && funds.stale !== true ? { kind: funds.kind, value: funds.value } : null, // an older answer kept after a failed refresh is not a figure a review may show
-          lastPrice: quote ? quote.lastPrice : null,
-          estimate,
-          language,
-        })
-        : null,
+      model,
     },
     result: {
       open: resultOpen && !submission.idle,

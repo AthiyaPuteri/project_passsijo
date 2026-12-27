@@ -1,14 +1,14 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Link } from 'react-router';
 import { IconButton } from '../../components/index.js';
 import { useNotificationFeedContext } from '../../features/notifications/notificationContext.js';
 import { NotificationLinkContext } from '../../features/notifications/notificationLinks.js';
 import { badgeText } from '../../features/notifications/notificationModel.js';
 import { NotificationPanel } from '../../features/notifications/NotificationPanel.jsx';
 import { useT } from '../../i18n/index.js';
+import { ListLink } from '../ReturnLink.jsx';
 import { SHELL_MESSAGES } from './messages.js';
 
-const renderLink = (props) => <Link {...props} />;
+const renderLink = (props) => <ListLink {...props} />;
 
 /**
  * The bell of the customer header and the panel it opens (FigCraft s44; Batch 17c). It follows the conventions of AccountMenu: a button with aria-expanded and aria-controls, the panel is a surface under the header (full width
@@ -69,7 +69,7 @@ export function NotificationMenu() {
         className="relative"
       >
         {count !== null && count > 0 ? (
-          <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-pill bg-orange px-1 text-caption font-bold text-ink">{badgeText(count)}</span>
+          <span aria-hidden="true" className="absolute -right-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-pill bg-orange px-1 text-caption font-bold text-on-bright">{badgeText(count)}</span>
         ) : null}
       </IconButton>
       {open ? (

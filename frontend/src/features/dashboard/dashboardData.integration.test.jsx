@@ -25,7 +25,7 @@ const observe = ({ request }) => {
   requests.push({ method: request.method, path: url.pathname.replace('/api/v1', ''), search: url.search, authorization: request.headers.get('Authorization') });
 };
 // The Pantauan strip of the layout (GET /watchlists, Batch 10d) is tested in pantauan.integration.test.jsx; it is not one of the page's own reads.
-const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
+const dataRequests = () => requests.filter((request) => !/^\/(auth\/|me$|me\/preferences$|watchlists$|notifications$)/.test(request.path)); // Batch 17c: the bell's read of the notifications (layout mount, K9) is not one of the page's own reads
 const hits = (path) => dataRequests().filter((request) => request.path === path);
 
 beforeEach(() => {
@@ -60,7 +60,7 @@ describe('the Beranda reads what the contract offers, through the authenticated 
     expect(within(card('Posisi saham')).getByText('BNSA')).toBeInTheDocument();
     expect(within(card('Posisi saham')).getByText('BMDK')).toBeInTheDocument();
     expect(await within(card('Order terbaru')).findAllByRole('listitem')).toHaveLength(3);
-    expect(await within(card('Indeks komposit simulasi')).findByText('1.248,37')).toBeInTheDocument();
+    expect((await within(card('Indeks komposit simulasi')).findAllByText('1.248,37'))[0]).toBeInTheDocument(); // also the top of the chart
     expect(await within(card('Riset terbaru')).findByText('Membaca order limit: kapan order Anda terisi')).toBeInTheDocument();
     expect(await within(card('Diskusi komunitas')).findByText(/Nadia P\./)).toBeInTheDocument();
     expect(screen.getByText('Akun simulasi utama')).toBeInTheDocument();
@@ -83,6 +83,8 @@ describe('the Beranda reads what the contract offers, through the authenticated 
       'GET /feed?page=1&pageSize=2',
       'GET /instruments?page=1&pageSize=100',
       'GET /market/indices',
+      'GET /market/indices/1/bars?from=2025-12-11&to=2026-12-10',
+      'GET /market/summary',
       'GET /orders?accountId=1&paperRunId=2&page=1&pageSize=3',
       'GET /research?page=1&pageSize=2',
     ]);
@@ -142,7 +144,7 @@ describe('a failed read stays in its own card', () => {
     renderApp('/app', { user: CUSTOMER });
     expect(await within(card('Total ekuitas')).findByText('Data belum dapat dimuat. Coba lagi sebentar lagi.')).toBeInTheDocument();
     expect(within(card('Posisi saham')).getByText('Data belum dapat dimuat. Coba lagi sebentar lagi.')).toBeInTheDocument();
-    expect(await within(card('Indeks komposit simulasi')).findByText('1.248,37')).toBeInTheDocument();
+    expect((await within(card('Indeks komposit simulasi')).findAllByText('1.248,37'))[0]).toBeInTheDocument(); // also the top of the chart
     expect(hits('/accounts/1/performance')).toHaveLength(0);
     expect(screen.queryByRole('group', { name: 'Akun yang ditampilkan' })).not.toBeInTheDocument();
 

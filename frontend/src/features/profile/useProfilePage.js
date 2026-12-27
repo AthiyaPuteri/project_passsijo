@@ -51,7 +51,7 @@ function useProfileParts(profile, page) {
   const handle = person?.handle ?? null;
   const refreshProfile = profile.retry;
   const { pending, messages, run, clearMessages } = useWrites(refreshProfile);
-  const { section: postsRead, react, refresh: refreshPosts } = usePostPage({
+  const { section: postsRead, react, remove, refresh: refreshPosts } = usePostPage({
     key: `profile:posts:${handle}:${page}`,
     load: (which) => getProfileApi().listProfilePosts({ handle, pageSize: POSTS_PAGE_SIZE, ...which }),
     page,
@@ -88,6 +88,11 @@ function useProfileParts(profile, page) {
           return answer;
         }),
       react,
+      remove: async (post) => {
+        const result = await remove(post);
+        if (result.ok) refreshProfile(); // the numbers
+        return result;
+      },
       report: (report) => run('report', (generation) => api.reportPost({ ...report, generation })),
       save: (body) =>
         run('save', async (generation) => {
@@ -96,7 +101,7 @@ function useProfileParts(profile, page) {
           return answer;
         }),
     };
-  }, [pending, messages, clearMessages, run, person, handle, react, refreshProfile, refreshPosts]);
+  }, [pending, messages, clearMessages, run, person, handle, react, remove, refreshProfile, refreshPosts]);
 
   return { profile: person === null ? profile : { ...profile, data: { ...person, relation: relationNow } }, posts, follows, actions };
 }

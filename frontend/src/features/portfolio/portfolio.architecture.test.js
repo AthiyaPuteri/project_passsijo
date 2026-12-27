@@ -126,7 +126,8 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
       expect(text, file).not.toMatch(/<form|<input|<textarea|<select|type="submit"|\bPOST\b|\bPUT\b|\bPATCH\b|\bDELETE\b|onSubmit|onChange|window\.open|dialog/);
       // the only handler a card may have is the reload of a READ (a note about reads that disagree): never a write
       // "Mulai run baru" is the one other handler: the page gives it (runAction), and the card only calls it
-      const allowed = ['section.reload', ...(name(file) === 'RunCard.jsx' ? ['runAction.pending ? runAction.onStatus : runAction.onStart'] : [])];
+      // and the two buttons that turn the pages of "Mutasi kas"
+      const allowed = ['section.reload', ...(name(file) === 'LedgerCard.jsx' ? ['() => go(ledger.page - 1)', '() => go(ledger.page + 1)'] : []), ...(name(file) === 'RunCard.jsx' ? ['runAction.pending ? runAction.onStatus : runAction.onStart'] : [])];
       expect([...text.matchAll(/onClick=\{([^}]*)\}/g)].map((m) => m[1]).filter((handler) => !allowed.includes(handler)), file).toEqual([]);
     }
     expect(read('src/features/portfolio/DeferredAction.jsx')).toMatch(/<Button[^>]*\bdisabled\b/);
@@ -151,10 +152,10 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
     expect(strip(read('src/features/portfolio/portfolioModel.js'))).not.toMatch(/minorToMoney|moneyFromMinor/); // nothing computed is ever shown: no amount is made from others
   });
 
-  it('the service offers reads of the four contract endpoints only: no write, no summary, allocation or ledger endpoint, and the transport is the read transport', () => {
+  it('the service offers reads of the five contract endpoints only: no write, no summary, allocation or ledger endpoint, and the transport is the read transport', () => {
     const service = strip(read('src/services/portfolioApi.js'));
     expect(service).not.toMatch(/\.(post|put|patch|delete)\(|\bPOST\b|\bPUT\b|\bPATCH\b|\bDELETE\b|fetch\s*\(/);
-    expect([...service.matchAll(/accountPath\(accountId(?:, '([^']+)')?\)/g)].map((m) => m[1] ?? '').sort()).toEqual(['', '/cash', '/performance', '/positions']);
+    expect([...service.matchAll(/accountPath\(accountId(?:, '([^']+)')?\)/g)].map((m) => m[1] ?? '').sort()).toEqual(['', '/cash', '/cash/activity', '/performance', '/positions']);
     expect(service).not.toMatch(/transfers|statements|ledger|allocation|summary/);
     expect(importsOf('src/services/portfolioApi.js').sort()).toEqual(['../utils/portfolioContract.js', './appError.js']);
     expect(read('src/services/readTransport.js')).toMatch(/createPortfolioApi\(getReadTransport\(\)\)/);

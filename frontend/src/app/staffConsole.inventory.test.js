@@ -13,7 +13,7 @@ import { STAFF_SUPPORT_WRITE_OPERATIONS, matchStaffSupportOperation } from '../s
 import { readStaffGrants, visibleStaffNav, canUseStaffPage } from '../utils/staffPermissions.js';
 
 /**
- * Batch 21g: the INVENTORY of the Staff Console, from the source: the 15 reads, the 17 writes of four separate boundaries (each path belongs to exactly one), the one request that shows a customer's username, the Staff pages by grant, and the layering. A new read, a new write, a path that two
+ * Batch 21g: the INVENTORY of the Staff Console, from the source: the 22 reads, the 24 writes of four separate boundaries (each path belongs to exactly one), the one request that shows a customer's username, the Staff pages by grant, and the layering. A new read, a new write, a path that two
  * boundaries both accept, or a page that opens for the wrong grant fails here.
  */
 const root = join(import.meta.dirname, '..', '..');
@@ -26,15 +26,16 @@ const read = (file) => readFileSync(join(root, file), 'utf8');
 const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 const production = (file) => !/\.test\.jsx?$/.test(file);
 
-describe('the 16 Staff reads', () => {
+describe('the 22 Staff reads', () => {
   const SAMPLES = {
     opsStatus: '/staff/ops/status', serviceControls: '/staff/ops/service-controls', deadOutbox: '/staff/ops/outbox/dead', supportCases: '/staff/support/cases', supportCase: '/staff/support/cases/5',
     moderationQueue: '/staff/moderation/queue', moderationRevision: '/staff/moderation/revisions/5', moderationRestrictions: '/staff/moderation/users/5/restrictions', moderationAttachment: '/staff/moderation/revisions/5/attachments/6',
     researchDocuments: '/staff/research/documents', researchDocument: '/staff/research/documents/5', researchGrants: '/staff/research/documents/5/grants', researchAuthors: '/staff/research/authors',
     researchReview: '/staff/research/documents/5/versions/6/download', researchUploadStatus: '/uploads/5', assistantKnowledge: '/staff/ai/knowledge',
+    auditEvents: '/staff/audit-events', roleGrants: '/staff/role-grants', staffUser: '/staff/users', incidents: '/staff/ops/incidents', incident: '/staff/ops/incidents/5', assistantCapability: '/staff/ai/capabilities',
   };
 
-  it('are exactly these sixteen, each with its own path shape, and only the two files are read as a file', () => {
+  it('are exactly these twenty-two, each with its own path shape, and only the two files are read as a file', () => {
     expect(STAFF_READ_OPERATIONS.map((operation) => operation.name)).toEqual(Object.keys(SAMPLES));
     expect(STAFF_READ_OPERATIONS.filter((operation) => operation.binary === true).map((operation) => operation.name)).toEqual(['moderationAttachment', 'researchReview']);
     expect(Object.isFrozen(STAFF_READ_OPERATIONS)).toBe(true);
@@ -52,10 +53,10 @@ describe('the 16 Staff reads', () => {
   it('refuse every path that is not one of them: a sibling, a longer path, another method\'s path, a traversal, an odd id, a query that is not listed, another option', () => {
     const transport = createStaffReadTransport({ get: vi.fn().mockResolvedValue({ data: {} }) });
     for (const path of [
-      '/staff', '/staff/', '/staff/me', '/staff/audit', '/staff/audit-log', '/staff/roles', '/staff/users', '/staff/users/5', '/staff/ops', '/staff/ops/outbox', '/staff/ops/outbox/5/replay', '/staff/ops/service-controls/AI',
+      '/staff', '/staff/', '/staff/me', '/staff/audit', '/staff/audit-log', '/staff/roles', '/staff/users/5', '/staff/users/5/status', '/staff/ops', '/staff/ops/outbox', '/staff/ops/outbox/5/replay', '/staff/ops/service-controls/AI',
       '/staff/support/cases/5/messages', '/staff/support/cases/5/assign', '/staff/support/cases/0', '/staff/support/cases/01', '/staff/support/cases/-1', '/staff/moderation', '/staff/moderation/actions', '/staff/moderation/revisions/5/actions',
       '/staff/moderation/restrictions/5/revoke', '/staff/moderation/users/5', '/staff/research', '/staff/research/uploads', '/staff/research/documents/5/versions', '/staff/research/documents/5/versions/6', '/staff/research/documents/5/versions/6/workflow',
-      '/staff/research/documents/5/grants/6/revoke', '/staff/research/authors/5', '/staff/ai', '/staff/ai/knowledge/1', '/uploads', '/uploads/0', '/uploads/5/extra', '/uploads/abc', '/orders', '/me', '/research/5', '/staff/../orders', '/staff/ops/status/', '//staff/ops/status', 'staff/ops/status',
+      '/staff/research/documents/5/grants/6/revoke', '/staff/research/authors/5', '/staff/ai', '/staff/ai/knowledge/1', '/staff/ai/capabilities/EDUCATION', '/staff/audit-events/5', '/staff/role-grants/5', '/staff/ops/incidents/0', '/staff/ops/incidents/5/events', '/uploads', '/uploads/0', '/uploads/5/extra', '/uploads/abc', '/orders', '/me', '/research/5', '/staff/../orders', '/staff/ops/status/', '//staff/ops/status', 'staff/ops/status',
       '/staff/research/documents/99999999999999999', '/staff/ops/status%2F..', null, 5,
     ]) expect(() => transport.get(path), String(path)).toThrow(expect.objectContaining({ code: 'INVALID_REQUEST' }));
     for (const options of [{ headers: { Authorization: 'x' } }, { body: '{}' }, { method: 'POST' }, { auth: 'none' }, { parseAs: 'blob' }, { query: { page: 1 } }]) expect(() => transport.get('/staff/ops/status', options), JSON.stringify(options)).toThrow(expect.objectContaining({ code: 'INVALID_REQUEST' }));
@@ -71,9 +72,9 @@ describe('the 16 Staff reads', () => {
   });
 });
 
-describe('the 17 Staff writes, in four boundaries that do not overlap', () => {
+describe('the 24 Staff writes, in four boundaries that do not overlap', () => {
   const DOMAINS = [
-    ['ops', matchStaffOpsOperation, STAFF_OPS_WRITE_OPERATIONS, [['PUT', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/outbox/5/replay']]],
+    ['ops', matchStaffOpsOperation, STAFF_OPS_WRITE_OPERATIONS, [['PUT', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/outbox/5/replay'], ['POST', '/staff/users/5/roles/6/revoke'], ['PUT', '/staff/users/5/status'], ['POST', '/staff/users/5/sessions/revoke'], ['POST', '/staff/ops/incidents'], ['POST', '/staff/ops/incidents/5/events'], ['PUT', '/staff/ai/capabilities/EDUCATION'], ['POST', '/staff/ai/capabilities/EDUCATION/approval']]],
     ['support', matchStaffSupportOperation, STAFF_SUPPORT_WRITE_OPERATIONS, [['POST', '/staff/support/cases/5/assign'], ['POST', '/staff/support/cases/5/messages'], ['POST', '/staff/support/cases/5/resolve']]],
     ['moderation', matchStaffModerationOperation, STAFF_MODERATION_WRITE_OPERATIONS, [['POST', '/staff/moderation/revisions/5/actions'], ['POST', '/staff/moderation/users/5/restrictions'], ['POST', '/staff/moderation/restrictions/5/revoke']]],
     ['research', matchStaffResearchOperation, STAFF_RESEARCH_WRITE_OPERATIONS, [
@@ -82,16 +83,16 @@ describe('the 17 Staff writes, in four boundaries that do not overlap', () => {
     ]],
   ];
 
-  it('are 2 + 3 + 3 + 9 = 17, frozen, and each domain\'s matcher accepts exactly its own method and path pairs', () => {
-    expect(DOMAINS.map(([name, , operations]) => [name, operations.length])).toEqual([['ops', 2], ['support', 3], ['moderation', 3], ['research', 9]]);
-    expect(DOMAINS.reduce((sum, [, , operations]) => sum + operations.length, 0)).toBe(17);
+  it('are 9 + 3 + 3 + 9 = 24, frozen, and each domain\'s matcher accepts exactly its own method and path pairs', () => {
+    expect(DOMAINS.map(([name, , operations]) => [name, operations.length])).toEqual([['ops', 9], ['support', 3], ['moderation', 3], ['research', 9]]);
+    expect(DOMAINS.reduce((sum, [, , operations]) => sum + operations.length, 0)).toBe(24);
     for (const [name, , operations, samples] of DOMAINS) {
       expect(Object.isFrozen(operations), name).toBe(true);
       expect(samples, name).toHaveLength(operations.length);
     }
   });
 
-  it('every one of the 17 pairs is accepted by ONE matcher and by none of the three others', () => {
+  it('every one of the 24 pairs is accepted by ONE matcher and by none of the three others', () => {
     for (const [name, , , samples] of DOMAINS) {
       for (const [method, path] of samples) {
         const accepting = DOMAINS.filter(([, matcher]) => matcher(method, path) !== null).map(([domain]) => domain);
@@ -104,7 +105,7 @@ describe('the 17 Staff writes, in four boundaries that do not overlap', () => {
     const stray = [
       ['GET', '/staff/research/documents'], ['DELETE', '/staff/research/documents/5'], ['PUT', '/staff/research/documents/5'], ['PATCH', '/staff/support/cases/5/assign'], ['PUT', '/staff/moderation/revisions/5/actions'], ['DELETE', '/staff/ops/service-controls/AI'],
       ['PATCH', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/status'], ['POST', '/staff/support/cases'], ['POST', '/staff/support/cases/5/reopen'], ['POST', '/staff/moderation/queue'],
-      ['POST', '/staff/research/documents/5/download'], ['POST', '/staff/research/documents/5/versions/6/download'], ['POST', '/staff/audit'], ['POST', '/staff/roles'], ['POST', '/staff/users/5/roles'], ['POST', '/uploads'],
+      ['POST', '/staff/research/documents/5/download'], ['POST', '/staff/research/documents/5/versions/6/download'], ['POST', '/staff/audit'], ['POST', '/staff/roles'], ['POST', '/staff/users/5/roles'], ['POST', '/staff/users/5/roles/0/revoke'], ['POST', '/staff/users/5/roles/6'], ['POST', '/staff/users/5/status'], ['PUT', '/staff/users/0/status'], ['DELETE', '/staff/users/5'], ['POST', '/staff/ops/incidents/5'], ['PUT', '/staff/ops/incidents/5/events'], ['PUT', '/staff/ai/capabilities/COMMUNITY'], ['POST', '/staff/ai/capabilities/EDUCATION'], ['POST', '/uploads'],
       ['POST', '/staff/support/cases/5/assign?x=1'], ['POST', '/staff/support/cases/0/assign'], ['POST', '/staff/support/cases/05/assign'], ['POST', '/staff/research/documents/0/versions'], ['POST', '/staff/moderation/revisions/-1/actions'],
       ['POST', '/support/cases'], ['POST', '/support/cases/5/messages'], ['POST', '/posts'], ['PUT', '/posts/5'], ['POST', '/posts/5/reports'], ['POST', '/orders'], ['POST', '/me/consents'], ['POST', '/staff/ops/outbox/5/replay/'],
     ];
@@ -136,10 +137,10 @@ describe('the 17 Staff writes, in four boundaries that do not overlap', () => {
 
 describe('the Staff pages and the grants that open them (independent of the app\'s own table)', () => {
   const user = (...grants) => ({ role: 'STAFF', status: 'ACTIVE', userId: 1, staffRoles: grants.map((code) => (typeof code === 'string' ? { code, expiresAt: null } : code)) });
-  const PAGES = { moderation: ['MODERATOR'], support: ['SUPPORT', 'ADMIN'], research: ['RESEARCH_PUBLISHER'], serviceStatus: ['TRADING_OPS', 'SECURITY_OPS', 'ADMIN'], serviceControls: ['TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN'] };
-  const GRANTS = ['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN'];
+  const PAGES = { moderation: ['MODERATOR'], support: ['SUPPORT', 'ADMIN'], research: ['RESEARCH_PUBLISHER'], serviceStatus: ['TRADING_OPS', 'SECURITY_OPS', 'ADMIN'], serviceControls: ['TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN'], incidents: ['TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'ADMIN'], auditLog: ['COMPLIANCE', 'SECURITY_OPS', 'ADMIN'] };
+  const GRANTS = ['SUPPORT', 'MODERATOR', 'RESEARCH_PUBLISHER', 'TRADING_OPS', 'AI_OPS', 'SECURITY_OPS', 'COMPLIANCE', 'ADMIN'];
 
-  it('a domain page opens when, and only when, an ACTIVE grant of its own is held: every single grant, a pair and all seven', () => {
+  it('a domain page opens when, and only when, an ACTIVE grant of its own is held: every single grant, a pair and all eight', () => {
     const cases = [...GRANTS.map((grant) => [grant]), ['SUPPORT', 'MODERATOR'], ['ADMIN', 'RESEARCH_PUBLISHER'], GRANTS];
     for (const held of cases) {
       for (const [page, accepted] of Object.entries(PAGES)) expect(canUseStaffPage(user(...held), page), `${held.join('+')} ${page}`).toBe(accepted.some((grant) => held.includes(grant)));
@@ -149,18 +150,18 @@ describe('the Staff pages and the grants that open them (independent of the app\
   it('ADMIN alone never opens Moderation or Research; an expired, unknown or empty set opens no domain page', () => {
     expect(canUseStaffPage(user('ADMIN'), 'moderation')).toBe(false);
     expect(canUseStaffPage(user('ADMIN'), 'research')).toBe(false);
-    for (const staff of [user(), user('COMPLIANCE'), user('SUPERUSER', 'admin', 'Admin'), user({ code: 'ADMIN', expiresAt: '2020-01-01T00:00:00Z' }), user({ code: 'MODERATOR', expiresAt: '2020-01-01T00:00:00Z' }), { ...user('ADMIN'), status: 'SUSPENDED' }, { role: 'CUSTOMER', staffRoles: [{ code: 'ADMIN', expiresAt: null }] }, null]) {
+    for (const staff of [user(), user('FUTURE_ROLE'), user('SUPERUSER', 'admin', 'Admin'), user({ code: 'ADMIN', expiresAt: '2020-01-01T00:00:00Z' }), user({ code: 'MODERATOR', expiresAt: '2020-01-01T00:00:00Z' }), { ...user('ADMIN'), status: 'SUSPENDED' }, { role: 'CUSTOMER', staffRoles: [{ code: 'ADMIN', expiresAt: null }] }, null]) {
       for (const page of Object.keys(PAGES)) expect(canUseStaffPage(staff, page), page).toBe(false);
     }
-    expect(readStaffGrants(user('COMPLIANCE')).known).toEqual([]);
+    expect(readStaffGrants(user('FUTURE_ROLE')).known).toEqual([]);
   });
 
   it('the sidebar of each identity lists exactly the domain pages its grants open (and the pages that need none), never a page it can not open', () => {
     const groups = [...STAFF_NAV_GROUPS, { title: 'Footer', items: STAFF_FOOTER_NAV }];
     const labels = (staff) => visibleStaffNav(groups, staff).flatMap((group) => group.items.map((item) => translate(SHELL_MESSAGES, 'id', item.labelKey)));
-    const always = ['Ringkasan Operasional', 'Log Audit', 'Peran dan Akses', 'Panduan Staf', 'Pengaturan'];
-    const byPage = { moderation: 'Moderasi Komunitas', support: 'Dukungan Nasabah', research: 'Penerbitan Riset', serviceStatus: 'Status Layanan', serviceControls: 'Kontrol Simulasi' };
-    for (const held of [[], ['COMPLIANCE'], ['ADMIN'], ['MODERATOR'], ['RESEARCH_PUBLISHER'], ['SUPPORT', 'MODERATOR'], ['AI_OPS'], GRANTS]) {
+    const always = ['Ringkasan Operasional', 'Peran dan Akses', 'Panduan Staf', 'Pengaturan'];
+    const byPage = { moderation: 'Moderasi Komunitas', support: 'Dukungan Nasabah', research: 'Penerbitan Riset', serviceStatus: 'Status Layanan', serviceControls: 'Kontrol Simulasi', incidents: 'Insiden', auditLog: 'Log Audit' };
+    for (const held of [[], ['FUTURE_ROLE'], ['ADMIN'], ['MODERATOR'], ['RESEARCH_PUBLISHER'], ['SUPPORT', 'MODERATOR'], ['AI_OPS'], ['COMPLIANCE'], GRANTS]) {
       const expected = held.length === 0 ? [] : [...always, ...Object.entries(PAGES).filter(([, accepted]) => accepted.some((grant) => held.includes(grant))).map(([page]) => byPage[page])].sort();
       expect(labels(user(...held)).sort(), held.join('+') || 'none').toEqual(expected);
     }
@@ -169,11 +170,11 @@ describe('the Staff pages and the grants that open them (independent of the app\
     expect(labels(user('ADMIN'))).not.toContain('Penerbitan Riset');
   });
 
-  it('every domain route of the app sits behind the grant guard of its own page, and the unavailable pages say so (no business route is added)', () => {
+  it('every domain route of the app sits behind the grant guard of its own page, and no other business route is added', () => {
     const routes = code('src/app/routes.jsx');
-    for (const page of ['moderation', 'support', 'research', 'serviceControls', 'serviceStatus']) expect(routes, page).toContain(`<RequireStaffGrant page="${page}" />`);
-    const staffPaths = [...routes.matchAll(/path="((?:moderasi|dukungan|riset|kontrol-simulasi|status-layanan)[^"]*)"/g)].map((match) => match[1]);
-    expect(staffPaths.sort()).toEqual(['dukungan', 'dukungan/:caseId', 'kontrol-simulasi', 'moderasi', 'moderasi/pengguna/:userId', 'moderasi/revisi/:postRevisionId', 'riset', 'riset/:documentId', 'riset/baru', 'riset/pengetahuan', 'riset/penulis', 'status-layanan']);
+    for (const page of Object.keys(PAGES)) expect(routes, page).toContain(`<RequireStaffGrant page="${page}" />`);
+    const staffPaths = [...routes.matchAll(/path="((?:moderasi|dukungan|riset|kontrol-simulasi|status-layanan|insiden|log-audit)[^"]*)"/g)].map((match) => match[1]);
+    expect(staffPaths.sort()).toEqual(['dukungan', 'dukungan/:caseId', 'insiden', 'kontrol-simulasi', 'log-audit', 'moderasi', 'moderasi/pengguna/:userId', 'moderasi/revisi/:postRevisionId', 'riset', 'riset/:documentId', 'riset/baru', 'riset/pengetahuan', 'riset/penulis', 'status-layanan']);
   });
 });
 

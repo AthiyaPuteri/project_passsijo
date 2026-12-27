@@ -18,11 +18,11 @@ import { matchWriteOperation } from './accountWritePolicy.js';
  * It keeps nothing between calls, reads no storage, starts no timer and imports no store: the auth state arrives as `getAuth`.
  *
  * @param {object} options
- * @param {{ post: Function, delete: Function }} options.transport an auth transport (createAuthTransport)
+ * @param {{ post: Function, put: Function, patch: Function, delete: Function }} options.transport an auth transport (createAuthTransport)
  * @param {() => { status: string, generation: number }} options.getAuth reads the authentication state NOW
  */
 export function createAccountWriteTransport({ transport, getAuth } = {}) {
-  if (!transport || typeof transport.post !== 'function' || typeof transport.delete !== 'function') throw new TypeError('createAccountWriteTransport needs an auth transport.');
+  if (!transport || ['post', 'put', 'patch', 'delete'].some((verb) => typeof transport[verb] !== 'function')) throw new TypeError('createAccountWriteTransport needs an auth transport.');
   if (typeof getAuth !== 'function') throw new TypeError('createAccountWriteTransport needs a getAuth function.');
 
   const inFlight = new Map();
@@ -41,7 +41,7 @@ export function createAccountWriteTransport({ transport, getAuth } = {}) {
 
     let answer;
     try {
-      answer = operation.method === 'DELETE' ? await transport.delete(path, options) : await transport.post(path, body, options);
+      answer = operation.method === 'DELETE' ? await transport.delete(path, options) : await transport[operation.method.toLowerCase()](path, body, options);
     } catch (error) {
       if (!isCurrent(generation)) throw discarded(!(error instanceof AppError) || error.outcomeUncertain || error.status !== null);
       throw error;
@@ -63,7 +63,7 @@ export function createAccountWriteTransport({ transport, getAuth } = {}) {
     /** Whether `generation` is still the authenticated session of the app. Used to decide whether a later answer may still be applied. */
     isCurrent,
     /**
-     * @param {'POST' | 'DELETE'} method
+     * @param {'POST' | 'PUT' | 'PATCH' | 'DELETE'} method
      * @param {string} path a path of the allowlist, without the API base
      * @param {object} input
      * @param {object} [input.body] exactly the body of the operation (none for most)

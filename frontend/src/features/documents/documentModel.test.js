@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { DOCUMENT_TABS, describeDocument, describeDownloadError, monthLabel } from './documentModel.js';
+import { DOCUMENT_TABS, describeDocument, describeDownloadError, monthLabel, statementMonths } from './documentModel.js';
 
 const base = { documentId: 7, accountId: 1, paperRunId: 2, documentType: 'TRADE_CONFIRMATION', orderId: 3, period: null, versionNo: 1, status: 'GENERATED', sha256: 'a'.repeat(64), createdAt: '2026-12-10T06:50:00Z', generatedAt: '2026-12-10T06:51:00Z' };
 
@@ -60,5 +60,24 @@ describe('describeDownloadError', () => {
   });
   it('never shows the server\'s own text', () => {
     expect(describeDownloadError({ code: 'X', status: 500, message: 'raw stack trace' }).text).not.toMatch(/raw|stack/);
+  });
+});
+
+describe('statementMonths (the months that can be asked for)', () => {
+  const run = (paperRunId, startedAt, endedAt = null) => ({ paperRunId, runNumber: paperRunId, startedAt, endedAt, status: endedAt ? 'ARCHIVED' : 'ACTIVE' });
+  const idsAt = (runs, now) => statementMonths(runs, new Date(now)).map((item) => item.id);
+
+  it('every finished month in which a run was active, the newest first; the running month is not offered', () => {
+    const runs = [run(1, '2026-10-20T03:00:00Z', '2026-12-05T03:00:00Z'), run(2, '2026-12-05T03:00:00Z')];
+    expect(idsAt(runs, '2026-12-27T03:00:00Z')).toEqual(['1:2026-11', '1:2026-10']);
+    expect(idsAt(runs, '2027-02-03T03:00:00Z')).toEqual(['2:2027-01', '2:2026-12', '1:2026-12', '1:2026-11', '1:2026-10']);
+    expect(statementMonths(runs, new Date('2026-12-27T03:00:00Z'))[0]).toMatchObject({ paperRunId: 1, month: '2026-11', label: 'November 2026', run: 'Run 1' });
+  });
+
+  it('a month is over at midnight in Jakarta, not in UTC; a run that started this month has none; never more than twelve', () => {
+    const runs = [run(1, '2026-12-01T03:00:00Z')];
+    expect(idsAt(runs, '2026-12-31T16:59:59Z')).toEqual([]);
+    expect(idsAt(runs, '2026-12-31T17:00:00Z')).toEqual(['1:2026-12']);
+    expect(idsAt([run(1, '2020-01-01T03:00:00Z')], '2026-12-27T03:00:00Z')).toHaveLength(12);
   });
 });

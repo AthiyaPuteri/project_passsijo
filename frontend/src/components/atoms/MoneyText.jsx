@@ -44,7 +44,7 @@ export function TrendMark({ direction }) {
  * Displays money from a canonical string ("10492500.00") as "Rp10.492.500,00".
  * - `null`/`undefined` is never shown as zero: it shows `placeholder`.
  * - A value that is not canonical money shows "Data tidak valid" (the component never throws).
- * - On a page whose balances are hidden (MoneyPrivacyContext) it shows dots, without sign or direction, also to a screen reader. A price is not a balance: `isPrice` keeps it.
+ * - On a page whose balances are hidden (MoneyPrivacyContext) it shows dots, without sign or direction, also to a screen reader. A price, or the terms of the order on screen, is not a balance: `isPrice` keeps it.
  * - Negative values use U+2212. The source value is never modified.
  *
  * @param {object} props
@@ -54,7 +54,7 @@ export function TrendMark({ direction }) {
  * @param {boolean} [props.signed=false] show "+" before positive values
  * @param {boolean} [props.trend=false] show ▲ ▼ or — before the amount (always on when tone="auto")
  * @param {boolean} [props.symbol=true] false → "5.500,00" (instrument prices have no "Rp")
- * @param {boolean} [props.isPrice=false] a price per share, never hidden
+ * @param {boolean} [props.isPrice=false] a price per share or the terms of the order on screen, never hidden
  * @param {string} [props.placeholder] "Belum tersedia" ("Not available yet") when left out
  * @param {string} [props.className]
  */

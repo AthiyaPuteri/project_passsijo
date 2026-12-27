@@ -23,6 +23,17 @@ export function usePostAnswers(source, run) {
   return { keep, react, withAnswer };
 }
 
+/** Deletes my post or reply. One that is already gone counts as deleted: the answer to an earlier try can get lost. @param {Function} run see useWrites */
+export const deletePost = (run, postId) =>
+  run('delete', async (generation) => {
+    try {
+      return await getCommunityWriteApi().deletePost({ postId, generation });
+    } catch (error) {
+      if (error?.code === 'POST_NOT_FOUND') return true;
+      throw error;
+    }
+  });
+
 /**
  * One page of posts (of a profile, the feed, or the replies to a post) as the state a screen draws, and the reactions to them.
  *
@@ -40,6 +51,12 @@ export function usePostPage({ key, load, page, enabled = true, run, keepPrevious
   const { data: answer, error, isLoading, isStale, hasLoaded, refresh } = useReadResource(({ signal }) => load({ page, signal }), { key, enabled, ...who });
   const { keep, react, withAnswer } = usePostAnswers(answer, run);
 
+  const remove = useCallback(async (post) => {
+    const result = await deletePost(run, post.postId);
+    if (result.ok) await refresh(); // the question stays open until the list no longer has it
+    return result;
+  }, [run, refresh]);
+
   const section = useMemo(() => {
     const base = { data: null, error, retry: refresh, retrying: isLoading && error !== null, stale: isStale };
     if (!hasLoaded) return { ...base, status: error ? 'error' : 'loading' };
@@ -53,5 +70,5 @@ export function usePostPage({ key, load, page, enabled = true, run, keepPrevious
   const [previous, setPrevious] = useState(null);
   if (keepPrevious && section.status !== 'loading' && section !== previous) setPrevious(section); // what was drawn last, kept for the next read
   const waiting = keepPrevious && section.status === 'loading' && previous !== null && previous.status !== 'error';
-  return { section: waiting ? { ...previous, loading: true } : section, react, keep, refresh };
+  return { section: waiting ? { ...previous, loading: true } : section, react, remove, keep, refresh };
 }
