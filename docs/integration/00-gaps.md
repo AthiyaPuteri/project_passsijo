@@ -11,7 +11,7 @@ State words: **Fixed** (done and tested), **Decision** (someone must choose), **
 | # | Gap | State |
 | --- | --- | --- |
 | DB1 | Nothing was missing in the schema: 119 tables, checked against the generator's definition | None |
-| DB2 | The DEV price history was almost empty | Fixed on this computer with `npm run seed:market`: 513 trading days, 2 January 2025 to 24 December 2026. Run it again after a rebuild |
+| DB2 | The DEV price history was almost empty | Fixed on this computer with `npm run seed:market`: 513 trading days, 2 January 2025 to 24 December 2026, for 22 stocks. `npm run seed:history` adds two years of customers and trading on top. Run both again after a rebuild |
 | DB3 | No backup, and a restore was never tried (S16) | Fixed for localhost: practised, with a [runbook](../runbooks/backup-restore.md) and an automatic check. Backups outside this computer come with the platform |
 | DB4 | The Oracle admin password (`sys` and `system`) was once committed to this public repo | Fixed on 27 December 2026: replaced, and the old one is refused. See [05](05-gateway-and-security.md#replace-the-leaked-secrets) |
 | DB5 | On this computer the container `oracle-alp` opened port 1521 to the whole network, because it was made with an older command | Fixed on 27 December 2026: made again, for this computer only. See [05](05-gateway-and-security.md#close-the-database-port) |

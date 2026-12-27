@@ -19,6 +19,7 @@
 - Only the API and the worker connect to Oracle. The port is open for this computer only; check with `docker port oracle-alp`.
 - `npm run db:build -- --yes` deletes all data in DEV. Run `npm run seed:dev` after it.
 - `npm run seed:market` fills the price history. Run it after a rebuild; without it the charts are almost empty.
+- `npm run seed:history` then adds two years of made-up customers, orders, posts and support cases. Make a backup and stop the worker first; see the commands in [`backend/README.md`](../../backend/README.md).
 - The integration left test customers with names that start with `uji.` in DEV. They do no harm; a rebuild removes them.
 
 ## Open
