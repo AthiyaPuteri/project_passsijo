@@ -24,7 +24,8 @@ export function OnboardingStepper({ steps }) {
         <li
           key={step.id}
           aria-current={step.status === 'current' ? 'step' : undefined}
-          className={cx('flex items-center gap-3 rounded-pill px-3 py-3', step.status === 'current' ? 'bg-panel' : '')}
+          data-done={step.status === 'done' ? '' : undefined}
+          className={cx(index < steps.length - 1 && 'mo-join', 'flex items-center gap-3 rounded-pill px-3 py-3', step.status === 'current' ? 'bg-panel' : '')}
         >
           <span aria-hidden="true" className={cx('flex size-9 shrink-0 items-center justify-center rounded-pill text-label font-bold', MARK[step.status])}>{index + 1}</span>
           <span className="min-w-0">

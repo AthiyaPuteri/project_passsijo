@@ -4,6 +4,8 @@ import { radius, space, useTheme } from '../../theme';
 import { formatInteger, formatPrice, toCents } from '../../utils/money';
 import AppText from '../atoms/AppText';
 import Card from '../atoms/Card';
+import Loading from '../atoms/Loading';
+import Skeleton from '../atoms/Skeleton';
 import FactGrid from './FactGrid';
 import SectionHeader from './SectionHeader';
 
@@ -16,11 +18,12 @@ import SectionHeader from './SectionHeader';
  * @param {import('../../services/instrumentService').Bar|null} props.dayBar Dari latestPricedBar().
  * @param {string|null} props.dayLabel Tanggal `dayBar` bila bukan hari ini, mis. "10 Des".
  * @param {boolean} props.isRunning Sesi hari ini masih berjalan, jadi angkanya masih bisa berubah.
+ * @param {boolean} props.isLoading Harga harian belum datang.
  * @param {string|null} [props.lastPrice] Untuk penanda di bilah rentang harian.
  * @param {import('react').ReactNode} [props.children] Isi tambahan di bawah angka, di kartu yang sama.
  * @returns {JSX.Element}
  */
-export default function TodayStats({ dayBar, dayLabel, isRunning, lastPrice = null, children }) {
+export default function TodayStats({ dayBar, dayLabel, isRunning, isLoading, lastPrice = null, children }) {
   const { styles } = useTheme(makeStyles);
   return (
     <Card flush>
@@ -28,17 +31,25 @@ export default function TodayStats({ dayBar, dayLabel, isRunning, lastPrice = nu
         title={dayLabel ? texts.statsTitleOn(dayLabel) : texts.statsTitle}
         meta={isRunning && !dayLabel ? texts.statsRunning : undefined}
       />
-      <View style={styles.card}>
-        <DayRange low={dayBar?.low ?? null} high={dayBar?.high ?? null} last={lastPrice ?? dayBar?.close} />
-        <View style={styles.rule} />
-        <FactGrid
-          facts={[
-            { label: texts.statOpen, value: formatPrice(dayBar?.open) },
-            { label: texts.statPrevClose, value: formatPrice(dayBar?.previousClose) },
-            { label: texts.statVolume, value: dayBar ? formatInteger(dayBar.volume) : null },
-          ]}
-        />
-      </View>
+      {isLoading ? (
+        <Loading style={styles.card}>
+          <Skeleton width="100%" height={44} />
+          <View style={styles.rule} />
+          <Skeleton width="100%" height={44} />
+        </Loading>
+      ) : (
+        <View style={styles.card}>
+          <DayRange low={dayBar?.low ?? null} high={dayBar?.high ?? null} last={lastPrice ?? dayBar?.close} />
+          <View style={styles.rule} />
+          <FactGrid
+            facts={[
+              { label: texts.statOpen, value: formatPrice(dayBar?.open) },
+              { label: texts.statPrevClose, value: formatPrice(dayBar?.previousClose) },
+              { label: texts.statVolume, value: dayBar ? formatInteger(dayBar.volume) : null },
+            ]}
+          />
+        </View>
+      )}
       {children}
     </Card>
   );

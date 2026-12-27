@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, StyleSheet } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { useAuthorRelation } from '../../hooks/useCommunityData';
 import { texts } from '../../i18n/texts';
 import { setFollow } from '../../services/communityService';
 import { minTouchSize, radius, space, useTheme } from '../../theme';
 import { errorMessage } from '../../utils/errors';
 import AppText from '../atoms/AppText';
+import PressFace from '../atoms/PressFace';
 
 /** Tinggi yang terlihat; area tekan diperluas ke 48 lewat hitSlop. */
 const HEIGHT = 36;
@@ -36,7 +37,7 @@ export default function FollowButton({ author, enabled, needsProfile = false, kn
 
   if (enabled && needsProfile) {
     return (
-      <Pressable
+      <PressFace
         onPress={onNeedProfile}
         hitSlop={HIT_SLOP}
         accessibilityRole="button"
@@ -47,7 +48,7 @@ export default function FollowButton({ author, enabled, needsProfile = false, kn
         <AppText variant="small" color={colors.ink}>
           {texts.follow}
         </AppText>
-      </Pressable>
+      </PressFace>
     );
   }
   if (!enabled || !relation || relation.blocking) return null;
@@ -69,7 +70,7 @@ export default function FollowButton({ author, enabled, needsProfile = false, kn
   }
 
   return (
-    <Pressable
+    <PressFace
       onPress={toggle}
       hitSlop={HIT_SLOP}
       disabled={isBusy}
@@ -82,7 +83,7 @@ export default function FollowButton({ author, enabled, needsProfile = false, kn
       <AppText variant="small" color={following ? colors.ink2 : colors.ink}>
         {following ? texts.following : texts.follow}
       </AppText>
-    </Pressable>
+    </PressFace>
   );
 }
 

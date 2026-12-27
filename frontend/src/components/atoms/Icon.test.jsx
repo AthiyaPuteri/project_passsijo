@@ -77,6 +77,15 @@ describe('Icon', () => {
     expect(container.firstChild).toHaveClass('bg-current', 'text-loss');
   });
 
+  it('turns into another icon (a star that is filled); the first one, and a change of size, do not move', () => {
+    const { container, rerender } = render(<Icon name="watchlist" />);
+    rerender(<Icon name="watchlist" size={20} />);
+    expect(container.firstChild).not.toHaveClass('mo-swap');
+    rerender(<Icon name="watchlist-fill" size={20} />);
+    expect(container.firstChild).toHaveClass('mo-swap');
+    expect(container.firstChild).toHaveAttribute('data-icon', 'watchlist-fill');
+  });
+
   // jsdom cannot emulate forced-colors; the visual result is checked in a real browser (see the Batch 3 doc).
   it('opts out of forced-colour replacement so the mask stays visible in high contrast mode', () => {
     const { container } = render(<Icon name="search" />);

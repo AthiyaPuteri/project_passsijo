@@ -1,7 +1,8 @@
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { texts } from '../../i18n/texts';
 import { assistantButtonSize, radius, space, useTheme } from '../../theme';
 import Icon from '../atoms/Icon';
+import PressFace from '../atoms/PressFace';
 
 /**
  * Tombol bulat Asisten belajar AI yang mengambang di kanan bawah, sama dengan tombol di web.
@@ -13,7 +14,7 @@ export default function AssistantButton({ onPress }) {
   const { colors, ripple, styles } = useTheme(makeStyles);
   return (
     <View style={styles.place}>
-      <Pressable
+      <PressFace
         android_ripple={ripple}
         onPress={onPress}
         accessibilityRole="button"
@@ -21,7 +22,7 @@ export default function AssistantButton({ onPress }) {
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
       >
         <Icon name="smart-toy" size={28} color={colors.onBright} />
-      </Pressable>
+      </PressFace>
     </View>
   );
 }

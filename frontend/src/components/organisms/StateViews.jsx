@@ -76,7 +76,7 @@ export function ErrorState({
 }
 
 /**
- * Empty: the request succeeded and there is nothing to show (not the same as an error or "not loaded yet").
+ * Empty: the request succeeded and there is nothing to show (not the same as an error or "not loaded yet"). It comes in softly, so it takes the place of the last item that went.
  * @param {object} props
  * @param {string} props.title e.g. "Belum ada order pada simulasi ini."
  * @param {string} [props.description]
@@ -87,7 +87,7 @@ export function ErrorState({
 export function EmptyState({ title, description, action, embedded = false, className }) {
   const Heading = embedded ? 'h3' : 'h2';
   return (
-    <div className={cx(embedded ? 'flex flex-col items-start gap-2' : cx(PANEL, 'flex flex-col items-start gap-2'), className)}>
+    <div className={cx('mo-enter flex flex-col items-start gap-2', !embedded && PANEL, className)}>
       <Heading className={embedded ? 'text-sub font-bold text-ink' : 'text-section text-ink'}>{title}</Heading>
       {description ? <p className="text-body text-ink-2">{description}</p> : null}
       {action ? <div className="mt-2">{action}</div> : null}

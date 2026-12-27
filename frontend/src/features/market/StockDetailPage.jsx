@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Breadcrumb, Button, EmptyState, ErrorState, InlineNotice, LoadingState, QuoteSummary, Reveal, StatusBadge } from '../../components/index.js';
+import { Breadcrumb, Button, EmptyState, ErrorState, InlineNotice, LoadingState, QuoteSummary, Reveal, Skeleton, StatusBadge } from '../../components/index.js';
 import { formatIDR } from '../../utils/money.js';
 import { priceStepAt } from '../../utils/priceSteps.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
@@ -95,7 +95,11 @@ function DetailBody({ instrument, quote, position, chart, range, reference, watc
     return (
       <div className="flex flex-col gap-4">
         <h1 className="text-page font-bold text-ink">{t('detail.title')}</h1>
-        <LoadingState label={t('detail.loading')} shape="figure" rows={6} />
+        <LoadingState label={t('detail.loading')} shape="figure" rows={0} />
+        <div className="grid gap-6 lg:grid-cols-golden">
+          <div className="rounded-card bg-panel p-6 md:p-8"><Skeleton shape="chart" className="h-[360px]" /></div>
+          <div className="rounded-card bg-panel p-6 md:p-8"><Skeleton shape="text" rows={5} /></div>
+        </div>
       </div>
     );
   }
@@ -125,6 +129,7 @@ function DetailBody({ instrument, quote, position, chart, range, reference, watc
       <Breadcrumb current={stock.symbol}><MarketLink to="/app/market">{t('hero.title')}</MarketLink></Breadcrumb>
 
       <div className="flex flex-col gap-3">
+        <Reveal status={quote.status}>
         <QuoteSummary
           symbol={stock.symbol}
           name={stock.name}
@@ -137,6 +142,7 @@ function DetailBody({ instrument, quote, position, chart, range, reference, watc
           status={sessionBadge(t, stock, quote)}
           actions={<WatchlistAction watchlist={watchlist} watched={watched} />}
         />
+        </Reveal>
         {watchlist?.notice ? (
           <InlineNotice tone={watchlist.notice.tone} onDismiss={watchlist.onDismissNotice} action={watchlist.notice.recheck ? { label: t('detail.recheck'), onClick: watchlist.onRecheck } : undefined}>{watchlist.notice.text}</InlineNotice>
         ) : null}

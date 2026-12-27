@@ -6,6 +6,8 @@ import { formatPrice } from '../../utils/money';
 import AppText from '../atoms/AppText';
 import Badge from '../atoms/Badge';
 import Icon from '../atoms/Icon';
+import Loading from '../atoms/Loading';
+import Skeleton from '../atoms/Skeleton';
 import StockLogo from '../atoms/StockLogo';
 
 const CHANGE_STYLE = {
@@ -26,10 +28,11 @@ const CHANGE_STYLE = {
  * @param {{ sign: 1|-1|0, absolute: string, percent: string } | null} props.change Dari dayChange().
  * @param {string} props.changeDay "hari ini", atau tanggal hari bursa terakhir.
  * @param {string|null} props.observedAt
+ * @param {boolean} props.isLoading Harga pertama belum datang.
  * @param {boolean} props.isOld Data lama: harga terlambat (isPriceDelayed) atau muat ulang gagal.
  * @returns {JSX.Element}
  */
-export default function StockSummary({ session, symbol, name, lastPrice, change, changeDay, observedAt, isOld }) {
+export default function StockSummary({ session, symbol, name, lastPrice, change, changeDay, observedAt, isLoading, isOld }) {
   const { colors } = useTheme();
   const time = isOld && observedAt ? formatPriceTimeWib(observedAt) : '';
   const style = change ? CHANGE_STYLE[change.sign] : null;
@@ -45,11 +48,20 @@ export default function StockSummary({ session, symbol, name, lastPrice, change,
         </View>
       </View>
       {session ? <Badge tone={session.tone} label={session.label} /> : null}
-      <AppText variant="page" fit>
-        {formatPrice(lastPrice) ?? texts.notAvailable}
-      </AppText>
+      {!session && isLoading ? <Skeleton width={72} height={24} /> : null}
+      {isLoading ? (
+        <Loading style={styles.price}>
+          <Skeleton width={176} height={32} />
+        </Loading>
+      ) : (
+        <AppText variant="page" fit>
+          {formatPrice(lastPrice) ?? texts.notAvailable}
+        </AppText>
+      )}
       <View style={styles.changeRow}>
-        {change ? (
+        {isLoading ? (
+          <Skeleton width={144} height={18} />
+        ) : change ? (
           <View style={styles.change}>
             {style.icon ? <Icon name={style.icon} size={14} color={colors[style.color]} /> : null}
             <AppText variant="small" color={colors[style.color]}>
@@ -91,6 +103,11 @@ const styles = StyleSheet.create({
   },
   flex: {
     flex: 1,
+  },
+  /** Setinggi teks harganya, supaya kartu tidak bergeser saat harganya datang. */
+  price: {
+    minHeight: 40,
+    justifyContent: 'center',
   },
   changeRow: {
     flexDirection: 'row',

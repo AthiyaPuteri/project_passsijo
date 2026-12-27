@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AgreeCheck, Button, Disclosure, EmptyState, ErrorState, InlineNotice, LoadingState, ModalFrame, StatusBadge, Timestamp } from '../../components/index.js';
+import { AgreeCheck, Button, Disclosure, EmptyState, ErrorState, InlineNotice, LoadingState, ModalFrame, Reveal, StatusBadge, Timestamp } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { SETTINGS_MESSAGES } from './messages.js';
 import { SettingsCard } from './SettingsCard.jsx';
@@ -9,6 +9,7 @@ function Section({ title, titleId, section, loadingLabel, errorTitle, empty, chi
   return (
     <SettingsCard labelledBy={titleId}>
       <h2 id={titleId} className="text-section text-ink">{title}</h2>
+      <Reveal status={section.status}>
       {section.status === 'loading' ? <LoadingState embedded label={loadingLabel} shape="text" rows={3} className="mt-6 min-h-[160px]" /> : null}
       {section.status === 'error' ? (
         <ErrorState embedded className="mt-6" title={errorTitle} message={section.errorMessage} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying} />
@@ -20,6 +21,7 @@ function Section({ title, titleId, section, loadingLabel, errorTitle, empty, chi
           {children}
         </>
       ) : null}
+      </Reveal>
     </SettingsCard>
   );
 }

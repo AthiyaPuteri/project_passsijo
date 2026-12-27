@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { StyleSheet, TextInput, View } from 'react-native';
 import { texts } from '../../i18n/texts';
 import { minTouchSize, radius, space, textStyle, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
 import Button from '../atoms/Button';
 import Icon from '../atoms/Icon';
+import PressFace from '../atoms/PressFace';
 import PresetChips from './PresetChips';
 
 /** Tinggi kotak isian angka. */
@@ -130,7 +131,7 @@ export default function StepperField({
 function StepButton({ icon, label, onPress, disabled }) {
   const { colors, styles } = useTheme(makeStyles);
   return (
-    <Pressable
+    <PressFace
       onPress={onPress}
       disabled={disabled}
       hitSlop={(minTouchSize - STEP_SIZE) / 2}
@@ -140,7 +141,7 @@ function StepButton({ icon, label, onPress, disabled }) {
       style={({ pressed }) => [styles.stepButton, (pressed || disabled) && styles.pressed]}
     >
       <Icon name={icon} size={20} color={colors.primaryInk} />
-    </Pressable>
+    </PressFace>
   );
 }
 

@@ -33,7 +33,7 @@ function PriceCell({ row, loading }) {
       </>
     );
   }
-  if (loading) return <><span aria-hidden="true" className="text-ink-3">…</span><span className="sr-only">{t('price.loading')}</span></>;
+  if (loading) return <><span aria-hidden="true" className="mo-bone ml-auto h-3 w-14" /><span className="sr-only">{t('price.loading')}</span></>;
   return <Missing />;
 }
 

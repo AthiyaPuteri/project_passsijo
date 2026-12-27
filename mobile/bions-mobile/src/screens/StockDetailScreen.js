@@ -215,6 +215,7 @@ export default function StockDetailScreen({ navigation, route }) {
               change={change}
               changeDay={dayLabel ?? texts.today}
               observedAt={lastQuote?.observedAt ?? null}
+              isLoading={!lastQuote && quote.isLoading}
               isOld={isQuoteOld}
             />
           </Card>
@@ -263,6 +264,7 @@ export default function StockDetailScreen({ navigation, route }) {
           dayBar={dayBar}
           dayLabel={dayLabel}
           isRunning={isRunning}
+          isLoading={!bars.data && bars.isLoading}
           lastPrice={lastQuote?.lastPrice ?? null}
         >
           <Divider kind="line" />

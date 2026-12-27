@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { StyleSheet } from 'react-native';
+import Appear from '../components/atoms/Appear';
 import AppBar from '../components/molecules/AppBar';
 import Screen from '../components/molecules/Screen';
 import TopTabs from '../components/molecules/TopTabs';
 import { useAppBar } from '../hooks/useAppBar';
 import { useFocusReload } from '../hooks/useFocusReload';
+import { useWay } from '../hooks/useWay';
 import { texts } from '../i18n/texts';
 import { useLanguage } from '../theme';
 import MarketTab from './MarketTab';
@@ -26,6 +29,7 @@ export default function InvestScreen({ navigation, route }) {
   useLanguage();
   const params = route.params ?? {};
   const tab = TAB_KEYS.includes(params.tab) ? params.tab : 'market';
+  const way = useWay(TAB_KEYS.indexOf(tab));
   const reloadKey = useFocusReload();
   const appBar = useAppBar(navigation, reloadKey);
   const tabs = [
@@ -41,36 +45,42 @@ export default function InvestScreen({ navigation, route }) {
   return (
     <Screen header={<AppBar {...appBar} />} noBottomInset scroll={false}>
       <TopTabs label={texts.investTabsLabel} items={tabs} value={tab} onChange={openTab} />
-      {tab === 'market' ? (
-        <MarketTab
-          navigation={navigation}
-          list={params.list === 'watchlist' ? 'watchlist' : 'all'}
-          watchlistId={params.watchlistId ?? null}
-          page={params.marketPage ?? 1}
-          search={params.search ?? ''}
-          onChangeParams={setParams}
-          reloadKey={reloadKey}
-          reselectTick={reselectTick}
-        />
-      ) : null}
-      {tab === 'portfolio' ? (
-        <PortfolioTab
-          navigation={navigation}
-          onChangeParams={setParams}
-          reloadKey={reloadKey}
-          reselectTick={reselectTick}
-        />
-      ) : null}
-      {tab === 'orders' ? (
-        <OrdersTab
-          navigation={navigation}
-          filter={['open', 'done'].includes(params.filter) ? params.filter : 'all'}
-          page={params.orderPage ?? 1}
-          onChangeParams={setParams}
-          reloadKey={reloadKey}
-          reselectTick={reselectTick}
-        />
-      ) : null}
+      <Appear key={tab} way={way} style={styles.tab}>
+        {tab === 'market' ? (
+          <MarketTab
+            navigation={navigation}
+            list={params.list === 'watchlist' ? 'watchlist' : 'all'}
+            watchlistId={params.watchlistId ?? null}
+            page={params.marketPage ?? 1}
+            search={params.search ?? ''}
+            onChangeParams={setParams}
+            reloadKey={reloadKey}
+            reselectTick={reselectTick}
+          />
+        ) : null}
+        {tab === 'portfolio' ? (
+          <PortfolioTab
+            navigation={navigation}
+            onChangeParams={setParams}
+            reloadKey={reloadKey}
+            reselectTick={reselectTick}
+          />
+        ) : null}
+        {tab === 'orders' ? (
+          <OrdersTab
+            navigation={navigation}
+            filter={['open', 'done'].includes(params.filter) ? params.filter : 'all'}
+            page={params.orderPage ?? 1}
+            onChangeParams={setParams}
+            reloadKey={reloadKey}
+            reselectTick={reselectTick}
+          />
+        ) : null}
+      </Appear>
     </Screen>
   );
 }
+
+const styles = StyleSheet.create({
+  tab: { flex: 1 },
+});

@@ -1,6 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { space, useTheme } from '../../theme';
 import AppText from '../atoms/AppText';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import InlineError from './InlineError';
 import StaleNotice from './StaleNotice';
@@ -28,10 +29,10 @@ export default function SectionBody({ query, errorTitle, emptyText, children }) 
   }
   if (!data) {
     return (
-      <View style={styles.box} accessibilityState={{ busy: true }}>
+      <Loading style={styles.box}>
         <Skeleton width="60%" height={18} />
         <Skeleton width="85%" height={16} />
-      </View>
+      </Loading>
     );
   }
   if (data.length === 0) {

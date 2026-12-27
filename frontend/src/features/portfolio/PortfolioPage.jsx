@@ -1,4 +1,4 @@
-import { EmptyState, ErrorState, LoadingState } from '../../components/index.js';
+import { EmptyState, ErrorState, LoadingState, Reveal } from '../../components/index.js';
 import { AllocationCard } from './AllocationCard.jsx';
 import { EquitySummaryCard } from './EquitySummaryCard.jsx';
 import { HoldingsCard } from './HoldingsCard.jsx';
@@ -20,7 +20,11 @@ import { PORTFOLIO_MESSAGES } from './messages.js';
  * @param {{ status: 'loading' | 'error' | 'empty' | 'ready', reason?: 'noAccount' | 'noRun', retry?: () => void, account?: { name: string, detail: string } | null,
  *   equity?: object, allocation?: object, holdings?: object, run?: object, ledger?: object }} props.view
  */
-export function PortfolioPage({ view, runAction = null }) {
+export function PortfolioPage(props) {
+  return <Reveal status={props.view.status}><PageBody {...props} /></Reveal>;
+}
+
+function PageBody({ view, runAction = null }) {
   const t = useT(PORTFOLIO_MESSAGES);
   if (view.status !== 'ready') {
     return (

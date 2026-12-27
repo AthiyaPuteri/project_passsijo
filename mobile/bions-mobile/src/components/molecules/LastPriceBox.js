@@ -4,6 +4,8 @@ import { radius, space, useTheme } from '../../theme';
 import { formatPriceTimeWib } from '../../utils/datetime';
 import { formatPrice } from '../../utils/money';
 import AppText from '../atoms/AppText';
+import Loading from '../atoms/Loading';
+import Skeleton from '../atoms/Skeleton';
 
 /**
  * Kotak "Harga terakhir" di form order (frame I5). Persen harian tidak ditampilkan di sini:
@@ -12,10 +14,11 @@ import AppText from '../atoms/AppText';
  * @param {object} props
  * @param {string|null} props.lastPrice
  * @param {string|null} props.observedAt
+ * @param {boolean} props.isLoading Harga pertama belum datang.
  * @param {boolean} props.isOld Harga terlambat (isPriceDelayed) atau muat ulang gagal.
  * @returns {JSX.Element}
  */
-export default function LastPriceBox({ lastPrice, observedAt, isOld }) {
+export default function LastPriceBox({ lastPrice, observedAt, isLoading, isOld }) {
   const { colors, styles } = useTheme(makeStyles);
   const time = observedAt ? formatPriceTimeWib(observedAt) : null;
   return (
@@ -24,7 +27,13 @@ export default function LastPriceBox({ lastPrice, observedAt, isOld }) {
         <AppText variant="caption" color={colors.ink3}>
           {texts.lastPrice}
         </AppText>
-        <AppText variant="bodyStrong">{formatPrice(lastPrice, { cents: false }) ?? texts.notAvailable}</AppText>
+        {isLoading ? (
+          <Loading>
+            <Skeleton width={88} height={24} />
+          </Loading>
+        ) : (
+          <AppText variant="bodyStrong">{formatPrice(lastPrice, { cents: false }) ?? texts.notAvailable}</AppText>
+        )}
       </View>
       {time ? (
         <AppText variant="caption" color={isOld ? colors.warning : colors.ink3}>

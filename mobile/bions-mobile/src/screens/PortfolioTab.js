@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import EmptyState from '../components/molecules/EmptyState';
 import InlineError from '../components/molecules/InlineError';
@@ -102,10 +103,10 @@ export default function PortfolioTab({ navigation, onChangeParams, reloadKey, re
     );
   } else if (!positions.data) {
     empty = (
-      <View style={styles.skeletonRow} accessibilityState={{ busy: true }}>
+      <Loading style={styles.skeletonRow}>
         <Skeleton width={80} height={18} />
         <Skeleton width={180} height={18} />
-      </View>
+      </Loading>
     );
   } else {
     empty = (

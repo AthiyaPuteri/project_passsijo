@@ -5,6 +5,7 @@ import { formatRupiah, HIDDEN_MONEY, moneySign, signedPercent } from '../../util
 import AppText from '../atoms/AppText';
 import Button from '../atoms/Button';
 import Card from '../atoms/Card';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import CompositionBar from './CompositionBar';
 import Divider from './Divider';
@@ -43,9 +44,9 @@ export default function PortfolioSummary({ performance, cash, hidden, onToggleHi
   }
   if (!perf) {
     return (
-      <View style={styles.wrapper}>
+      <Loading style={styles.wrapper}>
         <Card>
-          <View style={styles.loading} accessibilityState={{ busy: true }}>
+          <View style={styles.loading}>
             <Skeleton width={96} height={18} />
             <Skeleton width={240} height={36} />
             <Skeleton width="80%" height={18} />
@@ -53,7 +54,7 @@ export default function PortfolioSummary({ performance, cash, hidden, onToggleHi
             <Skeleton width="100%" height={18} />
           </View>
         </Card>
-      </View>
+      </Loading>
     );
   }
 

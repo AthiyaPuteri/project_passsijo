@@ -14,6 +14,7 @@ import { isAiEnabled } from '../../services/educationApi.js';
 import { CUSTOMER_NAV } from '../navigation.js';
 import { ListLink } from '../ReturnLink.jsx';
 import { usePageEntrance } from '../usePageEntrance.js';
+import { growFromPress } from '../../hooks/pressPoint.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { AccountMenu } from './AccountMenu.jsx';
 import { BrandLogo } from './BrandLogo.jsx';
@@ -77,7 +78,7 @@ export function CustomerLayout() {
           </div>
 
           {/* z-20: over the page, under the panels of the bell and the avatar (z-30). 4.25rem is the height of the header. */}
-          <div id={panelId} className={`${menuOpen ? 'mo-sheet flex' : 'hidden'} absolute inset-x-0 top-full z-20 max-h-[calc(100dvh-4.25rem)] min-w-0 flex-col gap-4 overflow-y-auto border-t border-line bg-panel px-4 pb-4 pt-3 shadow-overlay md:px-6 xl:static xl:z-auto xl:order-2 xl:flex xl:max-h-none xl:flex-1 xl:flex-row xl:items-center xl:justify-between xl:overflow-visible xl:border-0 xl:bg-transparent xl:p-0 xl:pl-6 xl:shadow-none`}>
+          <div id={panelId} className={`${menuOpen ? 'mo-pop flex' : 'hidden'} absolute inset-x-0 top-full z-20 max-h-[calc(100dvh-4.25rem)] min-w-0 flex-col gap-4 overflow-y-auto border-t border-line bg-panel px-4 pb-4 pt-3 shadow-overlay md:px-6 xl:static xl:z-auto xl:order-2 xl:flex xl:max-h-none xl:flex-1 xl:flex-row xl:items-center xl:justify-between xl:overflow-visible xl:border-0 xl:bg-transparent xl:p-0 xl:pl-6 xl:shadow-none`}>
             <nav aria-label={t('mainNav')}>
               <ul className="flex flex-col gap-1 xl:flex-row xl:gap-6">
                 {CUSTOMER_NAV.map((item) => (
@@ -108,7 +109,7 @@ export function CustomerLayout() {
 
       <main id="konten-utama" ref={mainRef} tabIndex={-1} className={`${FRAME} flex-1 pb-12 pt-6 focus:outline-none`}>
         <PantauanContext.Provider value={pantauan}>
-          <div key={page.key} className={page.className}>
+          <div key={page.key} ref={growFromPress} className={page.className}>
             <Outlet context={hasAssistant ? () => setChatOpen(true) : undefined} />
           </div>
         </PantauanContext.Provider>

@@ -1,6 +1,7 @@
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { minTouchSize, radius, space, useTheme } from '../../theme';
 import AppText from './AppText';
+import PressFace from './PressFace';
 
 /**
  * Tombol aksi berbentuk kapsul, sama dengan tombol di web. Area tekan minimal 48 dp (keputusan 9A).
@@ -36,7 +37,7 @@ export default function Button({
   else if (variant === 'danger') textColor = colors.loss;
 
   return (
-    <Pressable
+    <PressFace
       android_ripple={ripple}
       onPress={onPress}
       disabled={isInactive}
@@ -73,7 +74,7 @@ export default function Button({
           {title}
         </AppText>
       )}
-    </Pressable>
+    </PressFace>
   );
 }
 

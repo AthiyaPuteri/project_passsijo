@@ -1,6 +1,10 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
+import { useReduceMotion } from '../../hooks/useReduceMotion';
 import { minTouchSize, space, useTheme } from '../../theme';
+import { EASE, TIME } from '../../theme/motion';
+import Appear from '../atoms/Appear';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
 
@@ -16,6 +20,7 @@ import Icon from '../atoms/Icon';
  */
 export default function Disclosure({ title, subtitle, children, onPress }) {
   const { colors } = useTheme();
+  const isReduced = useReduceMotion();
   const [isOpen, setOpen] = useState(false);
   return (
     <View>
@@ -34,11 +39,11 @@ export default function Disclosure({ title, subtitle, children, onPress }) {
           ) : null}
         </View>
         {/* File desain tidak punya caret-up: caret-down diputar. */}
-        <View style={isOpen ? styles.flipped : null}>
+        <Animated.View style={[{ transform: [{ rotate: isOpen ? '180deg' : '0deg' }] }, !isReduced && styles.turn]}>
           <Icon name={onPress ? 'caret-right' : 'caret-down'} size={20} color={colors.ink} />
-        </View>
+        </Animated.View>
       </Pressable>
-      {isOpen ? <View style={styles.body}>{children}</View> : null}
+      {isOpen ? <Appear style={styles.body}>{children}</Appear> : null}
     </View>
   );
 }
@@ -57,8 +62,10 @@ const styles = StyleSheet.create({
   flex: {
     flex: 1,
   },
-  flipped: {
-    transform: [{ rotate: '180deg' }],
+  turn: {
+    transitionProperty: 'transform',
+    transitionDuration: TIME.enter,
+    transitionTimingFunction: EASE.both,
   },
   body: {
     paddingTop: space.s4,

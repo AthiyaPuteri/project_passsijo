@@ -50,7 +50,7 @@ export function DocumentListCard({ section, page, type, busyId, onPageChange, on
       </div>
 
       <Reveal status={section.status}>
-        {section.status === 'loading' ? <LoadingState embedded label={t('list.loading')} className="mt-6 min-h-[240px]" /> : null}
+        {section.status === 'loading' ? <LoadingState embedded label={t('list.loading')} shape="table" rows={4} columns={4} className="mt-6 min-h-[240px]" /> : null}
         {section.status === 'error' ? (
           <ErrorState embedded className="mt-6" title={t('list.error')} message={section.errorMessage ?? describeSectionError(section.error, language)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
         ) : null}

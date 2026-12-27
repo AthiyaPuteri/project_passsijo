@@ -1,5 +1,7 @@
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import GrowScreen from './GrowScreen';
 import MainTabs from './MainTabs';
 import { texts } from '../i18n/texts';
 import AssistantScreen from '../screens/AssistantScreen';
@@ -39,9 +41,13 @@ import { useLanguage } from '../theme';
 
 const Stack = createNativeStackNavigator();
 
+/** Di Android halaman asalnya harus tetap tergambar di bawah; kalau tidak, layar berkedip putih saat memudar. */
+const GROWING = { animation: 'fade', presentation: Platform.OS === 'android' ? 'transparentModal' : 'card' };
+
 /**
  * Penjaga akses (guide §6.3): Auth stack bila belum masuk, layar utama bila sudah.
  * Header bawaan dimatikan: header dibuat oleh Screen supaya label Simulasi ada di atasnya (file v2).
+ * Layar berikutnya masuk dari kanan dan keluar ke kanan saat kembali.
  * @returns {JSX.Element}
  */
 export default function RootNavigator() {
@@ -58,30 +64,33 @@ export default function RootNavigator() {
   if (status === 'checking' || status === 'restoreFailed') return <SessionScreen />;
 
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ headerShown: false, animation: 'slide_from_right' }}>
       {status === 'signedIn' ? (
         <>
           <Stack.Screen name="Main" component={MainTabs} />
-          <Stack.Screen name="StockDetail" component={StockDetailScreen} />
+          {/* Yang dibuka dari baris, kartu, atau tombolnya membesar dari titik yang ditekan. */}
+          <Stack.Group screenOptions={GROWING} screenLayout={({ children }) => <GrowScreen>{children}</GrowScreen>}>
+            <Stack.Screen name="StockDetail" component={StockDetailScreen} />
+            {/* getId: notifikasi order lain membuka layar baru, bukan mengganti isi detail yang sedang terbuka. */}
+            <Stack.Screen name="OrderDetail" component={OrderDetailScreen} getId={({ params }) => String(params?.orderId)} />
+            <Stack.Screen name="ResearchDetail" component={ResearchDetailScreen} />
+            <Stack.Screen name="PostDetail" component={PostDetailScreen} />
+            <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
+            <Stack.Screen name="SupportCase" component={SupportCaseScreen} />
+            <Stack.Screen name="Assistant" component={AssistantScreen} />
+          </Stack.Group>
           <Stack.Screen name="OrderForm" component={OrderFormScreen} options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="ReviewOrder" component={ReviewOrderScreen} />
           <Stack.Screen name="OrderResult" component={OrderResultScreen} options={{ gestureEnabled: false }} />
-          {/* getId: notifikasi order lain membuka layar baru, bukan mengganti isi detail yang sedang terbuka. */}
-          <Stack.Screen name="OrderDetail" component={OrderDetailScreen} getId={({ params }) => String(params?.orderId)} />
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
-          <Stack.Screen name="ResearchDetail" component={ResearchDetailScreen} />
           <Stack.Screen name="Funds" component={FundsScreen} />
           <Stack.Screen name="FundsReview" component={FundsReviewScreen} />
           <Stack.Screen name="FundsResult" component={FundsResultScreen} options={{ gestureEnabled: false }} />
-          <Stack.Screen name="PostDetail" component={PostDetailScreen} />
           <Stack.Screen name="Compose" component={ComposeScreen} options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="CommunityProfile" component={CommunityProfileScreen} />
-          <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
           <Stack.Screen name="FollowList" component={FollowListScreen} />
-          <Stack.Screen name="Assistant" component={AssistantScreen} options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="Documents" component={DocumentsScreen} />
           <Stack.Screen name="Help" component={HelpScreen} />
-          <Stack.Screen name="SupportCase" component={SupportCaseScreen} />
           <Stack.Screen name="NewSupportCase" component={NewSupportCaseScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="Devices" component={DevicesScreen} />

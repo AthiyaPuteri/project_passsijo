@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Breadcrumb, Button, ErrorState, LoadingState, Timestamp } from '../../components/index.js';
+import { Breadcrumb, Button, ErrorState, LoadingState, Reveal, Timestamp } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { SUPPORT_MESSAGES } from './messages.js';
 import { CaseStatusBadge } from './CaseStatusBadge.jsx';
@@ -49,7 +49,7 @@ export function SupportCasePage({ view, reply }) {
   }
 
   return (
-    <div className="flex flex-col gap-6">
+    <Reveal status={status} className="flex flex-col gap-6">
       {back}
       {status === 'loading' || status === 'error' ? <h1 className="sr-only">{t('case.title')}</h1> : null}
       {status === 'loading' ? <LoadingState label={t('loading')} shape="text" rows={5} className="min-h-[240px]" /> : null}
@@ -80,6 +80,6 @@ export function SupportCasePage({ view, reply }) {
           <div className="flex justify-start"><Button variant="secondary" onClick={view.retry} loading={view.retrying} loadingLabel={t('reloading')}>{t('case.reload')}</Button></div>
         </>
       ) : null}
-    </div>
+    </Reveal>
   );
 }

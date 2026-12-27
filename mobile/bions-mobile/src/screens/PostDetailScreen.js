@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import AppHeader from '../components/molecules/AppHeader';
 import { ListBoxBottom, ListBoxLine, ListBoxRow, ListBoxTop } from '../components/molecules/ListBox';
@@ -78,11 +79,11 @@ export default function PostDetailScreen({ navigation, route }) {
         {postQuery.error ? (
           <InlineError title={texts.postErrorTitle} error={postQuery.error} onRetry={postQuery.refetch} />
         ) : (
-          <View style={styles.skeleton} accessibilityState={{ busy: true }}>
+          <Loading style={styles.skeleton}>
             <Skeleton width="40%" height={16} />
             <Skeleton width="100%" height={16} />
             <Skeleton width="80%" height={16} />
-          </View>
+          </Loading>
         )}
       </Screen>
     );

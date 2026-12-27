@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import AppHeader from '../components/molecules/AppHeader';
 import { ListBoxLine, ListBoxRow } from '../components/molecules/ListBox';
@@ -143,7 +144,7 @@ export default function NotificationsScreen({ navigation, route }) {
     );
   } else if (!data) {
     empty = (
-      <View accessibilityState={{ busy: true }}>
+      <Loading>
         {[0, 1, 2, 3].map((index) => (
           <View key={index} style={styles.skeletonRow}>
             <Skeleton width={22} height={22} />
@@ -154,7 +155,7 @@ export default function NotificationsScreen({ navigation, route }) {
             </View>
           </View>
         ))}
-      </View>
+      </Loading>
     );
   } else {
     empty = <EmptyState icon="bell" title={texts.notificationsEmptyTitle} body={texts.notificationsEmptyBody} />;

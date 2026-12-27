@@ -3,6 +3,7 @@ import { RefreshControl, StyleSheet, View } from 'react-native';
 import { useMutation } from '@tanstack/react-query';
 import AppText from '../components/atoms/AppText';
 import Button from '../components/atoms/Button';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import AppHeader from '../components/molecules/AppHeader';
 import BottomActionBar from '../components/molecules/BottomActionBar';
@@ -142,12 +143,12 @@ export default function OrderDetailScreen({ navigation, route }) {
       );
     } else {
       body = (
-        <View style={styles.skeleton} accessibilityState={{ busy: true }}>
+        <Loading style={styles.skeleton}>
           <Skeleton width={120} height={24} />
           <Skeleton width={180} height={26} />
           <Skeleton width={260} height={18} />
           <Skeleton width="100%" height={8} />
-        </View>
+        </Loading>
       );
     }
     return (

@@ -7,6 +7,7 @@ import AppText from '../atoms/AppText';
 import Badge from '../atoms/Badge';
 import Icon from '../atoms/Icon';
 import MoneyText from '../atoms/MoneyText';
+import PressFace from '../atoms/PressFace';
 import DoubleTapArea from './DoubleTapArea';
 
 /**
@@ -34,7 +35,7 @@ export default function EquityFigure({ performance, hidden, onToggleHidden }) {
         <View style={styles.flex}>
           <AppText color={colors.navInk}>{texts.totalEquity}</AppText>
         </View>
-        <Pressable
+        <PressFace
           onPress={onToggleHidden}
           hitSlop={(minTouchSize - 24) / 2}
           accessibilityRole="button"
@@ -42,7 +43,7 @@ export default function EquityFigure({ performance, hidden, onToggleHidden }) {
           style={({ pressed }) => pressed && styles.pressed}
         >
           <Icon name={hidden ? 'eye-slash' : 'eye'} size={24} color={colors.navInk} />
-        </Pressable>
+        </PressFace>
       </View>
       <DoubleTapArea onDoubleTap={onToggleHidden} style={styles.figures}>
         <MoneyText

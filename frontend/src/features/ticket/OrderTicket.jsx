@@ -21,7 +21,7 @@ function NotAvailable() {
 function FundsFigure({ funds }) {
   const t = useT(TICKET_MESSAGES);
   if (funds.status === 'ready') return funds.kind === 'money' ? <span className="inline-flex items-center gap-2"><MoneyText value={funds.value} /><BalanceToggle /></span> : <span>{funds.value}</span>;
-  if (funds.status === 'loading') return <span className="font-normal text-ink-2">{t('loading')}</span>;
+  if (funds.status === 'loading') return <span className="inline-flex"><span className="sr-only">{t('loading')}</span><span aria-hidden="true" className="mo-bone h-3 w-24" /></span>;
   return (
     <span className="flex flex-col items-end gap-2 font-normal text-ink-2">
       <span>{t('notAvailable')}</span>

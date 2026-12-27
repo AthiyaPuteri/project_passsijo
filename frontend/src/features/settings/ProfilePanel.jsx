@@ -1,4 +1,4 @@
-import { ErrorState, InlineNotice, LoadingState, MaskedValue, StatusBadge } from '../../components/index.js';
+import { ErrorState, InlineNotice, LoadingState, MaskedValue, Reveal, StatusBadge } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { SETTINGS_MESSAGES } from './messages.js';
 import { SettingsCard } from './SettingsCard.jsx';
@@ -24,6 +24,7 @@ export function ProfilePanel({ section }) {
   return (
     <SettingsCard labelledBy="profil-akun-title">
       <h2 id="profil-akun-title" className="text-section text-ink">{t('profile.title')}</h2>
+      <Reveal status={section.status}>
       {section.status === 'loading' ? <LoadingState embedded label={t('profile.loading')} shape="text" rows={3} className="mt-6 min-h-[160px]" /> : null}
       {section.status === 'error' ? (
         <ErrorState embedded className="mt-6" title={t('profile.error')} message={section.errorMessage} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying} />
@@ -44,6 +45,7 @@ export function ProfilePanel({ section }) {
           </InlineNotice>
         </>
       ) : null}
+      </Reveal>
     </SettingsCard>
   );
 }

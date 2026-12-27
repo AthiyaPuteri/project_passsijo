@@ -45,6 +45,7 @@
   },
   "jest": {
     "preset": "jest-expo",
+    "resolver": "react-native-reanimated/jest/resolver.js",
     "moduleNameMapper": {
       "^immer$": "<rootDir>/node_modules/immer/dist/cjs/index.js"
     },

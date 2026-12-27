@@ -4,6 +4,7 @@ import { minTouchSize, radius, screenMargin, space, useTheme } from '../../theme
 import { formatPrice } from '../../utils/money';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import StockLogo from '../atoms/StockLogo';
 
@@ -25,10 +26,10 @@ export default function WatchStrip({ query, items, changeOf, onSelect, onManage 
   let content;
   if (isWaiting) {
     content = (
-      <View style={styles.waiting} accessibilityState={{ busy: true }}>
+      <Loading style={styles.waiting}>
         <Skeleton width={104} height={18} />
         <Skeleton width={104} height={18} />
-      </View>
+      </Loading>
     );
   } else if (items.length === 0) {
     content = (

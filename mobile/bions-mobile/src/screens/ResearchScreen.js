@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import ChipGroup from '../components/molecules/ChipGroup';
 import EmptyState from '../components/molecules/EmptyState';
@@ -71,7 +72,7 @@ export default function ResearchScreen({ navigation, route }) {
   let empty = null;
   if (!data && list.isLoading) {
     empty = (
-      <View>
+      <Loading>
         {[0, 1, 2].map((row) => (
           <View key={row} style={styles.skeleton}>
             <Card>
@@ -80,7 +81,7 @@ export default function ResearchScreen({ navigation, route }) {
             </Card>
           </View>
         ))}
-      </View>
+      </Loading>
     );
   } else if (!data && list.error) {
     empty = (

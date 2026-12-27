@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
 import Avatar from '../components/atoms/Avatar';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import EmptyState from '../components/molecules/EmptyState';
 import InlineError from '../components/molecules/InlineError';
@@ -106,7 +107,7 @@ export default function CommunityScreen({ navigation, route }) {
   let empty = null;
   if (!data && feed.isLoading) {
     empty = (
-      <View>
+      <Loading>
         {[0, 1].map((row) => (
           <View key={row} style={styles.skeleton}>
             <Card>
@@ -116,7 +117,7 @@ export default function CommunityScreen({ navigation, route }) {
             </Card>
           </View>
         ))}
-      </View>
+      </Loading>
     );
   } else if (!data && feed.error) {
     empty = (

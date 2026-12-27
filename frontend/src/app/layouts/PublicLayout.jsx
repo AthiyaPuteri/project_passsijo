@@ -6,6 +6,7 @@ import { useAuthStore } from '../../stores/useAuthStore.js';
 import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { maskEmail, maskUsername } from '../../utils/credentialMask.js';
 import { usePageEntrance } from '../usePageEntrance.js';
+import { growFromPress } from '../../hooks/pressPoint.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { BrandLogo } from './BrandLogo.jsx';
 import { SHELL_MESSAGES } from './messages.js';
@@ -105,7 +106,7 @@ export function PublicLayout() {
       </header>
       {exit.message ? <p role="alert" className="mx-auto w-full max-w-[1440px] px-4 pt-3 text-label text-loss md:px-6 xl:px-20">{exit.message}</p> : null}
       <main id="konten-utama" ref={mainRef} tabIndex={-1} className="mx-auto w-full max-w-[1440px] flex-1 px-4 py-8 focus:outline-none md:px-6 xl:px-20">
-        <div key={page.key} className={page.className}>
+        <div key={page.key} ref={growFromPress} className={page.className}>
           <Outlet />
         </div>
       </main>

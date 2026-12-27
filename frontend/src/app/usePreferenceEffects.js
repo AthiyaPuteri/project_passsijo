@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
+import { pressPoint } from '../hooks/pressPoint.js';
 import { usePreferencesStore } from '../stores/usePreferencesStore.js';
 
 const DARK_QUERY = '(prefers-color-scheme: dark)';
@@ -8,6 +9,21 @@ const darkQuery = () => (typeof window.matchMedia === 'function' ? window.matchM
 export function resolveTheme(theme, deviceIsDark) {
   if (theme === 'system') return deviceIsDark ? 'dark' : 'light';
   return theme;
+}
+
+/** The new theme opens as a circle from the place where it was chosen (motion.css, mo-open); at once on the first paint, when the device changed it, with reduced motion and in a browser that can not do it. */
+function paintTheme(theme) {
+  const html = document.documentElement;
+  const paint = () => { html.dataset.theme = theme; };
+  const from = pressPoint();
+  const still = !html.dataset.theme || html.dataset.theme === theme || from === null || !document.startViewTransition || !window.matchMedia('(prefers-reduced-motion: no-preference)').matches;
+  if (still) {
+    paint();
+    return;
+  }
+  html.style.setProperty('--mo-x', `${from.x}px`);
+  html.style.setProperty('--mo-y', `${from.y}px`);
+  document.startViewTransition(paint);
 }
 
 /**
@@ -30,7 +46,9 @@ export function usePreferenceEffects() {
 
   const drawn = resolveTheme(theme, deviceIsDark);
   useLayoutEffect(() => {
-    document.documentElement.dataset.theme = drawn;
+    paintTheme(drawn);
+  }, [drawn]);
+  useLayoutEffect(() => {
     document.documentElement.lang = language;
-  }, [drawn, language]);
+  }, [language]);
 }

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
+import Loading from '../components/atoms/Loading';
 import Skeleton from '../components/atoms/Skeleton';
 import ChipGroup from '../components/molecules/ChipGroup';
 import EmptyState from '../components/molecules/EmptyState';
@@ -117,7 +118,7 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
     );
   } else if (!data) {
     empty = (
-      <View accessibilityState={{ busy: true }}>
+      <Loading>
         {[0, 1, 2].map((index) => (
           <View key={index} style={[styles.inset, styles.skeletonCard]}>
             <Skeleton width={110} height={18} />
@@ -125,7 +126,7 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
             <Skeleton width={120} height={12} />
           </View>
         ))}
-      </View>
+      </Loading>
     );
   } else if (filter === 'all' || counts?.all === 0) {
     empty = (

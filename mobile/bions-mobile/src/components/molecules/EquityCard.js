@@ -6,6 +6,7 @@ import AppText from '../atoms/AppText';
 import Card from '../atoms/Card';
 import Icon from '../atoms/Icon';
 import MoneyText from '../atoms/MoneyText';
+import Loading from '../atoms/Loading';
 import Skeleton from '../atoms/Skeleton';
 import DoubleTapArea from './DoubleTapArea';
 import EquityFigure from './EquityFigure';
@@ -36,14 +37,16 @@ export default function EquityCard({ balance, error, isLoading, hidden, onToggle
   }
   if (!balance) {
     return (
-      <Card>
-        <View style={styles.loading} accessibilityState={{ busy: true }} accessibilityLabel={texts.balanceLoading}>
-          <Skeleton width={96} height={18} />
-          <Skeleton width={240} height={36} />
-          <Skeleton width="80%" height={18} />
-          <Skeleton width="100%" height={36} />
-        </View>
-      </Card>
+      <Loading accessibilityLabel={texts.balanceLoading}>
+        <Card>
+          <View style={styles.loading}>
+            <Skeleton width={96} height={18} />
+            <Skeleton width={240} height={36} />
+            <Skeleton width="80%" height={18} />
+            <Skeleton width="100%" height={36} />
+          </View>
+        </Card>
+      </Loading>
     );
   }
 

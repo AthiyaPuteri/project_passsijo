@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, EmptyState, ErrorState, Icon, IconButton, LoadingState, ModalFrame } from '../../components/index.js';
+import { Button, EmptyState, ErrorState, Icon, IconButton, LoadingState, ModalFrame, Reveal } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { PostCard } from '../profile/PostCard.jsx';
 import { ProfileAvatar } from '../profile/ProfileAvatar.jsx';
@@ -38,6 +38,7 @@ function Replies({ replies, actions, isOpen, onPageChange, onReport, onDelete, d
       <h3 id={REPLIES_ID} tabIndex={-1} className="text-label font-bold text-ink outline-none">
         {data === null || data.total === 0 ? t('replies.none') : t('replies.count', { count: formatCount(data.total, language) })}
       </h3>
+      <Reveal status={replies.status}>
       {replies.status === 'loading' ? <LoadingState embedded label={t('replies.loading')} shape="text" rows={3} className="mt-3" /> : null}
       {replies.status === 'error' ? <ErrorState embedded className="mt-3" title={t('replies.error')} message={describeReadError(replies.error, language)} requestId={replies.error?.requestId ?? null} onRetry={replies.retry} retrying={replies.retrying} /> : null}
       {replies.status === 'empty' ? <p className="mt-2 text-label text-ink-2">{t(isOpen ? 'replies.empty' : 'replies.closed')}</p> : null}
@@ -72,6 +73,7 @@ function Replies({ replies, actions, isOpen, onPageChange, onReport, onDelete, d
           <Button variant="secondary" disabled={data.page >= data.pageCount} onClick={() => go(data.page + 1)}>{t('replies.next')}</Button>
         </div>
       ) : null}
+      </Reveal>
     </section>
   );
 }
@@ -166,6 +168,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
       </header>
 
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+        <Reveal status={section.status}>
         {section.status === 'loading' ? <div className={`py-6 ${PAD}`}><LoadingState embedded label={t('loadingPost')} shape="text" rows={5} /></div> : null}
         {section.status === 'error' ? <div className={`py-6 ${PAD}`}><ErrorState embedded title={t('postError')} message={describeReadError(section.error, language)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying} /></div> : null}
         {section.status === 'gone' ? <div className={`py-6 ${PAD}`}><EmptyState embedded title={t(section.deleted ? 'deleted.title' : 'goneTitle')} description={t(section.deleted ? 'deleted.text' : 'goneText')} /></div> : null}
@@ -183,6 +186,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
             <Replies replies={replies} actions={withMe} isOpen={post.status === 'PUBLISHED'} onPageChange={onPageChange} onReport={report} onDelete={askDelete} done={done} setDone={setDone} about={post.symbols} />
           </>
         ) : null}
+        </Reveal>
       </div>
 
       {section.status === 'ready' && post.status === 'PUBLISHED' ? (

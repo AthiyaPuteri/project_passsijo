@@ -73,7 +73,7 @@ function RunningList({ data }) {
  * The "Pantauan" strip under the simulation banner (FigCraft "Pasar", "Beranda", "Kelola pantauan": a label, the watched instruments each with its last price and change, and
  * "Kelola pantauan" at the right). It draws the state of the one read it is given:
  *
- *   loading   "Memuat pantauan…" (the strip keeps its height)
+ *   loading   three placeholder bars; "Memuat pantauan…" is read out (the strip keeps its height)
  *   error     a safe sentence and one "Coba lagi" (the server's own text is never shown)
  *   empty     "Belum ada saham di pantauan." (nothing is invented to fill it)
  *   ready     each instrument as a link to ITS detail, with the price of ITS OWN quote and "Data lama" when that quote is stale
@@ -95,7 +95,7 @@ export function PantauanStrip({ section, frameClass }) {
       <div className={cx(frameClass, 'flex flex-wrap items-center gap-x-4 gap-y-1 py-2 text-label')}>
         <span className="text-ink">{t('pantauan.title')}</span>
 
-        {section.status === 'loading' ? <p role="status" className={stateClass}>{t('pantauan.loading')}</p> : null}
+        {section.status === 'loading' ? <p role="status" className={cx(stateClass, 'gap-6')}><span className="sr-only">{t('pantauan.loading')}</span>{[0, 1, 2].map((n) => <span key={n} aria-hidden="true" className="mo-bone h-3 w-28" />)}</p> : null}
         {section.status === 'error' ? (
           <div className={cx(stateClass, 'flex-wrap gap-x-3')}>
             <span role="status">{t('pantauan.error')}</span>
