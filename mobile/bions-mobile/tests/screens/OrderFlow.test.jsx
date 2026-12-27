@@ -137,6 +137,92 @@ test('"Ubah order" untuk order SEBELUMNYA membuka formulir baru, bukan formulir 
   expect(stack()).toEqual(['Main', 'StockDetail', 'OrderForm']);
 });
 
+/** Sesi yang sedang berjalan, dan harga terakhir seperti jawaban server. */
+const around = (phase) => ({
+  sessionDate: '2026-12-23', isTradingDay: true,
+  phases: [{ startsAt: new Date(Date.now() - 3600000).toISOString(), endsAt: new Date(Date.now() + 3600000).toISOString(), acceptsOrders: true, ...phase }],
+});
+const quote = (isStale) => ({ lastPrice: '5500.00', observedAt: '2026-12-23T04:00:00.000Z', isStale, maxQuoteAgeSeconds: 15 });
+const inMarket = ({ isStale, allowsMatching = true, firstStatus = 'PENDING_ACK' }) => ({
+  ...reads, '/orders/estimate': { ...estimate, firstStatus }, '/quote': quote(isStale), '/sessions/today': around({ allowsMatching }),
+});
+const OLD = 'Harga terakhir sudah lama';
+
+test('harga lama saat harga bergerak menahan order sampai diperbarui dan disetujui', async () => {
+  const answers = inMarket({ isStale: true });
+  const server = fakeServer({ reads: answers, writes: [{ status: 201, body: placed }] });
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={[]} />);
+  expect(await screen.findByText(OLD)).toBeOnTheScreen();
+  expect(screen.getByRole('checkbox', AGREE)).toBeDisabled();
+  await user.press(screen.getByRole('button', SEND));
+  expect(server.sent).toHaveLength(0);
+
+  answers['/quote'] = quote(false);
+  await user.press(screen.getByRole('button', { name: 'Perbarui harga' }));
+  await agreeAndSend(user);
+  expect(await screen.findByRole('button', DETAIL)).toBeOnTheScreen();
+  expect(screen.queryByText(OLD)).toBeNull();
+  expect(server.sent).toHaveLength(1);
+});
+
+test.each([
+  ['saat istirahat', { allowsMatching: false }],
+  ['untuk order yang masuk antrean', { firstStatus: 'QUEUED' }],
+])('harga lama %s tidak menahan order', async (_when, market) => {
+  const server = fakeServer({ reads: inMarket({ isStale: true, ...market }), writes: [{ status: 201, body: placed }] });
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={[]} />);
+  await agreeAndSend(user);
+  expect(await screen.findByRole('button', DETAIL)).toBeOnTheScreen();
+  expect(server.sent).toHaveLength(1);
+});
+
+test('harga dari formulir yang sedang dimuat ulang menahan order tanpa peringatan', async () => {
+  fakeServer({ reads: inMarket({ isStale: false }) });
+  const respond = globalThis.fetch.getMockImplementation();
+  let answer;
+  globalThis.fetch.mockImplementation(async (url, init) => {
+    if (String(url).endsWith('/quote')) await new Promise((resolve) => (answer = resolve));
+    return respond(url, init);
+  });
+  queryClient.setQueryData([7, 'quote', 'quote:5'], quote(false), { updatedAt: Date.now() - 60000 });
+  await renderInApp(<OrderFlow below={[]} />);
+  expect(await screen.findByText('Memperbarui harga…')).toBeOnTheScreen();
+  expect(screen.getByRole('checkbox', AGREE)).toBeDisabled();
+  expect(screen.queryByText(OLD)).toBeNull();
+  await act(async () => answer());
+  expect(await screen.findByRole('checkbox', { ...AGREE, disabled: false })).toBeOnTheScreen();
+});
+
+test('harga yang menua selama Tinjau terbuka menggugurkan persetujuan', async () => {
+  jest.useFakeTimers();
+  try {
+    const answers = inMarket({ isStale: false });
+    fakeServer({ reads: answers });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    await renderInApp(<OrderFlow below={[]} />);
+    await user.press(await screen.findByRole('checkbox', { ...AGREE, disabled: false }));
+    expect(screen.getByRole('button', SEND)).toBeEnabled();
+
+    delete answers['/quote']; // pembaruan harga mulai gagal
+    await act(async () => jest.advanceTimersByTimeAsync(6000)); // satu kegagalan belum membuat harganya lama
+    expect(screen.getByRole('button', SEND)).toBeEnabled();
+    await act(async () => jest.advanceTimersByTimeAsync(30000));
+    expect(screen.getByText(OLD)).toBeOnTheScreen();
+    expect(screen.getByText('Harga belum bisa diperbarui, coba lagi sebentar lagi')).toBeOnTheScreen();
+    expect(screen.getByRole('button', SEND)).toBeDisabled();
+
+    answers['/quote'] = quote(false); // pulih sendiri, tetapi harus disetujui lagi
+    await act(async () => jest.advanceTimersByTimeAsync(45000));
+    expect(screen.queryByText(OLD)).toBeNull();
+    expect(screen.getByRole('checkbox', AGREE)).not.toBeChecked();
+    expect(screen.getByRole('button', SEND)).toBeDisabled();
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('"Lihat order" membuang formulir dari tumpukan', async () => {
   fakeServer({ reads, writes: [{ status: 201, body: placed }] });
   const user = userEvent.setup();

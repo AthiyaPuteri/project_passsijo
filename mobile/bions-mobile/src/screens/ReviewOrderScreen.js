@@ -14,10 +14,12 @@ import ReviewHero from '../components/molecules/ReviewHero';
 import Screen from '../components/molecules/Screen';
 import SlideToConfirm from '../components/molecules/SlideToConfirm';
 import WhatNextSheet from '../components/molecules/WhatNextSheet';
+import { useAutoRefresh } from '../hooks/useAutoRefresh';
 import { useFocusReload } from '../hooks/useFocusReload';
 import { useGuardedSubmit } from '../hooks/useGuardedSubmit';
+import { useNow } from '../hooks/useNow';
 import { useCash, useOrderEstimate } from '../hooks/useOrderData';
-import { usePosition } from '../hooks/useStockData';
+import { usePosition, useQuote, useTodaySession } from '../hooks/useStockData';
 import { texts } from '../i18n/texts';
 import { submitOrder } from '../services/orderSubmission';
 import { useAccountStore } from '../store/useAccountStore';
@@ -25,6 +27,7 @@ import { useAuthStore } from '../store/useAuthStore';
 import { cardMargin, space, useTheme } from '../theme';
 import { formatDateTimeWib, formatShortDate, formatTimeWib } from '../utils/datetime';
 import { isOrderRefusal, orderErrorMessage, plainError } from '../utils/errors';
+import { isMatchingNow } from '../utils/market';
 import { formatInteger, formatRupiah } from '../utils/money';
 import { LOT_SIZE, remainingAfterOrder } from '../utils/orders';
 
@@ -34,7 +37,7 @@ import { LOT_SIZE, remainingAfterOrder } from '../utils/orders';
  * (400/404/409) tampil sebagai alasan yang bisa diperbaiki, gangguan lain (503, jaringan) bisa dicoba lagi.
  * Konfirmasi dengan geser atau tombol; keduanya lewat hooks/useGuardedSubmit, lalu services/orderSubmission
  * (Idempotency-Key per niat, disimpan sebelum kirim, tanpa retry otomatis). Selama mengirim, tombol dan navigasi
- * terkunci (frame I8).
+ * terkunci (frame I8). Selama harga bergerak, order tidak bisa dikirim dengan harga terakhir yang sudah lama.
  *
  * Params: { side ('BUY'|'SELL'), instrumentId, symbol, name, quantity (lembar), limitPrice (string uang), lotSize }.
  *
@@ -68,7 +71,20 @@ export default function ReviewOrderScreen({ navigation, route }) {
   const data = estimate.error ? null : estimate.data;
   const isRunClosed = estimate.error?.code === 'PAPER_RUN_CLOSED';
   const isRefused = isOrderRefusal(estimate.error) && !isRunClosed;
-  const canAgree = data != null && userId != null;
+
+  const quote = useQuote(instrumentId, reloadKey);
+  const session = useTodaySession();
+  useNow(); // umur harga dan fase sesi diperiksa ulang paling lambat tiap 30 detik
+  // Di luar sesi (istirahat, sebelum buka, order antrean) harga memang diam, jadi harga lama tidak menahan order.
+  const needsFreshPrice = data?.firstStatus === 'PENDING_ACK' && isMatchingNow(session.data);
+  const isPriceOld =
+    needsFreshPrice &&
+    quote.data != null &&
+    (quote.data.isStale || Date.now() - quote.updatedAt > quote.data.maxQuoteAgeSeconds * 1000);
+  // Harga bawaan formulir yang jawaban barunya masih ditunggu: order ditahan, tetapi belum ada yang perlu diperingatkan.
+  const isFirstPrice = quote.isLoading && !quote.error && !quote.data?.isStale;
+  if (isPriceOld && agreedTotal !== null) setAgreedTotal(null); // disetujui sebelum harganya diperbarui
+  const canAgree = data != null && userId != null && !isPriceOld;
   const isAgreed = canAgree && agreedTotal === data.estimatedTotal;
 
   // Dana yang tersedia sekarang (seperti web): daya beli untuk Beli, saham yang bisa dijual untuk Jual.
@@ -106,10 +122,13 @@ export default function ReviewOrderScreen({ navigation, route }) {
     },
   });
 
+  useAutoRefresh(quote, needsFreshPrice && !isSubmitting);
+
   let blockedReason = null;
   if (isSubmitting) blockedReason = texts.sendingNote;
   else if (isRefused) blockedReason = texts.issuesReason;
   else if (!data) blockedReason = estimate.error ? null : texts.previewLoading;
+  else if (isPriceOld) blockedReason = quote.isLoading ? texts.refreshingPrice : texts.priceOldReason;
   else if (!isAgreed) blockedReason = texts.agreeReason;
 
   const sendTitle = isSell ? texts.sendSell : texts.sendBuy;
@@ -185,6 +204,17 @@ export default function ReviewOrderScreen({ navigation, route }) {
       {isRefused ? (
         <View style={styles.padded}>
           <Notice kind="error" title={texts.issuesTitle} body={orderErrorMessage(estimate.error)} />
+        </View>
+      ) : null}
+
+      {isPriceOld && !isFirstPrice ? (
+        <View style={styles.padded}>
+          <Notice
+            kind="stale"
+            title={texts.priceOldTitle}
+            body={quote.error ? texts.priceOldFailed : undefined}
+            action={{ label: quote.isLoading ? texts.refreshingPrice : texts.refreshPrice, onPress: quote.refetch }}
+          />
         </View>
       ) : null}
 

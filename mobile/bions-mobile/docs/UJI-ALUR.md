@@ -41,6 +41,7 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 | 4c | Simpan saham yang sama di dua daftar, lalu tekan bintangnya di Detail saham | Muncul pesan "Ada di beberapa daftar" dengan tombol Buka Pantauan | |
 | 5 | Beli → isi harga → Berikutnya → isi lot → Tinjau | Berikutnya memindahkan kursor ke lot; estimasi dari `GET /orders/estimate`; "Sisa daya beli" = daya beli dikurangi dana ditahan | |
 | 5a | Di Tinjau, geser sebelum mencentang persetujuan | Geser dan "Konfirmasi tanpa menggeser" tidak bisa dipakai; alasannya tertulis | |
+| 5b | (Jam bursa) Buka Tinjau, matikan API sekitar 1 menit, lalu nyalakan lagi | "Harga terakhir sudah lama" dan order tidak bisa dikirim; setelah harga diperbarui, persetujuan harus dicentang lagi | |
 | 6 | Centang persetujuan di akhir rincian, lalu geser tombol sampai ujung | Hasil "Order diterima" (atau QUEUED di luar jam bursa) | |
 | 6a | Ulangi, tetapi lepas geseran di tengah; lalu tekan "Konfirmasi tanpa menggeser" | Geseran yang dilepas kembali ke awal dan tidak mengirim; tautan mengirim satu order | |
 | 6b | Setelah order diterima, tekan tombol kembali Android; ulangi lewat "Lihat detail order" lalu kembali | Halaman saham terbuka; formulir yang sudah dikirim tidak muncul lagi | |
