@@ -1,4 +1,4 @@
-# CI for the whole repository (developer guide 19.2): backend, database definition and frontend.
+# CI for the whole repository (developer guide 19.2): backend, database definition, frontend and mobile.
 # No repository secrets are used: every run makes throw-away passwords for its own Oracle container,
 # so pull requests from forks run the same checks.
 #
@@ -38,6 +38,7 @@ jobs:
       backend: ${{ steps.diff.outputs.backend }}
       database: ${{ steps.diff.outputs.database }}
       frontend: ${{ steps.diff.outputs.frontend }}
+      mobile: ${{ steps.diff.outputs.mobile }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -53,7 +54,7 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           PR_HEAD: ${{ github.event.pull_request.head.sha }}
         run: |
-          everything() { printf 'backend=true\ndatabase=true\nfrontend=true\n' >> "$GITHUB_OUTPUT"; echo "Checking everything: $1"; }
+          everything() { printf 'backend=true\ndatabase=true\nfrontend=true\nmobile=true\n' >> "$GITHUB_OUTPUT"; echo "Checking everything: $1"; }
           case "$EVENT" in
             pull_request) base="$PR_BASE"; head="$PR_HEAD"; range="$base...$head" ;;
             push) base="$BEFORE"; head="$GITHUB_SHA"; range="$base..$head" ;;
@@ -73,7 +74,9 @@ jobs:
           # The backend's Oracle tests build the schema from database_template, so a schema change checks the backend too.
           [ "$database" = true ] && backend=true
           frontend=$(has '^(frontend/|netlify\.toml$)')
-          printf 'backend=%s\ndatabase=%s\nfrontend=%s\n' "$backend" "$database" "$frontend" | tee -a "$GITHUB_OUTPUT"
+          # Three mobile tests compare the app with these web files: the colours, the logos and the profile covers.
+          mobile=$(has '^(mobile/bions-mobile/|frontend/public/assets/logos/|frontend/src/styles/index\.css$|frontend/src/features/profile/profileCover\.js$)')
+          printf 'backend=%s\ndatabase=%s\nfrontend=%s\nmobile=%s\n' "$backend" "$database" "$frontend" "$mobile" | tee -a "$GITHUB_OUTPUT"
 
   secrets:
     name: Secret scan
@@ -240,6 +243,35 @@ jobs:
             frontend/dist/
           retention-days: 7
           if-no-files-found: ignore
+
+  mobile:
+    name: Mobile tests
+    needs: changes
+    if: needs.changes.outputs.mobile == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: mobile/bions-mobile
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: mobile/bions-mobile/package-lock.json
+
+      - name: Install (exact versions from the lockfile)
+        run: npm ci
+
+      - name: Unit tests
+        run: npm test
+
+      - name: Screen tests
+        run: npm run test:jest
 
   oracle:
     name: Oracle, image and contract
@@ -447,7 +479,7 @@ jobs:
     name: CI result
     # The one check to require: green when every job that ran passed (skipped jobs had nothing to check).
     if: always()
-    needs: [changes, secrets, checks, database, frontend, oracle]
+    needs: [changes, secrets, checks, database, frontend, mobile, oracle]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:

@@ -241,7 +241,7 @@ It uses the same `backend/.env`. The API is on http://localhost:3000, the worker
 docker compose -f infra/compose.yml down
 ```
 
-Every pull request and every push to `main` runs in GitHub Actions: a secret scan, then only the parts the change touches. Backend: lint, unit and API tests, then Oracle tests, the image and the contract run in a fresh Oracle container. Database: the generated SQL must match its definition. Frontend: lint, tests and both builds, including the Netlify demo. See `backend/README.md` section 6l.
+Every pull request and every push to `main` runs in GitHub Actions: a secret scan, then only the parts the change touches. Backend: lint, unit and API tests, then Oracle tests, the image and the contract run in a fresh Oracle container. Database: the generated SQL must match its definition. Frontend: lint, tests and both builds, including the Netlify demo. Mobile: unit and screen tests. See `backend/README.md` section 6l.
 
 ---
 
