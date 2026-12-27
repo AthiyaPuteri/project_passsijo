@@ -27,7 +27,7 @@ export function LegalPage({ name, content, Link = PlainLink }) {
         {content && !content.draft ? <p className="mt-1 text-body text-ink-2">{content.intro}</p> : null}
       </div>
       {content ? (
-        <div className="flex flex-col gap-6 rounded-[40px] border border-line bg-panel p-6 sm:p-10">
+        <div className="flex flex-col gap-6 rounded-card border border-line bg-panel p-6 sm:p-10">
           {content.draft ? <InlineNotice tone="info">{content.intro}</InlineNotice> : null}
           <ol className="flex flex-col gap-6">
             {content.sections.map((section, index) => (

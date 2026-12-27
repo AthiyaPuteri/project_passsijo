@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Button, ErrorState, LoadingState, Timestamp } from '../../components/index.js';
+import { Breadcrumb, Button, ErrorState, LoadingState, Timestamp } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { SUPPORT_MESSAGES } from './messages.js';
 import { CaseStatusBadge } from './CaseStatusBadge.jsx';
@@ -34,14 +34,14 @@ export function SupportCasePage({ view, reply }) {
     if (status === 'ready' || status === 'missing') headingRef.current?.focus();
   }, [status]);
 
-  const back = <SupportLink to="/app/support">{t('back')}</SupportLink>;
+  const back = <Breadcrumb current={t('case.title')}><SupportLink to="/app/support">{t('title')}</SupportLink></Breadcrumb>;
 
   if (status === 'missing') {
     return (
       <div className="flex flex-col gap-6">
-        <div>{back}</div>
+        {back}
         <SupportCard labelledBy="kasus-tidak-ditemukan">
-          <h1 id="kasus-tidak-ditemukan" ref={headingRef} tabIndex={-1} className="text-section font-bold text-ink">{t('missing.title')}</h1>
+          <h1 id="kasus-tidak-ditemukan" ref={headingRef} tabIndex={-1} className="outline-none text-section font-bold text-ink">{t('missing.title')}</h1>
           <p role="status" className="mt-2 text-body text-ink-2">{t('missing.text')}</p>
         </SupportCard>
       </div>
@@ -50,7 +50,7 @@ export function SupportCasePage({ view, reply }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div>{back}</div>
+      {back}
       {status === 'loading' || status === 'error' ? <h1 className="sr-only">{t('case.title')}</h1> : null}
       {status === 'loading' ? <LoadingState label={t('loading')} shape="text" rows={5} className="min-h-[240px]" /> : null}
       {status === 'error' ? (
@@ -64,7 +64,7 @@ export function SupportCasePage({ view, reply }) {
               <span>{t('case.number')}<span className="break-all text-ink">{data.number}</span></span>
               <CaseStatusBadge label={data.statusLabel} tone={data.statusTone} />
             </p>
-            <h1 id="kasus-title" ref={headingRef} tabIndex={-1} className="mt-3 min-w-0 text-section font-bold text-ink [overflow-wrap:anywhere]">{data.subject}</h1>
+            <h1 id="kasus-title" ref={headingRef} tabIndex={-1} className="outline-none mt-3 min-w-0 text-section font-bold text-ink [overflow-wrap:anywhere]">{data.subject}</h1>
             <p className="mt-2 text-body text-ink-2">{data.statusHint}</p>
             <dl className="mt-6 grid gap-4 sm:grid-cols-2">
               <Fact label={t('fact.topic')}>{data.categoryLabel}</Fact>

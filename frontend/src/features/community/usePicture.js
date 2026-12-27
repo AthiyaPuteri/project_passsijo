@@ -1,4 +1,5 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { keepDraft, keptDraft } from '../../hooks/keptDrafts.js';
 import { translate } from '../../i18n/translate.js';
 import { checkImageFile } from '../../utils/postContract.js';
 import { describeUploadProblem } from './communityModel.js';
@@ -11,20 +12,25 @@ import { COMMUNITY_MESSAGES } from './messages.js';
  * @param {object} options
  * @param {object | null} options.original the post that is edited (with `image` and `attachments`), or null
  * @param {((file: File) => Promise<{ ok: boolean, answer?: { fileId: number }, error?: any }>) | undefined} options.onUpload
- * @param {() => void} [options.onChange] the writer changed the picture: an older word about it no longer holds
+ * @param {(differs: boolean) => void} [options.onChange] the writer changed the picture: an older word about it no longer holds. `differs`: it is now another one than the post had
+ * @param {string} [options.keepAs] the name the picture of a NEW post is kept under when the page is left (hooks/keptDrafts.js: memory only)
  * @param {string} [options.language] of what it says (src/i18n)
  */
-export function usePicture({ original, onUpload, onChange, language = 'id' }) {
+export function usePicture({ original, onUpload, onChange, keepAs, language = 'id' }) {
   // kept: what the post had (nothing, for a new one) · removed: the edit takes it away · new: a chosen file, with its upload
-  const [choice, setChoice] = useState({ kind: 'kept' });
+  const [choice, setChoice] = useState(() => (keepAs && keptDraft(keepAs)) ?? { kind: 'kept' });
   const [problem, setProblem] = useState(null);
   const ticket = useRef(0);
   const current = original?.image ?? null;
 
+  useEffect(() => {
+    if (keepAs) keepDraft(keepAs, choice.status === 'uploading' ? { ...choice, status: 'failed' } : choice); // nobody hears the answer of an upload that is left: it can be sent again
+  }, [keepAs, choice]);
+
   const upload = async (file) => {
     const mine = ++ticket.current;
     setProblem(null);
-    onChange?.();
+    onChange?.(true);
     setChoice({ kind: 'new', file, status: 'uploading', fileId: null });
     const result = await onUpload(file);
     if (ticket.current !== mine) return; // chosen again or taken away meanwhile
@@ -37,6 +43,13 @@ export function usePicture({ original, onUpload, onChange, language = 'id' }) {
 
   /** The files of the post that are not its picture: an edit that changes the picture has to name them, or they would go. Only the writer edits, and the writer sees their file ids. */
   const others = () => (original?.attachments ?? []).filter((file) => file.attachmentId !== current?.attachmentId && file.status !== 'DELETED' && file.fileId !== null).map((file) => file.fileId);
+
+  /** Back to what the post had ("Batal", which clears the draft too). */
+  const reset = () => {
+    ticket.current += 1;
+    setProblem(null);
+    setChoice({ kind: 'kept' });
+  };
 
   return {
     choice,
@@ -53,14 +66,14 @@ export function usePicture({ original, onUpload, onChange, language = 'id' }) {
     remove: () => {
       ticket.current += 1;
       setProblem(null);
-      onChange?.();
+      onChange?.(current !== null);
       setChoice(current ? { kind: 'removed' } : { kind: 'kept' });
     },
-    /** Back to what the post had (after sending, or "Batal"). */
-    reset: () => {
-      ticket.current += 1;
-      setProblem(null);
-      setChoice({ kind: 'kept' });
+    reset,
+    /** The writer keeps the picture after all, or it was sent: the draft no longer counts as changed by it. */
+    undo: () => {
+      onChange?.(false);
+      reset();
     },
     /** Why the post can not be sent yet, or null. */
     holdsBack: () => {

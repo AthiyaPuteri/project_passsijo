@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { keepDraft, keptDraft } from '../../hooks/keptDrafts.js';
+import { useLeaveGuard } from '../../hooks/leaveGuard.js';
 import { useLanguage } from '../../i18n/index.js';
 import { translate } from '../../i18n/translate.js';
 import { isAbortError } from '../../services/appError.js';
@@ -11,7 +13,7 @@ const generationNow = () => useAuthStore.getState().generation;
 const fresh = (generation) => ({ generation, text: '', phase: 'idle', errors: {}, notice: null, kind: null, sent: false, focusSeq: 0 });
 
 /**
- * The reply on one case (Batch 19c): the text, its check, ONE POST /support/cases/{caseId}/messages per intent, and what is honest after it. The text lives here, in memory only, and belongs to the case AND the authentication generation:
+ * The reply on one case (Batch 19c): the text, its check, ONE POST /support/cases/{caseId}/messages per intent, and what is honest after it. The text lives in memory only (leaving the page keeps it, hooks/keptDrafts.js), and belongs to the case AND the authentication generation:
  * another user or another case starts with an empty box.
  *
  *   success     the server answered 201: the draft is cleared and `reload()` reads the case again, so the thread on screen is the SERVER's (nothing is added to it here, no message id is made up)
@@ -24,8 +26,9 @@ const fresh = (generation) => ({ generation, text: '', phase: 'idle', errors: {}
 export function useReplySupportCase({ caseId, reload }) {
   const generation = useAuthStore((state) => state.generation);
   const language = useLanguage(); // a notice is written in the language of the moment it is made
-  const [state, setState] = useState(() => fresh(generation));
+  const [state, setState] = useState(() => ({ ...fresh(generation), ...keptDraft(`support:${caseId}`) }));
   const view = state.generation === generation ? state : fresh(generation);
+  useLeaveGuard(view.phase === 'submitting' ? 'sending' : null);
   const busy = useRef(false);
   const mounted = useRef(true);
   const controller = useRef(null);
@@ -33,6 +36,10 @@ export function useReplySupportCase({ caseId, reload }) {
   useLayoutEffect(() => {
     latest.current = view;
   });
+
+  useEffect(() => {
+    keepDraft(`support:${caseId}`, { text: state.text, kind: state.kind, notice: state.notice }); // "it may already be sent" has to come back with the text
+  }, [caseId, state.text, state.kind, state.notice]);
 
   useEffect(() => {
     mounted.current = true;
@@ -84,6 +91,7 @@ export function useReplySupportCase({ caseId, reload }) {
     patch({ phase: 'submitting', errors: {}, notice: null, kind: null, sent: false }, gen);
     try {
       await getSupportWriteApi().replyCase({ caseId, body: text, generation: gen });
+      keepDraft(`support:${caseId}`, undefined); // also when the page was left meanwhile
       if (!mounted.current || generationNow() !== gen) return;
       patch({ text: '', phase: 'idle', sent: true }, gen);
       reload();

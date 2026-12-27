@@ -18,7 +18,7 @@ export function createAccountWriteMock({ directive, watchlists = [], devices, no
       { deviceId: 2, label: 'Ponsel', clientType: 'MOBILE', status: 'TRUSTED', current: false, pushRegistered: false, createdAt: '2026-12-02T01:00:00Z', lastSeenAt: null, trustedAt: '2026-12-02T01:00:00Z' },
     ]),
     notifications: structuredClone(notifications ?? [
-      { notificationId: 10, type: 'ORDER_FILLED', category: 'ORDER', title: 'Order terisi', body: 'Order 1 terisi.', deepLink: '/orders/1', readAt: null, createdAt: '2026-12-17T01:00:00Z' },
+      { notificationId: 10, type: 'ORDER_FILLED', category: 'ORDER', title: 'Order terisi', body: 'Order 1 terisi', deepLink: '/orders/1', readAt: null, createdAt: '2026-12-17T01:00:00Z' },
     ]),
     nextWatchlistId: 100,
   };

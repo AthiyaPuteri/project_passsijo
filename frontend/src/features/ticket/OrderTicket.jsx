@@ -3,7 +3,7 @@ import { Button, MoneyText, StatusBadge } from '../../components/index.js';
 import { SideSelector } from './SideSelector.jsx';
 import { TicketField } from './TicketField.jsx';
 import { TicketRow } from './TicketRow.jsx';
-import { useT } from '../../i18n/index.js';
+import { sentences, useT } from '../../i18n/index.js';
 import { TICKET_MESSAGES } from './messages.js';
 
 
@@ -76,7 +76,7 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
   const word = t(buy ? 'word.BUY' : 'word.SELL');
   const explained = !ticket || ticket.review.gated || ticket.requirements.length > 0 || ticket.notes.length > 0; // the box above the fields: only when there is something to say
   const promised = Boolean(ticket) && !ticket.review.gated && !ticket.pending;
-  const lotHint = lotSize === null ? t('ticket.lotUnknown') : `${t('ticket.lot', { size: lotSize })}${figures?.lotExample ? ` ${figures.lotExample}` : ''}`;
+  const lotHint = lotSize === null ? t('ticket.lotUnknown') : sentences(t('ticket.lot', { size: lotSize }), figures?.lotExample);
 
   return (
     <section aria-labelledby="order-panel-title" className="min-w-0 rounded-card bg-panel p-5 sm:p-8">
@@ -93,7 +93,7 @@ export function OrderTicket({ symbol, lotSize = null, figures = null, ticket = n
             <div>
               <p className="font-bold text-ink">{t('ticket.missing')}</p>
               <ul className="mt-1 list-disc pl-5">
-                {ticket.requirements.map((item) => <li key={item}>{item}</li>)}
+                {ticket.requirements.map((item) => <li key={item}>{item}<span className="sr-only">.</span></li>)}
               </ul>
             </div>
           ) : null}

@@ -1,4 +1,5 @@
 import { Link, Navigate, useOutletContext } from 'react-router';
+import { BalancePrivacy } from '../BalancePrivacy.jsx';
 import { DashboardPage } from '../../features/dashboard/DashboardPage.jsx';
 import { DashboardLinkContext } from '../../features/dashboard/dashboardLinks.js';
 import { useDashboardData } from '../../features/dashboard/useDashboardData.js';
@@ -18,7 +19,7 @@ export function DashboardRoute() {
   if (accountsConfirmedEmpty(sections)) return <Navigate to="/onboarding" replace />;
   return (
     <DashboardLinkContext.Provider value={renderLink}>
-      <DashboardPage sections={sections} onAskAssistant={askAssistant} />
+      <BalancePrivacy><DashboardPage sections={sections} onAskAssistant={askAssistant} /></BalancePrivacy>
     </DashboardLinkContext.Provider>
   );
 }

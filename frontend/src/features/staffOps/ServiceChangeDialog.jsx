@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { FormField, ModalFrame, TextInput } from '../../components/index.js';
-import { useLanguage, useT } from '../../i18n/index.js';
+import { sentences, useLanguage, useT } from '../../i18n/index.js';
 import { Alert, AREA, DialogActions, RefusalAlert } from '../staff/StaffParts.jsx';
 import { OPS_MESSAGES } from './messages.js';
 import { switchWord } from './staffOpsModel.js';
@@ -26,8 +26,8 @@ export function ServiceChangeDialog({ serviceCode, action, allowed, submitting, 
   };
   return (
     <ModalFrame labelledBy={titleId} describedBy={descriptionId} returnFocusId={returnFocusId} onClose={onClose}>
-      <h2 id={titleId} tabIndex={-1} className="text-section font-bold text-ink">{label}?</h2>
-      <p id={descriptionId} className="text-body text-ink-2">{t(action === 'DISABLE' ? `effect.${serviceCode}` : 'effect.on')} {t('dialog.logged')}</p>
+      <h2 id={titleId} tabIndex={-1} className="outline-none text-section font-bold text-ink">{label}?</h2>
+      <p id={descriptionId} className="text-body text-ink-2">{sentences(t(action === 'DISABLE' ? `effect.${serviceCode}` : 'effect.on'), t('dialog.logged'))}</p>
       {!allowed ? <Alert>{t('dialog.notAllowed')}</Alert> : null}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">
         <FormField label={t('dialog.reason')} required error={problems.reason} hint={t('dialog.reasonHint')}>

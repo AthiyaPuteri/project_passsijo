@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Button, ErrorState, InlineNotice, LoadingState } from '../../components/index.js';
+import { useBackStep, useLeaveGuard } from '../../hooks/leaveGuard.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { ONBOARDING_MESSAGES } from './messages.js';
 import { RiskQuestion } from './RiskQuestion.jsx';
@@ -7,7 +8,7 @@ import { answeredCount, describeProgress } from './riskModel.js';
 
 /**
  * Step 2 of the onboarding: the risk profile (organism; prototype s11). The questions, their order and their options come from the SERVER (GET /risk-questionnaire); nothing is hardcoded and nothing is scored here: the server classifies the answers.
- * One question at a time with "Pertanyaan n dari N" and a progress bar; "Kembali" and "Lanjut" move through the questions and the answers stay while the step is mounted (in memory only: nothing is stored). "Lanjut" needs an answer to the question on screen;
+ * One question at a time with "Pertanyaan n dari N" and a progress bar; "Kembali" (also the browser's back button) and "Lanjut" move through the questions and the answers stay while the step is mounted (in memory only: nothing is stored). "Lanjut" needs an answer to the question on screen;
  * the last question has "Kirim jawaban", the only moment anything is sent, and it needs every question answered. When the question changes, focus moves to its heading. The step says plainly that the answers are sent at the end.
  *
  * @param {object} props
@@ -29,6 +30,8 @@ export function RiskStep({ questionnaireStatus, errorMessage = null, onReload, q
   const firstRender = useRef(true);
   const t = useT(ONBOARDING_MESSAGES);
   const language = useLanguage();
+  useBackStep(status === 'submitting' ? () => {} : index > 0 ? () => onGoTo(index - 1) : null);
+  useLeaveGuard(status === 'submitting' ? 'sending' : Object.keys(answers).length > 0 ? 'reload' : null);
   useEffect(() => {
     if (firstRender.current) {
       firstRender.current = false;
@@ -58,7 +61,7 @@ export function RiskStep({ questionnaireStatus, errorMessage = null, onReload, q
   const nextDisabled = chosen === undefined;
 
   return (
-    <section aria-labelledby={sectionId} className="mo-enter rounded-[40px] border border-line bg-panel p-6 sm:p-10">
+    <section aria-labelledby={sectionId} className="mo-enter rounded-card border border-line bg-panel p-6 sm:p-10">
       <h2 id={sectionId} className="sr-only">{t('risk.title')}</h2>
       <p className="text-body text-ink-2">{progress.label}</p>
       <div role="progressbar" aria-label={t('risk.progressLabel')} aria-valuemin={1} aria-valuemax={questions.length} aria-valuenow={index + 1} aria-valuetext={progress.label} className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-line">

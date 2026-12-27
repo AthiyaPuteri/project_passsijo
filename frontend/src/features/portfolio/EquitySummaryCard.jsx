@@ -1,4 +1,4 @@
-import { Button, MoneyText, Reveal } from '../../components/index.js';
+import { Button, EquityHead, Reveal } from '../../components/index.js';
 import { CardState } from './CardState.jsx';
 import { PortfolioCard } from './PortfolioCard.jsx';
 import { PortfolioMetric } from './PortfolioMetric.jsx';
@@ -12,7 +12,7 @@ import { PORTFOLIO_MESSAGES } from './messages.js';
  * contract's formula, a read that did not answer) are shown only when the caller has them. The percentage return has no row: this app does not read it yet (docs/backend-dependencies.md, PRT-08). Without data of its own the
  * card says so (loading, failed with its retry, or no source).
  *
- * @param {{ section: { status: string, data: null | { totalEquity: string | null, formulaNote?: string | null, notes?: string[], partial?: { performanceMissing: boolean, cashMissing: boolean },
+ * @param {{ section: { status: string, data: null | { totalEquity: string | null, netProfitLoss: string | null, asOf: string | null, formulaNote?: string | null, notes?: string[], partial?: { performanceMissing: boolean, cashMissing: boolean },
  *   cash: { settled: string | null, buyingPower: string | null, withdrawable: string | null },
  *   stocks: { marketValue: string | null, payableUnsettled: string | null, receivableUnsettled: string | null },
  *   profitLoss: { unrealized: string | null, realized: string | null }, readsDiffer?: boolean }, reload?: () => void } }} props
@@ -23,14 +23,13 @@ export function EquitySummaryCard({ section }) {
   const notes = equity ? [...(equity.notes ?? []), ...(equity.partial?.performanceMissing ? [t('equity.performanceMissing')] : []), ...(equity.partial?.cashMissing ? [t('equity.cashMissing')] : [])] : [];
   return (
     <PortfolioCard labelledBy="ekuitas-title" className="flex flex-col">
-      <h2 id="ekuitas-title" className="text-label font-normal text-ink-2">{t('equity.title')}</h2>
+      <EquityHead id="ekuitas-title" equity={section.status === 'ready' ? equity : null} />
       <Reveal status={section.status}>
         {section.status !== 'ready' ? (
           <CardState section={section} loadingLabel={t('equity.loading')} skeleton={{ shape: 'figure', rows: 6 }} unavailableText={t('equity.unavailable')} title={t('equity.error')} />
         ) : (
           <>
-            <p className="mt-3"><MoneyText value={equity.totalEquity} size="display" className="max-[359px]:text-[22px] max-[359px]:leading-8" /></p>
-            {equity.formulaNote ? <p className="mt-2 text-label text-ink-2">{equity.formulaNote}</p> : null}
+            {equity.formulaNote ? <p className="text-label text-ink-2">{equity.formulaNote}</p> : null}
             {notes.map((note) => <p key={note} role="note" className="mt-2 rounded-md bg-warning-soft px-4 py-2 text-label text-warning">{note}</p>)}
             {equity.readsDiffer ? <p role="note" className="mt-2 rounded-md bg-warning-soft px-4 py-2 text-label text-warning">{t('equity.readsDiffer')}</p> : null}
             {section.reload && (equity.readsDiffer || equity.partial?.performanceMissing || equity.partial?.cashMissing) ? <div className="mt-1"><Button variant="link" onClick={section.reload}>{t('reload')}</Button></div> : null}

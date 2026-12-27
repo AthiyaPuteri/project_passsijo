@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef } from 'react';
 import { Button, FormField, InlineNotice } from '../../components/index.js';
+import { useDraftGuard } from '../../hooks/leaveGuard.js';
 import { useT } from '../../i18n/index.js';
 import { SUPPORT_MESSAGES } from './messages.js';
 import { SupportCard } from './SupportCard.jsx';
@@ -21,6 +22,7 @@ export function SupportReplyForm({ reply }) {
   const statusId = useId();
   const t = useT(SUPPORT_MESSAGES);
   const submitting = phase === 'submitting';
+  useDraftGuard(text); // here, not in the hook: a case that was finished meanwhile has no form, and nothing to go on writing
 
   useEffect(() => {
     if (focusSeq > 0 && errors.body) box.current?.focus();

@@ -15,7 +15,7 @@ describe('DocumentsPage (presentation: draws what it is given)', () => {
     render(<DocumentsPage {...props()} />);
     expect(screen.getByRole('heading', { name: 'Dokumen', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Akun yang ditampilkan' })).toHaveTextContent('Run 2, aktif sejak 1 Des 2026');
-    expect(screen.getByText('Setiap halaman PDF bertanda SIMULASI.')).toBeInTheDocument();
+    expect(screen.getByText('Setiap halaman PDF bertanda SIMULASI')).toBeInTheDocument();
     for (const name of ['Dokumen', 'Run', 'Dibuat', 'Status', 'Aksi']) expect(screen.getByRole('columnheader', { name })).toBeInTheDocument();
   });
 
@@ -41,10 +41,10 @@ describe('DocumentsPage (presentation: draws what it is given)', () => {
   it('the tabs name the type that is chosen, and choosing another calls back', async () => {
     const p = props({ type: 'MONTHLY_STATEMENT' });
     render(<DocumentsPage {...p} />);
-    expect(screen.getByText('Laporan bulanan', { selector: '[aria-current="true"]' })).toBeInTheDocument();
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Konfirmasi transaksi' }));
+    expect(screen.getByText('Laporan', { selector: '[aria-current="true"]' })).toBeInTheDocument();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Konfirmasi' }));
     expect(p.onTypeChange).toHaveBeenCalledExactlyOnceWith('TRADE_CONFIRMATION');
-    await userEvent.setup().click(screen.getByRole('button', { name: 'Laporan bulanan' }));
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Laporan' }));
     expect(p.onTypeChange).toHaveBeenCalledTimes(1); // the chosen tab asks for nothing again
   });
 
@@ -58,7 +58,7 @@ describe('DocumentsPage (presentation: draws what it is given)', () => {
     expect(retry).toHaveBeenCalled();
     const p = props({ list: { status: 'empty', reason: 'filtered', data: null }, type: 'MONTHLY_STATEMENT', downloads: { busyId: null, notice: { tone: 'error', text: 'File dokumen sedang tidak tersedia. Coba lagi nanti.' }, download: vi.fn(), clearNotice: vi.fn() } });
     rerender(<DocumentsPage {...p} />);
-    expect(screen.getByText('Tidak ada dokumen untuk jenis ini.')).toBeInTheDocument();
+    expect(screen.getByText('Tidak ada dokumen untuk jenis ini')).toBeInTheDocument();
     expect(screen.getByRole('alert')).toHaveTextContent('Gagal: File dokumen sedang tidak tersedia');
     await userEvent.setup().click(screen.getByRole('button', { name: 'Tampilkan semua dokumen' }));
     expect(p.onTypeChange).toHaveBeenCalledWith(null);

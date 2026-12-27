@@ -26,7 +26,7 @@ export function ActivationStep({ mode, application, account, cash, notice, onRec
   const language = useLanguage();
   if (mode === 'activated' && account !== null) {
     return (
-      <section aria-labelledby={headingId} className="mo-enter rounded-[40px] border border-line bg-panel p-6 sm:p-10">
+      <section aria-labelledby={headingId} className="mo-enter rounded-card border border-line bg-panel p-6 sm:p-10">
         <StatusBadge tone="aktif">{t('activate.badge')}</StatusBadge>
         <h2 id={headingId} className="mt-3 text-section text-ink">{t('activate.title')}</h2>
         <p className="mt-2 text-body text-ink-2">{t('activate.lead')}</p>
@@ -60,7 +60,7 @@ export function ActivationStep({ mode, application, account, cash, notice, onRec
   }
   if (mode === 'pending') {
     return (
-      <section aria-labelledby={headingId} className="mo-enter rounded-[40px] border border-line bg-panel p-6 sm:p-10">
+      <section aria-labelledby={headingId} className="mo-enter rounded-card border border-line bg-panel p-6 sm:p-10">
         <StatusBadge tone="menunggu">{describeApplicationStatus(application?.status, language)}</StatusBadge>
         <h2 id={headingId} className="mt-3 text-section text-ink">{t('pending.title')}</h2>
         <p className="mt-2 text-body text-ink-2">{t('pending.lead')}</p>
@@ -71,7 +71,7 @@ export function ActivationStep({ mode, application, account, cash, notice, onRec
     );
   }
   return (
-    <section aria-labelledby={headingId} className="mo-enter rounded-[40px] border border-line bg-panel p-6 sm:p-10">
+    <section aria-labelledby={headingId} className="mo-enter rounded-card border border-line bg-panel p-6 sm:p-10">
       <h2 id={headingId} className="text-section text-ink">{t('approved.title')}</h2>
       <p className="mt-2 text-body text-ink-2">{t('approved.lead')}</p>
       {notice ? <InlineNotice className="mt-4" tone={notice.tone} action={notice.recheck ? { label: t('recheck'), onClick: onRecheck } : undefined}>{notice.text}</InlineNotice> : <div className="mt-4"><Button variant="secondary" onClick={onRecheck}>{t('recheck')}</Button></div>}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -12,6 +12,7 @@ import { resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
 import { CUSTOMER } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
 import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
+import { resetTransferForTests } from './useTransfer.js';
 
 /**
  * "Dana virtual" (/app/funding) through the real route, the hooks, the guarded transport and the demo mock API (mocks/transferWrites.js). The demo run 2 starts with Rp4.992.500,00 settled and Rp3.427.155,50 withdrawable.
@@ -27,6 +28,7 @@ beforeEach(() => {
   resetAuthStoreForTests();
   resetWorkspaceStoreForTests();
   resetScenario();
+  resetTransferForTests();
   vi.stubEnv('VITE_API_MODE', 'mock');
   mockAuth.resetAuthMock({ now: Date.now() });
   posts = [];
@@ -43,9 +45,18 @@ afterEach(() => {
 const balance = () => within(screen.getByRole('region', { name: 'Saldo kas' }));
 const history = () => within(screen.getByRole('region', { name: 'Riwayat dana' }));
 const amount = () => screen.getByRole('textbox', { name: /Jumlah \(Rp\)/ });
+const REVIEW = { 'Tambah dana virtual': 'Tinjau tambah dana', 'Tarik dana virtual': 'Tinjau tarik dana' };
+/** The review, the second consent, then the send button. */
+const agreeAndSend = async (user, name) => {
+  await user.click(screen.getByRole('button', { name: REVIEW[name] }));
+  const review = within(screen.getByRole('dialog', { name: REVIEW[name] }));
+  expect(review.getByRole('button', { name })).toBeDisabled();
+  await user.click(review.getByRole('checkbox', { name: /^Saya setuju/ }));
+  await user.click(review.getByRole('button', { name }));
+};
 const ready = async () => {
   await screen.findByText('Rp4.992.500,00', {}, { timeout: 3000 });
-  await screen.findByText('Belum ada tambah atau tarik dana di run ini.');
+  await screen.findByText('Belum ada tambah atau tarik dana di run ini');
 };
 
 describe('switched off (the default)', () => {
@@ -54,11 +65,11 @@ describe('switched off (the default)', () => {
     renderApp('/app/funding', { user: CUSTOMER });
     expect(screen.getByRole('heading', { level: 1, name: 'Dana virtual' })).toBeInTheDocument();
     await ready();
-    expect(screen.getByText('Tambah dan tarik dana dimatikan di versi ini.')).toBeInTheDocument();
+    expect(screen.getByText('Tambah dan tarik dana dimatikan di versi ini')).toBeInTheDocument();
     expect(amount()).toBeDisabled();
-    const send = screen.getByRole('button', { name: 'Tambah dana virtual' });
-    expect(send).toBeDisabled();
-    await user.click(send);
+    const review = screen.getByRole('button', { name: 'Tinjau tambah dana' });
+    expect(review).toBeDisabled();
+    await user.click(review);
     expect(posts).toEqual([]);
   });
 });
@@ -71,9 +82,15 @@ describe('switched on (VITE_ENABLE_TRANSFERS=true)', () => {
     renderApp('/app/funding', { user: CUSTOMER });
     await ready();
     await user.click(screen.getByRole('button', { name: 'Rp1.000.000' }));
-    expect(screen.getByText('Setelah ditambah, kas tersedia menjadi Rp5.992.500,00.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Tambah dana virtual' }));
-    expect(await screen.findByText('Dana virtual Rp1.000.000,00 sudah ditambahkan.')).toBeInTheDocument();
+    expect(screen.getByText('Setelah ditambah, kas settle menjadi Rp5.992.500,00')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tinjau tambah dana' }));
+    const review = screen.getByRole('dialog', { name: 'Tinjau tambah dana' });
+    expect(review).toHaveTextContent(/JumlahRp1\.000\.000,00.*Kas sekarangRp4\.992\.500,00.*Kas setelahnyaRp5\.992\.500,00/);
+    expect(within(review).getByRole('checkbox')).toHaveAccessibleName('Saya setuju menambah Rp1.000.000,00 uang virtual');
+    await user.click(within(review).getByRole('button', { name: 'Ubah jumlah' }));
+    expect(amount()).toHaveValue('1.000.000');
+    await agreeAndSend(user, 'Tambah dana virtual');
+    expect(await screen.findByText('Dana virtual Rp1.000.000,00 sudah ditambahkan')).toBeInTheDocument();
     await waitFor(() => expect(balance().getByText('Rp5.992.500,00')).toBeInTheDocument());
     const rows = await history().findAllByRole('listitem');
     expect(rows).toHaveLength(1);
@@ -89,13 +106,14 @@ describe('switched on (VITE_ENABLE_TRANSFERS=true)', () => {
     await ready();
     expect(screen.getByRole('radio', { name: 'Tarik dana' })).toBeChecked();
     await user.type(amount(), '5.000.000');
-    await user.click(screen.getByRole('button', { name: 'Tarik dana virtual' }));
-    expect(screen.getByText('Lebih besar dari yang bisa ditarik (Rp3.427.155,50).')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Tinjau tarik dana' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.getByText('Lebih besar dari yang bisa ditarik (Rp3.427.155,50)')).toBeInTheDocument();
     expect(posts).toEqual([]);
     await user.click(screen.getByRole('button', { name: 'Semua' }));
     expect(amount()).toHaveValue('3.427.155,50');
-    await user.click(screen.getByRole('button', { name: 'Tarik dana virtual' }));
-    expect(await screen.findByText('Dana virtual Rp3.427.155,50 sudah ditarik.')).toBeInTheDocument();
+    await agreeAndSend(user, 'Tarik dana virtual');
+    expect(await screen.findByText('Dana virtual Rp3.427.155,50 sudah ditarik')).toBeInTheDocument();
     await waitFor(() => expect(balance().getAllByText('Rp0,00').length).toBeGreaterThan(0));
     await user.click(screen.getByRole('radio', { name: 'Tambah dana' }));
     expect(currentLocation()).toBe('/app/funding');
@@ -106,7 +124,7 @@ describe('switched on (VITE_ENABLE_TRANSFERS=true)', () => {
     renderApp('/app/funding', { user: CUSTOMER });
     await ready();
     await user.type(amount(), '100.000.001');
-    await user.click(screen.getByRole('button', { name: 'Tambah dana virtual' }));
+    await agreeAndSend(user, 'Tambah dana virtual');
     expect(await screen.findByText('Melebihi batas tambah dana per hari (Rp100.000.000,00). Hari ini sudah ditambah Rp0,00.')).toBeInTheDocument();
     const rows = await history().findAllByRole('listitem');
     expect(rows[0]).toHaveTextContent(/Melebihi batas per hari.*Ditolak/);
@@ -119,22 +137,100 @@ describe('switched on (VITE_ENABLE_TRANSFERS=true)', () => {
     renderApp('/app/funding', { user: CUSTOMER });
     await ready();
     await user.type(amount(), '250.000');
-    await user.click(screen.getByRole('button', { name: 'Tambah dana virtual' }));
+    await agreeAndSend(user, 'Tambah dana virtual');
     expect(await screen.findByText(/belum pasti dananya sudah berpindah/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Kirim ulang' }));
-    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan.')).toBeInTheDocument();
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan')).toBeInTheDocument();
     expect(posts).toHaveLength(2);
     expect(posts[1].key).toBe(posts[0].key);
     expect(await history().findAllByRole('listitem')).toHaveLength(1);
+    expect(amount()).toHaveValue(''); // the amount is spent: one more click sends nothing
+  });
+
+  it('keeps the key when "Kirim ulang" only finds an expired sign-in', async () => {
+    const user = userEvent.setup();
+    const refuse = (status, code) => http.post('*/api/v1/accounts/:accountId/transfers', () => HttpResponse.json({ error: { code, message: 'x', details: [], requestId: 'r-1' } }, { status }), { once: true });
+    server.use(refuse(502, 'INTERNAL'), refuse(401, 'TOKEN_EXPIRED'));
+    renderApp('/app/funding', { user: CUSTOMER });
+    await ready();
+    await user.type(amount(), '250.000');
+    await agreeAndSend(user, 'Tambah dana virtual');
+    await user.click(await screen.findByRole('button', { name: 'Kirim ulang' }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    await user.click(await screen.findByRole('button', { name: 'Kirim ulang' }));
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan')).toBeInTheDocument();
+    expect(new Set(posts.map((post) => post.key)).size).toBe(1);
+  });
+
+  it('closing the notice of a lost answer and leaving the page keeps the key; the same amount again says that nothing moved twice', async () => {
+    const user = userEvent.setup();
+    server.use(http.post('*/api/v1/accounts/:accountId/transfers', async ({ request }) => {
+      await fetch(new Request(request.url, { method: 'POST', headers: request.headers, body: await request.clone().text() })); // the server did it, the answer was lost
+      return HttpResponse.json({ error: { code: 'INTERNAL', message: 'x', details: [], requestId: 'r-1' } }, { status: 502 });
+    }, { once: true }));
+    renderApp('/app/funding', { user: CUSTOMER });
+    await ready();
+    await user.type(amount(), '250.000');
+    await agreeAndSend(user, 'Tambah dana virtual');
+    await screen.findByText(/belum pasti dananya sudah berpindah/);
+    await user.click(screen.getByRole('button', { name: 'Tutup' }));
+    await user.click(screen.getAllByRole('link', { name: 'Portofolio' })[0]);
+    await waitFor(() => expect(currentLocation()).toBe('/app/portfolio'));
+    await user.click((await screen.findAllByRole('link', { name: 'Tambah dana virtual' }, { timeout: 3000 }))[0]);
+    await waitFor(() => expect(amount()).toBeEnabled(), { timeout: 3000 });
+    await user.type(amount(), '250.000');
+    await agreeAndSend(user, 'Tambah dana virtual');
+    expect(await screen.findByText(/sudah ditambahkan pada pengiriman sebelumnya/)).toBeInTheDocument();
+    expect(new Set(posts.map((post) => post.key)).size).toBe(1);
+    expect(await history().findAllByRole('listitem')).toHaveLength(1);
+  });
+
+  it('every review asks for the consent again, and Enter in the form only opens the review', async () => {
+    const user = userEvent.setup();
+    renderApp('/app/funding', { user: CUSTOMER });
+    await ready();
+    await user.type(amount(), '250.000{Enter}');
+    await user.click(screen.getByRole('checkbox'));
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.type(amount(), '{Enter}');
+    expect(screen.getByRole('checkbox')).not.toBeChecked();
+    expect(posts).toEqual([]);
+  });
+
+  it('the review stays while a transfer is being sent, also for the back button and Escape; then the back button leaves the page', async () => {
+    const user = userEvent.setup();
+    let answer;
+    const gate = new Promise((resolve) => { answer = resolve; });
+    server.use(http.post('*/api/v1/accounts/:accountId/transfers', async () => { await gate; }, { once: true })); // then the demo server answers
+    const { router } = renderApp('/app/portfolio', { user: CUSTOMER });
+    await user.click((await screen.findAllByRole('link', { name: 'Tambah dana virtual' }, { timeout: 3000 }))[0]);
+    await ready();
+    await user.type(amount(), '250.000');
+    await agreeAndSend(user, 'Tambah dana virtual');
+    await waitFor(() => expect(posts).toHaveLength(1));
+    await act(() => router.navigate(-1));
+    await user.keyboard('{Escape}');
+    expect(currentLocation()).toBe('/app/funding');
+    expect(within(screen.getByRole('dialog')).getByRole('button', { name: /Mengirim/ })).toBeInTheDocument();
+    const reload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(true); // a reload would lose the key of this transfer
+    answer();
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(posts).toHaveLength(1);
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(currentLocation()).toBe('/app/portfolio'));
   });
 
   it('is in English when the language is English', async () => {
     usePreferencesStore.getState().setPreferences({ language: 'en' });
     renderApp('/app/funding', { user: CUSTOMER });
     expect(screen.getByRole('heading', { level: 1, name: 'Virtual funds' })).toBeInTheDocument();
-    expect(await screen.findByText('Available cash', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await screen.findByText('Settled cash', {}, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Funds history' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'About virtual funds' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Add virtual funds' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Review top-up' })).toBeInTheDocument();
   });
 });

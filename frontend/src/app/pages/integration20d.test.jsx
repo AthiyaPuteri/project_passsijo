@@ -152,7 +152,7 @@ describe('COMMUNITY: feed to post to profile as one journey, with the identity c
     await userEvent.clear(box);
     await userEvent.type(box, 'Sudah saya ubah.');
     await press('Simpan perubahan');
-    expect(await screen.findByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(await screen.findByText('Perubahan tersimpan')).toBeInTheDocument();
     const mine = within(screen.getByRole('article', { name: 'Balasan nomor 303' }));
     expect(mine.getByText('Sudah saya ubah.')).toBeInTheDocument();
     // nobody else's reply can be changed
@@ -177,10 +177,10 @@ describe('COMMUNITY: feed to post to profile as one journey, with the identity c
     server.use(http.get(apiPath('/posts/:postId/revisions'), ({ params }) => HttpResponse.json({ postId: Number(params.postId), currentRevisionNo: 2, data: [] })));
     open('/app/community/posts/203');
     await press('Lihat riwayat revisi');
-    expect(await screen.findByText('Belum ada revisi yang bisa ditampilkan.')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada revisi yang bisa ditampilkan')).toBeInTheDocument();
     act(() => { useAuthStore.getState().clearSession(); useAuthStore.getState().setSession(sessionOf({ ...CUSTOMER, userId: 1 }, { accessToken: issuedTokenForSwitch() })); });
     expect(await screen.findByRole('button', { name: 'Lihat riwayat revisi' })).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByText('Belum ada revisi yang bisa ditampilkan.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Belum ada revisi yang bisa ditampilkan')).not.toBeInTheDocument();
   });
 
   it('profile: follow and unfollow, then block with its confirmation; each is one write by the signed-in customer', async () => {
@@ -227,7 +227,7 @@ describe('COMMUNITY: a write whose outcome is not known is never turned into a f
     await type();
     const button = screen.getByRole('button', { name: 'Posting' });
     act(() => { button.click(); button.click(); });
-    await screen.findByText('Postingan Anda sudah terbit.');
+    await screen.findByText('Postingan Anda sudah terbit');
     expect(posts('/posts')).toHaveLength(1);
     await type();
     await press('Posting');

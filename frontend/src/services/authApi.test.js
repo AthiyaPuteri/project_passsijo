@@ -70,7 +70,7 @@ describe('login', () => {
     const failure = await api.login({ username: 'raka_demo', password: 'wrong' }).catch((e) => e);
     expect(failure).toBeInstanceOf(AppError);
     expect(failure).toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS', requestId: expect.any(String) });
-    expect(describeAuthError(failure).message).toBe('Nama pengguna atau sandi tidak cocok.');
+    expect(describeAuthError(failure).message).toBe('Nama pengguna atau sandi tidak cocok');
   });
 
   it('429 carries Retry-After', async () => {

@@ -20,7 +20,7 @@ describe('NewRunDialog (FigCraft s42), Batch 15c: what it says', () => {
     show('confirm');
     const dialog = screen.getByRole('dialog', { name: 'Mulai run baru?' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
-    expect(dialog).toHaveAccessibleDescription('Run 2 ditutup dan run baru dibuka untuk akun ini.');
+    expect(dialog).toHaveAccessibleDescription('Run 2 ditutup dan run baru dibuka untuk akun ini');
     expect(within(dialog).getByText('Run yang ditutup')).toBeInTheDocument();
     expect(within(dialog).getByText('Run yang ditutup').nextSibling).toHaveTextContent(/^Run 2, sejak 1 Des 2026/);
     expect(within(dialog).getByText('Riwayat run lama').nextSibling).toHaveTextContent('Tetap tersimpan');
@@ -54,7 +54,7 @@ describe('NewRunDialog (FigCraft s42), Batch 15c: what it says', () => {
 
   it('a run whose number is not known is called just "Run", never by its internal id', () => {
     show('confirm', { nameOf: undefined });
-    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Run ditutup dan run baru dibuka untuk akun ini.');
+    expect(screen.getByRole('dialog')).toHaveAccessibleDescription('Run ditutup dan run baru dibuka untuk akun ini');
     expect(document.body.textContent).not.toMatch(/402/);
   });
 

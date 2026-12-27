@@ -134,7 +134,7 @@ export function CommunityPage({ filters, onFilter, onPageChange, me, topics, fee
                 onSend={write}
                 onUpload={actions.upload}
                 avatar={<ProfileAvatar name={me.data?.displayName} size="post" />}
-                prompt={me.data?.displayName ? t('prompt', { name: me.data.displayName.split(' ')[0] }) : undefined}
+                prompt={t('writePost')}
               />
             ) : null}
           </section>

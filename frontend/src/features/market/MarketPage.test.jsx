@@ -23,7 +23,7 @@ describe('Pasar follows the FigCraft frame (prototype "Pasar")', () => {
     show();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(screen.getByRole('heading', { level: 1, name: 'Pasar' })).toBeInTheDocument();
-    expect(screen.getByText('Instrumen sintetis di pasar simulasi BIONS.')).toBeInTheDocument();
+    expect(screen.getByText('Instrumen sintetis di pasar simulasi BIONS')).toBeInTheDocument();
     const box = screen.getByRole('group', { name: 'Akun yang ditampilkan' });
     expect(within(box).getByText('Akun simulasi utama')).toBeInTheDocument();
     expect(within(box).queryByRole('button')).not.toBeInTheDocument();
@@ -93,7 +93,7 @@ describe('Pasar follows the FigCraft frame (prototype "Pasar")', () => {
 
   it('the table scrolls inside a keyboard-reachable region with a name; it does not widen the page', () => {
     show();
-    const region = within(card('Daftar saham')).getByRole('region', { name: 'Tabel daftar saham, dapat digeser ke samping' });
+    const region = within(card('Daftar saham')).getByRole('region', { name: 'Tabel daftar saham' });
     expect(region).toHaveAttribute('tabindex', '0');
     expect(region.className).toMatch(/overflow-x-auto/);
     expect(within(region).getByRole('table').className).toMatch(/whitespace-nowrap/);
@@ -195,7 +195,7 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
     failed.data.quotes = quotes({ failed: 1 });
     show({ list: failed });
     expect(within(within(card('Daftar saham')).getByRole('row', { name: /AAA-1/ })).queryByText('Memuat harga')).not.toBeInTheDocument();
-    expect(screen.getByText('Harga 1 saham di halaman ini belum dapat dimuat.')).toBeInTheDocument();
+    expect(screen.getByText('Harga 1 saham di halaman ini belum dapat dimuat')).toBeInTheDocument();
   });
 
   it('prices that failed offer one retry of the prices; the rest of the page stays', async () => {
@@ -203,7 +203,7 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
     const list = listOf();
     list.data.quotes = quotes({ failed: 7, retry });
     show({ list });
-    expect(screen.getByText('Harga semua saham di halaman ini belum dapat dimuat.')).toBeInTheDocument();
+    expect(screen.getByText('Harga semua saham di halaman ini belum dapat dimuat')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Coba lagi' }));
     expect(retry).toHaveBeenCalledOnce();
     expect(within(card('Daftar saham')).getAllByRole('row')).toHaveLength(8);
@@ -230,12 +230,12 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
 
   it('an empty catalog and a page beyond the last are told apart; the second offers the first page', async () => {
     const { unmount } = show({ list: { status: 'empty', reason: 'catalog', data: null, retry: vi.fn() } });
-    expect(screen.getByText('Belum ada saham yang dapat ditampilkan.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada saham yang dapat ditampilkan')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Ke halaman pertama' })).not.toBeInTheDocument();
     unmount();
     const onPageChange = vi.fn();
     show({ list: { status: 'empty', reason: 'range', data: { ...listOf([]).data, page: 9, pageCount: 3, total: 25 }, retry: vi.fn() }, page: 9, onPageChange });
-    expect(screen.getByText('Halaman ini tidak berisi saham.')).toBeInTheDocument();
+    expect(screen.getByText('Halaman ini tidak berisi saham')).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Ke halaman pertama' }));
     expect(onPageChange).toHaveBeenCalledExactlyOnceWith(1);
   });
@@ -252,7 +252,7 @@ describe('Pasar says what each read is doing (Batch 10b)', () => {
     expect(within(card('Daftar saham')).getByRole('table')).toBeInTheDocument();
     view.unmount();
     show({ indices: { status: 'empty', data: { indices: [] } } });
-    expect(screen.getByText('Belum ada indeks untuk ditampilkan.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada indeks untuk ditampilkan')).toBeInTheDocument();
   });
 
   it('without a known account there is no account box; the hero is otherwise the same', () => {

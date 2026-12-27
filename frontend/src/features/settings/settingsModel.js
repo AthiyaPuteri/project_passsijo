@@ -130,7 +130,7 @@ export function summarizeChannels(preferences, language = 'id') {
       tone = 'netral';
     } else {
       status = say('channel.some', { on: enabled, total: deliverable.length });
-      tone = 'menunggu';
+      tone = 'netral';
     }
     return { id: channel.id, label: say(`channel.${channel.id}`), status, tone, locked, total: deliverable.length };
   });

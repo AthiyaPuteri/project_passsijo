@@ -144,7 +144,7 @@ describe('opening a case: the happy path', () => {
     fill();
     await user.click(sendButton());
     await screen.findByRole('heading', { level: 1, name: SUBJECT });
-    await user.click(screen.getByRole('link', { name: '← Kembali ke Bantuan' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Bantuan' }));
     const list = await screen.findByRole('list', { name: /Pertanyaan saya/ });
     expect(within(list).getAllByRole('article')[0]).toHaveTextContent(SUBJECT);
     expect(within(list).getAllByRole('article')).toHaveLength(3);
@@ -163,21 +163,57 @@ describe('opening a case: the happy path', () => {
   });
 });
 
+describe('leaving Bantuan with an unsent question', () => {
+  const away = async (user) => {
+    await user.click(screen.getAllByRole('link', { name: 'Pasar' })[0]);
+    await waitFor(() => expect(location()).toBe('/app/market'));
+    await user.click(screen.getByRole('button', { name: 'Menu akun' }));
+    await user.click(await screen.findByRole('link', { name: 'Bantuan' }));
+    await screen.findByRole('form', { name: 'Kirim pertanyaan' }, FIRST_RENDER_WAIT);
+  };
+
+  it('the text is still there', async () => {
+    const user = userEvent.setup();
+    await openSupport();
+    fill();
+    await away(user);
+    expect(field(/Pesan/)).toHaveValue(MESSAGE);
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it('left while it is being sent: the outcome is unclear, so it can not be sent again before a check', async () => {
+    const user = userEvent.setup();
+    let answer;
+    const gate = new Promise((resolve) => { answer = resolve; });
+    server.use(http.post('*/api/v1/support/cases', async () => { await gate; return ERR(503, 'X'); }));
+    await openSupport();
+    fill();
+    await user.click(sendButton());
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    await away(user);
+    answer(); // nobody on this page hears it
+    expect(field(/Pesan/)).toHaveValue(MESSAGE);
+    await user.click(sendButton());
+    expect(posts()).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Periksa daftar pertanyaan' })).toBeInTheDocument();
+  });
+});
+
 describe('opening a case: the check, the fields, duplicate sends', () => {
   it('a refused check names every field, sends NOTHING, keeps what was typed and moves focus to the first problem; typing clears that field\'s message', async () => {
     const user = userEvent.setup();
     await openSupport();
     fireEvent.change(field(/Judul/), { target: { value: 'abc' } });
     await user.click(sendButton());
-    expect(await within(form()).findByText('Pilih topik pertanyaan.')).toBeInTheDocument();
-    expect(within(form()).getByText('Judul minimal 5 karakter.')).toBeInTheDocument();
-    expect(within(form()).getByText('Tulis pesan Anda.')).toBeInTheDocument();
+    expect(await within(form()).findByText('Pilih topik pertanyaan')).toBeInTheDocument();
+    expect(within(form()).getByText('Judul minimal 5 karakter')).toBeInTheDocument();
+    expect(within(form()).getByText('Tulis pesan Anda')).toBeInTheDocument();
     expect(field(/Topik/)).toHaveFocus();
     expect(field(/Judul/)).toHaveValue('abc');
     expect(field(/Judul/)).toHaveAttribute('aria-invalid', 'true');
     expect(posts()).toEqual([]);
     await user.type(field(/Judul/), 'de');
-    expect(within(form()).queryByText('Judul minimal 5 karakter.')).not.toBeInTheDocument();
+    expect(within(form()).queryByText('Judul minimal 5 karakter')).not.toBeInTheDocument();
   });
 
   it('too long: a subject of 401 characters, a message of 4,001, and a message that is short in characters but over 4,000 BYTES (emoji) are refused with their own words', async () => {
@@ -213,7 +249,7 @@ describe('opening a case: the check, the fields, duplicate sends', () => {
     await screen.findByRole('heading', { level: 1, name: SUBJECT });
     expect(posts()).toHaveLength(1);
     const user2 = userEvent.setup();
-    await user2.click(screen.getByRole('link', { name: '← Kembali ke Bantuan' }));
+    await user2.click(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Bantuan' }));
     expect(await screen.findAllByRole('article')).toHaveLength(1);
   });
 
@@ -268,7 +304,7 @@ describe('opening a case: a write that was not answered (D-S3: no replay, honest
     expect(posts()).toHaveLength(1);
     expect(location()).toBe('/app/support');
     expect(sendButton()).toBeDisabled();
-    expect(sendButton()).toHaveAccessibleDescription('Periksa daftar pertanyaan dulu sebelum mengirim lagi.');
+    expect(sendButton()).toHaveAccessibleDescription('Periksa daftar pertanyaan dulu sebelum mengirim lagi');
     fireEvent.submit(form());
     await act(async () => { await delay(100); });
     expect(posts()).toHaveLength(1);
@@ -486,7 +522,7 @@ describe('replying', () => {
   it('a RESOLVED case shows NO reply form and no way to reply, close or reopen; a notice says why; and nothing can be sent', async () => {
     await openCase(1);
     expect(screen.queryByRole('form', { name: 'Balas' })).not.toBeInTheDocument();
-    expect(main()).toHaveTextContent('Pertanyaan yang sudah selesai tidak menerima balasan baru.');
+    expect(main()).toHaveTextContent('Pertanyaan yang sudah selesai tidak menerima balasan baru');
     expect(within(main()).queryAllByRole('textbox')).toEqual([]);
     expect(within(main()).queryByRole('button', { name: /tutup|buka kembali|prioritas|hapus|lampir|unggah|kirim balasan/i })).not.toBeInTheDocument();
     expect(posts()).toEqual([]);
@@ -515,11 +551,11 @@ describe('replying', () => {
     const user = userEvent.setup();
     await openCase();
     await user.click(replyButton());
-    expect(await screen.findByText('Tulis balasan Anda.')).toBeInTheDocument();
+    expect(await screen.findByText('Tulis balasan Anda')).toBeInTheDocument();
     expect(textbox()).toHaveFocus();
     fireEvent.change(textbox(), { target: { value: '   \n  ' } });
     await user.click(replyButton());
-    expect(screen.getByText('Tulis balasan Anda.')).toBeInTheDocument();
+    expect(screen.getByText('Tulis balasan Anda')).toBeInTheDocument();
     fireEvent.change(textbox(), { target: { value: 'x'.repeat(4001) } });
     await user.click(replyButton());
     expect(await screen.findByText(/Balasan terlalu panjang/)).toBeInTheDocument();
@@ -533,7 +569,7 @@ describe('replying', () => {
     resolveSupportCaseFor(1, 2, 'Sudah kami selesaikan.');
     await user.type(textbox(), 'Balasan yang terlambat');
     await user.click(replyButton());
-    expect(await screen.findByText('Pertanyaan yang sudah selesai tidak menerima balasan baru.')).toBeInTheDocument();
+    expect(await screen.findByText('Pertanyaan yang sudah selesai tidak menerima balasan baru')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Balas' })).not.toBeInTheDocument());
     expect(main()).toHaveTextContent('Selesai');
     expect(posts().map((request) => request.path)).toEqual(['/support/cases/2/messages']); // no POST /support/cases

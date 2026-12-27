@@ -203,7 +203,7 @@ describe('E6: no account, or an account without a run', () => {
   it('no account: the page says so, and no private request is sent', async () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [] })));
     renderApp('/app/portfolio', { user: CUSTOMER });
-    expect(await screen.findByText('Belum ada akun simulasi.')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada akun simulasi')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Portofolio' })).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(scoped()).toEqual([]);
@@ -212,7 +212,7 @@ describe('E6: no account, or an account without a run', () => {
   it('an account without a run: the page says there is no run, and nothing keeps loading', async () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [{ ...ACCOUNTS[0], activeRun: null }] })));
     renderApp('/app/portfolio', { user: CUSTOMER });
-    expect(await screen.findByText('Belum ada run simulasi aktif.')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada run simulasi aktif')).toBeInTheDocument();
     expect(screen.queryByText(/Memuat/)).not.toBeInTheDocument();
     expect(scoped()).toEqual([]);
   });
@@ -251,7 +251,7 @@ describe('E8: an answer that says it is about another run is not shown', () => {
     wrongRun.add('1/2');
     renderApp('/app/portfolio', { user: CUSTOMER });
     await shown('Total ekuitas', rupiah(cashOf(1, 2))); // from the performance read
-    expect(within(card('Total ekuitas')).getByText('Rincian kas belum dapat dimuat.')).toBeInTheDocument();
+    expect(within(card('Total ekuitas')).getByText('Rincian kas belum dapat dimuat')).toBeInTheDocument();
     expect(within(card('Total ekuitas')).getByText('Kas settle').nextSibling).toHaveTextContent('Belum tersedia');
     expect(text()).not.toContain(rupiah(cashOf(1, 2) + 10));
     await holding('P1R2');

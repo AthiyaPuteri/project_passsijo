@@ -16,7 +16,7 @@ Frontend dibangun **mock-first**: UI dikerjakan lebih dulu dengan data dummy, in
 | Bahasa | JavaScript (ES6+) + JSX, tanpa TypeScript ([ADR 0003](docs/decisions/0003-javascript-instead-of-typescript.md)) | — |
 | Build/dev server | Vite | 8.4.2 |
 | Styling | Tailwind CSS v4 (`@tailwindcss/vite`) | 4.3.5 |
-| Routing | react-router (satu `BrowserRouter`) | 7.18.7 |
+| Routing | react-router (satu `createBrowserRouter`, untuk `useBlocker`) | 7.18.7 |
 | State | Zustand | 5.1.0 |
 | Lint | ESLint + react-hooks + react-refresh | 10.17.0 |
 | Test | Vitest + React Testing Library + user-event + jest-dom + jsdom | 5.1.2 |
@@ -112,8 +112,8 @@ Atau lewat alamat: `?mockScenario=slow`. Asumsi mock ada di [docs/mock-assumptio
 
 ```text
 src/
-  app/          # App, routes, providers, guards, routePolicy, layouts/, pages/ (Batch 7; BrowserRouter, react-router 7.18.7)
-  components/   # atoms/ molecules/ organisms/ (Batch 3; organisms juga state views, ComingSoon, ErrorBoundary di Batch 7); layout di app/layouts, halaman fitur di features/
+  app/          # App, routes, providers, guards, routePolicy, layouts/, pages/ (Batch 7; createBrowserRouter, react-router 7.18.7), LeaveGuard (tombol kembali dan teks yang belum terkirim)
+  components/   # atoms/ molecules/ organisms/ (Batch 3; organisms juga state views, ErrorBoundary di Batch 7); layout di app/layouts, halaman fitur di features/
   features/     # modul per fitur
   config.js     # konfigurasi environment tervalidasi (Batch 4)
   services/     # httpClient, appError, errorNormalizer, retryAfter, download (Batch 4); service fitur menyusul

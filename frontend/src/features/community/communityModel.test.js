@@ -29,10 +29,10 @@ describe('describeWritingProblem', () => {
   });
 
   it.each([
-    ['2026-12-12T03:00:00Z', 'Moderator membatasi akun Anda untuk menulis di komunitas sampai 12 Des 2026, 10.00 WIB.'],
-    [null, 'Moderator membatasi akun Anda untuk menulis di komunitas.'],
-    [undefined, 'Moderator membatasi akun Anda untuk menulis di komunitas.'],
-    ['besok', 'Moderator membatasi akun Anda untuk menulis di komunitas.'],
+    ['2026-12-12T03:00:00Z', 'Moderator membatasi akun Anda untuk menulis di komunitas sampai 12 Des 2026, 10.00 WIB'],
+    [null, 'Moderator membatasi akun Anda untuk menulis di komunitas'],
+    [undefined, 'Moderator membatasi akun Anda untuk menulis di komunitas'],
+    ['besok', 'Moderator membatasi akun Anda untuk menulis di komunitas'],
   ])('a restriction until %s', (until, words) => {
     expect(describeWritingProblem({ code: 'COMMUNITY_RESTRICTED', details: { fieldErrors: [], values: { until } } }, 'post')).toEqual({ form: words });
   });
@@ -45,7 +45,7 @@ describe('describeWritingProblem', () => {
 
 describe('what became of it', () => {
   it('published and held, for each kind', () => {
-    expect(describeSent({ status: 'PUBLISHED' }, 'reply')).toBe('Balasan Anda sudah terbit.');
+    expect(describeSent({ status: 'PUBLISHED' }, 'reply')).toBe('Balasan Anda sudah terbit');
     expect(describeSent({ status: 'HELD_FOR_REVIEW' }, 'post')).toMatch(/^Postingan Anda menunggu pemeriksaan moderator/);
     expect(describeSent({ status: 'HELD_FOR_REVIEW' }, 'edit')).toMatch(/^Perubahan tersimpan dan menunggu/);
   });
@@ -55,14 +55,14 @@ describe('what became of it', () => {
     expect(post('PUBLISHED')).toBeNull();
     expect(post('PUBLISHED', { action: 'KEEP', reason: 'Aman.' })).toBeNull();
     expect(post('PUBLISHED', { action: 'WARN', reason: 'Jaga bahasa.' })).toBe('Moderator memberi peringatan untuk postingan ini. Alasan moderator: Jaga bahasa.');
-    expect(post('HELD_FOR_REVIEW', { action: 'HIDE', reason: null })).toBe('Hanya Anda yang bisa melihat postingan ini sampai moderator selesai memeriksanya.');
+    expect(post('HELD_FOR_REVIEW', { action: 'HIDE', reason: null })).toBe('Hanya Anda yang bisa melihat postingan ini sampai moderator selesai memeriksanya');
     expect(post('REMOVED', { action: 'REMOVE', reason: 'Spam.' }, 201)).toBe('Hanya Anda yang masih bisa melihat balasan ini. Isinya tidak dapat diubah lagi. Alasan moderator: Spam.');
   });
 
   it('an empty feed is explained by what was asked for', () => {
     expect(describeEmptyFeed({ scope: 'following', topic: null }).title).toMatch(/Anda ikuti/);
     expect(describeEmptyFeed({ scope: 'following', topic: 'x' }).title).toMatch(/pilihan ini/);
-    expect(describeEmptyFeed({ scope: 'all', topic: null }).title).toBe('Belum ada postingan.');
+    expect(describeEmptyFeed({ scope: 'all', topic: null }).title).toBe('Belum ada postingan');
   });
 });
 

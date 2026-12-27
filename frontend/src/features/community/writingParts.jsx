@@ -50,7 +50,7 @@ export function AffiliationField({ draft, auto, hits, held }) {
   return (
     <fieldset aria-describedby={cx(`${id}-hint`, messageId)}>
       <legend className="text-label text-ink">{t('aff.label')}<RequiredMark /></legend>
-      <p id={`${id}-hint`} className="mt-1 text-caption text-ink-2">{t('aff.hint')}</p>
+      <p id={`${id}-hint`} className="mt-1 text-caption text-ink-2">{t('aff.hint')}{messageId ? <span className="sr-only">.</span> : null}</p>
       <div className="mt-2 flex flex-wrap gap-3">
         {OPTIONS.map((option) => (
           <label

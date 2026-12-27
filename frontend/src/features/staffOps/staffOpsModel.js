@@ -1,4 +1,4 @@
-import { translate, wordsIn } from '../../i18n/translate.js';
+import { sentences, translate, wordsIn } from '../../i18n/translate.js';
 import { formatInstant } from '../../utils/dates.js';
 import { OUTBOX_STATUSES, SERVICE_CODES } from '../../utils/staffOpsContract.js';
 import { canReplayOutbox, switchableServices } from '../../utils/staffOpsPermissions.js';
@@ -34,7 +34,7 @@ export function describeOpsRole(user, page, language = 'id', now = Date.now()) {
   const may = page === 'status' ? say(canReplayOutbox(user, now) ? 'role.replay' : 'role.noReplay')
     : switchable.length === SERVICE_CODES.length ? say('role.all')
       : switchable.length > 0 ? say('role.some', { services: switchable.map((code) => serviceWord(code, language)).join(', ') }) : say('role.noSwitch');
-  return `${say('role.is', { roles: roles.length > 0 ? roles.join(', ') : say('role.none') })} ${may}`;
+  return sentences(say('role.is', { roles: roles.length > 0 ? roles.join(', ') : say('role.none') }), may);
 }
 
 export function describeAge(seconds, language = 'id') {
@@ -50,7 +50,7 @@ export function describeLastChange(lastChange, language = 'id') {
   const say = wordsIn(OPS_MESSAGES, language);
   if (lastChange === null) return say('change.none');
   const since = say(`change.${lastChange.action === 'DISABLE' ? 'DISABLE' : 'ENABLE'}`, { at: formatInstant(lastChange.effectiveAt, { language }) });
-  return lastChange.expiresAt === null ? since : `${since} ${say('change.expires', { at: formatInstant(lastChange.expiresAt, { language }) })}`;
+  return sentences(since, lastChange.expiresAt !== null && say('change.expires', { at: formatInstant(lastChange.expiresAt, { language }) }));
 }
 
 const ISSUE_FIELD = Object.freeze({ ONLY_FOR_DISABLE: 'expiresAt', NOT_IN_FUTURE: 'expiresAt' });

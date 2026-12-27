@@ -107,7 +107,7 @@ function AccessTab({ document, canWrite, act, grantsRead, grant }) {
     <>
       <section aria-labelledby="research-who" className={`${CARD} flex flex-col gap-3`}>
         <CardHead icon="lock" id="research-who" title={t('who')} />
-        <p className="text-body text-ink"><span className="font-bold">{accessWord(document.accessClass, language)}.</span> {accessAbout(document.accessClass, language)}</p>
+        <p className="text-body text-ink"><span className="font-bold">{accessWord(document.accessClass, language)}.</span> {accessAbout(document.accessClass, language)}.</p>
         <p className="text-label text-ink-2">{t('who.allVersions')} {t('who.two')}</p>
       </section>
       <GrantsSection accessClass={document.accessClass} read={grantsRead} draft={grant.draft} onDraft={grant.onDraft} problems={act.problems} canWrite={canWrite} disabled={act.running !== null} onReview={grant.onReview} onRevoke={grant.onRevoke} />

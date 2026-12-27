@@ -7,6 +7,8 @@ const ready = (data) => ({ status: 'ready', data });
 
 export const SAMPLE_EQUITY = {
   totalEquity: '10492500.00',
+  netProfitLoss: '492500.00',
+  asOf: '2026-12-10T07:06:00Z',
   formulaNote: 'Kas + nilai saham + piutang jual − utang beli yang belum settle',
   notes: [],
   cash: { settled: '4992500.00', buyingPower: '4992500.00', withdrawable: '4992500.00' },

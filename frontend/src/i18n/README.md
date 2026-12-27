@@ -10,8 +10,8 @@ The screens are in Indonesian by default. A person picks English in the account 
    import { defineMessages } from '../../i18n/index.js';
 
    export const WATCHLIST_MESSAGES = defineMessages({
-     id: { title: 'Pantauan', count: '{count} saham', empty: 'Belum ada saham di daftar ini.' },
-     en: { title: 'Watchlists', count: ({ count }) => `${count} ${count === 1 ? 'stock' : 'stocks'}`, empty: 'No stocks on this list yet.' },
+     id: { title: 'Pantauan', count: '{count} saham', empty: 'Belum ada saham di daftar ini' },
+     en: { title: 'Watchlists', count: ({ count }) => `${count} ${count === 1 ? 'stock' : 'stocks'}`, empty: 'No stocks on this list yet' },
    });
    ```
 
@@ -24,6 +24,8 @@ The screens are in Indonesian by default. A person picks English in the account 
    ```
 
 3. Numbers and dates: `const { numberLocale } = useLocale();` and `new Intl.NumberFormat(numberLocale)`. Don't write `'id-ID'`.
+
+A title, label, hint or any other text of one sentence ends without a full stop. Text of several sentences keeps them. Two texts that the code joins into one paragraph go through `sentences(a, b)`, which adds the full stops they need there.
 
 A sentence has `{name}` gaps, or it is a function of the values when its words change with them (an English plural).
 

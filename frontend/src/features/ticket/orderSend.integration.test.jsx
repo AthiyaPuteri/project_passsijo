@@ -73,10 +73,12 @@ async function review({ side = 'beli', priceText = '5.500', lotsText = '5' } = {
   const dialog = await screen.findByRole('dialog', { name: `Tinjau order ${side}` });
   return { view, p, user, dialog };
 }
+/** The second consent; it appears with the estimate. */
+const agree = async ({ dialog, user }) => user.click(await within(dialog).findByRole('checkbox', { name: /^Saya setuju/ }));
 async function send(options) {
   const opened = await review(options);
-  const button = await within(opened.dialog).findByRole('button', { name: /^Kirim order/ });
-  await waitFor(() => expect(button).toBeEnabled());
+  await agree(opened);
+  const button = within(opened.dialog).getByRole('button', { name: /^Kirim order/ });
   await opened.user.click(button);
   return opened;
 }
@@ -139,12 +141,14 @@ describe('review: one exact order, checked by the server', () => {
     expect(within(dialog).queryByRole('button', { name: /^Kirim/ })).not.toBeInTheDocument();
     broken = false;
     await user.click(within(dialog).getByRole('button', { name: 'Periksa lagi' }));
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Kirim order beli' })).toBeEnabled());
+    await agree({ dialog, user });
+    expect(within(dialog).getByRole('button', { name: 'Kirim order beli' })).toBeEnabled();
   });
 
   it('another account closes the review and empties the ticket: what was reviewed for A is never sent for B', async () => {
-    const { dialog } = await review();
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Kirim order beli' })).toBeEnabled());
+    const { dialog, user } = await review();
+    await agree({ dialog, user });
+    expect(within(dialog).getByRole('button', { name: 'Kirim order beli' })).toBeEnabled();
     act(() => {
       useWorkspaceStore.getState().setAccounts([{ accountId: 1, activeRun: { paperRunId: 2 } }, { accountId: 9, activeRun: { paperRunId: 90 } }]);
       useWorkspaceStore.getState().selectAccount(9);
@@ -158,7 +162,7 @@ describe('review: one exact order, checked by the server', () => {
 describe('sending an order the server accepts', () => {
   it('sends once with a key, says it is received (not filled), reads cash and positions again, and opens the order', async () => {
     const { user } = await send();
-    const result = await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    const result = await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(result).toHaveTextContent('Itu belum berarti order terisi');
     expect(line(result, 'Dana ditahan (menurut server)')).toHaveTextContent('Rp2.754.125,00');
     expect(posts()).toHaveLength(1);
@@ -183,7 +187,7 @@ describe('sending an order the server accepts', () => {
 
   it('SELL: holds shares, and what can be sold goes down', async () => {
     const { p, user } = await send({ side: 'jual', lotsText: '2' });
-    const result = await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    const result = await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(line(result, 'Saham ditahan (menurut server)')).toHaveTextContent('200 lembar');
     await user.click(within(result).getByRole('button', { name: 'Kembali ke BNSA' }));
     expect(await within(p).findByText('500 lembar')).toBeInTheDocument(); // 700 less 200; the side stays Jual
@@ -191,10 +195,11 @@ describe('sending an order the server accepts', () => {
 
   it('a double press sends one order', async () => {
     const { dialog, user } = await review();
+    await agree({ dialog, user });
     const press = within(dialog).getByRole('button', { name: 'Kirim order beli' });
-    await waitFor(() => expect(press).toBeEnabled());
+    expect(press).toBeEnabled();
     await user.dblClick(press);
-    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(posts()).toHaveLength(1);
   });
 });
@@ -209,9 +214,9 @@ describe('sending an order the server refuses', () => {
     expect(price(p)).toHaveValue('5.500');
     await user.click(within(p).getByRole('button', { name: 'Tinjau order beli' }));
     const again = await screen.findByRole('dialog', { name: 'Tinjau order beli' });
-    await waitFor(() => expect(within(again).getByRole('button', { name: 'Kirim order beli' })).toBeEnabled());
+    await agree({ dialog: again, user });
     await user.click(within(again).getByRole('button', { name: 'Kirim order beli' }));
-    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(new Set(posts().map((r) => r.key)).size).toBe(2);
   });
 });
@@ -225,14 +230,15 @@ describe('a sign-in that expired while the review was open', () => {
     const { sessionId } = mockAuth.createSession({ userId: CUSTOMER.userId });
     mockAuth.setRefreshCookie(mockAuth.issueRefreshToken(sessionId));
     const { dialog, user } = await review();
+    await agree({ dialog, user });
     const press = within(dialog).getByRole('button', { name: 'Kirim order beli' });
-    await waitFor(() => expect(press).toBeEnabled());
+    expect(press).toBeEnabled();
     expiredTokens.add(useAuthStore.getState().accessToken);
     await user.click(press);
     expect(await screen.findByRole('dialog', { name: 'Perlu masuk lagi' })).toHaveTextContent('Tidak ada order yang dibuat.');
     expect(requests.some((r) => r.path === '/auth/refresh')).toBe(false); // the order itself never renews and repeats
     await user.click(await button('Coba lagi'));
-    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(requests.filter((r) => r.path === '/auth/refresh')).toHaveLength(1);
     expect(mock.created).toHaveLength(1);
     expect(posts()).toHaveLength(2);
@@ -254,7 +260,7 @@ describe('an order whose answer was lost: never two orders', () => {
     expect(within(p).queryByRole('button', { name: /^Tinjau order/ })).not.toBeInTheDocument();
     await user.click(within(p).getByRole('button', { name: 'Lihat status order' }));
     await user.click(await button('Periksa status'));
-    expect(await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' })).toHaveTextContent('dipastikan lewat pemeriksaan ulang');
+    expect(await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' })).toHaveTextContent('dipastikan lewat pemeriksaan ulang');
     expect(mock.created).toHaveLength(1);
     expect(mock.calls).toHaveLength(1);
     expect(noted()).toEqual([]);
@@ -266,7 +272,7 @@ describe('an order whose answer was lost: never two orders', () => {
     await user.click(await button('Periksa status'));
     expect(await screen.findByText(/Itu belum berarti order tidak ada/)).toBeInTheDocument();
     await user.click(await button('Kirim ulang order ini'));
-    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(mock.created).toHaveLength(1);
     expect(new Set(posts().map((r) => r.key)).size).toBe(1);
   });
@@ -306,7 +312,7 @@ describe('an order whose answer was lost: never two orders', () => {
     await user.click(within(p).getByRole('button', { name: 'Lihat status order' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('Halaman dimuat ulang sebelum ada jawaban');
     await user.click(await button('Periksa status'));
-    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses.' });
+    await screen.findByRole('dialog', { name: 'Order diterima untuk diproses' });
     expect(mock.created).toHaveLength(1);
     expect(mock.calls).toHaveLength(1);
   });
@@ -339,7 +345,7 @@ describe('an order whose answer was lost: never two orders', () => {
 describe('no secure random generator (a page that is not https)', () => {
   it('sends nothing and says why in the review', async () => {
     const { dialog, user } = await review();
-    await waitFor(() => expect(within(dialog).getByRole('button', { name: 'Kirim order beli' })).toBeEnabled());
+    await agree({ dialog, user });
     vi.spyOn(globalThis.crypto, 'randomUUID').mockImplementation(() => { throw new Error('not secure'); });
     await user.click(within(dialog).getByRole('button', { name: 'Kirim order beli' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('tidak ada yang terkirim');

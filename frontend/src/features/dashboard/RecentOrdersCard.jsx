@@ -28,19 +28,23 @@ export function RecentOrdersCard({ section }) {
           <ul className="mo-rows mt-4">
             {orders.map((order) => {
               const status = describeOrderStatus(order.status, language); // the one place that words an order status (features/orders/orderStatus.js)
-              const size = order.lots === null ? say('size.shares', { count: order.quantity.toLocaleString('id-ID') }) : say('size.lots', { count: order.lots });
+              const size = order.lots === null ? say('size.shares', { count: order.quantity.toLocaleString('id-ID') }) : say('size.lots', { count: order.lots.toLocaleString('id-ID') });
               const filledOf = formatFilledOf(order.filledQuantity, order.quantity, order.lotSize, language);
               return (
-                <li key={order.id} className="flex items-start justify-between gap-3 border-b border-line py-3 last:border-b-0">
+                <li key={order.id} className="flex items-start gap-3 border-b border-line py-3 last:border-b-0">
                   <StockLogo symbol={order.ticker} className="mt-0.5" />
                   <div className="min-w-0 flex-1">
-                    <p className="text-body text-ink">{['BUY', 'SELL'].includes(order.side) ? say(`side.${order.side}`) : order.side} {order.ticker}</p>
-                    <p className="mt-0.5 text-label text-ink-2">{t('orders.size', { size, price: formatIDR(order.limitPrice, { symbol: false }) })}</p>
-                    <p className="mt-0.5 text-label text-ink-2"><Timestamp value={order.placedAt} /></p>
-                  </div>
-                  <div className="flex shrink-0 flex-col items-end gap-2">
-                    <StatusBadge tone={status.tone} changeValue={order.status} className="text-label">{status.label}</StatusBadge>
-                    {filledOf ? <LotBar filled={order.filledQuantity} total={order.quantity} lotSize={order.lotSize} label={say('summary.filled', { filled: filledOf })} className="w-24" /> : null}
+                    <div className="flex items-start justify-between gap-3">
+                      <p className="text-body text-ink">{['BUY', 'SELL'].includes(order.side) ? say(`side.${order.side}`) : order.side} {order.ticker}</p>
+                      <StatusBadge tone={status.tone} changeValue={order.status} className="text-label">{status.label}</StatusBadge>
+                    </div>
+                    <div className="mt-0.5 flex items-center justify-between gap-3 text-label text-ink-2">
+                      <div>
+                        <p>{t('orders.size', { size, price: formatIDR(order.limitPrice, { symbol: false }) })}</p>
+                        <p className="mt-0.5"><Timestamp value={order.placedAt} /></p>
+                      </div>
+                      {filledOf ? <LotBar filled={order.filledQuantity} total={order.quantity} lotSize={order.lotSize} label={say('summary.filled', { filled: filledOf })} className="w-12 shrink-0 sm:w-24" /> : null}
+                    </div>
                   </div>
                 </li>
               );

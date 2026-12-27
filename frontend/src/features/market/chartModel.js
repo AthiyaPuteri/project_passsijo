@@ -1,4 +1,4 @@
-import { translate } from '../../i18n/translate.js';
+import { sentences, translate } from '../../i18n/translate.js';
 import { formatBusinessDate } from '../../utils/dates.js';
 import { MARKET_MESSAGES } from './messages.js';
 import { formatIDR, moneyToMinor } from '../../utils/money.js';
@@ -91,10 +91,10 @@ export function buildChart(bars, { lastPrice = null, language = 'id' } = {}) {
 
   const summary = { change, highest, lowest, averageVolume: Math.round(totalVolume / n), from: first.sessionDate, to: last.sessionDate, sessions: n, inProgress: !last.isFinal };
   const say = (key, values) => translate(MARKET_MESSAGES, language, key, values);
-  const text = say('chart.text', {
+  const text = sentences(say('chart.text', {
     count: n, from: formatBusinessDate(first.sessionDate, { language }), to: formatBusinessDate(last.sessionDate, { language }), open: money(first.open),
     close: money(last.close), running: last.isFinal ? '' : say('chart.textRunning'), high: money(highest), low: money(lowest),
-  }) + (lastPrice === null ? '' : say('chart.textLast', { price: money(lastPrice) }));
+  }), lastPrice !== null && say('chart.textLast', { price: money(lastPrice) }));
 
   // The colour of the line view: up when the last close is at or above the first open of the period (the same change as the summary).
   const lineUp = moneyToMinor(last.close) >= moneyToMinor(first.open);

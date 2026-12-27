@@ -219,7 +219,7 @@ describe('201: the account is created, nobody is signed in', () => {
     await user.click(submitButton());
 
     const dialog = await screen.findByRole('dialog', { name: 'Akun Anda sudah siap' });
-    expect(dialog).toHaveTextContent('Kode masuk untuk perangkat baru akan dikirim ke budi.sim@example.test.');
+    expect(dialog).toHaveTextContent('Kode masuk untuk perangkat baru akan dikirim ke budi.sim@example.test');
     expect(password()).toHaveValue('');
     expect(currentLocation()).toBe('/register');
     await continueToLogin(user);
@@ -234,7 +234,7 @@ describe('201: the account is created, nobody is signed in', () => {
     expect(mockAuth.listRegisteredUsers()).toMatchObject([{ username: 'budi.sim_01', email: 'budi.sim@example.test', role: 'CUSTOMER' }]);
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
-    expect(screen.getByText('Akun Anda sudah dibuat.')).toBeInTheDocument();
+    expect(screen.getByText('Akun Anda sudah dibuat')).toBeInTheDocument();
     expect(screen.getByLabelText(/^Nama pengguna/)).toHaveValue('budi.sim_01');
     expect(screen.getByLabelText(/^Sandi/)).toHaveValue('');
   });
@@ -263,7 +263,7 @@ describe('after registering: the existing sign-in and device verification', () =
     await fill(user);
     await user.click(submitButton());
     await continueToLogin(user);
-    await screen.findByText('Akun Anda sudah dibuat.');
+    await screen.findByText('Akun Anda sudah dibuat');
 
     await user.type(screen.getByLabelText(/^Sandi/), PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
@@ -341,7 +341,7 @@ describe('refusals of the server', () => {
     await fill(user);
     setScenario({ name: 'error', status: 503, domains: ['auth'] });
     await user.click(submitButton());
-    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan/)).toBeInTheDocument();
     expect(screen.queryByText(/belum dibuat/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Buka halaman masuk' })).toBeInTheDocument();
     expect(submitButton()).toHaveTextContent('Coba buat akun lagi');
@@ -368,7 +368,7 @@ describe('uncertain outcomes (the account may exist)', () => {
     mockAuth.setRegistrationResponseLost(true);
     await user.click(submitButton());
 
-    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan/)).toBeInTheDocument();
     expect(screen.getByText(/Belum pasti:/)).toBeInTheDocument();
     expect(password()).toHaveValue('');
     expect(username()).toHaveValue('budi.sim_01'); // nothing is changed for the user
@@ -391,7 +391,7 @@ describe('uncertain outcomes (the account may exist)', () => {
     await user.click(await screen.findByRole('button', { name: 'Buka halaman masuk' }));
 
     await waitFor(() => expect(currentLocation()).toBe('/login'));
-    expect(screen.getByText('Status pendaftaran belum dapat dipastikan.')).toBeInTheDocument();
+    expect(screen.getByText('Status pendaftaran belum dapat dipastikan')).toBeInTheDocument();
     expect(screen.getByLabelText(/^Nama pengguna/)).toHaveValue('budi.sim_01');
     await user.type(screen.getByLabelText(/^Sandi/), PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Masuk' }));
@@ -405,7 +405,7 @@ describe('uncertain outcomes (the account may exist)', () => {
     await openRegister();
     await fill(user);
     await user.click(submitButton());
-    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan/)).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/Gateway Time-out/);
     expect(registerRequests()).toHaveLength(1);
     await new Promise((resolve) => { setTimeout(resolve, 50); });
@@ -418,7 +418,7 @@ describe('uncertain outcomes (the account may exist)', () => {
     await openRegister();
     await fill(user);
     await user.click(submitButton());
-    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan/)).toBeInTheDocument();
     expect(currentLocation()).toBe('/register');
   });
 
@@ -428,7 +428,7 @@ describe('uncertain outcomes (the account may exist)', () => {
     await fill(user);
     mockAuth.setRegistrationResponseLost(true);
     await user.click(submitButton());
-    await screen.findByText(/Status pendaftaran belum dapat dipastikan\./);
+    await screen.findByText(/Status pendaftaran belum dapat dipastikan/);
     mockAuth.setRegistrationResponseLost(false);
     await user.type(password(), PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Coba buat akun lagi' }));

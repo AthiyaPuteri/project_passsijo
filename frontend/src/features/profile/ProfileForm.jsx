@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, FormField, TextInput } from '../../components/index.js';
+import { useLeaveGuard } from '../../hooks/leaveGuard.js';
 import { BIO_MAX, checkProfileInput } from '../../utils/profileContract.js';
 import { describeProfileProblem } from './profileModel.js';
 import { TextArea } from './TextArea.jsx';
@@ -20,7 +21,9 @@ import { PROFILE_MESSAGES } from './profileMessages.js';
 export function ProfileForm({ profile, saving, onSave, onCancel }) {
   const t = useT(PROFILE_MESSAGES);
   const language = useLanguage();
-  const [input, setInput] = useState({ handle: profile?.handle ?? '', displayName: profile?.displayName ?? '', bio: profile?.bio ?? '' });
+  const before = { handle: profile?.handle ?? '', displayName: profile?.displayName ?? '', bio: profile?.bio ?? '' };
+  const [input, setInput] = useState(before);
+  useLeaveGuard(saving ? 'sending' : Object.keys(before).some((field) => input[field] !== before[field]) ? 'lost' : null);
   const [problems, setProblems] = useState({});
   const form = useRef(null);
   const heading = useRef(null);
@@ -31,6 +34,7 @@ export function ProfileForm({ profile, saving, onSave, onCancel }) {
   }, [opensBelow]);
 
   const change = (field) => (event) => {
+    if (saving) return; // the form closes with the answer: more words would be lost
     const value = event.target.value;
     setInput((current) => ({ ...current, [field]: value }));
     setProblems((current) => (current[field] || current.form ? { ...current, [field]: undefined, form: undefined } : current));

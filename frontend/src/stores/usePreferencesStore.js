@@ -11,7 +11,7 @@ import { LANGUAGES } from '../i18n/translate.js';
  *   language       'id' | 'en'                   the language of the screens (src/i18n). Default 'id'. The backend keeps the same
  *                                                choice as languageCode in /me/preferences; they are not linked yet.
  *   compactLayout  boolean
- *   maskBalances   boolean                       hide money amounts on screen
+ *   maskBalances   boolean                       hide the balances of Beranda and Portofolio
  *
  * Nothing else is stored, so no token, profile, account, order or portfolio data can end up in the browser.
  * Data read back from storage is untrusted: every field is validated and anything invalid falls back to its default.
@@ -135,3 +135,8 @@ export const usePreferencesStore = create(
     },
   ),
 );
+
+// A choice made in another tab is followed here; without this an old tab writes its own old choice (balances shown) over it.
+globalThis.addEventListener?.('storage', (event) => {
+  if (event.key === PREFERENCES_STORAGE_KEY) usePreferencesStore.persist.rehydrate();
+});

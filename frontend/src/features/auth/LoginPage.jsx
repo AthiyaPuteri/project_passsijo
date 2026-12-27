@@ -64,7 +64,7 @@ function PlainLink({ to, className, children }) {
  * @param {string} [props.initialUsername] a user name to start with (Batch 18b: the one just registered; never a password)
  * @param {(credentials: { username: string, password: string, signal: AbortSignal }) => Promise<unknown>} [props.onSubmit]
  *   rejects with the AppError of the failed attempt; resolves when the parent took over (for example by navigating away)
- * @param {(props: { to: string, className?: string, children: React.ReactNode }) => React.ReactNode} [props.ForgotLink] the router's link to "Lupa kata sandi?", from the route (a plain link without it)
+ * @param {(props: { to: string, className?: string, children: React.ReactNode }) => React.ReactNode} [props.ForgotLink] the router's link to "Lupa sandi?", from the route (a plain link without it)
  */
 export function LoginPage({ onSubmit, notice = null, initialUsername = '', ForgotLink = PlainLink }) {
   const t = useT(AUTH_MESSAGES);

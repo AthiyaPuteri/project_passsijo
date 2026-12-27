@@ -37,10 +37,10 @@ describe('the order list by the state of its read', () => {
   });
 
   it.each([
-    ['none', 'Belum ada order pada run ini.'],
-    ['filtered', 'Tidak ada order dengan status ini.'],
-    ['noAccount', 'Belum ada akun simulasi.'],
-    ['noRun', 'Belum ada run simulasi aktif.'],
+    ['none', 'Belum ada order pada run ini'],
+    ['filtered', 'Tidak ada order dengan status ini'],
+    ['noAccount', 'Belum ada akun simulasi'],
+    ['noRun', 'Belum ada run simulasi aktif'],
   ])('empty (%s) says "%s", with no table', (reason, words) => {
     show({ list: { status: 'empty', reason, data: null, retry: vi.fn() } });
     expect(within(list()).getByText(words)).toBeInTheDocument();
@@ -60,8 +60,8 @@ describe('the order list by the state of its read', () => {
   it('a page beyond the last is told apart and offers the first page', async () => {
     const onPageChange = vi.fn();
     show({ list: { status: 'empty', reason: 'range', retry: vi.fn(), data: { rows: [], page: 9, pageCount: 3, total: 25, from: 0, to: 0, runNumber: 2 } }, page: 9, onPageChange });
-    expect(within(list()).getByText('Halaman ini tidak berisi order.')).toBeInTheDocument();
-    expect(within(list()).getByText('Daftar hanya sampai halaman 3.')).toBeInTheDocument();
+    expect(within(list()).getByText('Halaman ini tidak berisi order')).toBeInTheDocument();
+    expect(within(list()).getByText('Daftar hanya sampai halaman 3')).toBeInTheDocument();
     await userEvent.setup().click(within(list()).getByRole('button', { name: 'Ke halaman pertama' }));
     expect(onPageChange).toHaveBeenCalledExactlyOnceWith(1);
   });
@@ -136,7 +136,7 @@ describe('the order detail by the state of its read', () => {
   it('not found: the heading says so, one sentence for a missing order and for one of another context, and the way back', () => {
     render(<OrderDetailScreen section={{ status: 'notFound' }} />);
     expect(screen.getByRole('heading', { level: 1, name: 'Order tidak ditemukan' })).toBeInTheDocument();
-    expect(screen.getByText('Order ini tidak ada pada akun dan run yang ditampilkan.')).toBeInTheDocument();
+    expect(screen.getByText('Order ini tidak ada pada akun dan run yang ditampilkan')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Kembali ke daftar order' })).toHaveAttribute('href', '/app/orders');
   });
 
@@ -150,7 +150,7 @@ describe('the order detail by the state of its read', () => {
     expect(screen.getByRole('link', { name: 'Kembali ke daftar order' })).toBeInTheDocument();
   });
 
-  it.each([['noAccount', 'Belum ada akun simulasi, jadi order belum dapat ditampilkan.'], ['noRun', 'Belum ada run simulasi aktif, jadi order belum dapat ditampilkan.']])('unavailable (%s) says so', (reason, words) => {
+  it.each([['noAccount', 'Belum ada akun simulasi, jadi order belum dapat ditampilkan'], ['noRun', 'Belum ada run simulasi aktif, jadi order belum dapat ditampilkan']])('unavailable (%s) says so', (reason, words) => {
     render(<OrderDetailScreen section={{ status: 'unavailable', reason }} />);
     expect(screen.getByText(words)).toBeInTheDocument();
   });
@@ -158,10 +158,10 @@ describe('the order detail by the state of its read', () => {
   it('ready: the detail, with the parts the contract does not give as "belum tersedia" (summary, funds, fills, history)', () => {
     const order = { id: 7, side: 'BUY', symbol: 'BMDK', status: 'WORKING', quantity: 500, lotSize: 100, limitPrice: '1250.00', filledQuantity: 0, version: 3, orderType: 'LIMIT', timeInForce: 'DAY', submittedAt: '2026-12-10T03:00:00Z', expiresAt: '2026-12-10T09:00:00Z' };
     render(<OrderDetailScreen section={{ status: 'ready', data: { order } }} />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Order / 0007');
-    expect(screen.getByText('Rincian dana untuk order ini belum tersedia.')).toBeInTheDocument();
-    expect(screen.getByText('Isian order ini belum tersedia.')).toBeInTheDocument();
-    expect(screen.getByText('Riwayat kejadian order ini belum tersedia.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Order 7');
+    expect(screen.getByText('Rincian dana untuk order ini belum tersedia')).toBeInTheDocument();
+    expect(screen.getByText('Lot terisi untuk order ini belum tersedia')).toBeInTheDocument();
+    expect(screen.getByText('Riwayat kejadian order ini belum tersedia')).toBeInTheDocument();
     for (const button of screen.getAllByRole('button')) expect(button).toBeDisabled();
   });
 });

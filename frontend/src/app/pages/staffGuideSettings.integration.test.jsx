@@ -37,9 +37,9 @@ describe('Panduan staf', () => {
   it.each(['sinta_ops', 'moderator_dina', 'staf_semua_peran'])('%s reads the guide: no placeholder, the five menus with their roles, and the three rules', async (username) => {
     open('/staff/panduan', username);
     await screen.findByRole('heading', { level: 1, name: 'Panduan Staf' }, FIRST);
-    expect(within(main()).queryByText('Halaman ini sedang disiapkan.')).not.toBeInTheDocument();
+    expect(within(main()).queryByText('Halaman ini sedang disiapkan')).not.toBeInTheDocument();
     const menus = within(screen.getByRole('list', { name: 'Menu dan peran yang membukanya' })).getAllByRole('listitem');
-    expect(menus.map((item) => item.querySelector('p').textContent)).toEqual(['Dukungan', 'Moderasi', 'Penerbitan riset', 'Status layanan', 'Kontrol simulasi']);
+    expect(menus.map((item) => item.querySelector('p').textContent)).toEqual(['Dukungan Nasabah', 'Moderasi Komunitas', 'Penerbitan Riset', 'Status Layanan', 'Kontrol Simulasi']);
     const [support, moderation, research, status, controls] = menus.map((item) => item.textContent);
     expect(moderation).toContain('Moderator');
     expect(support).toContain('Dukungan, Admin');
@@ -57,7 +57,7 @@ describe('Panduan staf', () => {
     await screen.findByRole('heading', { level: 1, name: 'Panduan Staf' }, FIRST);
     expect(within(main()).queryAllByRole('button')).toHaveLength(0);
     const links = within(main()).queryAllByRole('link');
-    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(['Buka Dukungan']);
+    expect(links.map((link) => link.getAttribute('aria-label'))).toEqual(['Buka Dukungan Nasabah']);
     expect(links[0]).toHaveAttribute('href', '/staff/dukungan');
     expect(calls.filter((path) => path.startsWith('/staff'))).toEqual([]);
   });
@@ -67,7 +67,7 @@ describe('Pengaturan', () => {
   it('shows the account of the session: the user name, the active roles as words, and how the session is protected', async () => {
     open('/staff/pengaturan', 'staf_multi_sari');
     await screen.findByRole('heading', { level: 1, name: 'Pengaturan' }, FIRST);
-    expect(within(main()).queryByText('Halaman ini sedang disiapkan.')).not.toBeInTheDocument();
+    expect(within(main()).queryByText('Halaman ini sedang disiapkan')).not.toBeInTheDocument();
     expect(within(main()).getByText('st***i')).toBeInTheDocument(); // masked until asked
     expect(within(main()).queryByText('staf_multi_sari')).toBeNull();
     const roles = within(screen.getByRole('list', { name: 'Peran aktif' })).getAllByRole('listitem').map((item) => item.textContent);

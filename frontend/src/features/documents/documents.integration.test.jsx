@@ -61,7 +61,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const table = async () => within(await screen.findByRole('region', { name: 'Tabel dokumen, dapat digeser ke samping' }, FIRST_RENDER_WAIT)).findByRole('table');
+const table = async () => within(await screen.findByRole('region', { name: 'Tabel dokumen' }, FIRST_RENDER_WAIT)).findByRole('table');
 const rowOf = async (name) => within(await table()).findByRole('row', { name });
 const PDF = '%PDF-1.4\n%%EOF\n';
 const pdf = (over = {}) => new HttpResponse(PDF, { status: 200, headers: { 'Content-Type': 'application/pdf', 'Content-Disposition': 'attachment; filename="../../etc/passwd.pdf"', ...over } });
@@ -82,7 +82,7 @@ describe('the list (FigCraft s24)', () => {
     expect(within(rows[1]).getByText('Siap')).toBeInTheDocument();
     expect(within(rows[2]).getByText('Gagal dibuat')).toBeInTheDocument();
     expect(within(rows[4]).getByText('Laporan bulanan November 2026')).toBeInTheDocument();
-    expect(screen.getByText('Setiap halaman PDF bertanda SIMULASI.')).toBeInTheDocument();
+    expect(screen.getByText('Setiap halaman PDF bertanda SIMULASI')).toBeInTheDocument();
     expect(screen.queryByText(/Tersedia 1 Jan 2027|Dibuat otomatis/)).toBeNull(); // FigCraft's "future statement" row is not a document of the contract
     expect(within(screen.getByRole('group', { name: 'Akun yang ditampilkan' })).getByText('Akun simulasi utama')).toBeInTheDocument();
     const list = requests.find((request) => /\/accounts\/1\/documents/.test(request.path));
@@ -95,11 +95,11 @@ describe('the list (FigCraft s24)', () => {
     const user = userEvent.setup();
     renderApp('/app/documents', { user: CUSTOMER });
     await table();
-    await user.click(screen.getByRole('button', { name: 'Laporan bulanan' }));
+    await user.click(screen.getByRole('button', { name: 'Laporan' }));
     expect(currentLocation()).toBe('/app/documents?type=MONTHLY_STATEMENT');
     await waitFor(async () => expect(within(await table()).getAllByRole('row').slice(1)).toHaveLength(1));
     expect(requests.some((request) => request.search.includes('documentType=MONTHLY_STATEMENT'))).toBe(true);
-    expect(screen.getByRole('button', { name: 'Laporan bulanan', current: true })).toHaveFocus(); // the same button: a keyboard user keeps the place
+    expect(screen.getByRole('button', { name: 'Laporan', current: true })).toHaveFocus(); // the same button: a keyboard user keeps the place
     await user.click(screen.getByRole('button', { name: 'Semua' }));
     expect(currentLocation()).toBe('/app/documents');
   });
@@ -114,7 +114,7 @@ describe('the list (FigCraft s24)', () => {
 
   it('a page beyond the end says so and offers the first page', async () => {
     renderApp('/app/documents?page=9', { user: CUSTOMER });
-    expect(await screen.findByText('Halaman ini tidak berisi dokumen.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByText('Halaman ini tidak berisi dokumen', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
     await userEvent.setup().click(screen.getByRole('button', { name: 'Ke halaman pertama' }));
     expect(currentLocation()).toBe('/app/documents');
   });
@@ -122,7 +122,7 @@ describe('the list (FigCraft s24)', () => {
   it('empty (the server has none) is an empty state, not an error', async () => {
     setScenario({ name: 'empty', domains: ['documents'] });
     renderApp('/app/documents', { user: CUSTOMER });
-    expect(await screen.findByText('Belum ada dokumen.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada dokumen', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(screen.queryByRole('table')).toBeNull();
   });
 

@@ -1,13 +1,13 @@
-import { Icon, StatusBadge } from '../../components/index.js';
+import { Icon } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { formatInstant } from '../../utils/dates.js';
 import { StaffLink } from '../staff/StaffLink.jsx';
 import { ListCard } from '../staff/StaffParts.jsx';
 import { SUPPORT_MESSAGES } from './messages.js';
-import { CATEGORY_ICONS, isPressing, priorityWord, STATUS_TONES } from './staffSupportModel.js';
+import { CATEGORY_ICONS, isPressing, priorityWord } from './staffSupportModel.js';
 
 /**
- * One case of the queue (FigCraft "Dukungan · Antrean"): the subject first with its status, then who opened it, the category and priority, the answer deadline the server reports and who has it, and the link to THIS case (its number, by its own
+ * One case of the queue (FigCraft "Dukungan · Antrean"): the subject first, then who opened it, the category and priority, the answer deadline the server reports and who has it, and the link to THIS case (its number, by its own
  * id). No message text, no internal note: the list has none.
  */
 export function CaseRow({ supportCase }) {
@@ -19,7 +19,6 @@ export function CaseRow({ supportCase }) {
       icon={CATEGORY_ICONS[supportCase.category]}
       tone={isPressing(supportCase.priority) ? 'attention' : 'calm'}
       title={<span className="line-clamp-2">{supportCase.subject}</span>}
-      badge={<StatusBadge tone={STATUS_TONES[supportCase.status]}>{t(`status.${supportCase.status}`)}</StatusBadge>}
       meta={[
         { icon: 'priority-high', label: t('priority'), value: t('priority.of', { priority: priorityWord(supportCase.priority, language) }) },
         { icon: 'category', label: t('category'), value: t(`category.${supportCase.category}`) },

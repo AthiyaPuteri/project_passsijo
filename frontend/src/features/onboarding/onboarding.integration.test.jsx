@@ -309,7 +309,7 @@ describe('the consent step in the demo: a marked draft of the terms (D-04, revis
     await openStep();
     expect(screen.getByText(/adalah draf untuk situs demo dan belum disetujui tim hukum/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Ketentuan Layanan (draf)' })).toHaveTextContent(/BIONS adalah simulasi/);
-    expect(screen.getByRole('checkbox')).toHaveAccessibleName('Saya sudah membaca dan menyetujui Ketentuan Layanan (draf) versi 1.');
+    expect(screen.getByRole('checkbox')).toHaveAccessibleName('Saya sudah membaca dan menyetujui Ketentuan Layanan (draf) versi 1');
     expect(screen.getByRole('button', { name: 'Setujui dan lanjutkan' })).toBeDisabled();
     expect(consentPosts()).toEqual([]);
   });
@@ -348,9 +348,9 @@ describe('the capability, with a fake text no route supplies (the service and th
     const user = userEvent.setup();
     await openHarness();
     expect(screen.getByText(FAKE_CONTENT.text)).toBeInTheDocument();
-    expect(checkbox()).toHaveAccessibleName(`Saya sudah membaca dan menyetujui ${FAKE_CONTENT.title} versi 1.`);
+    expect(checkbox()).toHaveAccessibleName(`Saya sudah membaca dan menyetujui ${FAKE_CONTENT.title} versi 1`);
     expect(accept()).toBeDisabled();
-    expect(screen.getByText('Centang kotak di atas untuk melanjutkan.')).toBeInTheDocument();
+    expect(screen.getByText('Centang kotak di atas untuk melanjutkan')).toBeInTheDocument();
     await user.click(checkbox());
     expect(accept()).toBeEnabled();
     await user.click(checkbox());
@@ -400,7 +400,7 @@ describe('the capability, with a fake text no route supplies (the service and th
     publishPolicyVersion('TERMS_ACCEPTANCE');
     await user.click(accept());
     expect(await screen.findByText(/Ketentuan diperbarui saat Anda membaca\. Versi terbaru sudah dimuat/)).toBeInTheDocument();
-    expect(await screen.findByText(/versi 2\./)).toBeInTheDocument();
+    expect(await screen.findByText(/versi 2$/)).toBeInTheDocument();
     expect(checkbox()).not.toBeChecked();
     expect(accept()).toBeDisabled();
     expect(consentPosts()).toHaveLength(1);
@@ -515,7 +515,7 @@ describe('the capability, with a fake text no route supplies (the service and th
     await openHarness();
     await user.click(checkbox());
     expect(accept()).toBeDisabled();
-    expect(screen.getByText('Server tidak mengizinkan persetujuan untuk ketentuan ini.')).toBeInTheDocument();
+    expect(screen.getByText('Server tidak mengizinkan persetujuan untuk ketentuan ini')).toBeInTheDocument();
     expect(consentPosts()).toEqual([]);
   });
 });

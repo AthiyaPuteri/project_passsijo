@@ -51,7 +51,7 @@ export function AuthorsScreen({ user }) {
                     items={[
                       { icon: 'person', label: t('people.type'), value: t(`authorType.${author.authorType}`) },
                       author.organization ? { icon: 'group', label: t('people.organization'), value: author.organization } : null,
-                      author.credentialReference ? { icon: 'check-circle', label: t('people.credential'), value: t(author.credentialVerifiedAt ? 'people.verified' : 'people.unverified', { text: author.credentialReference }) } : null,
+                      author.credentialReference ? { icon: author.credentialVerifiedAt ? 'check-circle' : 'help', label: t('people.credential'), value: t(author.credentialVerifiedAt ? 'people.verified' : 'people.unverified', { text: author.credentialReference }) } : null,
                     ]}
                   />
                 </li>

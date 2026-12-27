@@ -77,6 +77,18 @@ describe('FormField', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('ends the message in a full stop for a screen reader only when another description follows and it has none yet', () => {
+    const show = (props) => render(<FormField label="Harga" {...props}>{(control) => <TextInput {...control} />}</FormField>);
+    const { unmount } = show({ hint: 'Dalam rupiah' });
+    expect(screen.getByLabelText('Harga')).toHaveAccessibleDescription('Dalam rupiah');
+    unmount();
+    const more = show({ hint: 'Dalam rupiah', more: true });
+    expect(screen.getByLabelText('Harga')).toHaveAccessibleDescription('Dalam rupiah.');
+    more.unmount();
+    show({ error: 'Terlalu besar. Kurangi dulu.', more: true });
+    expect(screen.getByLabelText('Harga')).toHaveAccessibleDescription('Terlalu besar. Kurangi dulu.');
+  });
+
   it('gives every field its own id', () => {
     render(
       <>

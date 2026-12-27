@@ -19,7 +19,7 @@ function Items({ data, copy = false }) {
             <span className="font-bold">{item.symbol}</span>
             <span className="text-ink-2">{item.last === null ? <Missing /> : <MoneyText value={item.last} symbol={false} />}</span>
             {item.observedAt && item.last !== null ? <span className="sr-only">{t('per')} <Timestamp value={item.observedAt} /></span> : null}
-            <span className="text-ink-3"><span aria-hidden="true">—</span><span className="sr-only">{t('change.none')}</span></span>
+            <span className="sr-only">{t('change.none')}</span>
             {item.stale ? <span className="text-caption text-warning">{t('stale')}</span> : null}
             {item.suspended ? <span className="text-caption text-ink-2">{item.suspended}</span> : null}
           </MarketLink>

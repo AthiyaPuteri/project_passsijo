@@ -153,7 +153,7 @@ describe('A: the complete customer journey (demo customer, real UI)', () => {
     expect(posts().map((request) => request.path)).toEqual(['/support/cases/2/messages']);
 
     // back to the list, then a new question
-    await user.click(screen.getByRole('link', { name: '← Kembali ke Bantuan' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Bantuan' }));
     await screen.findByRole('list', { name: /Pertanyaan saya/ });
     fill({ topic: 'ACCOUNT', subject: 'Tidak bisa mengubah nama tampilan', message: 'Tombol ubah nama tidak merespons.' });
     await user.click(sendButton());
@@ -164,7 +164,7 @@ describe('A: the complete customer journey (demo customer, real UI)', () => {
     expect(main()).toHaveTextContent('Menunggu tim');
 
     // the list, read again, has the case at the top with the same number and subject
-    await user.click(screen.getByRole('link', { name: '← Kembali ke Bantuan' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Bantuan' }));
     const again = await screen.findByRole('list', { name: 'Pertanyaan saya, halaman 1 dari 1' });
     const rows = within(again).getAllByRole('article');
     expect(rows).toHaveLength(3);
@@ -190,7 +190,7 @@ describe('A: the complete customer journey (demo customer, real UI)', () => {
     await user.click(replyButton());
     await screen.findByText(SUCCESS);
     await waitFor(() => expect(within(screen.getByRole('list', { name: /Riwayat pesan/ })).getAllByRole('article')).toHaveLength(2));
-    await user.click(screen.getByRole('link', { name: '← Kembali ke Bantuan' }));
+    await user.click(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Bantuan' }));
     const rows = within(await screen.findByRole('list', { name: /Pertanyaan saya/ })).getAllByRole('article');
     expect(rows).toHaveLength(1);
     expect(main()).toHaveTextContent('Menampilkan 1–1 dari 1 pertanyaan');
@@ -241,7 +241,7 @@ describe('B: the lifecycle (statuses decide what the customer can do)', () => {
     if (canReply) expect(replyForm()).toBeInTheDocument();
     else {
       expect(screen.queryByRole('form', { name: 'Balas' })).not.toBeInTheDocument();
-      expect(main()).toHaveTextContent('Pertanyaan yang sudah selesai tidak menerima balasan baru.');
+      expect(main()).toHaveTextContent('Pertanyaan yang sudah selesai tidak menerima balasan baru');
     }
     // the customer has no status control, in any status
     expect(within(main()).queryByRole('button', { name: /tutup|buka kembali|selesaikan|ubah status|prioritas|hapus|tugaskan|lampir|unggah/i })).not.toBeInTheDocument();
@@ -311,13 +311,13 @@ describe('G: notifications and links', () => {
 describe('I: pagination and refresh', () => {
   const many = (count) => Array.from({ length: count }, (_, index) => aCase(index + 1));
 
-  it('one page: the server\'s total, both page buttons disabled', async () => {
+  it('one page: the server\'s total, no page buttons', async () => {
     const made = registered('one_page');
     seedSupportCasesFor(made.userId, many(3));
     open('/app/support', made);
     expect(await screen.findByText('Menampilkan 1–3 dari 3 pertanyaan, halaman 1 dari 1', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sebelumnya' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Berikutnya' })).toBeDisabled();
+    expect(screen.queryByRole('group', { name: 'Halaman pertanyaan' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Berikutnya' })).not.toBeInTheDocument();
   });
 
   it('a case inserted while paging is picked up by an EXPLICIT refresh only (no polling), the rows of a page are never duplicated, and the total is the server\'s', async () => {
@@ -368,14 +368,14 @@ describe('I: pagination and refresh', () => {
     const made = registered('bad_pages');
     seedSupportCasesFor(made.userId, many(2));
     const view = open('/app/support?page=50', made);
-    expect(await screen.findByText('Halaman ini tidak berisi pertanyaan.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByText('Halaman ini tidak berisi pertanyaan', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(reads('/support/cases').map((request) => request.search)).toEqual(['?page=50&pageSize=10']);
     view.unmount();
     for (const bad of ['0', '-1', 'x', '2.5', '1e2', '99999999']) {
       requests = [];
       resetAuthStoreForTests();
       const again = open(`/app/support?page=${bad}`, made);
-      await screen.findByRole('list', { name: /Pertanyaan saya/ }).catch(() => screen.findByText('Halaman ini tidak berisi pertanyaan.'));
+      await screen.findByRole('list', { name: /Pertanyaan saya/ }).catch(() => screen.findByText('Halaman ini tidak berisi pertanyaan'));
       expect(reads('/support/cases').every((request) => /^\?page=[1-9]\d{0,5}&pageSize=10$/.test(request.search)), bad).toBe(true);
       again.unmount();
     }

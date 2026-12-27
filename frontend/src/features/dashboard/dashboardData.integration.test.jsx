@@ -111,8 +111,8 @@ describe('the Beranda reads what the contract offers, through the authenticated 
   it('an unvalued holding: the mock "empty" scenario of performance gives a fresh run (no equity beyond cash)', async () => {
     setScenario({ name: 'empty', domains: ['positions', 'orders'] });
     renderApp('/app', { user: CUSTOMER });
-    expect(await screen.findByText('Belum ada saham di portofolio.')).toBeInTheDocument();
-    expect(await screen.findByText('Belum ada order pada simulasi ini.')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada saham di portofolio')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada order pada simulasi ini')).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     await loaded(); // equity still loads on its own
   });

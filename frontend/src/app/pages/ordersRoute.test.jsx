@@ -70,17 +70,17 @@ describe('/app/orders, the order list, behind the route guard', () => {
     await list();
     act(() => useAuthStore.getState().clearSession());
     await waitFor(() => expect(currentLocation()).toMatch(/^\/login/));
-    expect(document.body.textContent).not.toMatch(/BNSA|0011/);
+    expect(document.body.textContent).not.toMatch(/BNSA|order 11\b/i);
   });
 
   it('a row opens its detail with a router link (no page load), and the path back returns to the list', async () => {
     const user = userEvent.setup();
     renderApp('/app/orders', { user: CUSTOMER });
     const table = await list();
-    await user.click(within(table).getByRole('link', { name: 'Lihat detail order 0007' }));
+    await user.click(within(table).getByRole('link', { name: 'Lihat detail order 7' }));
     expect(currentLocation()).toBe('/app/orders/7');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Order / 0007' })).toBeInTheDocument();
-    await user.click(within(screen.getByRole('heading', { level: 1 })).getByRole('link', { name: 'Order' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 7' })).toBeInTheDocument();
+    await user.click(within(screen.getByRole('navigation', { name: 'Jalur halaman' })).getByRole('link', { name: 'Order' }));
     expect(currentLocation()).toBe('/app/orders');
     await list();
   });
@@ -123,7 +123,7 @@ describe('/app/orders, the order list, behind the route guard', () => {
 describe('/app/orders/:orderId, the order detail', () => {
   it('a valid id shows the detail from the data layer; every button is inert; nothing can cancel the order', async () => {
     renderApp('/app/orders/7', { user: CUSTOMER });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Order / 0007' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Order 7' })).toBeInTheDocument();
     for (const button of main().getAllByRole('button')) expect(button).toBeDisabled();
     expect(screen.getByRole('main').querySelectorAll('input, form, select, [type="submit"]')).toHaveLength(0);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -153,7 +153,7 @@ describe('/app/orders/:orderId, the order detail', () => {
       resetAuthStoreForTests();
       const { unmount } = renderApp('/app/orders/7', { user });
       expect(await screen.findByRole('heading', { name: 'Anda tidak memiliki akses' })).toBeInTheDocument();
-      expect(screen.queryByText('Isian (fill)')).not.toBeInTheDocument();
+      expect(screen.queryByText('Lot terisi')).not.toBeInTheDocument();
       unmount();
     }
   });

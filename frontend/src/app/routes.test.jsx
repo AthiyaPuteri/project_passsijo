@@ -12,8 +12,8 @@ const heading = (name) => screen.getByRole('heading', { level: 1, name });
 
 describe('public routes', () => {
   it.each([
-    ['/', 'Belajar investasi saham tanpa mempertaruhkan uang sungguhan.'],
-    ['/forgot-password', 'Lupa kata sandi?'],
+    ['/', 'Belajar investasi saham tanpa mempertaruhkan uang sungguhan'],
+    ['/forgot-password', 'Lupa sandi?'],
     ['/login', 'Masuk'],
     ['/register', 'Buat akun'], // Batch 18b: the registration screen replaced the placeholder titled "Daftar"
     ['/verify-device', 'Verifikasi tidak dapat dilanjutkan'],
@@ -122,7 +122,7 @@ describe('placeholders', () => {
   it('no customer page is a placeholder any more: /app/funding is "Dana virtual" (it left this list last; each page has its own route and test)', () => {
     renderApp('/app/funding', { user: CUSTOMER });
     expect(screen.getByRole('heading', { level: 1, name: 'Dana virtual' })).toBeInTheDocument();
-    expect(screen.queryByText('Halaman ini sedang disiapkan.')).toBeNull();
+    expect(screen.queryByText('Halaman ini sedang disiapkan')).toBeNull();
   });
 
   it('show no invented market data, balances or orders', () => {

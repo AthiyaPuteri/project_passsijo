@@ -6,6 +6,7 @@ import { formatIDR } from '../../utils/money.js';
 import { cx } from '../../utils/cx.js';
 import { cashAfter, checkAmount, PRESETS, typedMoney } from './fundingModel.js';
 import { FUNDING_MESSAGES } from './messages.js';
+import { TransferReviewDialog } from './TransferReviewDialog.jsx';
 
 /** White card of this page: radius 24, flat on the page background, 32px padding from 640px, 20px on a phone. */
 function Card({ labelledBy, className, children }) {
@@ -37,6 +38,10 @@ const CHIP = 'mo-control mo-tint focus-ring inline-flex min-h-11 items-center ro
  */
 export function FundingPage({ hero, balance, list, canMove, noRun, direction, onDirectionChange, page, onPageChange, transfer, target }) {
   const t = useT(FUNDING_MESSAGES);
+  const [round, setRound] = useState(0); // a new form after "Kirim ulang" went through: its amount is spent
+  const sendAgain = async () => {
+    if ((await transfer.send(transfer.retryInput)).ok) setRound((current) => current + 1);
+  };
   return (
     <div className="flex flex-col gap-6">
       <header className="mt-2 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
@@ -56,7 +61,7 @@ export function FundingPage({ hero, balance, list, canMove, noRun, direction, on
         <InlineNotice
           tone={transfer.notice.tone}
           onDismiss={transfer.status === 'sending' ? undefined : transfer.clear}
-          action={transfer.retryInput ? { label: t('uncertain.retry'), onClick: () => transfer.send(transfer.retryInput) } : undefined}
+          action={transfer.retryInput ? { label: t('uncertain.retry'), onClick: sendAgain } : undefined}
         >
           {transfer.notice.text}
           {transfer.notice.requestId ? <span className="mt-1 block text-caption text-ink-3">{t('reference', { id: transfer.notice.requestId })}</span> : null}
@@ -64,7 +69,7 @@ export function FundingPage({ hero, balance, list, canMove, noRun, direction, on
       ) : null}
 
       <div className="grid items-start gap-6 lg:grid-cols-golden">
-        <TransferForm balance={balance} canMove={canMove} noRun={noRun} direction={direction} onDirectionChange={onDirectionChange} transfer={transfer} target={target} />
+        <TransferForm key={round} balance={balance} canMove={canMove} noRun={noRun} direction={direction} onDirectionChange={onDirectionChange} transfer={transfer} target={target} account={hero ? `${hero.name} · ${hero.detail}` : null} />
         <div className="flex min-w-0 flex-col gap-6">
           <BalanceCard balance={balance} />
           <AboutCard />
@@ -76,11 +81,12 @@ export function FundingPage({ hero, balance, list, canMove, noRun, direction, on
   );
 }
 
-function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, transfer, target }) {
+function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, transfer, target, account }) {
   const t = useT(FUNDING_MESSAGES);
   const titleId = useId();
   const afterId = useId();
   const [text, setText] = useState('');
+  const [reviewing, setReviewing] = useState(false);
   const [shown, setShown] = useState(false); // a problem is shown once the customer has tried to send, or left the field with something typed
   const cash = balance.status === 'ready' ? balance.data : null;
   const check = checkAmount(text, direction, cash?.withdrawableCash ?? null);
@@ -94,11 +100,14 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
   else if (noRun || (!canMove && balance.status !== 'loading')) blocked = t('form.noRun');
   else if (cash === null) blocked = t('form.waiting');
 
-  const submit = async (event) => {
+  const review = (event) => {
     event.preventDefault();
     setShown(true);
-    if (!ready || !check.ok || sending) return;
+    if (ready && check.ok && !sending) setReviewing(true);
+  };
+  const send = async () => {
     const outcome = await transfer.send({ accountId: target.accountId, paperRunId: target.paperRunId, direction, amount: check.value });
+    setReviewing(false); // what became of it is said at the top of the page
     if (outcome.ok) {
       setText('');
       setShown(false);
@@ -116,14 +125,14 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
         <span className="inline-flex size-11 shrink-0 items-center justify-center rounded-pill bg-primary-soft text-primary-ink"><Icon name="funds" /></span>
         <h2 id={titleId} className="text-section text-ink">{t('form.title')}</h2>
       </div>
-      <form noValidate onSubmit={submit} className="mt-6 flex flex-col gap-6">
+      <form noValidate onSubmit={review} className="mt-6 flex flex-col gap-6">
         <ChoiceGroup
           legend={t('form.direction')}
           value={direction}
           onChange={changeDirection}
           options={['TOP_UP', 'WITHDRAW'].map((value) => ({ value, label: t(`direction.${value}`) }))}
         />
-        <FormField label={t('form.amount')} hint={t('form.hint')} error={problem}>
+        <FormField label={t('form.amount')} hint={t('form.hint')} error={problem} more={Boolean(after)}>
           {(control) => (
             <TextInput
               {...control}
@@ -135,7 +144,6 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
               onChange={(event) => setText(event.target.value)}
               onBlur={() => setShown(text.trim() !== '')}
               aria-describedby={[control['aria-describedby'], after ? afterId : null].filter(Boolean).join(' ') || undefined}
-              endAdornment={<span aria-hidden="true" className="text-label text-ink-3">{t('form.currency')}</span>}
             />
           )}
         </FormField>
@@ -154,9 +162,12 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
         <p id={afterId} aria-live="polite" className="text-label text-ink-2 empty:hidden">{after ? t(`form.after.${direction}`, { after: formatIDR(after) }) : null}</p>
         {blocked ? <p role="status" className="rounded-md bg-bg px-4 py-3 text-label text-ink-2">{blocked}</p> : null}
         <Button type="submit" fullWidth disabled={!ready} loading={sending} loadingLabel={t('sending')}>
-          {t(`submit.${direction}`)}
+          {t(`review.${direction}`)}
         </Button>
       </form>
+      {reviewing && ready && check.ok ? (
+        <TransferReviewDialog direction={direction} amount={check.value} account={account} cash={cash.settledCash} after={after} sending={sending} onSend={send} onClose={() => setReviewing(false)} />
+      ) : null}
     </Card>
   );
 }

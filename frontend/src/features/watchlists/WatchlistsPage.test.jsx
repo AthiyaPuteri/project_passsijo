@@ -50,7 +50,7 @@ describe('WatchlistsPage (presentation: draws what it is given)', () => {
 
   it('a list with no stock says so; several lists are several cards', () => {
     render(<WatchlistsPage view={view({ lists: { status: 'ready', cards: [card({ items: [] }), card({ watchlistId: 2, name: 'Bank' })], error: null, stale: false, retry: vi.fn() } })} />);
-    expect(screen.getByText('Daftar ini belum berisi saham.')).toBeInTheDocument();
+    expect(screen.getByText('Daftar ini belum berisi saham')).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Bank' })).toBeInTheDocument();
   });
 

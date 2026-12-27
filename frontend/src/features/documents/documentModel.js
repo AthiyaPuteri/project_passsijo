@@ -53,7 +53,7 @@ export function describeDocument(document, runNumbers = new Map(), language = 'i
     title = say('monthly', { month: monthLabel(document.period.month, language) });
     subtitle = say('period', { from: formatBusinessDate(document.period.start, { language }), to: formatBusinessDate(document.period.end, { language }) });
   } else {
-    title = say('tab.TRADE_CONFIRMATION');
+    title = say('title.TRADE_CONFIRMATION');
     subtitle = document.orderId === null ? null : say('order', { id: document.orderId });
   }
   if (document.versionNo > 1) subtitle = `${subtitle ? `${subtitle}, ` : ''}${say('version', { no: document.versionNo })}`;

@@ -226,7 +226,7 @@ describe('Journey A: the normal customer UI (Registration -> Login -> Device ver
     mockAuth.setRegistrationResponseLost(true);
     mount('/register');
     await register(user, { created: false });
-    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan/)).toBeInTheDocument();
     expect(posts('/auth/register')).toHaveLength(1);
     expect(screen.getByLabelText(/^Sandi/)).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'Buka halaman masuk' }));
@@ -245,7 +245,7 @@ describe('Journey A: the normal customer UI (Registration -> Login -> Device ver
     server.use(http.post('*/api/v1/auth/register', () => HttpResponse.json({ error: { code: 'INTERNAL_ERROR', message: 'raw', details: [], requestId: 'r' } }, { status: 500 })));
     mount('/register');
     await register(user, { created: false });
-    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan/)).toBeInTheDocument();
     expect(posts('/auth/register')).toHaveLength(1);
     expect(screen.queryByText(/gagal/i)).not.toBeInTheDocument();
   });
@@ -257,7 +257,7 @@ describe('Journey A: the normal customer UI (Registration -> Login -> Device ver
     server.use(http.post('*/api/v1/auth/register', () => HttpResponse.json({ ok: true }, { status: 201 }), { once: true }));
     mount('/register');
     await register(user, { created: false });
-    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan\./)).toBeInTheDocument();
+    expect(await screen.findByText(/Status pendaftaran belum dapat dipastikan/)).toBeInTheDocument();
     server.use(http.post('*/api/v1/auth/register', () => HttpResponse.json({ error: { code: 'TOO_MANY_REQUESTS', message: 'raw', details: [], requestId: 'r' } }, { status: 429, headers: { 'Retry-After': '120' } }), { once: true }));
     await user.type(screen.getByLabelText(/^Sandi/), PASSWORD);
     await user.click(screen.getByRole('button', { name: 'Coba buat akun lagi' }));
@@ -276,7 +276,7 @@ describe('long values on the way in (Batch 18e)', () => {
     await register(user, { mail: longMail });
     await waitFor(() => expect(location()).toBe('/login'));
     await signInOnLoginPage(user);
-    const sentence = await screen.findByText(/Kami mengirim kode 6 digit ke b\*+@subdomain\.example\.test\./);
+    const sentence = await screen.findByText(/Kami mengirim kode 6 digit ke b\*+@subdomain\.example\.test/);
     expect(sentence.className).toMatch(/break-words/);
     await enterCode(user);
     await waitFor(() => expect(store().status).toBe('authenticated'));

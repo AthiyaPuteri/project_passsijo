@@ -59,7 +59,7 @@ describe('Detail saham reads what the contract offers, through the authenticated
     expect(within(quote).getByText('Sesi buka')).toBeInTheDocument();
     expect(await within(quote).findByText('+150,00')).toBeInTheDocument(); // the quote has no change field: it is the quote against the previous close of the SAME day's bar
     expect(within(quote).getByText('(+2,80%)')).toBeInTheDocument();
-    expect(quote.textContent).toMatch(/harga sintetis/);
+    expect(quote.textContent).toMatch(/Harga sintetis/);
     const position = card('Posisi Anda');
     expect(await within(position).findByText('10 lot (1.000 lembar)')).toBeInTheDocument();
     expect(within(position).getByText('7 lot (700 lembar)')).toBeInTheDocument(); // sellableQuantity of the contract
@@ -92,7 +92,7 @@ describe('Detail saham reads what the contract offers, through the authenticated
     await waitFor(() => expect(panel.querySelectorAll('svg[preserveAspectRatio] g')).toHaveLength(22));
     expect(within(panel).getByRole('button', { name: '1 bln' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(panel).getByText('Perubahan 1 bulan')).toBeInTheDocument();
-    expect(within(panel).queryByText('Riwayat harga harian belum tersedia.')).not.toBeInTheDocument();
+    expect(within(panel).queryByText('Riwayat harga harian belum tersedia')).not.toBeInTheDocument();
   });
 
   it('the order ticket takes text but sends nothing: every button disabled, the order type only said, no form, no submit, no order request', async () => {
@@ -198,7 +198,7 @@ describe('failures are partial and safe', () => {
     renderApp('/app/market/1', { user: CUSTOMER });
     const quote = await summary('BNSA');
     expect(within(quote).getByText('PT Bank Nusa Sentosa Tbk (SIM)')).toBeInTheDocument();
-    expect(await screen.findByText('Harga BNSA belum dapat dimuat.')).toBeInTheDocument();
+    expect(await screen.findByText('Harga BNSA belum dapat dimuat')).toBeInTheDocument();
     expect(quote.textContent).not.toMatch(/5\.500/);
     expect(await within(card('Posisi Anda')).findByText('10 lot (1.000 lembar)')).toBeInTheDocument(); // the position is not hurt
     const before = requests.filter((request) => request.path === '/instruments/1').length;
@@ -212,7 +212,7 @@ describe('failures are partial and safe', () => {
     server.use(http.get('*/api/v1/instruments/1/quote', () => ERROR(404, 'QUOTE_NOT_FOUND')));
     renderApp('/app/market/1', { user: CUSTOMER });
     const quote = await summary('BNSA');
-    expect(await screen.findByText('Belum ada harga untuk saham ini.')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada harga untuk saham ini')).toBeInTheDocument();
     expect(quote.textContent).not.toMatch(/0,00/);
     expect(screen.queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument();
   });
@@ -221,7 +221,7 @@ describe('failures are partial and safe', () => {
     server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ instrumentId: 2, symbol: 'BMDK', observedAt: '2026-12-10T07:05:00Z', lastPrice: '1250.00', tradingStatus: 'TRADING', isStale: false, ageSeconds: 1, maxQuoteAgeSeconds: 300 })));
     renderApp('/app/market/1', { user: CUSTOMER });
     const quote = await summary('BNSA');
-    expect(await screen.findByText('Harga BNSA belum dapat dimuat.')).toBeInTheDocument();
+    expect(await screen.findByText('Harga BNSA belum dapat dimuat')).toBeInTheDocument();
     expect(quote.textContent).not.toMatch(/1\.250/);
   });
 
@@ -257,7 +257,7 @@ describe('failures are partial and safe', () => {
   it('an instrument that is not held says so; the position of ANOTHER instrument is never shown', async () => {
     renderApp('/app/market/3', { user: CUSTOMER });
     await summary('TLNK');
-    expect(await within(card('Posisi Anda')).findByText('Anda belum memiliki saham ini pada run ini.')).toBeInTheDocument();
+    expect(await within(card('Posisi Anda')).findByText('Anda belum memiliki saham ini pada run ini')).toBeInTheDocument();
     expect(card('Posisi Anda').textContent).not.toMatch(/1\.000|5\.007/);
   });
 
@@ -325,7 +325,7 @@ describe('context safety', () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [] })));
     renderApp('/app/market/1', { user: CUSTOMER });
     await within(await summary('BNSA')).findByText('5.500,00');
-    expect(await within(card('Posisi Anda')).findByText('Belum ada akun simulasi, jadi posisi belum dapat ditampilkan.')).toBeInTheDocument();
+    expect(await within(card('Posisi Anda')).findByText('Belum ada akun simulasi, jadi posisi belum dapat ditampilkan')).toBeInTheDocument();
     expect(dataRequests().filter((request) => /\/accounts\/\d+/.test(request.path))).toEqual([]);
   });
 
@@ -333,7 +333,7 @@ describe('context safety', () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [{ accountId: 1, label: 'A', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: null }] })));
     renderApp('/app/market/1', { user: CUSTOMER });
     await summary('BNSA');
-    expect(await within(card('Posisi Anda')).findByText('Belum ada run simulasi aktif, jadi posisi belum dapat ditampilkan.')).toBeInTheDocument();
+    expect(await within(card('Posisi Anda')).findByText('Belum ada run simulasi aktif, jadi posisi belum dapat ditampilkan')).toBeInTheDocument();
     expect(dataRequests().filter((request) => /\/accounts\/\d+/.test(request.path))).toEqual([]);
   });
 

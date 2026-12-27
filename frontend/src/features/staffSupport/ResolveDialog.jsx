@@ -24,7 +24,7 @@ export function ResolveDialog({ caseNumber, note, onNoteChange, allowed, submitt
   };
   return (
     <ModalFrame labelledBy={titleId} describedBy={descriptionId} returnFocusId={returnFocusId} onClose={onClose}>
-      <h2 id={titleId} tabIndex={-1} className="text-section font-bold text-ink">{t('resolve.title', { number: caseNumber })}</h2>
+      <h2 id={titleId} tabIndex={-1} className="outline-none text-section font-bold text-ink">{t('resolve.title', { number: caseNumber })}</h2>
       <p id={descriptionId} className="text-body text-ink-2">{t('resolve.text')}</p>
       {!allowed ? <Alert>{t('resolve.notAllowed')}</Alert> : null}
       <form onSubmit={submit} noValidate className="flex flex-col gap-4">

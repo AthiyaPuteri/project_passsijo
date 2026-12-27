@@ -3,6 +3,7 @@ import { formatInstant } from '../../utils/dates.js';
 import { describeGrant, STAFF_PAGES } from '../../utils/staffPermissions.js';
 import { statusWord } from '../staffModeration/staffModerationModel.js';
 import { describeAge, serviceWord } from '../staffOps/staffOpsModel.js';
+import { SUPPORT_MESSAGES } from '../staffSupport/messages.js';
 import { priorityWord } from '../staffSupport/staffSupportModel.js';
 import { STAFF_MESSAGES } from './messages.js';
 import { formatCount } from './staffModel.js';
@@ -67,13 +68,13 @@ export function describeDashboard(reads, { securityOps = false, grants = [] } = 
   const nextCase = (item) => ({
     title: `${item.caseNumber} · ${item.subject}`,
     meta: [
-      { icon: 'priority-high', label: say('next.priority'), value: priorityWord(item.priority, language) },
+      { icon: 'priority-high', label: say('next.priority'), value: wordsIn(SUPPORT_MESSAGES, language)('priority.of', { priority: priorityWord(item.priority, language) }) },
       { icon: 'schedule', label: say('next.due'), value: item.firstResponseDueAt === null ? say('next.noDue') : say('next.dueAt', { at: instant(item.firstResponseDueAt) }) },
     ],
   });
   /** `postStatus` is optional here: a revision whose status is missing simply has no such fact (never a guess). */
   const nextRevision = (item) => ({
-    title: say('next.revision', { id: item.postRevisionId, author: item.authorHandle }),
+    title: say('next.revision', { post: item.postId, revision: item.revisionNo, author: item.authorHandle }),
     meta: [
       typeof item.postStatus === 'string' && item.postStatus !== '' ? { icon: 'info', label: say('next.postStatus'), value: statusWord(item.postStatus, language) } : null,
       { icon: 'flag', label: say('next.reports'), value: say('next.reportCount', { count: count(item.openReports) }) },

@@ -50,21 +50,21 @@ describe('the notice is shown once per event', () => {
     store().markAnonymous();
     endWith('SIGNED_OUT', { explicitSignOut: true });
     renderAt('/login');
-    expect(loginNotice()).toHaveTextContent('Anda sudah keluar.');
+    expect(loginNotice()).toHaveTextContent('Anda sudah keluar');
     expect(store().sessionNotice).not.toBeNull(); // not consumed by this screen
 
     await go('/');
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
     await go('/login');
     expect(screen.getByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
   });
 
   it('is in the chosen language, also when that changes while it is on screen', () => {
     endWith('SIGNED_OUT', { explicitSignOut: true });
     renderAt('/login');
     act(() => usePreferencesStore.getState().setPreferences({ language: 'en' })); // src/test/setup.js puts Indonesian back
-    expect(loginNotice()).toHaveTextContent('You have signed out.');
+    expect(loginNotice()).toHaveTextContent('You have signed out');
     expect(loginNotice()).not.toHaveTextContent('Order yang sudah dikirim');
   });
 
@@ -74,28 +74,28 @@ describe('the notice is shown once per event', () => {
     const user = userEvent.setup();
     await user.type(screen.getByLabelText(/Nama pengguna/), 'raka_demo');
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 30)); });
-    expect(screen.getByText('Anda sudah keluar.')).toBeInTheDocument();
+    expect(screen.getByText('Anda sudah keluar')).toBeInTheDocument();
   });
 
   it('arrives with the redirect of a protected route and is readable there (the guard goes to login, no dialog)', async () => {
     endWith('SIGNED_OUT', { explicitSignOut: true });
     renderAt('/app');
     expect(await screen.findByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
-    expect(screen.getByText('Anda sudah keluar.')).toBeInTheDocument();
+    expect(screen.getByText('Anda sudah keluar')).toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     await go('/app'); // a second protected visit: redirected again, and the notice is not repeated
     expect(await screen.findByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('a new session removes it for good, and a later exit is a new event with its own notice', async () => {
     endWith('SIGNED_OUT', { explicitSignOut: true });
     renderAt('/login');
-    expect(screen.getByText('Anda sudah keluar.')).toBeInTheDocument();
+    expect(screen.getByText('Anda sudah keluar')).toBeInTheDocument();
     act(() => store().setSession(sessionOf(STAFF)));
     expect(store().sessionNotice).toBeNull();
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
     act(() => { store().endSession('SIGN_OUT_UNCONFIRMED', store().generation, { explicitSignOut: true }); });
     await go('/login');
     expect(loginNotice()).toHaveTextContent('Server belum mengonfirmasi');
@@ -107,7 +107,7 @@ describe('the notice is shown once per event', () => {
     act(() => store().markUnavailable());
     act(() => useAuthStore.setState({ status: 'anonymous', sessionNotice: old })); // stale: its generation is not the current one
     renderAt('/login');
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
   });
 });
 
@@ -119,7 +119,7 @@ describe('the notice is classified by its kind', () => {
     expect(notice).toHaveTextContent('Anda sudah keluar dari aplikasi.');
     expect(notice).toHaveTextContent('Server belum mengonfirmasi bahwa sesi telah berakhir.');
     expect(notice.className).toMatch(/warning/);
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
   });
 
   it('already ended by the server (explicit): its own words, no orders note, no claim about cookies', () => {
@@ -145,11 +145,11 @@ describe('the notice is classified by its kind', () => {
 
   it('an unknown kind is not shown as a sign-out, whatever its words', () => {
     endWith('SESSION_EXPIRED');
-    const notice = { ...store().sessionNotice, kind: 'somethingElse', message: 'Anda sudah keluar.' };
+    const notice = { ...store().sessionNotice, kind: 'somethingElse', message: 'Anda sudah keluar' };
     act(() => useAuthStore.setState({ sessionNotice: Object.freeze(notice) }));
     renderAt('/login');
     expect(loginNotice()).toBeNull();
-    expect(screen.queryByText('Anda sudah keluar.')).not.toBeInTheDocument();
+    expect(screen.queryByText('Anda sudah keluar')).not.toBeInTheDocument();
   });
 });
 

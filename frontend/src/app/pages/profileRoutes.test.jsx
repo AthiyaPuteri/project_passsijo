@@ -106,7 +106,7 @@ describe('the profile card in the account menu', () => {
     setScenario({ name: 'error', status: 503, domains: ['community'] });
     open('/app/documents');
     await press('Menu akun');
-    expect(await screen.findByText('Profil komunitas belum dapat dimuat.')).toBeInTheDocument();
+    expect(await screen.findByText('Profil komunitas belum dapat dimuat')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Pengaturan' })).toBeInTheDocument();
     setScenario('success');
     await press('Coba lagi');
@@ -128,7 +128,7 @@ describe('/app/profile, my own profile', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(currentLocation()).toBe('/app/profile');
     expect(await screen.findByText('Diubah dari profil.')).toBeInTheDocument();
-    expect(screen.getByText('Perubahan tersimpan.')).toBeInTheDocument();
+    expect(screen.getByText('Perubahan tersimpan')).toBeInTheDocument();
   });
 
   it('makes a profile: what is wrong is said at its field, then the profile and its cover are there', async () => {
@@ -136,14 +136,14 @@ describe('/app/profile, my own profile', () => {
     open('/app/profile');
     expect(await person('Buat profil komunitas')).toBeInTheDocument();
     await press('Buat profil', within(main()));
-    expect(screen.getByText('Isi handle Anda.')).toBeInTheDocument();
+    expect(screen.getByText('Isi handle Anda')).toBeInTheDocument();
     expect(writes).toEqual([]);
     await userEvent.type(screen.getByRole('textbox', { name: /Nama yang ditampilkan/ }), 'Raka Baru');
     await userEvent.type(screen.getByRole('textbox', { name: /Handle/ }), 'Raka_Baru');
     await press('Buat profil', within(main()));
     expect(await person('Raka Baru')).toBeInTheDocument();
     expect(writes).toEqual([{ call: 'PUT /me/profile', body: { handle: 'raka_baru', displayName: 'Raka Baru', bio: null } }]);
-    expect(screen.getByText('Profil tersimpan.')).toBeInTheDocument();
+    expect(screen.getByText('Profil tersimpan')).toBeInTheDocument();
     expect(cover(main())).not.toBe('none');
   });
 
@@ -269,7 +269,7 @@ describe('/app/community/profiles/:handle, a public profile', () => {
     await userEvent.keyboard('{Escape}');
     await press('Blokir');
     await press('Blokir', within(screen.getByRole('dialog')));
-    await screen.findByText('Postingan disembunyikan.');
+    await screen.findByText('Postingan disembunyikan');
     expect(screen.queryByRole('button', { name: /Pengikut/ })).not.toBeInTheDocument();
   });
 
@@ -293,7 +293,7 @@ describe('/app/community/profiles/:handle, a public profile', () => {
     expect(writes).toEqual([]);
     await press('Blokir');
     await press('Blokir', within(screen.getByRole('dialog')));
-    expect(await screen.findByText('Postingan disembunyikan.')).toBeInTheDocument();
+    expect(await screen.findByText('Postingan disembunyikan')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByRole('article')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /ikuti/i })).not.toBeInTheDocument();
@@ -319,7 +319,7 @@ describe('/app/community/profiles/:handle, a public profile', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Pilihan untuk postingan nomor 203' }));
     await userEvent.click(screen.getByRole('button', { name: 'Laporkan postingan nomor 203' }));
     await press('Kirim laporan');
-    expect(screen.getByText('Pilih satu alasan.')).toBeInTheDocument();
+    expect(screen.getByText('Pilih satu alasan')).toBeInTheDocument();
     expect(writes).toEqual([]);
     await userEvent.click(screen.getByRole('radio', { name: 'Menjanjikan keuntungan pasti' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Penjelasan' }), ' Janji untung. ');
@@ -331,7 +331,7 @@ describe('/app/community/profiles/:handle, a public profile', () => {
     await press('Laporkan postingan nomor 203');
     await userEvent.click(screen.getByRole('radio', { name: 'Alasan lain' }));
     await press('Kirim laporan');
-    expect(await screen.findByText('Anda sudah melaporkan versi postingan ini.')).toBeInTheDocument();
+    expect(await screen.findByText('Anda sudah melaporkan versi postingan ini')).toBeInTheDocument();
   });
 
   it('a viewer without a profile sees the numbers, can report, and is told what following needs', async () => {
@@ -383,7 +383,7 @@ describe('/app/community/profiles/:handle, a public profile', () => {
 
   it('nobody with this handle is said; an impossible handle is the 404 page and asks nothing; my own handle offers the edit page', async () => {
     const first = open('/app/community/profiles/tidak_ada');
-    expect(await screen.findByText('Profil tidak ditemukan.')).toBeInTheDocument();
+    expect(await screen.findByText('Profil tidak ditemukan')).toBeInTheDocument();
     first.unmount();
     const second = open('/app/community/profiles/Bukan-Handle');
     expect(screen.getByRole('heading', { level: 1, name: 'Halaman tidak ditemukan' })).toBeInTheDocument();

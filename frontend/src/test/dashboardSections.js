@@ -37,7 +37,7 @@ export const empty = (over = {}) => ({ status: 'empty', data: null, stale: false
 export function sections(over = {}) {
   return {
     hero: ready(buildHero(account)),
-    equity: ready(buildEquity({ performance, cash: { buyingPower: "4992500.00" }, run: account.activeRun })),
+    equity: ready(buildEquity({ performance, cash: { buyingPower: '4892500.00', reservedForBuyOrders: '100000.00' }, run: account.activeRun })),
     index: ready(buildIndex({ indices })),
     positions: ready(buildPositions({ positions, performance, instruments })),
     orders: ready(buildOrders({ orders, instruments })),

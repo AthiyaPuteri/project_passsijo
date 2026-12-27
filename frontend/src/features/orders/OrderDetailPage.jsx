@@ -1,3 +1,4 @@
+import { Breadcrumb } from '../../components/index.js';
 import { OrderEventsCard } from './OrderEventsCard.jsx';
 import { OrderFillsCard } from './OrderFillsCard.jsx';
 import { OrderFundsCard } from './OrderFundsCard.jsx';
@@ -28,9 +29,8 @@ export function OrderDetailPage({ order, cancelAction = null, funds = null, fill
   const canceledRest = order.status === 'CANCELED' && order.filledQuantity > 0 && rest !== null && rest > 0;
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-page font-bold text-ink">
-        <OrderLink to="/app/orders" className="mo-link focus-ring inline-flex min-h-11 items-center rounded-sm"><span className="mo-link-text">{t('detail.crumb')}</span></OrderLink> / {formatOrderNumber(order.id)}
-      </h1>
+      <h1 className="sr-only">{t('detail.titleOf', { number: formatOrderNumber(order.id) })}</h1>
+      <Breadcrumb current={formatOrderNumber(order.id)}><OrderLink to="/app/orders">{t('detail.crumb')}</OrderLink></Breadcrumb>
       <OrderHeaderCard order={order} cancelAction={cancelAction} />
       {canceledRest ? (
         <p role="status" className="rounded-card bg-primary-soft px-5 py-4 text-body text-primary-ink sm:px-8">

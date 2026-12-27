@@ -292,7 +292,7 @@ describe('StaffLayout', () => {
   it('always shows the simulation chip in the header', () => {
     for (const path of ['/staff', '/staff/log-audit', '/staff/tidak-ada']) {
       const { unmount } = renderApp(path, { user: STAFF_ALL });
-      expect(within(screen.getByRole('banner')).getByRole('note')).toHaveTextContent('Simulasi — uang virtual');
+      expect(within(screen.getByRole('banner')).getByRole('note')).toHaveTextContent('Simulasi, uang virtual');
       unmount();
     }
   });
@@ -338,10 +338,10 @@ describe('Coming soon', () => {
 
   it('the real account is announced as "Segera hadir" and never offered', () => {
     renderApp('/app/simulasi-dan-akun-asli', { user: CUSTOMER });
-    const card = screen.getByRole('region', { name: 'Akun asli, segera hadir' });
-    expect(within(card).getByText('Segera hadir')).toBeInTheDocument();
-    expect(card.textContent).toMatch(/belum tersedia/);
-    expect(within(card).queryAllByRole('button')).toHaveLength(0);
-    expect(within(card).queryAllByRole('link')).toHaveLength(0);
+    const page = screen.getByRole('main');
+    expect(within(page).getByRole('columnheader', { name: 'Akun asli Segera hadir' })).toBeInTheDocument();
+    expect(page.textContent).toMatch(/belum tersedia/);
+    expect(within(page).queryAllByRole('button')).toHaveLength(0);
+    expect(within(page).getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['/app/market']);
   });
 });

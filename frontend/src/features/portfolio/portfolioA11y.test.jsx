@@ -22,7 +22,7 @@ describe('structure', () => {
   it('landmarks are the page\'s cards and the scroll region only: the three groups inside "Total ekuitas" are named groups, not more regions (no landmark noise)', () => {
     show();
     expect(screen.getAllByRole('region').map((r) => r.getAttribute('aria-label') ?? r.getAttribute('aria-labelledby')).sort()).toEqual(
-      ['Tabel posisi saham, dapat digeser ke samping', 'run-title', 'portofolio-title', 'posisi-title', 'ekuitas-title', 'komposisi-title', 'mutasi-title'].sort(),
+      ['Tabel posisi saham', 'run-title', 'portofolio-title', 'posisi-title', 'ekuitas-title', 'komposisi-title', 'mutasi-title'].sort(),
     );
     for (const name of ['Kas', 'Saham', 'Laba/rugi']) {
       expect(screen.queryByRole('region', { name })).not.toBeInTheDocument();
@@ -30,13 +30,13 @@ describe('structure', () => {
     }
   });
 
-  it('the holdings are a real table: caption, column headers with scope, the instrument as the row header, and a named focusable scroll region', () => {
+  it('the holdings are a real table: caption, column headers with scope, the instrument as the row header, and a named region', () => {
     show();
     const table = screen.getByRole('table', { name: /Saham yang dimiliki pada run aktif/ });
     expect(table.querySelector('caption')).not.toBeNull();
     for (const header of within(table).getAllByRole('columnheader')) expect(header).toHaveAttribute('scope', 'col');
     expect(within(table).getByRole('rowheader')).toHaveTextContent('BNSA');
-    expect(screen.getByRole('region', { name: 'Tabel posisi saham, dapat digeser ke samping' })).toHaveAttribute('tabindex', '0');
+    expect(screen.getByRole('region', { name: 'Tabel posisi saham' })).toBeInTheDocument();
   });
 });
 
@@ -67,12 +67,11 @@ describe('what a reader is told', () => {
   it('every link and enabled button shows a focus ring (the shared focus style), so keyboard focus is visible', () => {
     show();
     for (const control of [...screen.getAllByRole('link'), ...screen.getAllByRole('button')]) expect(control.className, control.textContent).toMatch(/focus-ring/);
-    expect(screen.getByRole('region', { name: 'Tabel posisi saham, dapat digeser ke samping' }).className).toMatch(/focus-ring/);
   });
 });
 
 describe('keyboard and announcements', () => {
-  it('Tab visits the two funding links, the scroll region and the holding\'s two links, in the order they are drawn; disabled controls are skipped', async () => {
+  it('Tab visits the two funding links and the holding\'s two links, in the order they are drawn; disabled controls are skipped', async () => {
     const user = userEvent.setup();
     show();
     const stops = [];
@@ -81,7 +80,7 @@ describe('keyboard and announcements', () => {
       if (document.activeElement === document.body) break;
       stops.push(document.activeElement.getAttribute('aria-label') ?? document.activeElement.textContent.trim());
     }
-    expect(stops).toEqual(['Tambah dana virtual', 'Tarik dana', 'Tabel posisi saham, dapat digeser ke samping', 'BNSA, lihat detail saham', 'Jual BNSA']);
+    expect(stops).toEqual(['Tambah dana virtual', 'Tarik dana', 'BNSA, lihat detail saham', 'Jual BNSA']);
   });
 
   it('a ready page announces nothing by itself: no live region, no alert, no status (only loading states are statuses)', () => {

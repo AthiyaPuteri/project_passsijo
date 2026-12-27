@@ -89,8 +89,8 @@ export function StockListCard({ section, page, onPageChange }) {
                 <caption className="sr-only">{t('list.caption')}</caption>
                 <thead>
                   <tr className="bg-bg text-label text-ink-2">
-                    <th scope="col" className="rounded-l-md px-2 py-3 sm:px-4 text-left font-normal">{t('col.stock')}</th>
-                    <th scope="col" className={cx(cell, 'font-normal')}>{t('col.last')}</th>
+                    <th scope="col" className="rounded-l-md px-2 py-3 text-left font-normal max-sm:w-full sm:px-4">{t('col.stock')}</th>
+                    <th scope="col" className={cx(cell, 'font-normal max-sm:whitespace-normal')}>{t('col.last')}</th>
                     {has('previous') ? <th scope="col" className={cx(cell, 'font-normal')}>{t('col.change')}</th> : null}
                     {has('high') ? <th scope="col" className={cx(cell, 'font-normal')}>{t('col.high')}</th> : null}
                     {has('low') ? <th scope="col" className={cx(cell, 'font-normal')}>{t('col.low')}</th> : null}
@@ -103,10 +103,10 @@ export function StockListCard({ section, page, onPageChange }) {
                     <tr key={row.id} className="mo-tint border-b border-line last:border-b-0 hover:bg-primary-soft focus-within:bg-primary-soft">
                       <th scope="row" className="rounded-l-md px-2 py-3 sm:px-4 text-left font-normal">
                         <MarketLink to={`/app/market/${row.id}`} className="mo-link focus-ring -mx-1 flex min-h-11 items-center gap-3 rounded-sm px-1 text-ink no-underline">
-                          <StockLogo symbol={row.symbol} className="mo-icon" />
+                          <StockLogo symbol={row.symbol} className="mo-icon max-[22.5rem]:hidden!" />
                           <span>
                             <span className="block font-bold"><span className="mo-link-text">{row.symbol}</span></span>
-                            <span className="block text-label text-ink-2 max-sm:max-w-32 max-sm:whitespace-normal">{row.name}</span>
+                            <span className="block text-label text-ink-2 max-sm:whitespace-normal">{row.name}</span>
                           </span>
                         </MarketLink>
                         {row.suspended ? <StatusBadge tone="menunggu" className="mt-1 text-label">{row.suspended}</StatusBadge> : null}
@@ -136,10 +136,10 @@ export function StockListCard({ section, page, onPageChange }) {
         <p role="status" className="text-label text-ink-2">
           {section.status === 'ready' ? t('list.showing', { from: data.from, to: data.to, total: data.total, page: data.page, pages: data.pageCount }) : busy ? t('list.loadingPage', { page }) : ''}
         </p>
-        <div className="flex flex-wrap gap-3" role="group" aria-label={t('list.pages')}>
+        {pageCount > 1 ? <div className="flex flex-wrap gap-3" role="group" aria-label={t('list.pages')}>
           <Button variant="secondary" disabled={section.status !== 'ready' || data.page <= 1} onClick={() => go(data.page - 1)}>{t('previous')}</Button>
           <Button variant="secondary" disabled={section.status !== 'ready' || data.page >= data.pageCount} onClick={() => go(data.page + 1)}>{t('next')}</Button>
-        </div>
+        </div> : null}
       </div>
     </Card>
   );

@@ -52,7 +52,7 @@ export function NotificationMenu() {
   const label = count !== null && count > 0 ? t('notifications.unread', { count }) : t('notifications');
 
   return (
-    <div ref={containerRef} className="sm:relative">
+    <div ref={containerRef} onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) setOpen(false); }} className="sm:relative">
       <IconButton
         ref={buttonRef}
         icon="bell"

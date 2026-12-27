@@ -48,7 +48,7 @@ export function PictureField({ picture, error, saving }) {
     body = (
       <div className="flex flex-wrap items-center gap-3 rounded-lg bg-bg px-4 py-2">
         <p className="min-w-0 flex-1 text-label text-ink-2">{t('pic.willRemove')}</p>
-        <button type="button" name="attachments" onClick={picture.reset} disabled={saving} className={SMALL}><span className="mo-face">{t('pic.undo')}</span></button>
+        <button type="button" name="attachments" onClick={picture.undo} disabled={saving} className={SMALL}><span className="mo-face">{t('pic.undo')}</span></button>
       </div>
     );
   } else if (current) {

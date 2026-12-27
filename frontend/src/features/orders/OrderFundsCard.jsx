@@ -32,7 +32,7 @@ export function OrderFundsCard({ funds, lotSize = null }) {
   const money = (value) => (value === null ? <Missing /> : <MoneyText value={value} />);
   return (
     <Card labelledBy="dana-title">
-      <h2 id="dana-title" className="text-section text-ink">{t('funds.title')}</h2>
+      <h2 id="dana-title" className="text-section text-ink">{t(shares ? 'funds.titleShares' : 'funds.title')}</h2>
       {funds === null ? (
         <p className="mt-4 text-body text-ink-2">{t('funds.unavailable')}</p>
       ) : (

@@ -22,6 +22,7 @@ export const ACCOUNT_MENU = Object.freeze([
   { labelKey: 'account.funding', to: '/app/funding', icon: 'funds' },
   { labelKey: 'account.documents', to: '/app/documents', icon: 'documents' },
   { labelKey: 'account.support', to: '/app/support', icon: 'support' },
+  { labelKey: 'account.simulation', to: '/app/simulasi-dan-akun-asli', icon: 'swap-horiz' },
   { labelKey: 'account.settings', to: '/app/settings', icon: 'settings' },
 ]);
 

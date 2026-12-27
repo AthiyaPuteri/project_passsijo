@@ -67,25 +67,19 @@ export function buildSplit(settledCash, marketValue) {
 }
 
 /**
- * Equity card. `performance` is required; `cash` may be missing (its part then stays null). When the numbers contradict the contract's own identities (`consistent` false) the split is not
- * shown and the card says so: the values the service gave are still shown as given, never corrected.
+ * Equity card. `performance` is required; `cash` may be missing (its part then stays null). When the numbers contradict the contract's own identities (`consistent` false) the card says so:
+ * the values the service gave are still shown as given, never corrected.
  */
 export function buildEquity({ performance, cash }) {
-  const consistent = isConsistent(performance);
-  const split = consistent ? buildSplit(performance.settledCash, performance.marketValue) : { cashShare: null, stockShare: null };
   return {
     totalEquity: performance.totalEquity,
     netProfitLoss: performance.netProfitLoss,
-    cash: performance.settledCash,
     stocks: performance.marketValue,
-    cashShare: split.cashShare,
-    stockShare: split.stockShare,
     buyingPower: cash ? cash.buyingPower : null,
-    netContributions: performance.netContributions,
-    realizedProfitLoss: performance.realizedProfitLoss,
+    held: cash ? cash.reservedForBuyOrders : null,
     valuationComplete: performance.valuationComplete,
     valuationStale: performance.valuationStale,
-    consistent,
+    consistent: isConsistent(performance),
     asOf: performance.asOf,
   };
 }
@@ -180,15 +174,14 @@ export function buildResearch(items, language = 'id') {
 const initialsOf = (name) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((word) => [...word][0]).join('').toUpperCase() || '?';
 
 export function buildCommunity(items, language = 'id') {
-  return items.map((item, index) => ({
+  return items.map((item) => ({
     id: String(item.postId),
     author: item.authorName,
     handle: item.authorHandle ?? null,
     initials: initialsOf(item.authorName),
     when: item.publishedAt ? formatInstant(item.publishedAt, { language }) : null,
-    tone: index % 2 === 0 ? 'orange' : 'teal',
     replies: item.replyCount,
-    text: item.title ? `${item.title}. ${item.body}` : item.body,
+    text: item.title ? `${item.title}${/[.!?…]$/.test(item.title) ? '' : '.'} ${item.body}` : item.body,
   }));
 }
 

@@ -1,4 +1,5 @@
 import { Link, useNavigate } from 'react-router';
+import { BalancePrivacy } from '../BalancePrivacy.jsx';
 import { PORTFOLIO_MESSAGES } from '../../features/portfolio/messages.js';
 import { PortfolioLinkContext } from '../../features/portfolio/portfolioLinks.js';
 import { PortfolioPage } from '../../features/portfolio/PortfolioPage.jsx';
@@ -27,8 +28,10 @@ export function PortfolioRoute() {
     : null;
   return (
     <PortfolioLinkContext.Provider value={renderLink}>
-      <PortfolioPage view={view} runAction={runAction} />
-      {runAction ? <NewRunDialogs newRun={newRun} returnFocusId="run-title" onOpenOrders={() => navigate('/app/orders')} /> : null}
+      <BalancePrivacy>
+        <PortfolioPage view={view} runAction={runAction} />
+        {runAction ? <NewRunDialogs newRun={newRun} returnFocusId="run-title" onOpenOrders={() => navigate('/app/orders')} /> : null}
+      </BalancePrivacy>
     </PortfolioLinkContext.Provider>
   );
 }

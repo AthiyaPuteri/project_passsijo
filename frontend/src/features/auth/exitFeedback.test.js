@@ -64,8 +64,8 @@ describe('describeExitNotice (Batch 8f-2): the /login notice by its kind', () =>
   const notice = (kind, reason, message) => ({ kind, reason, message });
 
   it('signedOut SIGNED_OUT is the plain success with the orders note; nothing about other devices', () => {
-    const shown = describeExitNotice(notice('signedOut', 'SIGNED_OUT', 'Anda sudah keluar.'));
-    expect(shown).toEqual({ tone: 'info', title: 'Anda sudah keluar.', detail: expect.stringContaining('Order yang sudah dikirim') });
+    const shown = describeExitNotice(notice('signedOut', 'SIGNED_OUT', 'Anda sudah keluar'));
+    expect(shown).toEqual({ tone: 'info', title: 'Anda sudah keluar', detail: expect.stringContaining('Order yang sudah dikirim') });
     expect(JSON.stringify(shown)).not.toMatch(/perangkat|semua sesi|cookie/i);
   });
 
@@ -79,7 +79,7 @@ describe('describeExitNotice (Batch 8f-2): the /login notice by its kind', () =>
   });
 
   it('sessionEnded, unknown kinds and odd input are nothing: never read as a successful sign-out', () => {
-    for (const odd of [notice('sessionEnded', 'SESSION_EXPIRED', 'x'), notice('other', 'SIGNED_OUT', 'Anda sudah keluar.'), notice(undefined, 'SIGNED_OUT', 'x'),
+    for (const odd of [notice('sessionEnded', 'SESSION_EXPIRED', 'x'), notice('other', 'SIGNED_OUT', 'Anda sudah keluar'), notice(undefined, 'SIGNED_OUT', 'x'),
       notice('signedOut', 'SIGNED_OUT', ''), notice('signedOut', 'SIGNED_OUT', 5), null, undefined, 'signedOut', {}]) {
       expect(describeExitNotice(odd)).toBeNull();
     }

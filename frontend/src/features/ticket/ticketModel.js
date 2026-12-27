@@ -23,7 +23,7 @@ export const SIDES = Object.freeze(['BUY', 'SELL']);
  * 2^53 - 1: a bigger quantity could not be sent without changing its value. BigInt keeps the arithmetic exact here, but it is no proof that the server accepts such a number (TKT-19), so an amount above
  * this limit is refused. The server's own ceiling is unknown and may be lower.
  */
-import { translate } from '../../i18n/translate.js';
+import { sentences, translate } from '../../i18n/translate.js';
 import { TICKET_MESSAGES } from './messages.js';
 
 const sayIn = (language) => (key, values) => translate(TICKET_MESSAGES, language, key, values);
@@ -176,7 +176,7 @@ export function evaluateTicket({ side, priceText, lotsText, instrument, quote, s
 
   // Today's limits only while the session runs: an order after the close belongs to the next trading day, which has its own limits.
   const range = tradability.state === 'tradable' && today?.lowerLimit && today?.upperLimit ? say('hint.range', { low: formatIDR(today.lowerLimit), high: formatIDR(today.upperLimit) }) : null;
-  const reading = price.state === 'valid' ? say('hint.reading', { price: formatIDR(price.price) }) + (step !== null ? say('hint.step', { step: formatIDR(step) }) : '') : say('hint.write');
+  const reading = price.state === 'valid' ? [say('hint.reading', { price: formatIDR(price.price) }), step !== null && say('hint.step', { step: formatIDR(step) })] : [say('hint.write')];
 
   return {
     price,
@@ -188,7 +188,7 @@ export function evaluateTicket({ side, priceText, lotsText, instrument, quote, s
     requirements,
     notes,
     reviewEligible: fieldsValid && instrument !== null && tradability.state !== 'blocked' && workspaceKnown,
-    priceHint: range === null ? reading : `${reading} ${range}`,
+    priceHint: sentences(...reading, range),
     sharesReading: shares !== null ? say('hint.shares', { lots: lots.lots, shares: groupDigits(shares) }) : null,
   };
 }

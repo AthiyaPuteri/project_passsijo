@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useT } from '../../i18n/index.js';
 import { cx } from '../../utils/cx.js';
-import { isSameJakartaDay } from '../../utils/dates.js';
+import { asOfKind } from '../../utils/dates.js';
 import { directionToneClass } from '../atoms/direction.js';
 import { ChangeMark } from '../atoms/ChangeMark.jsx';
 import { MoneyText } from '../atoms/MoneyText.jsx';
@@ -9,15 +9,6 @@ import { StockLogo } from '../atoms/StockLogo.jsx';
 import { Timestamp } from '../atoms/Timestamp.jsx';
 import { COMPONENT_MESSAGES } from '../messages.js';
 import { Skeleton } from './Skeleton.jsx';
-
-/** Same Jakarta day as "now": time only ("14.05 WIB"); any other day: date and time. */
-function asOfKind(asOf, now) {
-  try {
-    return isSameJakartaDay(asOf, now) ? 'time' : 'datetime';
-  } catch {
-    return 'datetime'; // invalid values are reported by Timestamp itself
-  }
-}
 
 /**
  * Summary card for one instrument quote (FigCraft "Detail saham" header).

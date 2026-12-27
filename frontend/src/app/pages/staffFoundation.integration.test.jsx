@@ -172,7 +172,7 @@ describe('the landing page (FigCraft UX-2J): one panel per grant, no invented fi
     expect(document.querySelector('main').textContent).not.toMatch(/\d+ dari \d+ menyala/); // no figure of the older answer, no invented zero
     mockAuth.setStaffGrantsForTests(aji.userId, [{ code: 'TRADING_OPS', expiresAt: null }]);
     await userEvent.click(within(screen.getByRole('region', { name: 'Operasional Layanan' })).getByRole('button', { name: 'Coba lagi' }));
-    expect(await screen.findByText(/Perlu perhatian/, {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByText('Perlu perhatian', { selector: 'dt' }, FIRST)).toBeInTheDocument();
     expect(statusCalls()).toHaveLength(2); // the first answer (403) and the manual retry
   });
 
@@ -213,7 +213,6 @@ describe('"Peran dan akses" (FigCraft s64) is read only, and "Log audit" (s63) i
     expect(screen.getByText('st***i')).toBeInTheDocument(); // the user name is masked (utils/credentialMask.js)
     expect(screen.queryByText('staf_multi_sari')).toBeNull();
     expect(screen.getByRole('heading', { name: 'Pengelolaan peran belum bisa dilakukan di sini' })).toBeInTheDocument();
-    expect(within(screen.getByRole('main')).getByText('Belum tersedia')).toBeInTheDocument();
     expect(within(screen.getByRole('main')).queryAllByRole('button')).toEqual([]);
     expect(within(screen.getByRole('main')).queryAllByRole('textbox')).toEqual([]);
     expect(document.querySelector('main').textContent).not.toContain('@'); // no e-mail address
@@ -231,13 +230,12 @@ describe('"Peran dan akses" (FigCraft s64) is read only, and "Log audit" (s63) i
     open('/staff/peran-akses', STAFF_USERS.staf_lain);
     await heading('Peran dan Akses');
     expect(screen.getByText(/Peran lain:/)).toHaveTextContent('Peran lain: COMPLIANCE');
-    expect(screen.getByText('Tidak membuka halaman operasional.')).toBeInTheDocument();
+    expect(screen.getByText('Tidak membuka halaman operasional')).toBeInTheDocument();
   });
 
   it('Log audit shows no record, filter or action and asks the server for nothing', async () => {
     open('/staff/log-audit', STAFF_ALL);
     await heading('Log Audit');
-    expect(within(screen.getByRole('main')).getByText('Belum tersedia')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Log audit belum bisa dibaca dari konsol' })).toBeInTheDocument();
     const main = within(screen.getByRole('main'));
     expect(main.queryAllByRole('table')).toEqual([]);

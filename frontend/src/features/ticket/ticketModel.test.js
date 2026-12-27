@@ -67,25 +67,25 @@ describe('limit price: Money, exact, above zero; its shape only (TKT-01)', () =>
   });
   it('Batch 13d: formatted input is never silently reinterpreted: "5.500" is 5500 (and the reading says so), "5.5" is refused instead of becoming 5,5', () => {
     expect(evaluateTicket({ ...base, priceText: '5.500' }).priceHint).toBe('= Rp5.500,00 per lembar. Kelipatan Rp25,00.');
-    expect(evaluateTicket({ ...base, priceText: '5.5' }).priceHint).toBe('Dalam rupiah.');
+    expect(evaluateTicket({ ...base, priceText: '5.5' }).priceHint).toBe('Dalam rupiah');
     expect(evaluateTicket({ ...base, priceText: '5.5' }).fieldErrors.price).toMatch(/koma untuk desimal/i);
   });
   it('an empty price is "empty"', () => expect(parseLimitPrice('')).toEqual({ state: 'empty' }));
   it('refuses an absurdly long price', () => expect(parseLimitPrice('9'.repeat(40)).state).toBe('invalid'));
   it('a price off its step is an error that names the step of THAT price level (TKT-01)', () => {
-    expect(evaluateTicket({ ...base, priceText: '5.510' })).toMatchObject({ fieldErrors: { price: 'Di tingkat harga ini, harga harus kelipatan Rp25,00.' }, reviewEligible: false });
+    expect(evaluateTicket({ ...base, priceText: '5.510' })).toMatchObject({ fieldErrors: { price: 'Di tingkat harga ini, harga harus kelipatan Rp25,00' }, reviewEligible: false });
     expect(evaluateTicket({ ...base, priceText: '4.995' }).fieldErrors.price).toMatch(/kelipatan Rp10,00/);
     expect(evaluateTicket({ ...base, priceText: '4.990' }).fieldErrors.price).toBeNull();
     expect(evaluateTicket({ ...base, priceText: '150,50' }).fieldErrors.price).toMatch(/kelipatan Rp1,00/);
   });
   it('without the step rules the ticket says nothing of a step and lets the server decide', () => {
     const result = evaluateTicket({ ...base, priceText: '5.501', instrument: { status: 'ACTIVE', lotSize: 100, priceSteps: null } });
-    expect(result).toMatchObject({ fieldErrors: { price: null }, priceHint: '= Rp5.501,00 per lembar.', reviewEligible: true });
+    expect(result).toMatchObject({ fieldErrors: { price: null }, priceHint: '= Rp5.501,00 per lembar', reviewEligible: true });
   });
   it('today\'s limits are a hint, not a verdict, and only while the session runs (an order after the close has another day\'s limits)', () => {
     const today = { lowerLimit: '5075.00', upperLimit: '5625.00' };
     const far = evaluateTicket({ ...base, priceText: '9.000', today });
-    expect(far.priceHint).toMatch(/Hari ini Rp5\.075,00 sampai Rp5\.625,00\./);
+    expect(far.priceHint).toMatch(/Hari ini Rp5\.075,00 sampai Rp5\.625,00/);
     expect(far.fieldErrors.price).toBeNull();
     expect(evaluateTicket({ ...base, quote: { tradingStatus: 'CLOSED' }, today }).priceHint).not.toMatch(/Hari ini/);
     expect(evaluateTicket({ ...base, today: { lowerLimit: null, upperLimit: null } }).priceHint).not.toMatch(/Hari ini/);
@@ -109,7 +109,7 @@ describe('tradability: official fields only; unknown is never tradable (TKT-12)'
 
 describe('when a review may be ASKED for (whether the order is possible is the server\'s answer)', () => {
   it('everything well formed, on its step, tradable, account known: eligible, with nothing missing', () => {
-    expect(evaluateTicket(base)).toMatchObject({ fieldsValid: true, reviewEligible: true, shares: '500', sharesReading: '5 lot = 500 lembar.', requirements: [], notes: [] });
+    expect(evaluateTicket(base)).toMatchObject({ fieldsValid: true, reviewEligible: true, shares: '500', sharesReading: '5 lot = 500 lembar', requirements: [], notes: [] });
   });
   it.each([
     ['an empty price', { priceText: '' }], ['a malformed price', { priceText: 'x' }], ['empty lots', { lotsText: '' }], ['a fraction of a lot', { lotsText: '1.5' }],

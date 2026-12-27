@@ -58,8 +58,8 @@ describe('performance', () => {
 
 describe('cash, positions, instruments, orders', () => {
   it('cash keeps buying power as money', () => {
-    expect(normalizeCash({ asOf: '2026-12-10T07:06:00Z', settledCash: '1.00', buyingPower: '0.50' })).toEqual({ asOf: '2026-12-10T07:06:00Z', settledCash: '1.00', buyingPower: '0.50' });
-    expect(() => normalizeCash({ asOf: '2026-12-10T07:06:00Z', settledCash: '1.00', buyingPower: null })).toThrow(TypeError);
+    expect(normalizeCash({ asOf: '2026-12-10T07:06:00Z', settledCash: '1.00', buyingPower: '0.50', reservedForBuyOrders: '0.50', pendingWithdrawals: '0.00' })).toEqual({ asOf: '2026-12-10T07:06:00Z', settledCash: '1.00', buyingPower: '0.50', reservedForBuyOrders: '0.50' });
+    expect(() => normalizeCash({ asOf: '2026-12-10T07:06:00Z', settledCash: '1.00', buyingPower: null, reservedForBuyOrders: '0.50' })).toThrow(TypeError);
   });
 
   it('positions keep the average cost, which may be null', () => {

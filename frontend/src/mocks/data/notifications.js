@@ -23,7 +23,7 @@ const n = (id, minutesAgo, type, category, title, body, deepLink, unread) => ({
 });
 
 export const notifications = deepFreeze([
-  n(23, 6, 'ORDER_FILLED', 'ORDER', 'Order BNSA terisi sebagian', 'Order 7 terisi 200 lembar. Sisanya masih menunggu di antrean simulasi.', '/orders/7', true),
+  n(23, 6, 'ORDER_FILLED', 'ORDER', 'Order BMDK terisi sebagian', 'Order 7 terisi 200 lembar. Sisanya masih menunggu di antrean simulasi.', '/orders/7', true),
   n(22, 38, 'DOCUMENT_READY', 'ACCOUNT', 'Konfirmasi transaksi siap diunduh', 'Dokumen konfirmasi untuk order 3 sudah siap di halaman Dokumen.', '/documents/4', true),
   n(21, 95, 'COMMUNITY_REPLY', 'COMMUNITY', 'Ada balasan untuk postingan Anda', 'Seseorang membalas postingan Anda tentang saham simulasi.', '/posts/3', true),
   n(20, 180, 'SUPPORT_REPLY', 'SUPPORT', 'Tim bantuan membalas kasus Anda', 'Kasus bantuan Anda mendapat balasan baru.', '/support/cases/2', true),

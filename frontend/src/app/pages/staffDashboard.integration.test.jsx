@@ -119,7 +119,7 @@ describe('the words: no placeholder, and no second copy of the same navigation',
   it('Log audit and Peran dan akses stay honest: still said to be unavailable, and not described as done', async () => {
     open('/staff/log-audit', STAFF_USERS.sinta_ops);
     await screen.findByRole('heading', { level: 1, name: 'Log Audit' }, FIRST);
-    expect(document.querySelector('main').textContent).toMatch(/belum tersedia|tidak tersedia|belum ada/i);
+    expect(document.querySelector('main').textContent).toMatch(/belum bisa dibaca/i);
   });
 });
 

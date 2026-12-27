@@ -62,7 +62,7 @@ const otherSession = () => {
     useAuthStore.getState().setSession(sessionOf({ ...CUSTOMER, userId: 9, username: 'orang_lain' }, { accessToken: issuedTokenForSwitch() }));
   });
 };
-const MARK_FIRST = 'Tandai dibaca: Order BNSA terisi sebagian';
+const MARK_FIRST = 'Tandai dibaca: Order BMDK terisi sebagian';
 
 describe('the unread count (K9): read at mount, when the bell opens, after a write; never by a timer', () => {
   it('the layout reads once at mount and the bell says the SERVER\'s number in its name and in a badge that is not the only carrier', async () => {
@@ -111,7 +111,7 @@ describe('the unread count (K9): read at mount, when the bell opens, after a wri
     const button = await bell();
     expect(button).toHaveAccessibleName('Notifikasi');
     const panel = await openBell(user);
-    expect(within(panel).getByText('Belum ada notifikasi.')).toBeInTheDocument();
+    expect(within(panel).getByText('Belum ada notifikasi')).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'Tandai semua dibaca' })).toBeNull();
   });
 
@@ -137,9 +137,9 @@ describe('the bell\'s panel (FigCraft s44, with the conventions of AccountMenu)'
     const panel = await openBell(user);
     const list = within(panel).getByRole('list', { name: 'Notifikasi terbaru' });
     expect(within(list).getAllByRole('article')).toHaveLength(6);
-    const first = within(list).getByRole('article', { name: 'Belum dibaca: Order BNSA terisi sebagian' });
+    const first = within(list).getByRole('article', { name: 'Belum dibaca: Order BMDK terisi sebagian' });
     expect(within(first).getByText('Belum dibaca')).toBeInTheDocument();
-    expect(within(first).getByRole('link', { name: 'Buka order: Order BNSA terisi sebagian' })).toHaveAttribute('href', '/app/orders/7');
+    expect(within(first).getByRole('link', { name: 'Buka order: Order BMDK terisi sebagian' })).toHaveAttribute('href', '/app/orders/7');
     expect(within(panel).getByRole('link', { name: 'Lihat semua notifikasi' })).toHaveAttribute('href', '/app/notifications');
   });
 
@@ -169,7 +169,7 @@ describe('the bell\'s panel (FigCraft s44, with the conventions of AccountMenu)'
     const user = userEvent.setup();
     renderApp('/app', { user: CUSTOMER });
     const panel = await openBell(user);
-    await user.click(within(panel).getByRole('link', { name: 'Buka order: Order BNSA terisi sebagian' }));
+    await user.click(within(panel).getByRole('link', { name: 'Buka order: Order BMDK terisi sebagian' }));
     expect(currentLocation()).toBe('/app/orders/7');
     expect(writes()).toEqual([]);
   });
@@ -179,7 +179,7 @@ describe('the bell\'s panel (FigCraft s44, with the conventions of AccountMenu)'
     renderApp('/app', { user: CUSTOMER });
     const panel = await openBell(user);
     await user.click(within(panel).getByRole('button', { name: MARK_FIRST }));
-    expect(await within(panel).findByText('Notifikasi ditandai sudah dibaca.')).toBeInTheDocument();
+    expect(await within(panel).findByText('Notifikasi ditandai sudah dibaca')).toBeInTheDocument();
     expect(writes().map((r) => `${r.method} ${r.path}`)).toEqual(['POST /notifications/23/read']);
     expect(writes()[0].authorization).toMatch(/^Bearer /);
     expect(writes()[0].key).toBeNull();
@@ -193,7 +193,7 @@ describe('the bell\'s panel (FigCraft s44, with the conventions of AccountMenu)'
     renderApp('/app', { user: CUSTOMER });
     const panel = await openBell(user);
     await user.click(within(panel).getByRole('button', { name: MARK_FIRST }));
-    await within(panel).findByText('Notifikasi ditandai sudah dibaca.');
+    await within(panel).findByText('Notifikasi ditandai sudah dibaca');
     await waitFor(() => expect(reads().length).toBeGreaterThanOrEqual(3));
     expect(screen.getByRole('button', { name: 'Notifikasi, 10 belum dibaca' })).toBeInTheDocument();
   });
@@ -208,7 +208,7 @@ describe('the bell\'s panel (FigCraft s44, with the conventions of AccountMenu)'
     renderApp('/app', { user: CUSTOMER });
     const panel = await openBell(user);
     await user.click(within(panel).getByRole('button', { name: 'Tandai semua dibaca' }));
-    await within(panel).findByText('Notifikasi Anda ditandai sudah dibaca.');
+    await within(panel).findByText('Notifikasi Anda ditandai sudah dibaca');
     expect(writes().map((r) => `${r.method} ${r.path}`)).toEqual(['POST /notifications/read-all']);
     expect(await screen.findByRole('button', { name: 'Notifikasi, 1 belum dibaca' })).toBeInTheDocument();
   });
@@ -233,7 +233,7 @@ describe('the bell\'s panel (FigCraft s44, with the conventions of AccountMenu)'
     renderApp('/app', { user: CUSTOMER });
     const panel = await openBell(user);
     await user.dblClick(within(panel).getByRole('button', { name: MARK_FIRST }));
-    await within(panel).findByText('Notifikasi ditandai sudah dibaca.');
+    await within(panel).findByText('Notifikasi ditandai sudah dibaca');
     expect(writes()).toHaveLength(1);
   });
 });
@@ -346,7 +346,7 @@ describe('the page /app/notifications (derived from s44 and s24)', () => {
     const user = userEvent.setup();
     renderApp('/app/notifications?filter=read&page=9', { user: CUSTOMER });
     expect(await screen.findByText(/Filter pada alamat tidak dikenal/, {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
-    expect(await screen.findByText('Halaman ini tidak berisi notifikasi.')).toBeInTheDocument();
+    expect(await screen.findByText('Halaman ini tidak berisi notifikasi')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Ke halaman pertama' }));
     expect(currentLocation()).not.toMatch(/page=9/);
   });
@@ -354,7 +354,7 @@ describe('the page /app/notifications (derived from s44 and s24)', () => {
   it('no notification at all is an empty state, and nothing unread says "semua sudah dibaca" with a way back to all', async () => {
     resetNotificationMock({ empty: true });
     renderApp('/app/notifications', { user: CUSTOMER });
-    expect(await screen.findByText('Belum ada notifikasi.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada notifikasi', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
   });
 
   it('a read failure is a safe sentence with ONE retry that asks again; nothing is read by itself', async () => {
@@ -373,7 +373,7 @@ describe('the page /app/notifications (derived from s44 and s24)', () => {
     renderApp('/app/notifications', { user: CUSTOMER });
     const list = await screen.findByRole('list', { name: 'Notifikasi, halaman 1 dari 3' }, FIRST_RENDER_WAIT);
     await user.click(within(list).getByRole('button', { name: MARK_FIRST }));
-    expect(await screen.findByText('Notifikasi ditandai sudah dibaca.')).toBeInTheDocument();
+    expect(await screen.findByText('Notifikasi ditandai sudah dibaca')).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Belum dibaca (9)' })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: 'Notifikasi, 9 belum dibaca' })).toBeInTheDocument();
     expect(writes()).toHaveLength(1);
@@ -436,7 +436,7 @@ describe('deep links (W17-04): only the pages the app has, never an external or 
     expect(links[0]).toHaveAttribute('href', '/app/orders/7');
     for (const link of document.querySelectorAll('a')) expect(link.getAttribute('href')).not.toMatch(/evil|javascript|%32|\?x=/);
     for (const title of ['External', 'Script', 'Protocol relative', 'With query', 'Encoded', 'No account page', 'App prefix']) {
-      expect(within(within(list).getByRole('article', { name: `Belum dibaca: ${title}` })).getByText('Tujuan tidak tersedia di aplikasi ini.')).toBeInTheDocument();
+      expect(within(within(list).getByRole('article', { name: `Belum dibaca: ${title}` })).getByText('Tujuan tidak tersedia di aplikasi ini')).toBeInTheDocument();
     }
     expect(within(within(list).getByRole('article', { name: 'Belum dibaca: No link' })).queryByText(/Tujuan tidak tersedia/)).toBeNull();
   });
@@ -464,7 +464,7 @@ describe('session isolation (notifications belong to the USER, not to an account
     await waitFor(() => expect(writes()).toHaveLength(1));
     otherSession();
     await swait(350);
-    expect(screen.queryByText('Notifikasi ditandai sudah dibaca.')).toBeNull();
+    expect(screen.queryByText('Notifikasi ditandai sudah dibaca')).toBeNull();
     expect(screen.queryByText(/Belum pasti|Gagal:/)).toBeNull();
     expect(writes()).toHaveLength(1);
   });
@@ -481,7 +481,7 @@ describe('session isolation (notifications belong to the USER, not to an account
     await waitFor(() => expect(writes()).toHaveLength(1));
     act(() => { useAuthStore.getState().clearSession(); });
     await swait(300);
-    expect(screen.queryByText('Notifikasi Anda ditandai sudah dibaca.')).toBeNull();
+    expect(screen.queryByText('Notifikasi Anda ditandai sudah dibaca')).toBeNull();
     expect(writes()).toHaveLength(1);
   });
 
@@ -527,7 +527,7 @@ describe('production isolation', () => {
     const user = userEvent.setup();
     renderApp('/app/notifications', { user: CUSTOMER });
     await user.click(await screen.findByRole('button', { name: 'Tandai semua dibaca' }, FIRST_RENDER_WAIT));
-    await screen.findByText('Notifikasi Anda ditandai sudah dibaca.');
+    await screen.findByText('Notifikasi Anda ditandai sudah dibaca');
     expect(anyWrite().every((r) => /^\/notifications\/(read-all|\d+\/read)$/.test(r.path))).toBe(true);
     expect(requests.filter((r) => /\/orders|\/runs|\/cancel|\/funding|\/statements/.test(r.path) && r.method !== 'GET')).toEqual([]);
     expect(requests.filter((r) => r.key !== null)).toEqual([]);

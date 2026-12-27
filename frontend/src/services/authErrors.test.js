@@ -8,7 +8,7 @@ const objectDetails = (values) => ({ kind: 'object', fieldErrors: [], values });
 
 describe('describeAuthError: login and verification', () => {
   it.each([
-    [401, 'INVALID_CREDENTIALS', 'invalidCredentials', 'Nama pengguna atau sandi tidak cocok.'],
+    [401, 'INVALID_CREDENTIALS', 'invalidCredentials', 'Nama pengguna atau sandi tidak cocok'],
     [403, 'DEVICE_REVOKED', 'deviceRevoked', 'Perangkat ini sudah dihapus dari akun Anda. Masuk lagi, dan kami akan meminta kode verifikasi.'],
     [403, 'VERIFICATION_UNAVAILABLE', 'verificationUnavailable', 'Akun ini belum punya alamat email untuk menerima kode. Hubungi Bantuan.'],
     [429, 'TOO_MANY_CODES', 'tooManyCodes', 'Terlalu banyak kode yang diminta. Coba lagi nanti.'],
@@ -66,7 +66,7 @@ describe('describeAuthError: login and verification', () => {
     };
     const info = describeAuthError(error(400, 'VALIDATION_FAILED', { details }));
     expect(info.kind).toBe('validation');
-    expect(info.message).toBe('Periksa data yang dimasukkan.');
+    expect(info.message).toBe('Periksa data yang dimasukkan');
     expect(info.fieldErrors).toEqual([{ field: 'username', issue: 'invalid_string' }, { field: 'password', issue: 'too_small' }]);
   });
 });
@@ -190,6 +190,6 @@ describe('describeAuthError is safe to show', () => {
 describe('ACCOUNT_NOT_ALLOWED (Batch 8e-3)', () => {
   it('has its own safe text, restarts nothing and ends no session', () => {
     const info = describeAuthError(new AppError('x', { code: 'ACCOUNT_NOT_ALLOWED', status: 403 }));
-    expect(info).toMatchObject({ kind: 'accountNotAllowed', message: 'Akun ini tidak dapat membuka aplikasi web BIONS.', restartLogin: false, endsSession: false });
+    expect(info).toMatchObject({ kind: 'accountNotAllowed', message: 'Akun ini tidak dapat membuka aplikasi web BIONS', restartLogin: false, endsSession: false });
   });
 });

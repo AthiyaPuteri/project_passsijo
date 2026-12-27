@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import { Button, ErrorState, InlineNotice, LoadingState, Reveal, StatusBadge, Timestamp } from '../../components/index.js';
+import { Breadcrumb, Button, ErrorState, InlineNotice, LoadingState, Reveal, StatusBadge, Timestamp } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { RESEARCH_MESSAGES } from './messages.js';
 import { ResearchAuthors } from './ResearchAuthors.jsx';
@@ -34,14 +34,14 @@ export function ResearchDetailPage({ view, download }) {
     if (status === 'ready' || status === 'missing') headingRef.current?.focus();
   }, [status]);
 
-  const back = <ResearchLink to="/app/research">{t('back')}</ResearchLink>;
+  const back = <Breadcrumb current={t('detail.title')}><ResearchLink to="/app/research">{t('title')}</ResearchLink></Breadcrumb>;
 
   if (status === 'missing') {
     return (
       <div className="flex flex-col gap-6">
-        <div>{back}</div>
+        {back}
         <ResearchPanel labelledBy="riset-tidak-ditemukan">
-          <h1 id="riset-tidak-ditemukan" ref={headingRef} tabIndex={-1} className="text-section font-bold text-ink">{t('missing.title')}</h1>
+          <h1 id="riset-tidak-ditemukan" ref={headingRef} tabIndex={-1} className="outline-none text-section font-bold text-ink">{t('missing.title')}</h1>
           <p role="status" className="mt-2 text-body text-ink-2">{t('missing.text')}</p>
         </ResearchPanel>
       </div>
@@ -52,7 +52,7 @@ export function ResearchDetailPage({ view, download }) {
   const selected = data?.selected ?? null;
   return (
     <Reveal status={status} className="flex flex-col gap-6">
-      <div>{back}</div>
+      {back}
       {status === 'loading' || status === 'error' ? <h1 className="sr-only">{t('detail.title')}</h1> : null}
       {status === 'loading' ? <LoadingState label={t('loading')} shape="text" rows={5} className="min-h-[240px]" /> : null}
       {status === 'error' ? <ErrorState title={t('loadError')} message={view.errorMessage} requestId={view.error?.requestId ?? null} onRetry={view.retry} retrying={view.retrying} /> : null}
@@ -67,7 +67,7 @@ export function ResearchDetailPage({ view, download }) {
                   <StatusBadge tone="netral">{data.typeLabel}</StatusBadge>
                   <span className="[overflow-wrap:anywhere]">{data.publisher}</span>
                 </p>
-                <h1 id="riset-title" ref={headingRef} tabIndex={-1} className="mt-3 min-w-0 text-section font-bold text-ink [overflow-wrap:anywhere]">{data.title}</h1>
+                <h1 id="riset-title" ref={headingRef} tabIndex={-1} className="outline-none mt-3 min-w-0 text-section font-bold text-ink [overflow-wrap:anywhere]">{data.title}</h1>
                 {selected ? (
                   <p className="mt-2 text-body text-ink-2">{t('detail.version', { no: selected.versionNo })}<Timestamp kind="datetime" value={selected.publishedAt} />. {selected.statusLabel}.</p>
                 ) : (

@@ -1,5 +1,6 @@
 import { useId, useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackStep } from '../../hooks/leaveGuard.js';
 import { Button, DetailRow, Timestamp } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { NEW_RUN_MESSAGES } from './messages.js';
@@ -30,6 +31,7 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * @param {() => void} props.onBack
  */
 export function NewRunDialog({ draft, nameOf = () => 'Run', busy = false, onConfirm, onBack, entrance = true }) {
+  useBackStep(busy ? () => {} : onBack);
   const t = useT(NEW_RUN_MESSAGES);
   const id = useId();
   const root = useRef(null);

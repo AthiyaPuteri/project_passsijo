@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { getAccountWriteApi } from '../../services/accountWriteSetup.js';
 import { useLanguage } from '../../i18n/index.js';
-import { translate } from '../../i18n/translate.js';
+import { sentences, translate } from '../../i18n/translate.js';
 import { ERROR_CODES } from '../../services/appError.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { usePantauanRefresh } from '../market/pantauanContext.js';
@@ -62,8 +62,8 @@ export function useWatchlistWrites({ refresh, readFresh }) {
       if (kind === 'remove' && seen === 'absent') return { outcome: 'verified', notice: { tone: 'success', recheck: false, text: say('verified.remove', named) } };
       return { outcome: 'uncertain', notice: { tone: 'uncertain', recheck: true, text: say(kind === 'add' ? 'unsure.add' : 'unsure.remove', named) } };
     }
-    const lead = ctx.created ? say('lead.created', { list: ctx.created.name, symbol }) : '';
-    return { outcome: 'failed', notice: { tone: 'error', recheck: false, text: `${lead}${describeWriteError(error, kind, language)}` } };
+    const lead = ctx.created ? say('lead.created', { list: ctx.created.name, symbol }) : null;
+    return { outcome: 'failed', notice: { tone: 'error', recheck: false, text: sentences(lead, describeWriteError(error, kind, language)) } };
   }, [readFresh, say, language]);
 
   const perform = useCallback(async (kind, ids, work) => {

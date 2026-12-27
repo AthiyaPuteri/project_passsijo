@@ -1,4 +1,3 @@
-import { StatusBadge } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { formatInstant } from '../../utils/dates.js';
 import { canUseStaffResearch } from '../../utils/staffResearchPermissions.js';
@@ -16,14 +15,13 @@ function Lesson({ lesson }) {
       icon={lesson.withheld ? 'warning' : 'smart-toy'}
       tone={lesson.withheld ? 'attention' : 'calm'}
       title={lesson.sectionTitle}
-      badge={<StatusBadge tone={lesson.withheld ? 'menunggu' : 'aktif'}>{t(lesson.withheld ? 'know.held' : 'know.used')}</StatusBadge>}
       meta={[
         { icon: 'description', label: t('know.document'), value: t('know.documentOf', { title: lesson.documentTitle, version: lesson.versionNo }) },
         { icon: 'person', label: t('publisher'), value: lesson.publisher ?? t('know.noPublisher') },
         lesson.publishedAt ? { icon: 'check-circle', label: t('ver.published'), value: t('ver.publishedAt', { at: formatInstant(lesson.publishedAt, { language }) }) } : null,
       ]}
     >
-      {lesson.sourceUrl ? <p className="min-w-0 break-all text-caption text-ink-2">{lesson.sourceUrl}</p> : null}
+      {lesson.sourceUrl ? <p className="min-w-0 break-words text-caption text-ink-2">{lesson.sourceUrl}</p> : null}
       {lesson.withheld ? <p className="text-label text-ink">{t(`know.why.${lesson.withheld}`)}</p> : null}
       {lesson.documentId ? <StaffLink to={`/staff/riset/${lesson.documentId}`}>{t('know.open')}</StaffLink> : null}
     </ListCard>

@@ -162,7 +162,7 @@ describe('the shared atoms are reused, not copied; the layers hold no data acces
 
   it('no application file imports the mock layer or a test fixture for the Portofolio (the data comes from the API, or from its mock, never from a sample in the bundle)', () => {
     for (const file of [...folder, 'src/app/pages/PortfolioRoute.jsx', 'src/services/portfolioApi.js', 'src/utils/portfolioContract.js']) expect(importsOf(file).filter((i) => /mocks\/|\/test\/|[Ff]ixture/.test(i)), file).toEqual([]);
-    expect(importsOf('src/app/pages/PortfolioRoute.jsx').sort()).toEqual(['../../features/portfolio/PortfolioPage.jsx', '../../features/portfolio/messages.js', '../../features/portfolio/portfolioLinks.js', '../../features/portfolio/usePortfolio.js', '../../features/runCreation/NewRunDialogs.jsx', '../../features/runCreation/useNewRun.js', '../../i18n/index.js', 'react-router']);
+    expect(importsOf('src/app/pages/PortfolioRoute.jsx').sort()).toEqual(['../../features/portfolio/PortfolioPage.jsx', '../../features/portfolio/messages.js', '../../features/portfolio/portfolioLinks.js', '../../features/portfolio/usePortfolio.js', '../../features/runCreation/NewRunDialogs.jsx', '../../features/runCreation/useNewRun.js', '../../i18n/index.js', '../BalancePrivacy.jsx', 'react-router']);
     expect(app.filter((p) => /[Ff]ixture|Preview/.test(name(p)) && p.includes('portfolio'))).toEqual([]);
     expect(statSync(join(src, 'test/portfolioFixtures.js')).isFile()).toBe(true);
     const importers = all.filter((p) => importsOf(p).some((i) => /portfolioFixtures/.test(i)));

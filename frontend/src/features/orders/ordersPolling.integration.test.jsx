@@ -86,7 +86,7 @@ describe('the order detail follows the order while it is not finished', () => {
   it('QUEUED to PENDING_ACK to WORKING: the status changes on screen by itself, and the poll does NOT repeat the first read at once', async () => {
     simulate({ 10: [{ afterMs: 1000, to: 'PENDING_ACK' }, { afterMs: 2000, to: 'WORKING' }] });
     renderApp('/app/orders/10', { user: CUSTOMER });
-    await heading('Order / 0010');
+    await heading('Order 10');
     expect(statusOf()).toBe('Dalam antrean');
     tick(1500);
     await waitFor(() => expect(statusOf()).toBe('Menunggu konfirmasi'));
@@ -98,7 +98,7 @@ describe('the order detail follows the order while it is not finished', () => {
   it('WORKING to PARTIALLY_FILLED to FILLED: the status and the filled quantity follow; at FILLED the polling STOPS (no more requests, no timer)', async () => {
     simulate({ 8: [{ afterMs: 1000, to: 'PARTIALLY_FILLED', filledQuantity: 100 }, { afterMs: 2000, to: 'FILLED', filledQuantity: 300 }] });
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     expect(statusOf()).toBe('Menunggu');
     await waitFor(() => expect(within(card('Ringkasan order')).getByText('Terisi 0 dari 3 lot')).toBeInTheDocument());
     tick(1500);
@@ -114,7 +114,7 @@ describe('the order detail follows the order while it is not finished', () => {
   it('WORKING to CANCELED (as the mock simulation has it): "Dibatalkan", never "Dibatalkan sebagian"; polling stops at once', async () => {
     simulate({ 8: [{ afterMs: 1000, to: 'CANCELED' }] });
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     tick(1500);
     await waitFor(() => expect(statusOf()).toBe('Dibatalkan'));
     expect(document.body.textContent).not.toMatch(/Dibatalkan sebagian/);
@@ -123,7 +123,7 @@ describe('the order detail follows the order while it is not finished', () => {
 
   it.each([['FILLED', 3], ['EXPIRED', 4], ['REJECTED', 5], ['CANCELED', 6]])('an order that is already %s is read ONCE and never polled', async (status, id) => {
     renderApp(`/app/orders/${id}`, { user: CUSTOMER });
-    await heading(`Order / 000${id}`);
+    await heading(`Order ${id}`);
     expect(await quiet(() => orderHits(id).length)).toBe(0);
     expect(orderHits(id)).toHaveLength(1);
     expect(status).toBeTruthy();
@@ -131,7 +131,7 @@ describe('the order detail follows the order while it is not finished', () => {
 
   it('UNKNOWN is NOT finished: it stays "Hasil belum pasti" (never a success or a failure), has no cancel button, and is polled for as long as it stays UNKNOWN', async () => {
     renderApp('/app/orders/11', { user: CUSTOMER });
-    await heading('Order / 0011');
+    await heading('Order 11');
     expect(statusOf()).toBe('Hasil belum pasti');
     await sleep(INTERVAL * 6);
     expect(orderHits(11).length).toBeGreaterThanOrEqual(4);
@@ -143,7 +143,7 @@ describe('the order detail follows the order while it is not finished', () => {
   it('UNKNOWN that later resolves to a finished status is shown as that, and the polling stops there', async () => {
     simulate({ 11: [{ afterMs: 1000, to: 'REJECTED' }] });
     renderApp('/app/orders/11', { user: CUSTOMER });
-    await heading('Order / 0011');
+    await heading('Order 11');
     tick(1500);
     await waitFor(() => expect(statusOf()).toBe('Ditolak'));
     expect(await quiet(() => orderHits(11).length)).toBe(0);
@@ -153,7 +153,7 @@ describe('the order detail follows the order while it is not finished', () => {
     let status = 'SOMETHING_NEW';
     server.use(http.get('*/api/v1/orders/8', () => HttpResponse.json(orderJson(8, { status, filledQuantity: status === 'FILLED' ? 300 : 0 }))));
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     expect(statusOf()).toBe('Status belum dikenal');
     await sleep(INTERVAL * 5);
     expect(orderHits(8).length).toBeGreaterThanOrEqual(3);
@@ -174,7 +174,7 @@ describe('the order detail follows the order while it is not finished', () => {
       return undefined;
     }));
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await sleep(INTERVAL * 14);
     expect(most).toBe(1);
     expect(orderHits(8).length).toBeGreaterThanOrEqual(3);
@@ -188,11 +188,11 @@ describe('the order detail follows the order while it is not finished', () => {
     await waitFor(() => expect(orderHits(8).length).toBe(1));
     await user.click(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: 'Order' }));
     const table = await within(screen.getByRole('region', { name: 'Daftar order' })).findByRole('table');
-    await user.click(within(await within(table).findByRole('row', { name: /0009/ })).getByRole('link'));
-    await heading('Order / 0009');
+    await user.click(within(await within(table).findByRole('row', { name: / 9 (Beli|Jual)/ })).getByRole('link'));
+    await heading('Order 9');
     await sleep(INTERVAL * 12);
     expect(main().queryByText('Jual BNSA')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 1, name: 'Order / 0008' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1, name: 'Order 8' })).not.toBeInTheDocument();
     expect(card('Beli TLNK')).toBeInTheDocument();
   });
 });
@@ -203,7 +203,7 @@ describe('the first poll is one interval after the first read (never a duplicate
     ORDER_POLLING.maxIntervalMs = 60_000;
     const user = userEvent.setup();
     renderApp('/app/orders/10', { user: CUSTOMER });
-    await heading('Order / 0010');
+    await heading('Order 10');
     await sleep(300);
     expect(orderHits(10)).toHaveLength(1);
     await user.click(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: 'Order' }));
@@ -217,7 +217,7 @@ describe('the lifecycle of the order detail poll', () => {
   it('J1 leaving the page stops the polling: no request for the order after the screen is gone, and no timer is left', async () => {
     const user = userEvent.setup();
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(3));
     await user.click(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: 'Pasar' }));
     await sleep(INTERVAL); // a read that was on the wire may still have been counted
@@ -227,7 +227,7 @@ describe('the lifecycle of the order detail poll', () => {
 
   it('J2 logout stops the polling: no private request after the session ended, and the late answer is not shown', async () => {
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(2));
     act(() => useAuthStore.getState().clearSession());
     await waitFor(() => expect(currentLocation()).toMatch(/^\/login/));
@@ -242,12 +242,12 @@ describe('the lifecycle of the order detail poll', () => {
   it('J5 order X to order Y: the polling of X stops, the polling of Y starts, and each read asks for its own order', async () => {
     const user = userEvent.setup();
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(2));
     await user.click(within(screen.getByRole('navigation', { name: 'Navigasi utama' })).getByRole('link', { name: 'Order' }));
     const table = await within(screen.getByRole('region', { name: 'Daftar order' })).findByRole('table');
-    await user.click(within(await within(table).findByRole('row', { name: /0009/ })).getByRole('link'));
-    await heading('Order / 0009');
+    await user.click(within(await within(table).findByRole('row', { name: / 9 (Beli|Jual)/ })).getByRole('link'));
+    await heading('Order 9');
     await sleep(INTERVAL);
     const eight = orderHits(8).length;
     await sleep(INTERVAL * 6);
@@ -257,7 +257,7 @@ describe('the lifecycle of the order detail poll', () => {
 
   it('J4 the run changes: the polling of the old context stops, the order of the old run is "not found" in the new one, and nothing more is polled for it', async () => {
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(2));
     act(() => {
       useWorkspaceStore.getState().setRuns(1, [{ paperRunId: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' }, { paperRunId: 3, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' }]);
@@ -277,7 +277,7 @@ describe('the lifecycle of the order detail poll', () => {
       { accountId: 2, label: 'Akun B', mode: 'PAPER', currency: 'IDR', status: 'ACTIVE', activeRun: { paperRunId: 5, startedAt: '2026-12-05T02:00:00Z' } },
     ] })));
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(2));
     act(() => { useWorkspaceStore.getState().selectAccount(2); });
     expect(await heading('Order tidak ditemukan')).toBeInTheDocument();
@@ -289,7 +289,7 @@ describe('the lifecycle of the order detail poll', () => {
 
   it('J6 a hidden tab stops the polling (no request while hidden); J7 becoming visible reads AT ONCE (not after an interval) and then continues, with one read at a time', async () => {
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(2));
     setVisibility('hidden');
     await sleep(INTERVAL);
@@ -304,7 +304,7 @@ describe('the lifecycle of the order detail poll', () => {
     let failing = false;
     server.use(http.get('*/api/v1/orders/8', () => (failing ? ERROR(500) : undefined)));
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(2));
     failing = true;
     await waitFor(() => expect(screen.getByText('Pembaruan status order terakhir gagal. Status di bawah mungkin sudah tidak terbaru.')).toBeInTheDocument());
@@ -320,7 +320,7 @@ describe('the lifecycle of the order detail poll', () => {
     let failing = false;
     server.use(http.get('*/api/v1/orders/8', () => (failing ? HttpResponse.json({ error: { code, message: 'raw server text', details: [], requestId: 'r-2' } }, { status, headers: { 'Retry-After': '1' } }) : undefined)));
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(2));
     failing = true;
     await screen.findByText('Pembaruan status order terakhir gagal. Status di bawah mungkin sudah tidak terbaru.');
@@ -337,7 +337,7 @@ describe('the lifecycle of the order detail poll', () => {
     simulate({ 8: [{ afterMs: 1000, to: 'PARTIALLY_FILLED', filledQuantity: 100 }] });
     failing = false;
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     failing = true;
     await screen.findByText('Pembaruan status order terakhir gagal. Status di bawah mungkin sudah tidak terbaru.');
     tick(1500);
@@ -353,7 +353,7 @@ describe('the lifecycle of the order detail poll', () => {
     let wrong = false;
     server.use(http.get('*/api/v1/orders/8', () => (wrong ? HttpResponse.json(orderJson(9, { symbol: 'OTHER-9', status: 'FILLED' })) : undefined)));
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     wrong = true;
     await screen.findByText('Pembaruan status order terakhir gagal. Status di bawah mungkin sudah tidak terbaru.');
     expect(statusOf()).toBe('Menunggu');
@@ -364,7 +364,7 @@ describe('the lifecycle of the order detail poll', () => {
     let other = false;
     server.use(http.get('*/api/v1/orders/8', () => (other ? HttpResponse.json(orderJson(8, { accountId: 99, symbol: 'SECRET-9' })) : undefined)));
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     other = true;
     expect(await heading('Order tidak ditemukan')).toBeInTheDocument();
     expect(document.body.textContent).not.toMatch(/SECRET-9/);
@@ -375,19 +375,19 @@ describe('the lifecycle of the order detail poll', () => {
     let status = 'WORKING';
     server.use(http.get('*/api/v1/orders/8', () => HttpResponse.json({ ...findOrder(8), status, filledQuantity: status === 'WORKING' ? 0 : 100 }))); // an answer without the parts of the detail
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     status = 'PARTIALLY_FILLED';
     tick(1500);
     await waitFor(() => expect(statusOf()).toBe('Terisi sebagian'));
-    expect(card('Riwayat kejadian')).toHaveTextContent('Riwayat kejadian order ini belum tersedia.');
-    expect(card('Isian (fill)')).toHaveTextContent('Isian order ini belum tersedia.');
-    expect(card('Dana untuk order ini')).toHaveTextContent('Rincian dana untuk order ini belum tersedia.');
+    expect(card('Riwayat kejadian')).toHaveTextContent('Riwayat kejadian order ini belum tersedia');
+    expect(card('Lot terisi')).toHaveTextContent('Lot terisi untuk order ini belum tersedia');
+    expect(card('Dana untuk order ini')).toHaveTextContent('Rincian dana untuk order ini belum tersedia');
     expect(hits('/orders/8/events').length + hits('/orders/8/fills').length).toBe(0);
   });
 
   it('reads only: every poll is a GET with the Bearer token, nothing is written or stored, and no cancellation is sent', async () => {
     renderApp('/app/orders/8', { user: CUSTOMER });
-    await heading('Order / 0008');
+    await heading('Order 8');
     await waitFor(() => expect(orderHits(8).length).toBeGreaterThanOrEqual(4));
     for (const request of orderHits(8)) {
       expect(request.method).toBe('GET');
@@ -410,15 +410,15 @@ describe('the order list follows its page while some order is not finished', () 
   it('the statuses on the page change by themselves; ONE read of the page per poll (never one per row); the address and the page are not touched; the sentence about updating is shown only while it polls', async () => {
     simulate({ 8: [{ afterMs: 1000, to: 'PARTIALLY_FILLED', filledQuantity: 100 }, { afterMs: 2000, to: 'FILLED', filledQuantity: 300 }], 10: [{ afterMs: 1000, to: 'PENDING_ACK' }] });
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await wordOf('0008')).toBe('Menunggu');
-    expect(await wordOf('0010')).toBe('Dalam antrean');
-    expect(await within(list()).findByText('Status diperbarui otomatis selama ada order terbuka.')).toBeInTheDocument();
+    expect(await wordOf('8')).toBe('Menunggu');
+    expect(await wordOf('10')).toBe('Dalam antrean');
+    expect(await within(list()).findByText('Status diperbarui otomatis selama ada order terbuka')).toBeInTheDocument();
     tick(1500);
-    await waitFor(async () => expect(await wordOf('0008')).toBe('Terisi sebagian'));
-    expect(await wordOf('0010')).toBe('Menunggu konfirmasi');
-    expect(within(await rowOf('0008')).getByText('1 dari 3 lot')).toBeInTheDocument();
+    await waitFor(async () => expect(await wordOf('8')).toBe('Terisi sebagian'));
+    expect(await wordOf('10')).toBe('Menunggu konfirmasi');
+    expect(within(await rowOf('8')).getByText('1 dari 3 lot')).toBeInTheDocument();
     tick(2500);
-    await waitFor(async () => expect(await wordOf('0008')).toBe('Terisi'));
+    await waitFor(async () => expect(await wordOf('8')).toBe('Terisi'));
     expect(currentLocation()).toBe('/app/orders');
     expect(requests.filter((request) => /^\/orders\/\d+$/.test(request.path))).toEqual([]); // the rows are not polled one by one
     for (const request of listHits()) expect(request.search).toBe('?accountId=1&paperRunId=2&page=1&pageSize=10');
@@ -428,7 +428,7 @@ describe('the order list follows its page while some order is not finished', () 
     renderApp('/app/orders?status=FILLED', { user: CUSTOMER });
     await rows();
     expect(listHits()).toHaveLength(1);
-    expect(within(list()).queryByText('Status diperbarui otomatis selama ada order terbuka.')).not.toBeInTheDocument();
+    expect(within(list()).queryByText('Status diperbarui otomatis selama ada order terbuka')).not.toBeInTheDocument();
     expect(await quiet(() => listHits().length)).toBe(0);
   });
 
@@ -441,23 +441,23 @@ describe('the order list follows its page while some order is not finished', () 
       return HttpResponse.json({ data, page: 1, pageSize: 10, total: data.length, paperRunId: 2 });
     }));
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await wordOf('0001')).toBe('Menunggu');
+    expect(await wordOf('1')).toBe('Menunggu');
     tick(1500);
-    await waitFor(async () => expect(await wordOf('0001')).toBe('Terisi'));
-    await waitFor(() => expect(within(list()).queryByText('Status diperbarui otomatis selama ada order terbuka.')).not.toBeInTheDocument());
+    await waitFor(async () => expect(await wordOf('1')).toBe('Terisi'));
+    await waitFor(() => expect(within(list()).queryByText('Status diperbarui otomatis selama ada order terbuka')).not.toBeInTheDocument());
     expect(await quiet(() => listHits().length)).toBe(0);
   });
 
   it('with a status filter, an order that moves out of the filter LEAVES the list (the list never contradicts the filter), the total changes, and the address and page are NOT changed', async () => {
     simulate({ 8: [{ afterMs: 1000, to: 'FILLED', filledQuantity: 300 }] });
     renderApp('/app/orders?status=WORKING', { user: CUSTOMER });
-    expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['0008']);
+    expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['8']);
     expect(await within(list()).findByText('Menampilkan 1–1 dari 1 order di run 2, halaman 1 dari 1')).toBeInTheDocument();
     tick(1500);
-    expect(await within(list()).findByText('Tidak ada order dengan status ini.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Tidak ada order dengan status ini')).toBeInTheDocument();
     expect(currentLocation()).toBe('/app/orders?status=WORKING'); // no silent navigation
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('WORKING');
-    expect(within(list()).queryByText('0008')).not.toBeInTheDocument();
+    expect(within(list()).queryByText('8')).not.toBeInTheDocument();
     expect(await quiet(() => listHits().length)).toBeLessThanOrEqual(1); // nothing open is left on the page: polling stopped
   });
 
@@ -471,7 +471,7 @@ describe('the order list follows its page while some order is not finished', () 
     renderApp('/app/orders?page=2', { user: CUSTOMER });
     expect((await rows()).length).toBe(2);
     total = 8;
-    expect(await within(list()).findByText('Halaman ini tidak berisi order.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Halaman ini tidak berisi order')).toBeInTheDocument();
     expect(currentLocation()).toBe('/app/orders?page=2');
   });
 
@@ -504,29 +504,29 @@ describe('the order list follows its page while some order is not finished', () 
     clock.now = 1; // the polls of "all" are slow from now on
     await waitFor(() => expect(listHits().length).toBeGreaterThanOrEqual(2));
     await user.selectOptions(within(list()).getByRole('combobox', { name: 'Status' }), 'WORKING');
-    await waitFor(async () => expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['0002']));
+    await waitFor(async () => expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['2']));
     slow = false;
     await sleep(INTERVAL * 10);
-    expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['0002']);
+    expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['2']);
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('WORKING');
   });
 
   it('UNKNOWN on the page keeps the page polling (it is not finished); a status that is not known does too', async () => {
     renderApp('/app/orders?status=UNKNOWN', { user: CUSTOMER });
-    expect(await wordOf('0011')).toBe('Hasil belum pasti');
+    expect(await wordOf('11')).toBe('Hasil belum pasti');
     await sleep(INTERVAL * 6);
     expect(listHits().length).toBeGreaterThanOrEqual(4);
-    expect(await wordOf('0011')).toBe('Hasil belum pasti');
+    expect(await wordOf('11')).toBe('Hasil belum pasti');
   });
 
   it('a failing poll keeps the page on screen, says it may be out of date, backs off (no storm), and a later good poll clears the warning', async () => {
     let failing = false;
     server.use(http.get('*/api/v1/orders', () => (failing ? ERROR(503) : undefined)));
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await wordOf('0008')).toBe('Menunggu');
+    expect(await wordOf('8')).toBe('Menunggu');
     failing = true;
     await within(list()).findByText('Pembaruan terakhir gagal. Daftar di bawah mungkin sudah tidak terbaru.');
-    expect(await wordOf('0008')).toBe('Menunggu');
+    expect(await wordOf('8')).toBe('Menunggu');
     const start = listHits().length;
     await sleep(INTERVAL * 11);
     expect(listHits().length - start).toBeLessThanOrEqual(5);
@@ -564,22 +564,22 @@ describe('the order list follows its page while some order is not finished', () 
   it('an empty page is not polled; no account or no run means no list request at all', async () => {
     server.use(http.get('*/api/v1/orders', () => HttpResponse.json({ data: [], page: 1, pageSize: 10, total: 0, paperRunId: 2 })));
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await within(list()).findByText('Belum ada order pada run ini.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Belum ada order pada run ini')).toBeInTheDocument();
     expect(await quiet(() => listHits().length)).toBe(0);
     expect(listHits()).toHaveLength(1);
   });
 
   it('the run changes: the polling of the old run stops and the new run is read with ITS run id; the old run\'s poll never shows in the new one', async () => {
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await wordOf('0008')).toBe('Menunggu');
+    expect(await wordOf('8')).toBe('Menunggu');
     await waitFor(() => expect(listHits().length).toBeGreaterThanOrEqual(2));
     act(() => {
       useWorkspaceStore.getState().setRuns(1, [{ paperRunId: 2, status: 'ACTIVE', startedAt: '2026-12-01T02:00:00Z' }, { paperRunId: 1, status: 'ARCHIVED', startedAt: '2026-11-01T02:00:00Z' }]);
       useWorkspaceStore.getState().selectRun(1);
     });
-    await waitFor(async () => expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['0002', '0001']));
+    await waitFor(async () => expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['2', '1']));
     await sleep(INTERVAL * 4);
-    expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['0002', '0001']); // run 1 holds finished orders only: no polling, and no order of run 2
+    expect((await rows()).map((row) => within(row).getByRole('rowheader').textContent)).toEqual(['2', '1']); // run 1 holds finished orders only: no polling, and no order of run 2
     const lastRun = listHits().at(-1).search;
     expect(lastRun).toContain('paperRunId=1');
     expect(listHits().filter((request) => request.search.includes('paperRunId=2')).length).toBeGreaterThan(0);

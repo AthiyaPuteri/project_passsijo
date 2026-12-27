@@ -113,7 +113,7 @@ describe('empty, failing and retrying', () => {
     server.use(http.get('*/api/v1/instruments/1/bars', () => HttpResponse.json(barsJson(1, []))));
     renderApp('/app/market/1', { user: CUSTOMER });
     const chart = await panel();
-    expect(await within(chart).findByText('Riwayat harga harian belum tersedia.')).toBeInTheDocument();
+    expect(await within(chart).findByText('Riwayat harga harian belum tersedia')).toBeInTheDocument();
     expect(candles(chart)).toBe(0);
     expect(await within(await screen.findByRole('region', { name: 'Kutipan BNSA' })).findByText('5.500,00')).toBeInTheDocument();
   });
@@ -122,7 +122,7 @@ describe('empty, failing and retrying', () => {
     server.use(http.get('*/api/v1/instruments/1/bars', () => HttpResponse.json(barsJson(1, []))));
     setScenario({ name: 'empty', domains: ['market'] });
     renderApp('/app/market/1', { user: CUSTOMER });
-    expect(await within(await panel()).findByText('Riwayat harga harian belum tersedia.')).toBeInTheDocument();
+    expect(await within(await panel()).findByText('Riwayat harga harian belum tersedia')).toBeInTheDocument();
   });
 
   it('a failed chart is the chart\'s own: a safe sentence, one retry that asks for the bars of the CURRENT range only, and the rest of the page is unaffected', async () => {
@@ -287,7 +287,7 @@ describe('the price change and the freshness of the quote', () => {
     const summary = await screen.findByRole('region', { name: 'Kutipan BNSA' });
     expect(await within(summary).findByText('+150,00')).toBeInTheDocument();
     expect(within(summary).getByText('(+2,80%)')).toBeInTheDocument();
-    expect(summary.textContent).toMatch(/harga sintetis 10 Des 2026, 14.05 WIB/);
+    expect(summary.textContent).toMatch(/Harga sintetis 10 Des 2026, 14.05 WIB/);
   });
 
   it('a quote of ANOTHER day than the latest bar gives no change (days are not mixed); the figures of today still follow the server day: "Perubahan belum tersedia"', async () => {
@@ -312,7 +312,7 @@ describe('the price change and the freshness of the quote', () => {
     await sleep(150);
     expect(within(summary).getByRole('note')).toHaveTextContent(/Data mungkin sudah berubah/);
     expect(within(summary).getByText('Perubahan belum tersedia')).toBeInTheDocument();
-    expect(screen.getByText('Umur harga 15 menit, batas 5 menit.')).toBeInTheDocument();
+    expect(screen.getByText('Umur harga 15 menit, batas 5 menit')).toBeInTheDocument();
   });
 
   it('a market that is CLOSED with a fresh quote is not stale: it keeps its change and shows no stale note', async () => {
@@ -347,7 +347,7 @@ describe('the price change and the freshness of the quote', () => {
     renderApp('/app/market/1', { user: CUSTOMER });
     const chart = await panel();
     await waitFor(() => expect(candles(chart)).toBe(22));
-    expect(await screen.findByText('Harga BNSA belum dapat dimuat.')).toBeInTheDocument();
+    expect(await screen.findByText('Harga BNSA belum dapat dimuat')).toBeInTheDocument();
     expect(within(screen.getByRole('region', { name: 'Kutipan BNSA' })).getAllByText('Belum tersedia').length).toBeGreaterThan(0);
     expect(within(chart).getByRole('group', { name: /Grafik harga BNSA/ })).not.toHaveAccessibleDescription(/harga terakhir/);
     expect(barsRequests(1).map((request) => request.search)).toEqual(['']);

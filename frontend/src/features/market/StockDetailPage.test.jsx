@@ -37,7 +37,7 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
     expect(within(summary).getByText('5.500,00')).toBeInTheDocument();
     expect(within(summary).getByText('+150,00')).toBeInTheDocument();
     expect(within(summary).getByText('(+2,80%)')).toBeInTheDocument();
-    expect(summary.textContent).toMatch(/harga sintetis 10 Des 2026, 14.05 WIB/);
+    expect(summary.textContent).toMatch(/Harga sintetis 10 Des 2026, 14.05 WIB/);
     expect(within(summary).getByText('Sesi buka')).toBeInTheDocument();
   });
 
@@ -46,7 +46,7 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
     const summary = card('Kutipan BNSA');
     expect(within(summary).getByText('Perubahan belum tersedia')).toBeInTheDocument();
     expect(summary.textContent).not.toMatch(/\+150|2,80/);
-    expect(summary.textContent).toMatch(/harga sintetis 10 Des 2026/);
+    expect(summary.textContent).toMatch(/Harga sintetis 10 Des 2026/);
   });
 
   it('says how old a STALE price was when the server read it, with the limit; nothing for a fresh one or when the age is not given; never "real-time"', () => {
@@ -58,9 +58,9 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
     show({ quote: { ...quote, data: { ...stale, ageSeconds: null } } });
     expect(screen.queryByText(/Umur harga/)).not.toBeInTheDocument();
     show({ quote: { ...quote, data: stale } });
-    expect(screen.getByText('Umur harga 15 menit, batas 5 menit.')).toBeInTheDocument();
+    expect(screen.getByText('Umur harga 15 menit, batas 5 menit')).toBeInTheDocument();
     show({ quote: { ...quote, data: { ...stale, maxQuoteAgeSeconds: null } } });
-    expect(screen.getByText('Umur harga 15 menit.')).toBeInTheDocument();
+    expect(screen.getByText('Umur harga 15 menit')).toBeInTheDocument();
   });
 
   it('a closed market is not called stale: the status says closed and there is no stale note', () => {
@@ -113,7 +113,7 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
 
   it('a quote that does not exist (QUOTE_NOT_FOUND) says there is no price yet, with no error and no retry', () => {
     show({ quote: { status: 'missing' } });
-    expect(screen.getByText('Belum ada harga untuk saham ini.')).toBeInTheDocument();
+    expect(screen.getByText('Belum ada harga untuk saham ini')).toBeInTheDocument();
     expect(within(card('Kutipan BNSA')).getAllByText('Belum tersedia').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Coba lagi' })).not.toBeInTheDocument();
   });
@@ -195,9 +195,9 @@ describe('Detail saham follows the FigCraft frame (prototype "Detail saham")', (
   });
 
   it.each([
-    [{ status: 'none' }, 'Anda belum memiliki saham ini pada run ini.'],
-    [{ status: 'unavailable', reason: 'noAccount' }, 'Belum ada akun simulasi, jadi posisi belum dapat ditampilkan.'],
-    [{ status: 'unavailable', reason: 'noRun' }, 'Belum ada run simulasi aktif, jadi posisi belum dapat ditampilkan.'],
+    [{ status: 'none' }, 'Anda belum memiliki saham ini pada run ini'],
+    [{ status: 'unavailable', reason: 'noAccount' }, 'Belum ada akun simulasi, jadi posisi belum dapat ditampilkan'],
+    [{ status: 'unavailable', reason: 'noRun' }, 'Belum ada run simulasi aktif, jadi posisi belum dapat ditampilkan'],
   ])('the position without data: %j', (section, words) => {
     show({ position: section });
     expect(within(card('Posisi Anda')).getByText(words)).toBeInTheDocument();

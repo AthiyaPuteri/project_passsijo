@@ -86,7 +86,7 @@ describe('switched on (VITE_ENABLE_RUN_RESET=true)', () => {
 
     await user.click(await startButton());
     await user.click(within(await screen.findByRole('dialog', { name: 'Mulai run baru?' })).getByRole('button', { name: 'Mulai run baru' }));
-    const result = await screen.findByRole('dialog', { name: 'Run baru dikonfirmasi server.' });
+    const result = await screen.findByRole('dialog', { name: 'Run baru dikonfirmasi server' });
     expect(useWorkspaceStore.getState().runId).toBe(2); // nothing moves while the result is on screen
     await user.click(within(result).getByRole('button', { name: 'Kembali' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -104,6 +104,6 @@ describe('switched on (VITE_ENABLE_RUN_RESET=true)', () => {
     renderApp('/app/portfolio', { user: CUSTOMER });
     await user.click(await startButton('Start a new run'));
     await user.click(within(await screen.findByRole('dialog', { name: 'Start a new run?' })).getByRole('button', { name: 'Start a new run' }));
-    expect(await screen.findByRole('dialog', { name: 'The server confirmed the new run.' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'The server confirmed the new run' })).toBeInTheDocument();
   });
 });

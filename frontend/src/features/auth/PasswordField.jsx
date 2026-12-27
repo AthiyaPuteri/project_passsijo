@@ -25,7 +25,7 @@ export function PasswordField({ label, value, onChange, error, hint, autoComplet
   const [visible, setVisible] = useState(false);
   const t = useT(AUTH_MESSAGES);
   return (
-    <FormField label={label} required error={error} hint={hint}>
+    <FormField label={label} required error={error} hint={hint} more={Boolean(describedBy)}>
       {(control) => (
         <TextInput
           {...control}

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react';
 import { Button, DetailRow, StatusBadge } from '../../components/index.js';
 import { formatFilledOf, formatOrderNumber, formatQuantity, remainingQuantity } from '../orders/orderFormat.js';
 import { describeOrderStatus } from '../orders/orderStatus.js';
-import { useLanguage, useT } from '../../i18n/index.js';
+import { sentences, useLanguage, useT } from '../../i18n/index.js';
 import { CANCEL_MESSAGES } from './messages.js';
 
 
@@ -155,7 +155,7 @@ export function CancelResultPanel({ cancellation, unavailable = false, canRetry 
     actions = <Button aria-disabled="true" aria-busy="true" className="!bg-action-disabled !text-ink-2 cursor-progress hover:!bg-action-disabled">{t('cancelling')}</Button>;
   } else if (status === 'REJECTED') {
     title = t('rejected.title');
-    message = t(REJECTED.includes(outcome?.category) ? `rejected.${outcome.category}` : 'rejected.other') + (outcome?.recovered ? t('recheck') : '');
+    message = sentences(t(REJECTED.includes(outcome?.category) ? `rejected.${outcome.category}` : 'rejected.other'), outcome?.recovered && t('recheck'));
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><AskedRows request={request} label={label} /></dl>;
     actions = (
       <>

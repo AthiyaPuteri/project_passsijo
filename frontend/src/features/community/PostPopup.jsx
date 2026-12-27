@@ -76,7 +76,7 @@ function Replies({ replies, actions, isOpen, onPageChange, onReport, done, setDo
 }
 
 /** The foot of the popup: "Balas sebagai …" ("Reply as …"), which unfolds into the form. Folded away, the form keeps what was typed. */
-function Composer({ me, actions, onSent, about }) {
+function Composer({ me, actions, onSent, keepAs, about }) {
   const t = useT(COMMUNITY_MESSAGES);
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -111,7 +111,7 @@ function Composer({ me, actions, onSent, about }) {
           </button>
         )}
         <div ref={box} hidden={!open} className="mo-enter max-h-[55dvh] overflow-y-auto">
-          <ReplyForm reply={null} saving={actions.pending.reply === true} onSend={send} onCancel={() => setOpen(false)} about={about} />
+          <ReplyForm reply={null} saving={actions.pending.reply === true} onSend={send} onCancel={() => setOpen(false)} keepAs={keepAs} about={about} />
         </div>
       </div>
     </div>
@@ -152,7 +152,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
   if (section.status === 'ready') title = t('popup.title', { name: post.authorName });
   else if (section.status === 'gone') title = t('popup.gone');
   return (
-    <ModalFrame shape="sheet" labelledBy={POPUP_TITLE_ID} onClose={onClose}>
+    <ModalFrame shape="sheet" inAddress labelledBy={POPUP_TITLE_ID} onClose={onClose}>
       <header className={`flex shrink-0 items-center gap-2 border-b border-line py-2 ${PAD}`}>
         <span aria-hidden="true" className="size-11 shrink-0" />
         <h2 id={POPUP_TITLE_ID} tabIndex={-1} className="min-w-0 flex-1 truncate text-center text-sub font-bold text-ink outline-none">{title}</h2>
@@ -180,7 +180,7 @@ export function PostPopup({ post: section, replies, me, actions, onPageChange, o
 
       {section.status === 'ready' && post.status === 'PUBLISHED' ? (
         <footer className={`shrink-0 border-t border-line py-3 ${PAD}`}>
-          <Composer me={me} actions={actions} onSent={sent} about={post.symbols} />
+          <Composer me={me} actions={actions} onSent={sent} keepAs={`reply:${post.postId}`} about={post.symbols} />
         </footer>
       ) : null}
       {reported ? <ReportDialog post={reported} pending={actions.pending.report === true} message={actions.messages.report} onReport={actions.report} onClose={() => setReported(null)} returnFocusId={POPUP_TITLE_ID} /> : null}

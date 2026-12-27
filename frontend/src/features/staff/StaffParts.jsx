@@ -132,11 +132,11 @@ export function MetaLine({ items }) {
   );
 }
 
-/** One figure. While it is not there (`value` null) `children` stands in for it: a placeholder or a word, never a zero. The label keeps room for two lines, so the tiles stay equal in both languages. */
+/** One figure. While it is not there (`value` null) `children` stands in for it: a placeholder or a word, never a zero. */
 export function Stat({ label, value = null, tone = 'none', busy = false, children }) {
   return (
     <dl aria-busy={busy ? 'true' : undefined} className={cx('m-0 flex min-w-0 flex-col-reverse justify-end gap-1 rounded-md p-3', tone === 'attention' ? 'bg-warning-soft' : 'bg-bg')}>
-      <dt className="min-h-9 break-words text-label text-ink-2">{label}</dt>
+      <dt className="break-words text-label text-ink-2">{label}</dt>
       <dd className="m-0 flex min-h-8 items-center">{value === null ? children : <span className="break-words text-section font-bold text-ink">{value}</span>}</dd>
     </dl>
   );
@@ -198,7 +198,7 @@ export function Choice({ name, value, checked, disabled, onChange, icon, title, 
   return (
     <label className={cx('focus-ring-within flex min-h-11 min-w-0 items-start gap-3 rounded-md p-3', disabled ? 'cursor-not-allowed opacity-70' : 'cursor-pointer', destructive ? 'border-2 border-dashed border-warning' : 'border border-ink-3', checked ? 'bg-primary-soft' : 'bg-panel')}>
       <input type="radio" name={name} value={value} checked={checked} disabled={disabled} onChange={onChange} className="mt-0.5 size-5 shrink-0" />
-      <span className="min-w-0 flex-1"><span className="block font-bold text-ink">{title}</span>{children ? <span className="block text-caption text-ink-2">{children}</span> : null}</span>
+      <span className="min-w-0 flex-1"><span className="block text-body font-bold text-ink">{title}</span>{children ? <span className="block text-caption text-ink-2">{children}</span> : null}</span>
       {icon ? <Icon name={icon} size={20} className={destructive ? 'text-warning' : 'text-ink-3'} /> : null}
     </label>
   );
@@ -290,7 +290,7 @@ export function ConfirmDialog({ title, description, facts, consequences, childre
   const descriptionId = useId();
   return (
     <ModalFrame labelledBy={titleId} describedBy={descriptionId} returnFocusId={returnFocusId} onClose={onClose}>
-      <h2 id={titleId} tabIndex={-1} className="text-section font-bold text-ink">{title}</h2>
+      <h2 id={titleId} tabIndex={-1} className="outline-none text-section font-bold text-ink">{title}</h2>
       <p id={descriptionId} className="text-body text-ink-2">{description}</p>
       {warning ? <p className="flex items-start gap-2 rounded-md border-2 border-dashed border-warning bg-warning-soft px-3 py-2 text-label text-warning"><Icon name="warning" size={20} />{warning}</p> : null}
       {!allowed ? <Alert>{notAllowedText ?? t('notAllowed')}</Alert> : null}

@@ -64,7 +64,7 @@ describe('Kontrol simulasi: the six switches, as the server reports them', () =>
     const items = await screen.findAllByRole('heading', { level: 3 }, FIRST);
     expect(items.map((item) => item.textContent)).toEqual(['Pengiriman order', 'Transfer simulasi', 'Asisten AI', 'Posting komunitas', 'Unggahan berkas', 'Data pasar']);
     expect(within(await card('Pengiriman order')).getByText('Menyala')).toBeInTheDocument();
-    expect(within(await card('Pengiriman order')).getByText('Belum pernah diubah.')).toBeInTheDocument();
+    expect(within(await card('Pengiriman order')).getByText('Belum pernah diubah')).toBeInTheDocument();
     const community = await card('Posting komunitas');
     expect(within(community).getByText('Mati')).toBeInTheDocument();
     expect(within(community).getByText(/Dimatikan sejak .*Berakhir otomatis/)).toBeInTheDocument();
@@ -178,11 +178,11 @@ describe('switching a service: one explicit action, one confirmation, one PUT', 
     await userEvent.click(within(await card('Pengiriman order')).getByRole('button', { name: 'Matikan Pengiriman order' }));
     await typeReason('pendek');
     await press('Matikan Pengiriman order');
-    expect(await within(await dialog()).findByText('Alasan minimal 10 karakter.')).toBeInTheDocument();
+    expect(await within(await dialog()).findByText('Alasan minimal 10 karakter')).toBeInTheDocument();
     await userEvent.type(within(await dialog()).getByLabelText(/Alasan/), ' dan cukup panjang sekarang');
     fireEvent.change(within(await dialog()).getByLabelText(/Berakhir otomatis/), { target: { value: '2020-01-01T10:00' } });
     await press('Matikan Pengiriman order');
-    expect(await within(await dialog()).findByText('Waktu berakhir harus di masa depan.')).toBeInTheDocument();
+    expect(await within(await dialog()).findByText('Waktu berakhir harus di masa depan')).toBeInTheDocument();
     expect(writes()).toEqual([]);
   });
 
@@ -329,7 +329,7 @@ describe('Status layanan: the numbers of the server, no conclusions', () => {
   it('an empty list says the server reports nothing', async () => {
     server.use(http.get(apiPath('/staff/ops/status'), () => HttpResponse.json({ asOf: '2026-12-13T03:15:00Z', attention: [], outbox: { due: 0, oldestDueAt: null, oldestDueAgeSeconds: null, expiredClaims: 0, dead: 0 }, settlements: { overdue: 0, oldestDueAt: null, oldestDueAgeSeconds: null }, unknownOrders: { count: 0, oldestSince: null, oldestAgeSeconds: null }, market: { newestQuoteAt: null, newestQuoteAgeSeconds: null }, validation: { violations: 0 }, databasePool: { open: 1, inUse: 0, max: 5 } })));
     open('/staff/status-layanan', 'admin_bayu');
-    expect(await screen.findByText('Server tidak melaporkan hal yang perlu perhatian.', {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByText('Server tidak melaporkan hal yang perlu perhatian', {}, FIRST)).toBeInTheDocument();
   });
 
   it('is manual: no polling, and the refresh asks again; a failed refresh keeps the older figures with a notice', async () => {
@@ -357,20 +357,20 @@ describe('Status layanan: the numbers of the server, no conclusions', () => {
 describe('the dead outbox: contract fields only, paginated, manual refresh', () => {
   it('lists the newest first with the fields of the contract, no payload, and the pagination', async () => {
     open('/staff/status-layanan', 'admin_bayu');
-    const item = (await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #523' }, FIRST)).closest('li');
+    const item = (await screen.findByRole('heading', { level: 3, name: 'Tugas #523' }, FIRST)).closest('li');
     for (const label of ['Jenis tugas', 'Terkait', 'Alasan gagal', 'Percobaan', 'Gagal terakhir']) expect(within(item).getByText(label)).toBeInTheDocument();
     expect(within(item).queryByText('Kunci identitas')).not.toBeInTheDocument(); // the identity key is in the replay dialog, not on the card
     expect(within(item).getAllByText('Gagal permanen').length).toBeGreaterThan(0);
     expect(document.body).not.toHaveTextContent(/payload|isi pesan/i);
-    expect(screen.getAllByRole('heading', { level: 3, name: /^Pekerjaan #/ })).toHaveLength(6);
-    expect(screen.getByText('Halaman 1 dari 4, 23 pekerjaan')).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3, name: /^Tugas #/ })).toHaveLength(6);
+    expect(screen.getByText('Halaman 1 dari 4, 23 tugas')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
-    expect(await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #517' }, FIRST)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Tugas #517' }, FIRST)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
-    await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #511' }, FIRST);
+    await screen.findByRole('heading', { level: 3, name: 'Tugas #511' }, FIRST);
     await userEvent.click(screen.getByRole('button', { name: 'Berikutnya' }));
-    expect(await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #501' }, FIRST)).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 3, name: /^Pekerjaan #/ })).toHaveLength(5);
+    expect(await screen.findByRole('heading', { level: 3, name: 'Tugas #501' }, FIRST)).toBeInTheDocument();
+    expect(screen.getAllByRole('heading', { level: 3, name: /^Tugas #/ })).toHaveLength(5);
     expect(screen.getByRole('button', { name: 'Berikutnya' })).toBeDisabled();
     expect(reads('/staff/ops/outbox/dead')).toHaveLength(4);
     expect(writes()).toEqual([]);
@@ -379,12 +379,12 @@ describe('the dead outbox: contract fields only, paginated, manual refresh', () 
   it('an empty queue says so', async () => {
     server.use(http.get(apiPath('/staff/ops/outbox/dead'), () => HttpResponse.json({ data: [], page: 1, pageSize: 20, total: 0 })));
     open('/staff/status-layanan', 'admin_bayu');
-    expect(await screen.findByText('Tidak ada pekerjaan yang gagal permanen', {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByText('Tidak ada tugas yang gagal permanen', {}, FIRST)).toBeInTheDocument();
   });
 
   it('SECURITY_OPS may look at the queue and sees no replay button, only read only text; ADMIN and TRADING_OPS have the button, named by the event', async () => {
     const view = open('/staff/status-layanan', 'ops_keamanan_tio');
-    const item = (await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #523' }, FIRST)).closest('li');
+    const item = (await screen.findByRole('heading', { level: 3, name: 'Tugas #523' }, FIRST)).closest('li');
     expect(within(item).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.getByText(/Hanya baca: mengirim ulang memerlukan peran Operasi trading atau Admin/)).toBeInTheDocument(); // once, in the role line
     expect(screen.queryByRole('button', { name: /^Kirim ulang/ })).not.toBeInTheDocument();
@@ -401,11 +401,11 @@ describe('the dead outbox: contract fields only, paginated, manual refresh', () 
     open('/staff/status-layanan', 'admin_bayu');
     expect(await screen.findByText('Antrean gagal tidak dapat dimuat', {}, FIRST)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
-    await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #523' }, FIRST);
+    await screen.findByRole('heading', { level: 3, name: 'Tugas #523' }, FIRST);
     server.use(http.get(apiPath('/staff/ops/outbox/dead'), () => error(500, 'INTERNAL_ERROR'), { once: true }));
     await userEvent.click(screen.getByRole('button', { name: 'Muat ulang daftar' }));
     expect(await screen.findByText(/Data di bawah mungkin sudah berubah/, {}, FIRST)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: 'Pekerjaan #523' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'Tugas #523' })).toBeInTheDocument();
   });
 });
 
@@ -414,8 +414,8 @@ describe('replaying one event: an explicit confirmation with the warning, one PO
     open('/staff/status-layanan', 'admin_bayu');
     await userEvent.click(await screen.findByRole('button', { name: 'Kirim ulang #521' }, FIRST));
     const box = await dialog();
-    expect(within(box).getByRole('heading', { name: 'Kirim ulang pekerjaan #521?' })).toHaveFocus();
-    expect(within(box).getByText('Pekerjaan ini mungkin sudah menghasilkan efek sebelumnya. Mengirim ulang dapat menyebabkan efek berulang.')).toBeInTheDocument();
+    expect(within(box).getByRole('heading', { name: 'Kirim ulang tugas #521?' })).toHaveFocus();
+    expect(within(box).getByText('Tugas ini mungkin sudah menghasilkan efek sebelumnya. Mengirim ulang dapat menyebabkan efek berulang.')).toBeInTheDocument();
     expect(within(box).getByText('Kunci identitas')).toBeInTheDocument();
     await userEvent.click(within(box).getByRole('button', { name: 'Batal' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -427,12 +427,12 @@ describe('replaying one event: an explicit confirmation with the warning, one PO
     await userEvent.click(await screen.findByRole('button', { name: 'Kirim ulang #523' }, FIRST));
     await typeReason('SMTP pulih, efeknya belum terjadi');
     await press('Kirim ulang #523');
-    expect(await screen.findByText(/Pekerjaan #523 dikembalikan ke antrean/, {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByText(/Tugas #523 dikembalikan ke antrean/, {}, FIRST)).toBeInTheDocument();
     expect(writes().map((call) => `${call.method} ${call.path}`)).toEqual(['POST /staff/ops/outbox/523/replay']);
-    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Pekerjaan #523' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Tugas #523' })).not.toBeInTheDocument());
     expect(reads('/staff/ops/outbox/dead')).toHaveLength(2);
     expect(reads('/staff/ops/status')).toHaveLength(2);
-    expect(screen.getByText('Halaman 1 dari 4, 22 pekerjaan')).toBeInTheDocument();
+    expect(screen.getByText('Halaman 1 dari 4, 22 tugas')).toBeInTheDocument();
   });
 
   it('a short reason is said at the field and nothing is sent; a double click sends ONE POST', async () => {
@@ -441,11 +441,11 @@ describe('replaying one event: an explicit confirmation with the warning, one PO
     await userEvent.click(await screen.findByRole('button', { name: 'Kirim ulang #522' }, FIRST));
     await typeReason('pendek');
     await press('Kirim ulang #522');
-    expect(await within(await dialog()).findByText('Alasan minimal 10 karakter.')).toBeInTheDocument();
+    expect(await within(await dialog()).findByText('Alasan minimal 10 karakter')).toBeInTheDocument();
     expect(writes()).toEqual([]);
     await userEvent.type(within(await dialog()).getByLabelText(/Alasan/), ' dan cukup panjang sekarang');
     await userEvent.dblClick(within(await dialog()).getByRole('button', { name: 'Kirim ulang #522' }));
-    await screen.findByText(/Pekerjaan #522 dikembalikan/, {}, FIRST);
+    await screen.findByText(/Tugas #522 dikembalikan/, {}, FIRST);
     expect(writes()).toHaveLength(1);
   });
 
@@ -460,7 +460,7 @@ describe('replaying one event: an explicit confirmation with the warning, one PO
     expect(writes()).toHaveLength(1);
     await press('Muat ulang daftar');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Pekerjaan #520' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('heading', { level: 3, name: 'Tugas #520' })).not.toBeInTheDocument());
     expect(writes()).toHaveLength(1);
   });
 
@@ -505,7 +505,7 @@ describe('an outcome that can not be known (a replay): never "not replayed", nev
     await typeReason(REPLAY_REASON);
     setStaffOpsFaultForTests(fault);
     await press('Kirim ulang #519');
-    const notice = await screen.findByText(/Hasil pengiriman ulang pekerjaan #519 belum pasti/, {}, FIRST);
+    const notice = await screen.findByText(/Hasil pengiriman ulang tugas #519 belum pasti/, {}, FIRST);
     expect(notice).toHaveTextContent(/efek berulang/);
     expect(notice).toHaveTextContent(/belum membuktikan bahwa kirim ulang gagal/);
     expect(notice).toHaveTextContent(/belum membuktikan bahwa kirim ulang berhasil/);
@@ -555,7 +555,7 @@ describe('sessions: nothing of one staff member is there for the next', () => {
     await waitFor(() => expect(writes()).toHaveLength(1));
     act(() => { useAuthStore.getState().clearSession(); });
     await act(async () => { await delay(450); });
-    expect(document.body).not.toHaveTextContent(/dikembalikan ke antrean|Pekerjaan #521|belum pasti/);
+    expect(document.body).not.toHaveTextContent(/dikembalikan ke antrean|Tugas #521|belum pasti/);
     expect(JSON.stringify({ ...localStorage, ...sessionStorage })).not.toMatch(/#521|Insiden|SMTP|replay|outbox|service-controls|admin_bayu/i);
     expect(writes()).toHaveLength(1);
   });
@@ -574,7 +574,7 @@ describe('sessions: nothing of one staff member is there for the next', () => {
     await card('Pengiriman order');
     act(() => { useAuthStore.getState().clearSession(); });
     await waitFor(() => expect(screen.queryByRole('navigation', { name: 'Navigasi staf' })).not.toBeInTheDocument());
-    expect(document.body).not.toHaveTextContent(/Pengiriman order|Pekerjaan #/);
+    expect(document.body).not.toHaveTextContent(/Pengiriman order|Tugas #/);
   });
 
   it('an expired access token during a write (401 TOKEN_EXPIRED) is a refusal: the app does not send the write again by itself', async () => {
@@ -640,7 +640,7 @@ describe('UX-1B.5: the role sentence, one title, the six cards and the failed jo
     expect(classes(screen.getByRole('list', { name: 'Saklar layanan' }))).toEqual(['md:grid-cols-2', 'xl:grid-cols-3']);
     view.unmount();
     open('/staff/status-layanan', 'admin_bayu');
-    await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #523' }, FIRST);
+    await screen.findByRole('heading', { level: 3, name: 'Tugas #523' }, FIRST);
     expect(classes(screen.getByRole('heading', { level: 3, name: 'Antrean kirim' }).closest('section').parentElement)).toEqual(['md:grid-cols-2', 'xl:grid-cols-3']);
     expect(classes(screen.getByRole('list', { name: 'Tugas yang gagal permanen' }))).toEqual(['xl:grid-cols-2']);
   });
@@ -658,10 +658,10 @@ describe('UX-1B.5: the role sentence, one title, the six cards and the failed jo
 
   it('the failed jobs card says the job, what it is about, why it failed and when; the replay dialog shows the full identity of the exact job before confirming', async () => {
     open('/staff/status-layanan', 'ops_trading_aji');
-    const item = (await screen.findByRole('heading', { level: 3, name: 'Pekerjaan #523' }, FIRST)).closest('li');
+    const item = (await screen.findByRole('heading', { level: 3, name: 'Tugas #523' }, FIRST)).closest('li');
     await userEvent.click(within(item).getByRole('button', { name: 'Kirim ulang #523' }));
     const box = await dialog();
-    expect(within(box).getByRole('heading', { name: 'Kirim ulang pekerjaan #523?' })).toBeInTheDocument();
+    expect(within(box).getByRole('heading', { name: 'Kirim ulang tugas #523?' })).toBeInTheDocument();
     for (const label of ['Jenis tugas', 'Terkait', 'Kunci identitas', 'Alasan gagal', 'Gagal terakhir', 'Dibuat']) expect(within(box).getByText(label)).toBeInTheDocument();
     expect(writes()).toEqual([]);
   });

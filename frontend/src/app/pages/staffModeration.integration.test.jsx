@@ -185,7 +185,8 @@ describe('the review of a revision (FigCraft s66): the exact revision, as text',
     await heading('Tinjau revisi 2 dari postingan #212');
     expect(await screen.findByText('Saham TLNK pasti untung minggu ini. Jangan lewatkan.', {}, FIRST)).toBeInTheDocument();
     expect(document.body).toHaveTextContent('Ditahan untuk ditinjau');
-    expect(document.body).toHaveTextContent('Janji untung pasti · SIM-GUARANTEE · skor 0.95');
+    expect(document.body).toHaveTextContent('Janji untung pasti · SIM-GUARANTEE · skor 0,95');
+    expect(document.body).toHaveTextContent('bidang: Isi');
     expect(document.body).toHaveTextContent('frasa daftar: "pasti untung"');
     expect(document.body).toHaveTextContent('Penyaringan otomatis');
     expect(document.body).toHaveTextContent('Pembatasan aktif pada penulis');
@@ -285,12 +286,12 @@ describe('a decision (FigCraft s66): explicit, confirmed, once', { timeout: 2000
     await screen.findByRole('form', { name: 'Keputusan moderasi' }, FIRST);
     for (const item of within(screen.getByRole('main')).getAllByRole('radio')) expect(item).not.toBeChecked();
     await review();
-    expect(screen.getByText('Pilih satu keputusan.')).toBeInTheDocument();
+    expect(screen.getByText('Pilih satu keputusan')).toBeInTheDocument();
     expect(screen.getByText(/Alasan wajib diisi|Alasan minimal/)).toBeInTheDocument();
     await userEvent.click(radio('Beri peringatan'));
     await userEvent.type(reasonBox(), 'pendek');
     await review();
-    expect(screen.getByText('Alasan minimal 10 karakter.')).toBeInTheDocument();
+    expect(screen.getByText('Alasan minimal 10 karakter')).toBeInTheDocument();
     await userEvent.clear(reasonBox());
     await userEvent.type(reasonBox(), 'é'.repeat(201));
     await review();
@@ -328,7 +329,7 @@ describe('a decision (FigCraft s66): explicit, confirmed, once', { timeout: 2000
     await review();
     const box = await dialog();
     expect(box).toHaveTextContent('Tindakan merusak');
-    expect(box).toHaveTextContent('Tampil → Disembunyikan');
+    expect(box).toHaveTextContent('Status postingan menjadi Disembunyikan');
     expect(box).toHaveTextContent('SEMUA revisi');
     const button = within(box).getByRole('button', { name: 'Ya, sembunyikan' });
     await userEvent.dblClick(button);
@@ -357,7 +358,7 @@ describe('a decision (FigCraft s66): explicit, confirmed, once', { timeout: 2000
     await screen.findByRole('form', { name: 'Keputusan moderasi' }, FIRST);
     await choose('Batasi penulis');
     await review();
-    expect(screen.getByText('Pilih apa yang dibatasi.')).toBeInTheDocument();
+    expect(screen.getByText('Pilih apa yang dibatasi')).toBeInTheDocument();
     await userEvent.click(radio('Menulis postingan'));
     await userEvent.type(screen.getByLabelText(/Lama pembatasan/), '400');
     await review();
@@ -558,7 +559,7 @@ describe('the restrictions of a user (FigCraft s67 and s68)', () => {
     open('/staff/moderasi/pengguna/102');
     await heading('Pembatasan ar***s (ID 102)');
     expect(await screen.findByText('Daftar pembatasan (2)', {}, FIRST)).toBeInTheDocument();
-    expect(document.body).toHaveTextContent('Yang aktif sekarang: Menulis postingan.');
+    expect(document.body).toHaveTextContent('Yang aktif sekarang: Menulis postingan');
     expect(document.body).toHaveTextContent('Pembatasan #1 · Menulis postingan');
     expect(document.body).toHaveTextContent('sampai dicabut');
     expect(document.body).toHaveTextContent('Dicabut');
@@ -584,8 +585,8 @@ describe('the restrictions of a user (FigCraft s67 and s68)', () => {
     open('/staff/moderasi/pengguna/101');
     await screen.findByRole('form', { name: 'Batasi pengguna' }, FIRST);
     await userEvent.click(screen.getByRole('button', { name: 'Tinjau pembatasan…' }));
-    expect(screen.getByText('Pilih apa yang dibatasi.')).toBeInTheDocument();
-    expect(screen.getByText('Alasan minimal 10 karakter.')).toBeInTheDocument();
+    expect(screen.getByText('Pilih apa yang dibatasi')).toBeInTheDocument();
+    expect(screen.getByText('Alasan minimal 10 karakter')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /Membalas/ }));
     await userEvent.type(screen.getByLabelText(/Lama pembatasan/), '0');
     await userEvent.type(screen.getByLabelText(/Alasan pembatasan/), REASON);
@@ -607,7 +608,7 @@ describe('the restrictions of a user (FigCraft s67 and s68)', () => {
     expect(posts()).toHaveLength(1);
     expect(posts()[0].path).toBe('/staff/moderation/users/101/restrictions');
     expect(await screen.findByText('Daftar pembatasan (2)', {}, FIRST)).toBeInTheDocument();
-    expect(await screen.findByText('Yang aktif sekarang: Membalas (komentar).', {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByText('Yang aktif sekarang: Membalas (komentar)', {}, FIRST)).toBeInTheDocument();
   });
 
   it('a user that is not a customer is refused by the server (NOT_A_CUSTOMER) and the screen says so', async () => {
@@ -642,7 +643,7 @@ describe('the restrictions of a user (FigCraft s67 and s68)', () => {
     await screen.findByText(/Pembatasan dicabut \(dikonfirmasi server\)/, {}, FIRST);
     expect(posts()).toHaveLength(1);
     expect(posts()[0].path).toBe(`/staff/moderation/restrictions/${target}/revoke`);
-    expect(await screen.findByText('Yang aktif sekarang: Membalas (komentar).', {}, FIRST)).toBeInTheDocument();
+    expect(await screen.findByText('Yang aktif sekarang: Membalas (komentar)', {}, FIRST)).toBeInTheDocument();
     expect((await api.post('/posts', { body: 'Sekarang boleh.', conflictDisclosure: 'Tidak ada.' }, raka)).status).toBe(201);
     expect(await api.post('/posts/201/replies', { body: 'Balasan.', conflictDisclosure: 'Tidak ada.' }, raka).catch((error) => error)).toMatchObject({ status: 403, code: 'COMMUNITY_RESTRICTED' });
   });
@@ -719,21 +720,21 @@ describe('UX-1B.6: one title, the queue, the layout, and what each decision does
     expect(grid.className).not.toMatch(/(^|\s)(lg|md|sm):grid-cols/);
   });
 
-  it('KEEP is never worded as "no action": on a HELD post (latest revision) it says the post goes from "Ditahan untuk ditinjau" to "Tampil"', async () => {
+  it('KEEP is never worded as "no action": on a HELD post (latest revision) it says the post becomes "Tampil"', async () => {
     open('/staff/moderasi/revisi/212002');
     await screen.findByRole('form', { name: 'Keputusan moderasi' }, FIRST);
     const keep = document.querySelector('[data-effect="KEEP"]');
-    expect(keep).toHaveTextContent('Status postingan: Ditahan untuk ditinjau → Tampil.');
-    expect(document.querySelector('[data-effect="HIDE"]')).toHaveTextContent('Status postingan: Ditahan untuk ditinjau → Disembunyikan.');
-    expect(document.querySelector('[data-effect="WARN"]')).toHaveTextContent('Status postingan tidak berubah.');
-    expect(document.querySelector('[data-effect="RESTRICT"]')).toHaveTextContent('Status postingan tidak berubah.');
+    expect(keep).toHaveTextContent('Status postingan menjadi Tampil');
+    expect(document.querySelector('[data-effect="HIDE"]')).toHaveTextContent('Status postingan menjadi Disembunyikan');
+    expect(document.querySelector('[data-effect="WARN"]')).toHaveTextContent('Status postingan tidak berubah');
+    expect(document.querySelector('[data-effect="RESTRICT"]')).toHaveTextContent('Status postingan tidak berubah');
     expect(document.body).not.toHaveTextContent(/tanpa tindakan/i);
   });
 
   it('KEEP on a PUBLISHED post does not change its status; KEEP of a held post on an OLD revision is not offered and says why', async () => {
     const view = open('/staff/moderasi/revisi/203001');
     await screen.findByRole('form', { name: 'Keputusan moderasi' }, FIRST);
-    expect(document.querySelector('[data-effect="KEEP"]')).toHaveTextContent('Status postingan tidak berubah.');
+    expect(document.querySelector('[data-effect="KEEP"]')).toHaveTextContent('Status postingan tidak berubah');
     view.unmount();
     open('/staff/moderasi/revisi/212001');
     await screen.findByRole('form', { name: 'Keputusan moderasi' }, FIRST);

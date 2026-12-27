@@ -282,7 +282,7 @@ Sejak Batch 9b Beranda membaca data lewat service frontend (`src/services/dashbo
 
 | ID | Kebutuhan layar | Endpoint OpenAPI yang dipakai | Status |
 |---|---|---|---|
-| DASH-01 | Total ekuitas, laba bersih, kas, nilai saham, modal bersih | `GET /api/v1/accounts/{accountId}/performance?paperRunId`, `GET .../cash?paperRunId` | CONNECTED (MOCK); backend NOT VERIFIED |
+| DASH-01 | Total ekuitas, laba bersih, nilai saham, daya beli, dana ditahan | `GET /api/v1/accounts/{accountId}/performance?paperRunId`, `GET .../cash?paperRunId` | CONNECTED (MOCK); backend NOT VERIFIED |
 | DASH-02 | Akun dan run aktif (label, `activeRun.paperRunId`, `startedAt`) | `GET /api/v1/accounts` | CONNECTED (MOCK); NOT VERIFIED |
 | DASH-03 | Posisi saham (jumlah, rata-rata, harga, nilai, laba/rugi) | `GET .../positions?paperRunId` + valuasi per holding dari `performance.holdings` (dicocokkan per `instrumentId`) | CONNECTED (MOCK); NOT VERIFIED |
 | DASH-04 | Order terbaru | `GET /api/v1/orders?accountId&paperRunId&page=1&pageSize=3` | CONNECTED (MOCK); NOT VERIFIED |
@@ -736,7 +736,7 @@ Mock (MSW) juga belum punya endpoint dan field ini. Menyambungkan setiap baris b
 |---|---|---|---|
 | CUS-05 | Pengaturan › Notifikasi & izin: saluran notifikasi | Hanya baca | `PUT /me/notification-preferences` |
 | CUS-06 | Pengaturan › Notifikasi & izin: kebijakan | Hanya baca; keputusan hanya bisa diambil di onboarding | `POST /me/consents` (dipakai di onboarding saja) |
-| INTG-05 | Preferensi tampilan | Tema dan bahasa disimpan di browser saja. `maskBalances` dan `compactLayout` ada di store tetapi tidak dipakai layar mana pun. | `GET/PUT /me/preferences` |
+| INTG-05 | Preferensi tampilan | Tema dan bahasa disimpan di browser saja. `maskBalances` dipakai Beranda dan Portofolio (tombol mata); `compactLayout` ada di store tetapi tidak dipakai layar mana pun. | `GET/PUT /me/preferences` |
 | CUS-07 | Pengaturan › Perangkat & sesi | Tidak bisa mengganti nama perangkat | `PATCH /me/devices/{deviceId}` |
 | CUS-08 | Kelola pantauan | Hanya bisa membuat "Pantauan Utama"; tidak bisa membuat daftar bernama lain atau menghapus daftar | `POST /watchlists` dengan nama, `DELETE /watchlists/{watchlistId}` |
 | CUS-09 | Dokumen | Tidak bisa meminta laporan bulanan | `POST /accounts/{id}/statements` |

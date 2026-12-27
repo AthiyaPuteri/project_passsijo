@@ -110,7 +110,7 @@ describe('the history of a post (read only)', () => {
     expect(await screen.findByText('Riwayat revisi tidak dapat dimuat')).toBeInTheDocument();
     server.use(http.get(apiPath('/posts/:postId/revisions'), () => errorResponse({ status: 404, code: 'POST_NOT_FOUND', message: 'x' })));
     await press('Coba lagi');
-    expect(await screen.findByText('Riwayat tidak tersedia.')).toBeInTheDocument();
+    expect(await screen.findByText('Riwayat tidak tersedia')).toBeInTheDocument();
   });
 
   it('after a new edit the history reads again for the new revision; and it is gone for the next person who signs in', async () => {

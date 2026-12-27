@@ -49,7 +49,7 @@ describe('a transfer that did not complete', () => {
   it('names the limit and the money from the server\'s details', () => {
     expect(describeTransferFailure(error(409, 'TOP_UP_LIMIT_REACHED', { dailyLimit: '100000000.00', usedToday: '99500000.00', requested: '1000000.00' })).text).toBe('Melebihi batas tambah dana per hari (Rp100.000.000,00). Hari ini sudah ditambah Rp99.500.000,00.');
     expect(describeTransferFailure(error(409, 'INSUFFICIENT_FUNDS', { available: '12.00' }), 'en').text).toBe('Not enough withdrawable funds. Available: Rp12,00.');
-    expect(describeTransferFailure(error(409, 'INSUFFICIENT_FUNDS')).text).toBe('Dana yang bisa ditarik tidak cukup.');
+    expect(describeTransferFailure(error(409, 'INSUFFICIENT_FUNDS')).text).toBe('Dana yang bisa ditarik tidak cukup');
   });
 
   it('a lost answer is uncertain, never "failed": the money may have moved', () => {

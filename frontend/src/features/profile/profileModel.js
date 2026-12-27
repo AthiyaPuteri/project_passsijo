@@ -1,4 +1,4 @@
-import { NUMBER_LOCALES, translate, wordsIn } from '../../i18n/translate.js';
+import { NUMBER_LOCALES, sentences, translate, wordsIn } from '../../i18n/translate.js';
 import { formatInstant } from '../../utils/dates.js';
 import { POST_MESSAGES } from './postMessages.js';
 import { PROFILE_MESSAGES } from './profileMessages.js';
@@ -31,9 +31,9 @@ export function describeStatus(post, language = 'id') {
   const say = wordsIn(POST_MESSAGES, language);
   const noun = say(post.parentPostId === null ? 'noun.post' : 'noun.reply');
   const reason = post.moderation?.reason ? say('note.reason', { reason: post.moderation.reason }) : '';
-  if (post.status === 'HELD_FOR_REVIEW') return say('note.held', { noun }) + reason;
-  if (post.status !== 'PUBLISHED') return say('note.closed', { noun }) + reason;
-  return post.moderation?.action === 'WARN' && reason ? say('note.warned', { noun }) + reason : null;
+  if (post.status === 'HELD_FOR_REVIEW') return sentences(say('note.held', { noun }), reason);
+  if (post.status !== 'PUBLISHED') return sentences(say('note.closed', { noun }), reason);
+  return post.moderation?.action === 'WARN' && reason ? sentences(say('note.warned', { noun }), reason) : null;
 }
 
 /** My post or reply that can still be changed (backend: authorCanEdit). */

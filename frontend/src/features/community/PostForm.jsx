@@ -63,16 +63,17 @@ function Topics({ draft, topics }) {
  * @param {{ list: { slug: string, name: string }[], failed: boolean, retry: () => void, retrying: boolean }} props.topics
  * @param {boolean} props.saving
  * @param {(body: object, from: object | null) => Promise<object>} props.onSend see useDraft
+ * @param {(saved: object) => void} [props.onSaved] an edit was saved
  * @param {() => void} [props.onCancel] closes the form of an edit
  * @param {(file: File) => Promise<object>} [props.onUpload] uploads a picture (see usePicture); without it the form has no picture
  * @param {string} [props.labelledBy] the id of a heading outside the form that names it (a popup draws its own); the form then has no heading of its own, and the popup takes care of the focus
  * @param {React.ReactNode} [props.avatar] a new post: the writer's picture, before the post box
- * @param {string} [props.prompt] a new post: what the closed post box asks ("Apa yang Anda pikirkan, Raka?")
+ * @param {string} [props.prompt] a new post: what the closed post box asks ("Tulis postingan")
  *
  * A new post starts as one line, like the post box of a social feed: the writer's picture, a rounded box and a picture button.
  * Using the box (or the picture button) opens the whole form below it; Batal and sending close it again.
  */
-export function PostForm({ post, topics, saving, onSend, onCancel, onUpload, labelledBy, avatar = null, prompt }) {
+export function PostForm({ post, topics, saving, onSend, onSaved, onCancel, onUpload, labelledBy, avatar = null, prompt }) {
   const t = useT(COMMUNITY_MESSAGES);
   const language = useLanguage();
   const isEdit = post !== null;
@@ -81,10 +82,11 @@ export function PostForm({ post, topics, saving, onSend, onCancel, onUpload, lab
   const form = useRef(null);
   const [held, setHeld] = useState(false); // the post was sent while its picture was not uploaded
   const holdings = useContext(HeldSymbolsContext);
-  const picture = usePicture({ original: post, onUpload, onChange: () => draft.change('attachments', null), language }); // clears what the server said about the picture
+  const picture = usePicture({ original: post, onUpload, onChange: (differs) => draft.change('attachments', differs ? null : undefined), keepAs: isEdit ? undefined : 'post:picture', language }); // clears what the server said about the picture, and marks the draft as changed
   const draft = useDraft({
     form,
     original: post,
+    keepAs: isEdit ? undefined : 'post',
     toInput,
     check: (values, version) => {
       const hits = hitsOf(holdings, values);
@@ -93,9 +95,12 @@ export function PostForm({ post, topics, saving, onSend, onCancel, onUpload, lab
     fields: FIELDS,
     describe: (error) => describeWritingProblem(error, isEdit ? 'edit' : 'post', language),
     onSend: (body, from) => onSend({ ...body, ...picture.toSend() }, from),
-    onSent: () => {
-      picture.reset();
-      if (!isEdit) close();
+    onSent: (result) => {
+      if (isEdit) onSaved?.(result.answer);
+      else {
+        picture.undo(); // it went with the post: words typed meanwhile have none
+        close();
+      }
     },
     onProblems: (found) => {
       setOpened(true);
@@ -104,7 +109,7 @@ export function PostForm({ post, topics, saving, onSend, onCancel, onUpload, lab
   });
   const { input, problems, change } = draft;
   const hits = hitsOf(holdings, input);
-  const open = opened || input.body !== ''; // text does not always come with a focus (dictation)
+  const open = opened || input.body !== '' || picture.choice.kind !== 'kept'; // text does not always come with a focus (dictation)
   const ownTitleId = useId();
   const titleId = labelledBy ?? ownTitleId;
   const moreId = useId();

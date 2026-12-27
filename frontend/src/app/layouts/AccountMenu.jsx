@@ -56,7 +56,7 @@ export function AccountMenu() {
   }, [open, pending, clear]);
 
   return (
-    <div ref={containerRef} className="sm:relative">
+    <div ref={containerRef} onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && !pending) setOpen(false); }} className="sm:relative">
       <button
         type="button"
         aria-expanded={open}

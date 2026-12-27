@@ -68,7 +68,7 @@ const SWATCH = {
   down: 'h-3 w-2 rounded-[2px] border-[1.5px] border-loss bg-loss',
   running: 'h-3 w-2 rounded-[2px] border-[1.5px] border-dashed border-ink-2',
   close: 'h-0.5 w-4 rounded-pill',
-  last: 'w-4 border-t-[1.5px] border-dashed border-gain',
+  last: 'w-4 border-t-[1.5px] border-dashed border-ink-2',
 };
 
 /** What the marks of the chart mean: the mark itself and one word. Only the marks that are drawn. */
@@ -197,7 +197,7 @@ function Plot({ symbol, chart, range, kind, children }) {
               {chart.axis.ticks.map((tick) => (
                 <line key={tick} x1="0" x2="100" y1={yOf(chart, tick)} y2={yOf(chart, tick)} stroke="var(--color-line)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
               ))}
-              {chart.lastY !== null ? <line x1="0" x2="100" y1={chart.lastY} y2={chart.lastY} stroke="var(--color-gain)" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" /> : null}
+              {chart.lastY !== null ? <line x1="0" x2="100" y1={chart.lastY} y2={chart.lastY} stroke="var(--color-ink-2)" strokeWidth="1" strokeDasharray="4 3" vectorEffect="non-scaling-stroke" /> : null}
               {active.index !== null ? <line x1={chart.candles[active.index].x} x2={chart.candles[active.index].x} y1="0" y2="100" stroke="var(--color-ink-3)" strokeWidth="1" vectorEffect="non-scaling-stroke" /> : null}
               {kind === 'line' ? <CloseLine candles={chart.candles} up={chart.lineUp} /> : chart.candles.map((candle) => {
                 const color = candle.up ? 'var(--color-gain)' : 'var(--color-loss)';
@@ -224,7 +224,7 @@ function Plot({ symbol, chart, range, kind, children }) {
               <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: `${yOf(chart, tick)}%` }}>{TICK.format(tick)}</span>
             ))}
             {chart.lastY !== null ? (
-              <span className="absolute right-0 -translate-y-1/2 rounded-sm bg-gain px-2 py-0.5 text-caption font-bold text-panel" style={{ top: `${chart.lastY}%` }}>{TICK.format(Number(chart.lastPrice))}</span>
+              <span className="absolute right-0 -translate-y-1/2 rounded-sm bg-ink px-2 py-0.5 text-caption font-bold text-panel" style={{ top: `${chart.lastY}%` }}>{TICK.format(Number(chart.lastPrice))}</span>
             ) : null}
           </div>
         </div>

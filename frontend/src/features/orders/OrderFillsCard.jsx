@@ -28,17 +28,17 @@ export function OrderFillsCard({ fills, lotSize }) {
             <caption className="sr-only">{t('fills.caption')}</caption>
             <thead>
               <tr className="bg-bg text-label text-ink-2">
-                <th scope="col" className="rounded-l-md px-4 py-3 text-left font-normal">{t('col.time')}</th>
-                <th scope="col" className="px-4 py-3 text-right font-normal">{t('col.quantity')}</th>
-                <th scope="col" className="rounded-r-md px-4 py-3 text-right font-normal">{t('col.price')}</th>
+                <th scope="col" className="rounded-l-md px-2 py-3 sm:px-4 text-left font-normal">{t('col.time')}</th>
+                <th scope="col" className="px-2 py-3 sm:px-4 text-right font-normal">{t('col.quantity')}</th>
+                <th scope="col" className="rounded-r-md px-2 py-3 sm:px-4 text-right font-normal">{t('col.price')}</th>
               </tr>
             </thead>
             <tbody>
               {fills.map((fill) => (
                 <tr key={fill.id} className="mo-tint border-b border-line last:border-b-0 hover:bg-primary-soft">
-                  <th scope="row" className="px-4 py-4 text-left font-normal text-ink"><Timestamp value={fill.executedAt} /></th>
-                  <td className="whitespace-nowrap px-4 py-4 text-right text-ink-2">{formatQuantity(fill.quantity, lotSize, language) ?? <Missing />}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-right text-ink-2"><MoneyText value={fill.price} symbol={false} /></td>
+                  <th scope="row" className="px-2 py-4 sm:px-4 text-left font-normal text-ink"><Timestamp value={fill.executedAt} /></th>
+                  <td className="whitespace-nowrap px-2 py-4 sm:px-4 text-right text-ink-2">{formatQuantity(fill.quantity, lotSize, language) ?? <Missing />}</td>
+                  <td className="whitespace-nowrap px-2 py-4 sm:px-4 text-right text-ink-2"><MoneyText value={fill.price} symbol={false} /></td>
                 </tr>
               ))}
             </tbody>

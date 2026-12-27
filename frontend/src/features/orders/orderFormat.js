@@ -4,9 +4,9 @@ import { ORDERS_MESSAGES } from './messages.js';
 const NUMBER = new Intl.NumberFormat('id-ID');
 const isWholeLots = (shares, lotSize) => Number.isSafeInteger(lotSize) && lotSize > 0 && shares % lotSize === 0;
 
-/** The number of an order the way the prototype shows it: at least four digits ("0987", "1042"). It is only for display: the id itself is the number. */
+/** The number of an order as the documents, the notifications and the mobile app write it: the id itself. Empty when it is not one. */
 export function formatOrderNumber(orderId) {
-  return Number.isSafeInteger(orderId) && orderId > 0 ? String(orderId).padStart(4, '0') : '';
+  return Number.isSafeInteger(orderId) && orderId > 0 ? String(orderId) : '';
 }
 
 /** A quantity of SHARES in lots when it is a whole number of lots ("5 lot"), else in shares ("150 lembar"); never a rounded lot. `lotSize` null = not known: shares. */

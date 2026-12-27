@@ -67,7 +67,7 @@ function installMock() {
       const url = new URL(request.url);
       if (slow.has(pair(url))) await delay(300);
       const cash = cashOf(Number(params.accountId), Number(url.searchParams.get('paperRunId')));
-      return HttpResponse.json({ accountId: Number(params.accountId), asOf: NOW, settledCash: money(cash), buyingPower: money(cash) });
+      return HttpResponse.json({ accountId: Number(params.accountId), asOf: NOW, settledCash: money(cash), buyingPower: money(cash), reservedForBuyOrders: '0.00' });
     }),
     http.get('*/api/v1/accounts/:accountId/positions', async ({ request, params }) => {
       const url = new URL(request.url);
@@ -274,8 +274,8 @@ describe('B5: no account, or an account without a run', () => {
   it('an account without a run: the cards say there is no run, and nothing keeps loading', async () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [{ ...ACCOUNTS[0], activeRun: null }] })));
     renderApp('/app', { user: CUSTOMER });
-    expect(await within(card('Total ekuitas')).findByText('Belum ada run simulasi aktif.')).toBeInTheDocument();
-    expect(within(card('Posisi saham')).getByText('Belum ada run simulasi aktif.')).toBeInTheDocument();
+    expect(await within(card('Total ekuitas')).findByText('Belum ada run simulasi aktif')).toBeInTheDocument();
+    expect(within(card('Posisi saham')).getByText('Belum ada run simulasi aktif')).toBeInTheDocument();
     expect(screen.getByText('Belum ada run aktif')).toBeInTheDocument();
     expect(screen.queryByText(/Memuat (ekuitas|posisi|order)/)).not.toBeInTheDocument();
     expect(scoped()).toEqual([]);

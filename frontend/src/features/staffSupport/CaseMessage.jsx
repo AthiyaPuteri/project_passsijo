@@ -9,7 +9,7 @@ const KINDS = Object.freeze({
 });
 
 /**
- * One message of a case, for STAFF. The three kinds are told apart IN WORDS (never by colour or side alone), and an INTERNAL note is boxed and labelled "Internal — Tidak terlihat oleh nasabah":
+ * One message of a case, for STAFF. The three kinds are told apart IN WORDS (never by colour or side alone), and an INTERNAL note is boxed and labelled "Internal · Tidak terlihat oleh nasabah":
  *   - the customer's message ("Nasabah"),
  *   - a staff reply the customer can read ("Petugas · Terlihat oleh nasabah"),
  *   - an internal note (INTERNAL, whoever wrote it).

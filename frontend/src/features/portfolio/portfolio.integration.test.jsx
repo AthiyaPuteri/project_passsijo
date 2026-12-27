@@ -80,7 +80,7 @@ describe('success: every figure is the contract field it is mapped to (docs/batc
     expect(rows[1]).toHaveTextContent('2 lot');
     expect(rows[1]).toHaveTextContent('0 lot'); // 200 shares owned, none settled yet: sellable is 0, not "unavailable"
     expect(card('Posisi saham')).toHaveTextContent(/Dihitung \d+ \w+ 2026/);
-    expect(card('Posisi saham')).toHaveTextContent('dari harga terakhir yang tersedia.');
+    expect(card('Posisi saham')).toHaveTextContent('dari harga terakhir yang tersedia');
     expect(card('Posisi saham')).toHaveTextContent('sudah settle dikurangi yang ditahan');
     expect(card('Posisi saham').textContent).not.toMatch(/penutupan|T\+2/);
   });
@@ -97,7 +97,7 @@ describe('success: every figure is the contract field it is mapped to (docs/batc
   it('Komposisi aset comes from the performance read; Mutasi kas is not read yet, so it is not drawn and no request is made for it', async () => {
     renderApp('/app/portfolio', { user: CUSTOMER });
     await ready();
-    expect(within(card('Komposisi aset')).getByRole('img', { name: 'Komposisi aset: Kas 46,5%, Saham 53,5%' })).toBeInTheDocument();
+    expect(await within(card('Komposisi aset')).findByRole('img', { name: 'Komposisi aset: Kas 46,5%, Saham 53,5%' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Mutasi kas' })).not.toBeInTheDocument();
     await within(card('Posisi saham')).findByRole('table');
     expect(requests.filter((r) => /transfers|ledger|allocation|portfolio|statements/.test(r.path))).toEqual([]);
@@ -133,10 +133,10 @@ describe('loading, empty and failure are told apart, per card', () => {
     await within(card('Total ekuitas')).findByText('Rp10.494.128,00');
   });
 
-  it('no holdings (an empty list) is "Belum ada saham di portofolio.", while the totals are still shown', async () => {
+  it('no holdings (an empty list) is "Belum ada saham di portofolio", while the totals are still shown', async () => {
     setScenario({ name: 'empty', domains: ['positions'] });
     renderApp('/app/portfolio', { user: CUSTOMER });
-    expect(await within(await screen.findByRole('region', { name: 'Posisi saham' })).findByText('Belum ada saham di portofolio.')).toBeInTheDocument();
+    expect(await within(await screen.findByRole('region', { name: 'Posisi saham' })).findByText('Belum ada saham di portofolio')).toBeInTheDocument();
     expect(within(card('Posisi saham')).queryByRole('table')).not.toBeInTheDocument();
     await within(card('Total ekuitas')).findByText('Rp10.494.128,00');
   });
@@ -147,7 +147,7 @@ describe('loading, empty and failure are told apart, per card', () => {
     renderApp('/app/portfolio', { user: CUSTOMER });
     const holdings = await screen.findByRole('region', { name: 'Posisi saham' });
     const retry = await within(holdings).findByRole('button', { name: 'Coba lagi' });
-    expect(within(holdings).queryByText('Belum ada saham di portofolio.')).not.toBeInTheDocument();
+    expect(within(holdings).queryByText('Belum ada saham di portofolio')).not.toBeInTheDocument();
     expect(holdings.textContent).not.toMatch(/raw server text|SERVICE_UNAVAILABLE|DATABASE_BUSY/);
     await within(card('Total ekuitas')).findByText('Rp10.494.128,00'); // the other cards are not taken down
     expect(within(card('Run simulasi')).getByText('Run 2, sejak 1 Des 2026')).toBeInTheDocument();
@@ -162,7 +162,7 @@ describe('loading, empty and failure are told apart, per card', () => {
   it('the performance read fails: the total and the profit/loss are "Belum tersedia" (no sum of what is left), cash stays, the holdings keep their quantities and say their values could not be loaded', async () => {
     setScenario({ name: 'error', status: 503, domains: ['performance'] });
     renderApp('/app/portfolio', { user: CUSTOMER });
-    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Ekuitas dan laba/rugi belum dapat dimuat.');
+    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Ekuitas dan laba/rugi belum dapat dimuat');
     expect(value('Total ekuitas', 'Kas settle')).toHaveTextContent('Rp4.992.500,00');
     expect(value('Total ekuitas', 'Nilai pasar')).toHaveTextContent('Belum tersedia');
     expect(value('Total ekuitas', 'Belum terealisasi')).toHaveTextContent('Belum tersedia');
@@ -170,14 +170,14 @@ describe('loading, empty and failure are told apart, per card', () => {
     const table = await within(card('Posisi saham')).findByRole('table');
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('10 lot');
     expect(within(table).getAllByRole('row')[1]).toHaveTextContent('Belum tersedia');
-    expect(card('Posisi saham')).toHaveTextContent('Nilai pasar dan laba/rugi belum dapat dimuat.');
+    expect(card('Posisi saham')).toHaveTextContent('Nilai pasar dan laba/rugi belum dapat dimuat');
     expect(within(card('Run simulasi')).getByText('Modal bersih run').nextSibling).toHaveTextContent('Belum tersedia');
   });
 
   it('the cash read fails: the cash figures are "Belum tersedia" and the rest is shown', async () => {
     setScenario({ name: 'error', status: 503, domains: ['cash'] });
     renderApp('/app/portfolio', { user: CUSTOMER });
-    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Rincian kas belum dapat dimuat.');
+    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Rincian kas belum dapat dimuat');
     expect(value('Total ekuitas', 'Daya beli')).toHaveTextContent('Belum tersedia');
     expect(value('Total ekuitas', 'Nilai pasar')).toHaveTextContent('Rp5.750.000,00');
     expect(card('Total ekuitas')).toHaveTextContent('Rp10.494.128,00');
@@ -219,7 +219,7 @@ describe('what the contract allows to be null, or contradicts, is shown as it is
     server.use(http.get('*/api/v1/accounts/1/performance', () => HttpResponse.json(performance({ valuationComplete: false, marketValue: null, totalEquity: null, netProfitLoss: null, unrealizedProfitLoss: null,
       holdings: [{ instrumentId: 1, symbol: 'BNSA', totalQuantity: 1000, price: null, priceAsOf: null, isStale: false, marketValue: null, unrealizedProfitLoss: null }] }))));
     renderApp('/app/portfolio', { user: CUSTOMER });
-    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Nilai belum lengkap karena ada saham yang belum punya harga.');
+    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Nilai belum lengkap karena ada saham yang belum punya harga');
     expect(value('Total ekuitas', 'Nilai pasar')).toHaveTextContent('Belum tersedia');
     expect(value('Total ekuitas', 'Belum terealisasi')).toHaveTextContent('Belum tersedia');
     expect(card('Total ekuitas')).not.toHaveTextContent('Kas + nilai saham'); // the formula line only goes with a total
@@ -254,7 +254,7 @@ describe('what the contract allows to be null, or contradicts, is shown as it is
   it('a malformed answer is a failure of that card (a safe sentence), never a half-read figure', async () => {
     server.use(http.get('*/api/v1/accounts/1/cash', () => HttpResponse.json({ accountId: 1, paperRunId: 2, settledCash: 5000, buyingPower: 'abc' })));
     renderApp('/app/portfolio', { user: CUSTOMER });
-    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Rincian kas belum dapat dimuat.');
+    await within(await screen.findByRole('region', { name: 'Total ekuitas' })).findByText('Rincian kas belum dapat dimuat');
     expect(value('Total ekuitas', 'Kas settle')).toHaveTextContent('Belum tersedia');
     expect(card('Total ekuitas').textContent).not.toMatch(/5\.000|abc/);
   });
@@ -349,7 +349,7 @@ describe('Batch 12c: holdings link to their Stock Detail, zero-share positions, 
     const user = userEvent.setup();
     renderApp('/app/portfolio', { user: CUSTOMER });
     const equity = await screen.findByRole('region', { name: 'Total ekuitas' });
-    expect(await within(equity).findByText('Angka kas dan ekuitas dibaca pada waktu berbeda dan belum sama.')).toBeInTheDocument();
+    expect(await within(equity).findByText('Angka kas dan ekuitas dibaca pada waktu berbeda dan belum sama')).toBeInTheDocument();
     expect(value('Total ekuitas', 'Kas settle')).toHaveTextContent('Rp4.992.501,00'); // as the cash read gave it
     expect(equity).toHaveTextContent('Rp10.492.500,00'); // as the performance read gave it
     cashAmount = '4992500.00';
@@ -391,14 +391,14 @@ describe('Batch 12d: recovery from a partial failure, and the focus', () => {
     const user = userEvent.setup();
     renderApp('/app/portfolio', { user: CUSTOMER });
     const equity = await screen.findByRole('region', { name: 'Total ekuitas' });
-    await within(equity).findByText('Ekuitas dan laba/rugi belum dapat dimuat.');
+    await within(equity).findByText('Ekuitas dan laba/rugi belum dapat dimuat');
     expect(equity.textContent).not.toMatch(/raw server text|SERVICE_UNAVAILABLE|DATABASE_BUSY/);
     expect(within(equity).getAllByRole('button', { name: 'Muat ulang' })).toHaveLength(1);
     const before = { performance: hits('/accounts/1/performance').length, cash: hits('/accounts/1/cash').length, positions: hits('/accounts/1/positions').length };
     resetScenario();
     await user.click(within(equity).getByRole('button', { name: 'Muat ulang' }));
     await within(equity).findByText('Rp10.494.128,00');
-    expect(within(equity).queryByText('Ekuitas dan laba/rugi belum dapat dimuat.')).not.toBeInTheDocument();
+    expect(within(equity).queryByText('Ekuitas dan laba/rugi belum dapat dimuat')).not.toBeInTheDocument();
     expect(within(equity).queryByRole('button', { name: 'Muat ulang' })).not.toBeInTheDocument();
     expect(hits('/accounts/1/performance').length).toBe(before.performance + 1);
     expect(hits('/accounts/1/cash').length).toBe(before.cash + 1);
@@ -410,10 +410,10 @@ describe('Batch 12d: recovery from a partial failure, and the focus', () => {
     const user = userEvent.setup();
     renderApp('/app/portfolio', { user: CUSTOMER });
     const holdings = await screen.findByRole('region', { name: 'Posisi saham' });
-    await within(holdings).findByText('Nilai pasar dan laba/rugi belum dapat dimuat.');
+    await within(holdings).findByText('Nilai pasar dan laba/rugi belum dapat dimuat');
     resetScenario();
     await user.click(within(holdings).getByRole('button', { name: 'Muat ulang' }));
-    await waitFor(() => expect(within(holdings).queryByText('Nilai pasar dan laba/rugi belum dapat dimuat.')).not.toBeInTheDocument());
+    await waitFor(() => expect(within(holdings).queryByText('Nilai pasar dan laba/rugi belum dapat dimuat')).not.toBeInTheDocument());
     expect(holdings.querySelector('tbody tr')).toHaveTextContent('5.500.000,00');
   });
 
@@ -422,11 +422,11 @@ describe('Batch 12d: recovery from a partial failure, and the focus', () => {
     const user = userEvent.setup();
     renderApp('/app/portfolio', { user: CUSTOMER });
     const equity = await screen.findByRole('region', { name: 'Total ekuitas' });
-    await within(equity).findByText('Rincian kas belum dapat dimuat.');
+    await within(equity).findByText('Rincian kas belum dapat dimuat');
     resetScenario();
     await user.click(within(equity).getByRole('button', { name: 'Muat ulang' }));
     await waitFor(() => expect(value('Total ekuitas', 'Daya beli')).toHaveTextContent('Rp3.427.155,50'));
-    expect(within(equity).queryByText('Rincian kas belum dapat dimuat.')).not.toBeInTheDocument();
+    expect(within(equity).queryByText('Rincian kas belum dapat dimuat')).not.toBeInTheDocument();
   });
 
   it('a reload clicked twice does not start a storm: each read is aborted and replaced, so the page ends with the right figures and a bounded number of requests', async () => {

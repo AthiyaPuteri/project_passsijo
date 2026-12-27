@@ -104,7 +104,7 @@ describe('the order list reads what the contract offers, through the authenticat
     renderApp('/app/orders', { user: CUSTOMER });
     const rows = await rowsOf();
     expect(rows).toHaveLength(9);
-    expect(await numbers()).toEqual(['0011', '0010', '0009', '0008', '0007', '0006', '0005', '0004', '0003']);
+    expect(await numbers()).toEqual(['11', '10', '9', '8', '7', '6', '5', '4', '3']);
     expect(within(rows[0]).getByText('Beli BNSA')).toBeInTheDocument();
     expect(within(rows[0]).getByText('Hasil belum pasti')).toBeInTheDocument(); // UNKNOWN: neither a success nor a failure
     expect(within(rows[8]).getByText('Terisi')).toBeInTheDocument();
@@ -129,7 +129,7 @@ describe('the order list reads what the contract offers, through the authenticat
   it('quantities are in lots when the instrument\'s lot size is known; the price and the filled part are exact', async () => {
     renderApp('/app/orders', { user: CUSTOMER });
     const rows = await rowsOf();
-    const partly = rows.find((row) => row.textContent.includes('0007'));
+    const partly = rows.find((row) => within(row).getByRole('rowheader').textContent === '7');
     expect(within(partly).getByText('5 lot')).toBeInTheDocument();
     expect(within(partly).getByText('1.250,00')).toBeInTheDocument();
     expect(within(partly).getByText('2 dari 5 lot')).toBeInTheDocument();
@@ -140,7 +140,7 @@ describe('the order list reads what the contract offers, through the authenticat
     server.use(http.get('*/api/v1/instruments', () => ERROR(500, 'INTERNAL_ERROR')));
     renderApp('/app/orders', { user: CUSTOMER });
     const rows = await rowsOf();
-    const partly = rows.find((row) => row.textContent.includes('0007'));
+    const partly = rows.find((row) => within(row).getByRole('rowheader').textContent === '7');
     expect(within(partly).getByText('500 lembar')).toBeInTheDocument();
     expect(within(partly).getByText('200 dari 500 lembar')).toBeInTheDocument();
     expect(screen.queryByText('Daftar order tidak dapat dimuat')).not.toBeInTheDocument();
@@ -150,7 +150,7 @@ describe('the order list reads what the contract offers, through the authenticat
     renderApp('/app/orders', { user: CUSTOMER });
     const rows = await rowsOf();
     expect(within(rows[0]).getByRole('link')).toHaveAttribute('href', '/app/orders/11');
-    const queued = rows.find((row) => row.textContent.includes('0010'));
+    const queued = rows.find((row) => within(row).getByRole('rowheader').textContent === '10');
     expect(within(queued).getByText('Dalam antrean')).toBeInTheDocument();
     expect(queued.textContent).toMatch(/10 Des 2026/); // queuedAt 14.00 WIB: it was never "sent"
     expect(queued.textContent).not.toMatch(/Belum tersedia/);
@@ -179,13 +179,13 @@ describe('the filters are in the address', () => {
   it('a status in the address is sent to the server as the contract\'s `status`, shown as chosen, and only those orders are listed; a reload (a new render of the same address) gives the same list', async () => {
     catalogue(8, { make: (id) => json(id, { status: id % 2 === 0 ? 'FILLED' : 'WORKING', filledQuantity: id % 2 === 0 ? 100 : 0 }) });
     const first = renderApp('/app/orders?status=FILLED', { user: CUSTOMER });
-    expect(await numbers()).toEqual(['0008', '0006', '0004', '0002']);
+    expect(await numbers()).toEqual(['8', '6', '4', '2']);
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('FILLED');
     expect(orderRequests().map((request) => request.search)).toEqual([SEARCH('&status=FILLED')]);
     first.unmount();
     requests = [];
     renderApp('/app/orders?status=FILLED', { user: CUSTOMER }); // "refresh"
-    expect(await numbers()).toEqual(['0008', '0006', '0004', '0002']);
+    expect(await numbers()).toEqual(['8', '6', '4', '2']);
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('FILLED');
   });
 
@@ -197,7 +197,7 @@ describe('the filters are in the address', () => {
     expect(currentLocation()).toBe('/app/orders?page=2');
     await user.selectOptions(within(list()).getByRole('combobox', { name: 'Status' }), 'EXPIRED');
     expect(currentLocation()).toBe('/app/orders?status=EXPIRED'); // not page 2: the old page means nothing for a new filter
-    expect(await numbers()).toEqual(['0025', '0020', '0015', '0010', '0005']);
+    expect(await numbers()).toEqual(['25', '20', '15', '10', '5']);
     expect(orderRequests().at(-1).search).toBe(SEARCH('&status=EXPIRED'));
     await user.selectOptions(within(list()).getByRole('combobox', { name: 'Status' }), '');
     expect(currentLocation()).toBe('/app/orders');
@@ -224,14 +224,14 @@ describe('the filters are in the address', () => {
     renderWithHistory('/app/orders');
     expect((await rowsOf()).length).toBe(8);
     await user.selectOptions(within(list()).getByRole('combobox', { name: 'Status' }), 'FILLED');
-    expect(await numbers()).toEqual(['0008', '0006', '0004', '0002']);
+    expect(await numbers()).toEqual(['8', '6', '4', '2']);
     await user.click(screen.getByRole('button', { name: 'history-back' }));
     expect(currentLocation()).toBe('/app/orders');
     await waitFor(async () => expect((await rowsOf()).length).toBe(8));
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('');
     await user.click(screen.getByRole('button', { name: 'history-forward' }));
     expect(currentLocation()).toBe('/app/orders?status=FILLED');
-    expect(await numbers()).toEqual(['0008', '0006', '0004', '0002']);
+    expect(await numbers()).toEqual(['8', '6', '4', '2']);
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('FILLED');
   });
 
@@ -263,10 +263,10 @@ describe('the filters are in the address', () => {
     renderApp('/app/orders', { user: CUSTOMER });
     await waitFor(() => expect(orderRequests()).toHaveLength(1));
     await user.selectOptions(within(list()).getByRole('combobox', { name: 'Status' }), 'FILLED');
-    expect(await numbers()).toEqual(['0009']);
+    expect(await numbers()).toEqual(['9']);
     slow = false;
     await sleep(500); // the answer for "all" arrives now
-    expect(await numbers()).toEqual(['0009']);
+    expect(await numbers()).toEqual(['9']);
     expect(within(list()).getByRole('combobox', { name: 'Status' })).toHaveValue('FILLED');
   });
 
@@ -274,12 +274,12 @@ describe('the filters are in the address', () => {
     server.use(http.get('*/api/v1/orders', () => HttpResponse.json({ data: [], page: 1, pageSize: 10, total: 0, paperRunId: 2 })));
     const user = userEvent.setup();
     renderApp('/app/orders?status=REJECTED', { user: CUSTOMER });
-    expect(await within(list()).findByText('Tidak ada order dengan status ini.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Tidak ada order dengan status ini')).toBeInTheDocument();
     expect(within(list()).queryByRole('table')).not.toBeInTheDocument();
     await user.click(within(list()).getByRole('button', { name: 'Tampilkan semua order' }));
     expect(currentLocation()).toBe('/app/orders');
-    expect(await within(list()).findByText('Belum ada order pada run ini.')).toBeInTheDocument();
-    expect(within(list()).queryByText('Tidak ada order dengan status ini.')).not.toBeInTheDocument();
+    expect(await within(list()).findByText('Belum ada order pada run ini')).toBeInTheDocument();
+    expect(within(list()).queryByText('Tidak ada order dengan status ini')).not.toBeInTheDocument();
   });
 });
 
@@ -293,7 +293,7 @@ describe('server paging', () => {
     expect(within(list()).getByRole('button', { name: 'Sebelumnya' })).toBeDisabled();
     await user.click(within(list()).getByRole('button', { name: 'Berikutnya' }));
     expect(currentLocation()).toBe('/app/orders?page=2');
-    expect(await numbers()).toEqual(['0015', '0014', '0013', '0012', '0011', '0010', '0009', '0008', '0007', '0006']);
+    expect(await numbers()).toEqual(['15', '14', '13', '12', '11', '10', '9', '8', '7', '6']);
     expect(within(list()).getByText('Menampilkan 11–20 dari 25 order di run 2, halaman 2 dari 3')).toBeInTheDocument();
     expect(orderRequests().map((request) => request.search)).toEqual([SEARCH(), '?accountId=1&paperRunId=2&page=2&pageSize=10']);
   });
@@ -301,7 +301,7 @@ describe('server paging', () => {
   it('the last page has the remainder and "Berikutnya" is disabled; the page count is the server total divided by the page size', async () => {
     catalogue(25);
     renderApp('/app/orders?page=3', { user: CUSTOMER });
-    expect(await numbers()).toEqual(['0005', '0004', '0003', '0002', '0001']);
+    expect(await numbers()).toEqual(['5', '4', '3', '2', '1']);
     expect(within(list()).getByRole('button', { name: 'Berikutnya' })).toBeDisabled();
     expect(within(list()).getByText(/halaman 3 dari 3/)).toBeInTheDocument();
   });
@@ -314,15 +314,15 @@ describe('server paging', () => {
     await user.click(within(list()).getByRole('button', { name: 'Berikutnya' }));
     expect(currentLocation()).toBe('/app/orders?status=FILLED&page=2');
     await waitFor(() => expect(orderRequests().at(-1).search).toBe('?accountId=1&paperRunId=2&status=FILLED&page=2&pageSize=10'));
-    expect(await numbers()).toEqual(['0020', '0018', '0016', '0014', '0012', '0010', '0008', '0006', '0004', '0002']);
+    expect(await numbers()).toEqual(['20', '18', '16', '14', '12', '10', '8', '6', '4', '2']);
   });
 
   it('a page beyond the last says so and offers the first page; it is not an empty run', async () => {
     catalogue(25);
     const user = userEvent.setup();
     renderApp('/app/orders?page=99', { user: CUSTOMER });
-    expect(await within(list()).findByText('Halaman ini tidak berisi order.')).toBeInTheDocument();
-    expect(within(list()).queryByText('Belum ada order pada run ini.')).not.toBeInTheDocument();
+    expect(await within(list()).findByText('Halaman ini tidak berisi order')).toBeInTheDocument();
+    expect(within(list()).queryByText('Belum ada order pada run ini')).not.toBeInTheDocument();
     await user.click(within(list()).getByRole('button', { name: 'Ke halaman pertama' }));
     expect(currentLocation()).toBe('/app/orders');
     expect((await rowsOf()).length).toBe(10);
@@ -349,7 +349,7 @@ describe('server paging', () => {
     expect((await rowsOf()).length).toBe(10);
     await sleep(500);
     expect(within(list()).getByText(/halaman 1 dari 3/)).toBeInTheDocument();
-    expect(await numbers()).toEqual(['0025', '0024', '0023', '0022', '0021', '0020', '0019', '0018', '0017', '0016']);
+    expect(await numbers()).toEqual(['25', '24', '23', '22', '21', '20', '19', '18', '17', '16']);
   });
 });
 
@@ -357,7 +357,7 @@ describe('states of the list', () => {
   it('an empty run says so; no lot size or other read blocks it', async () => {
     setScenario({ name: 'empty', domains: ['orders'] });
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await within(list()).findByText('Belum ada order pada run ini.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Belum ada order pada run ini')).toBeInTheDocument();
     expect(within(list()).queryByRole('table')).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Order' })).toBeInTheDocument();
   });
@@ -403,7 +403,7 @@ describe('states of the list', () => {
     server.use(http.get('*/api/v1/orders', () => HttpResponse.json({ data: [json(5), json(4, { accountId: 99, symbol: 'PNGN' })], page: 1, pageSize: 10, total: 2, paperRunId: 2 })));
     renderApp('/app/orders', { user: CUSTOMER });
     expect(await within(list()).findByText('Daftar order tidak dapat dimuat')).toBeInTheDocument();
-    expect(list().textContent).not.toMatch(/PNGN|0004|0005/);
+    expect(list().textContent).not.toMatch(/PNGN|order [45]\b/);
   });
 
   it('an answer for another run than the one asked is refused', async () => {
@@ -461,11 +461,11 @@ describe('account and run context safety', () => {
     await screen.findByText('Akun A');
     await waitFor(() => expect(orderRequests().some((request) => request.search.includes('accountId=1&paperRunId=2'))).toBe(true));
     act(() => { useWorkspaceStore.getState().selectAccount(2); });
-    expect(await numbers()).toEqual(['0051']);
+    expect(await numbers()).toEqual(['51']);
     expect(list().textContent).toMatch(/Beli A2R5/);
     await sleep(500); // A's answer arrives now
-    expect(await numbers()).toEqual(['0051']);
-    expect(list().textContent).not.toMatch(/A1R2|0021/);
+    expect(await numbers()).toEqual(['51']);
+    expect(list().textContent).not.toMatch(/A1R2|order 21\b/);
     expect(orderRequests().map((request) => request.search.match(/accountId=\d+&paperRunId=\d+/)[0])).toEqual(['accountId=1&paperRunId=2', 'accountId=2&paperRunId=5']); // never B with A's run
   });
 
@@ -475,9 +475,9 @@ describe('account and run context safety', () => {
     await screen.findByText('Akun A');
     await waitFor(() => expect(orderRequests().length).toBeGreaterThan(0));
     act(() => { useWorkspaceStore.getState().setRuns(1, RUNS_OF_A); useWorkspaceStore.getState().selectRun(3); });
-    expect(await numbers()).toEqual(['0031']);
+    expect(await numbers()).toEqual(['31']);
     await sleep(500);
-    expect(await numbers()).toEqual(['0031']);
+    expect(await numbers()).toEqual(['31']);
     expect(list().textContent).not.toMatch(/A1R2/);
     expect(document.body.textContent).not.toMatch(/Run 2, aktif sejak 1 Des 2026/);
   });
@@ -485,18 +485,18 @@ describe('account and run context safety', () => {
   it('switching back and forth keeps only the latest context on screen', async () => {
     twoAccounts({ slow: ['1/3'] });
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await numbers()).toEqual(['0021']);
+    expect(await numbers()).toEqual(['21']);
     act(() => { useWorkspaceStore.getState().setRuns(1, RUNS_OF_A); useWorkspaceStore.getState().selectRun(3); });
     act(() => { useWorkspaceStore.getState().selectRun(2); }); // back before run 3 answered
-    expect(await numbers()).toEqual(['0021']);
+    expect(await numbers()).toEqual(['21']);
     await sleep(500);
-    expect(await numbers()).toEqual(['0021']);
+    expect(await numbers()).toEqual(['21']);
   });
 
   it('I7 no account: the list says so and NO order request is sent; it is not loading for ever', async () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [] })));
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await within(list()).findByText('Belum ada akun simulasi.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Belum ada akun simulasi')).toBeInTheDocument();
     expect(orderRequests()).toEqual([]);
     expect(within(list()).queryByText('Memuat order…')).not.toBeInTheDocument();
   });
@@ -504,7 +504,7 @@ describe('account and run context safety', () => {
   it('I7 an account without a run: the list says so and NO order request is sent', async () => {
     server.use(http.get('*/api/v1/accounts', () => HttpResponse.json({ data: [{ ...ACCOUNTS[0], activeRun: null }] })));
     renderApp('/app/orders', { user: CUSTOMER });
-    expect(await within(list()).findByText('Belum ada run simulasi aktif.')).toBeInTheDocument();
+    expect(await within(list()).findByText('Belum ada run simulasi aktif')).toBeInTheDocument();
     expect(orderRequests()).toEqual([]);
   });
 
@@ -527,7 +527,7 @@ describe('account and run context safety', () => {
     act(() => useAuthStore.getState().clearSession());
     await waitFor(() => expect(currentLocation()).toMatch(/^\/login/));
     await sleep(500);
-    expect(document.body.textContent).not.toMatch(/DEMO-|Daftar order|0011/);
+    expect(document.body.textContent).not.toMatch(/DEMO-|Daftar order|order 11\b/i);
     expect(useWorkspaceStore.getState().accountId).toBeNull(); // I8: the sync of the accounts did not refill a signed-out store
     expect(useWorkspaceStore.getState().accounts).toEqual([]);
   });
@@ -572,6 +572,6 @@ describe('account and run context safety', () => {
       unmount();
     }
     expect(dataRequests().filter((request) => /orders|accounts|instruments/.test(request.path))).toEqual([]);
-    expect(document.body.textContent).not.toMatch(/DEMO-|0011/);
+    expect(document.body.textContent).not.toMatch(/DEMO-|order 11\b/i);
   });
 });

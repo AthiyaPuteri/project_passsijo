@@ -83,7 +83,7 @@ describe('a customer with an account the application opened', () => {
     expect(requests.some((request) => /\/accounts\/1(\/|$)/.test(request.path))).toBe(false);
     const main = screen.getByRole('main');
     await waitFor(() => expect(main).toHaveTextContent('Rp100.000.000,00'));
-    expect(main).toHaveTextContent('Belum ada order pada simulasi ini.'); // a legitimate empty state
+    expect(main).toHaveTextContent('Belum ada order pada simulasi ini'); // a legitimate empty state
     expect(main).not.toHaveTextContent(DEMO_CASH);
   });
 
@@ -99,7 +99,7 @@ describe('a customer with an account the application opened', () => {
   it('the Portofolio reads the own account and run, shows the server\'s equity and cash, an empty holdings card, and no demo holding', async () => {
     const made = customerWithAccount();
     open('/app/portfolio', made);
-    expect(await screen.findByText('Belum ada saham di portofolio.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada saham di portofolio', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(await screen.findByRole('img', { name: 'Komposisi aset: Kas 100,0%, Saham 0,0%' })).toBeInTheDocument();
     const main = screen.getByRole('main');
     await waitFor(() => expect(main).toHaveTextContent('Rp100.000.000,00'));
@@ -114,15 +114,15 @@ describe('a customer with an account the application opened', () => {
   it('the order list shows the "no orders on this run" empty state for the own account and run, and no demo order', async () => {
     const made = customerWithAccount();
     open('/app/orders', made);
-    expect(await screen.findByText('Belum ada order pada run ini.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada order pada run ini', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(requests.some((request) => request.path === '/api/v1/orders' && request.search.includes(`accountId=${made.account.accountId}`) && request.search.includes(`paperRunId=${made.account.activeRun.paperRunId}`))).toBe(true);
     expect(screen.getByRole('main')).not.toHaveTextContent(/BNSA|SIM-ORD/);
   });
 
-  it('the documents list shows "Belum ada dokumen." for the own account', async () => {
+  it('the documents list shows "Belum ada dokumen" for the own account', async () => {
     const made = customerWithAccount();
     open('/app/documents', made);
-    expect(await screen.findByText('Belum ada dokumen.', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada dokumen', {}, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(requests.some((request) => request.path === `/api/v1/accounts/${made.account.accountId}/documents`)).toBe(true);
     expect(requests.some((request) => /\/accounts\/1\/documents/.test(request.path))).toBe(false);
   });
@@ -162,7 +162,7 @@ describe('a customer with an account the application opened', () => {
     requests = []; // from here on only what the page itself asks
     open('/app/orders', made);
     await waitFor(() => expect(screen.getByRole('main')).toHaveTextContent(symbol), FIRST_RENDER_WAIT);
-    expect(screen.queryByText('Belum ada order pada run ini.')).toBeNull();
+    expect(screen.queryByText('Belum ada order pada run ini')).toBeNull();
     expect(ownIdsOnly(made.account.accountId)).toBe(true);
     const demoAfter = await (await fetch('http://localhost/api/v1/orders?accountId=1')).json();
     expect(demoAfter.total).toBe(demo.total);
@@ -177,9 +177,9 @@ describe('a customer with an account the application opened', () => {
     open('/app/portfolio', made);
     await user.click(await screen.findByRole('button', { name: 'Mulai run baru' }, FIRST_RENDER_WAIT));
     const dialog = await screen.findByRole('dialog', { name: 'Mulai run baru?' });
-    expect(dialog).toHaveAccessibleDescription('Run 1 ditutup dan run baru dibuka untuk akun ini.');
+    expect(dialog).toHaveAccessibleDescription('Run 1 ditutup dan run baru dibuka untuk akun ini');
     await user.click(within(dialog).getByRole('button', { name: 'Mulai run baru' }));
-    const result = await screen.findByRole('dialog', { name: 'Run baru dikonfirmasi server.' });
+    const result = await screen.findByRole('dialog', { name: 'Run baru dikonfirmasi server' });
     await waitFor(() => expect(within(result).getByRole('status')).toHaveTextContent('Run 1 sudah ditutup dan riwayatnya tetap tersimpan. Run 2 dimulai.'));
     expect(result).not.toHaveTextContent(new RegExp(`Run (${oldId}|${oldId + 1})`));
     await user.click(within(result).getByRole('button', { name: 'Kembali' }));
@@ -196,7 +196,7 @@ describe('a customer with an account the application opened', () => {
     const b = customerWithAccount({ username: 'second_one' });
     expect(a.account.accountId).not.toBe(b.account.accountId);
     open('/app/portfolio', a);
-    await screen.findByText('Belum ada saham di portofolio.', {}, FIRST_RENDER_WAIT);
+    await screen.findByText('Belum ada saham di portofolio', {}, FIRST_RENDER_WAIT);
     expect(requests.some((request) => request.path.includes(`/accounts/${b.account.accountId}`))).toBe(false);
     const response = await fetch(`http://localhost/api/v1/accounts/${b.account.accountId}/cash`, { headers: { Authorization: `Bearer ${a.token}` } });
     expect(response.status).toBe(404);

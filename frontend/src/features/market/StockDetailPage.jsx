@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Button, EmptyState, ErrorState, InlineNotice, LoadingState, QuoteSummary, Reveal, StatusBadge } from '../../components/index.js';
+import { Breadcrumb, Button, EmptyState, ErrorState, InlineNotice, LoadingState, QuoteSummary, Reveal, StatusBadge } from '../../components/index.js';
 import { formatIDR } from '../../utils/money.js';
 import { priceStepAt } from '../../utils/priceSteps.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
@@ -122,13 +122,7 @@ function DetailBody({ instrument, quote, position, chart, range, reference, watc
   return (
     <div className="flex flex-col gap-6">
       <h1 className="sr-only">{t('detail.titleOf', { symbol: stock.symbol })}</h1>
-      <nav aria-label={t('detail.breadcrumb')} className="-my-3 text-label text-ink-2">
-        <ol className="flex flex-wrap items-center gap-x-2">
-          <li><MarketLink to="/app/market" className="mo-ulink focus-ring inline-flex min-h-11 min-w-11 items-center rounded-sm text-ink underline">{t('hero.title')}</MarketLink></li>
-          <li aria-hidden="true">/</li>
-          <li aria-current="page" className="text-ink">{stock.symbol}</li>
-        </ol>
-      </nav>
+      <Breadcrumb current={stock.symbol}><MarketLink to="/app/market">{t('hero.title')}</MarketLink></Breadcrumb>
 
       <div className="flex flex-col gap-3">
         <QuoteSummary

@@ -7,6 +7,6 @@ import App from '../app/App.jsx'
 describe('test tooling', () => {
   it('renders the App (its front page)', () => {
     render(<App />)
-    expect(screen.getByRole('heading', { level: 1, name: 'Belajar investasi saham tanpa mempertaruhkan uang sungguhan.' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 1, name: 'Belajar investasi saham tanpa mempertaruhkan uang sungguhan' })).toBeInTheDocument()
   })
 })

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter, RouterProvider } from 'react-router';
+import { LeaveGuard } from '../app/LeaveGuard.jsx';
 import { AppProviders } from '../app/providers.jsx';
 import { AppRoutes } from '../app/routes.jsx';
 import { resetAuthStoreForTests, useAuthStore } from '../stores/useAuthStore.js';
@@ -19,7 +20,7 @@ export function sessionFor(user) {
 }
 
 /**
- * Render the real route tree at `path` (an address, or a location with its navigation state), inside a MemoryRouter (the app itself uses BrowserRouter).
+ * Render the real route tree at `path` (an address, or a location with its navigation state), as App.jsx does, but with the address in memory.
  * `user` null/omitted: the auth store stays in its initial state ("checking"). With a user, the session is set the
  * way the auth batch will set it. Tests only: nothing in the application does this.
  */
@@ -27,14 +28,8 @@ export function renderApp(path, { user = null, status, accessToken } = {}) {
   resetAuthStoreForTests();
   if (user) useAuthStore.getState().setSession(accessToken ? sessionOf(user, { accessToken }) : sessionFor(user)); // `accessToken`: the SAME token again, for a test of a page reload (the auth mock still holds it)
   if (status === 'anonymous') useAuthStore.getState().markAnonymous();
-  return render(
-    <MemoryRouter initialEntries={[path]}>
-      <AppProviders>
-        <AppRoutes />
-      </AppProviders>
-      <LocationProbe />
-    </MemoryRouter>,
-  );
+  const router = createMemoryRouter([{ path: '*', element: <><AppProviders><AppRoutes /><LeaveGuard /></AppProviders><LocationProbe /></> }], { initialEntries: [path].flat() });
+  return { ...render(<RouterProvider router={router} />), router };
 }
 
 export const currentLocation = () => screen.getByTestId('location').textContent;

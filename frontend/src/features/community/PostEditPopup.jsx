@@ -10,7 +10,7 @@ const PAD = 'px-4 sm:px-6';
 /**
  * One of my posts, changed in a popup over the list it stands in (as the replies are, PostPopup.jsx): the page behind is blurred and stays where it was.
  * It reads the post afresh (the version the edit starts from) and draws the state of that read; it fetches nothing itself (src/app/pages/PostPopupHost.jsx reads it).
- * Saving closes it (`onSaved`, with the saved post); Batal, Escape and the close button close it without a change. A post that can no longer be changed says so.
+ * Saving closes it (`onSaved`, with the saved post); Batal, Escape, the close button and the back button close it without a change, after a question when something was changed (src/app/LeaveGuard.jsx). A post that can no longer be changed says so.
  *
  * @param {object} props
  * @param {{ status: 'loading' | 'error' | 'gone' | 'ready', data: object | null, error: any, retry: () => void, retrying: boolean }} props.post
@@ -23,13 +23,8 @@ export function PostEditPopup({ post: section, topics, actions, onClose, onSaved
   const t = useT(COMMUNITY_MESSAGES);
   const language = useLanguage();
   const post = section.data;
-  const save = async (body, from) => {
-    const result = await actions.edit(body, from);
-    if (result.ok) onSaved(result.answer);
-    return result;
-  };
   return (
-    <ModalFrame shape="sheet" labelledBy={EDIT_TITLE_ID} onClose={onClose}>
+    <ModalFrame shape="sheet" inAddress labelledBy={EDIT_TITLE_ID} onClose={onClose}>
       <header className={`flex shrink-0 items-center gap-2 border-b border-line py-2 ${PAD}`}>
         <span aria-hidden="true" className="size-11 shrink-0" />
         <h2 id={EDIT_TITLE_ID} tabIndex={-1} className="min-w-0 flex-1 truncate text-center text-sub font-bold text-ink outline-none">{t('editPost')}</h2>
@@ -41,7 +36,7 @@ export function PostEditPopup({ post: section, topics, actions, onClose, onSaved
         {section.status === 'gone' ? <EmptyState embedded title={t('goneTitle')} description={t('goneText')} /> : null}
         {section.status === 'ready' && !canEdit(post) ? <EmptyState embedded title={t('edit.cannot')} description={t('edit.cannotText')} /> : null}
         {section.status === 'ready' && canEdit(post) ? (
-          <PostForm post={post} topics={topics} labelledBy={EDIT_TITLE_ID} saving={actions.pending[`edit:${post.postId}`] === true} onSend={save} onCancel={onClose} onUpload={actions.upload} />
+          <PostForm post={post} topics={topics} labelledBy={EDIT_TITLE_ID} saving={actions.pending[`edit:${post.postId}`] === true} onSend={actions.edit} onSaved={onSaved} onCancel={onClose} onUpload={actions.upload} />
         ) : null}
       </div>
     </ModalFrame>

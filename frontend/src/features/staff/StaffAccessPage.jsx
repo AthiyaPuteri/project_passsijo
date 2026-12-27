@@ -53,7 +53,7 @@ export function StaffAccessPage({ username, grants }) {
           </section>
           <section aria-labelledby="administrasi-peran" className={`${CARD} flex flex-col gap-3`}>
             <CardHead icon="lock" tone="quiet" id="administrasi-peran" title={t('access.manage')} />
-            <p className="text-label text-ink-2"><span>{t('unavailable')}</span>. {t('access.manageText')}</p>
+            <p className="text-label text-ink-2">{t('access.manageText')}</p>
           </section>
         </div>
         <section aria-labelledby="peran-modul" className={`${CARD} flex flex-col gap-3`}>

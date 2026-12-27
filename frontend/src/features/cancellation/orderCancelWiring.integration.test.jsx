@@ -53,7 +53,7 @@ describe('switched off', () => {
   it('keeps the disabled button with its reason, and posts nothing', async () => {
     const button = await open();
     expect(button).toBeDisabled();
-    expect(screen.getByText(/Pembatalan order belum tersedia\./)).toBeInTheDocument();
+    expect(screen.getByText(/Pembatalan order belum tersedia/)).toBeInTheDocument();
     expect(posts).toEqual([]);
   });
 });
@@ -77,7 +77,7 @@ describe('switched on (VITE_ENABLE_ORDER_CANCEL=true)', () => {
     await user.click(screen.getByRole('button', { name: /^Batalkan sisa/ }));
     const again = await screen.findByRole('dialog', { name: 'Batalkan sisa order?' });
     await user.click(within(again).getByRole('button', { name: /^Batalkan sisa/ }));
-    const result = await screen.findByRole('dialog', { name: 'Pembatalan berhasil dikonfirmasi server.' });
+    const result = await screen.findByRole('dialog', { name: 'Pembatalan berhasil dikonfirmasi server' });
     expect(posts).toEqual(['/orders/8/cancel']);
 
     await user.click(within(result).getByRole('button', { name: /^Kembali/ }));
@@ -116,7 +116,7 @@ describe('switched on (VITE_ENABLE_ORDER_CANCEL=true)', () => {
     const again = await screen.findByRole('dialog', { name: 'Batalkan sisa order?' });
     expect(posts).toEqual(['/orders/8/cancel']);
     await user.click(within(again).getByRole('button', { name: /^Batalkan sisa/ }));
-    expect(await screen.findByRole('dialog', { name: 'Pembatalan berhasil dikonfirmasi server.' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Pembatalan berhasil dikonfirmasi server' })).toBeInTheDocument();
     expect(posts).toEqual(['/orders/8/cancel', '/orders/8/cancel']);
     expect(currentLocation()).toBe('/app/orders/8');
   });
@@ -127,6 +127,6 @@ describe('switched on (VITE_ENABLE_ORDER_CANCEL=true)', () => {
     await user.click(await open());
     const dialog = await screen.findByRole('dialog', { name: 'Cancel the rest of the order?' });
     await user.click(within(dialog).getByRole('button', { name: /^Cancel the rest|^Cancel remaining|^Cancel/ }));
-    expect(await screen.findByRole('dialog', { name: 'The server confirmed the cancellation.' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'The server confirmed the cancellation' })).toBeInTheDocument();
   });
 });

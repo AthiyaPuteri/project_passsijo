@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, buttonClass, Icon, RequiredMark } from '../../components/index.js';
-import { useLanguage, useT } from '../../i18n/index.js';
+import { sentences, useLanguage, useT } from '../../i18n/index.js';
 import { describeAuthError } from '../../services/authErrors.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { parseUtcInstant } from '../../utils/dates.js';
@@ -23,7 +23,7 @@ function Notice({ tone, children }) {
   );
 }
 
-const CARD = 'mx-auto w-full max-w-[478px] rounded-[40px] border border-line bg-panel p-4 shadow-card min-[420px]:p-6 sm:p-10';
+const CARD = 'mx-auto w-full max-w-[478px] rounded-card border border-line bg-panel p-4 shadow-card min-[420px]:p-6 sm:p-10';
 
 /** The code screen can not continue (no challenge, ended, expired): the way out is the password step. Nothing is assumed signed in. */
 function Unavailable({ message, LoginLink }) {
@@ -238,8 +238,10 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
         <h1 id="judul-verifikasi" className="min-w-0 text-section font-bold text-ink">{t('verify.title')}</h1>
       </div>
       <p className="mt-4 break-words text-body text-ink-2">
-        {PURPOSES.includes(challenge.purpose) ? t(`verify.${challenge.purpose}`) : ''}
-        {challenge.sentTo ? t('verify.sentTo', { count: CODE_LENGTH, to: challenge.sentTo }) : t('verify.sent', { count: CODE_LENGTH })}
+        {sentences(
+          PURPOSES.includes(challenge.purpose) && t(`verify.${challenge.purpose}`),
+          challenge.sentTo ? t('verify.sentTo', { count: CODE_LENGTH, to: challenge.sentTo }) : t('verify.sent', { count: CODE_LENGTH }),
+        )}
       </p>
 
       <form noValidate onSubmit={handleSubmit} aria-busy={pending ? 'true' : undefined} className="mt-8 flex flex-col gap-5">
@@ -273,7 +275,7 @@ export function VerifyDevicePage({ challenge: challengeProp, onSubmit, LoginLink
               />
             ))}
           </div>
-          {fieldError ? <p id={errorId} role="alert" className="text-label text-loss">{fieldError}</p> : null}
+          {fieldError ? <p id={errorId} role="alert" className="text-label text-loss">{fieldError}<span className="sr-only">.</span></p> : null}
           <p id={hintId} className="text-caption text-ink-2">{t('verify.secret')}</p>
         </div>
 

@@ -81,7 +81,7 @@ describe('the holdings are the positions, valued by the performance and sized by
 
   it('the price is the performance price (not a quote), the note says when the value was worked out and from "harga terakhir yang tersedia" (not "penutupan"), and the contract definition of "bisa dijual" is the only rule stated', () => {
     const view = buildHoldings({ positions, performance: performance(), lotSizes });
-    expect(view.priceNote).toMatch(/^Dihitung 10 Des 2026.*dari harga terakhir yang tersedia\.$/); // asOf of the read is the time of the REQUEST, so the note does not call it the price's time
+    expect(view.priceNote).toMatch(/^Dihitung 10 Des 2026.*dari harga terakhir yang tersedia$/); // asOf of the read is the time of the REQUEST, so the note does not call it the price's time
     expect(view.priceNote).not.toMatch(/penutupan|Harga terakhir yang tersedia, per/);
     expect(view.note).toMatch(/sudah settle dikurangi yang ditahan/);
     expect(view.note).not.toMatch(/T\+2|08\.00/);

@@ -162,7 +162,7 @@ describe('Profil (K3): the account as GET /me says it, read-only', () => {
     expect(screen.getByText('Aktif')).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: /Simpan|Batal/ })).toBeNull();
-    expect(screen.getByText('Nama dan bio di Komunitas diatur terpisah di Profil Komunitas.')).toBeInTheDocument();
+    expect(screen.getByText('Nama dan bio di Komunitas diatur terpisah di Profil Komunitas')).toBeInTheDocument();
     await swait(100);
     expect(nonGet()).toEqual([]);
     expect(count('GET', '/me/profile')).toBe(0); // the Community profile is not read here
@@ -312,7 +312,7 @@ describe('Perangkat & sesi (K4): the list, and removal of a verified non-current
   it('an empty list is said, not drawn as an error', async () => {
     setScenario({ name: 'empty', domains: ['settings'] });
     renderApp('/app/settings?tab=devices', { user: CUSTOMER });
-    expect(await screen.findByRole('heading', { name: 'Tidak ada perangkat terdaftar.' }, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Tidak ada perangkat terdaftar' }, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Keluarkan/ })).toBeNull();
   });
 
@@ -480,7 +480,7 @@ describe('Notifikasi & izin (K6): read-only, nothing promised', () => {
     const [inApp, email, push] = within(list).getAllByRole('listitem');
     expect(within(inApp).getByText('Di BIONS')).toBeInTheDocument();
     expect(within(inApp).getByText('Sebagian aktif (7 dari 8 jenis)')).toBeInTheDocument(); // the mock keeps the marketing switch off
-    expect(within(inApp).getByText('2 jenis notifikasi wajib dan tidak dapat dimatikan.')).toBeInTheDocument();
+    expect(within(inApp).getByText('2 jenis notifikasi wajib dan tidak dapat dimatikan')).toBeInTheDocument();
     expect(within(email).getByText('Email')).toBeInTheDocument();
     expect(within(email).getByText('Sebagian aktif (3 dari 8 jenis)')).toBeInTheDocument();
     expect(within(push).getByText('Push')).toBeInTheDocument();
@@ -508,7 +508,7 @@ describe('Notifikasi & izin (K6): read-only, nothing promised', () => {
   it('no preference at all: an empty state says it is not available; the policies still show', async () => {
     server.use(http.get(apiPath('/me/notification-preferences'), () => HttpResponse.json({ data: [] })));
     renderApp('/app/settings?tab=notifications', { user: CUSTOMER });
-    expect(await screen.findByRole('heading', { name: 'Pengaturan notifikasi belum tersedia.' }, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Pengaturan notifikasi belum tersedia' }, FIRST_RENDER_WAIT)).toBeInTheDocument();
     expect(await screen.findByRole('list', { name: 'Kebijakan' })).toBeInTheDocument();
   });
 
@@ -554,7 +554,7 @@ describe('Notifikasi & izin (K6): read-only, nothing promised', () => {
   it('an empty policy list is said', async () => {
     server.use(http.get(apiPath('/me/consents'), () => HttpResponse.json({ data: [] })));
     renderApp('/app/settings?tab=notifications', { user: CUSTOMER });
-    expect(await screen.findByRole('heading', { name: 'Belum ada kebijakan.' }, FIRST_RENDER_WAIT)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Belum ada kebijakan' }, FIRST_RENDER_WAIT)).toBeInTheDocument();
   });
 });
 

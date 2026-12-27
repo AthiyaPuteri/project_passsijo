@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { Button, ChangeMark, MoneyText, PendingDots, StatusBadge, Timestamp } from '../../components/index.js';
 import { describeOrderStatus } from '../orders/orderStatus.js';
 import { TicketRow } from './TicketRow.jsx';
-import { useLanguage, useT } from '../../i18n/index.js';
+import { sentences, useLanguage, useT } from '../../i18n/index.js';
 import { TICKET_MESSAGES } from './messages.js';
 
 
@@ -91,12 +91,12 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
 
   if (status === 'SUBMITTING') {
     title = t('result.sending');
-    message = unprotected ? `${t('result.sendingText')} ${t('unprotected')}` : t('result.sendingText');
+    message = sentences(t('result.sendingText'), unprotected && t('unprotected'));
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><RequestRows request={request} label={label} /></dl>;
-    actions = back;
+    actions = null; // nothing to press until the server answered
   } else if (status === 'ACCEPTED' && outcome?.order) {
     title = t('result.accepted');
-    message = t('result.acceptedText') + (outcome.recovered ? t('result.recovered') : '');
+    message = sentences(t('result.acceptedText'), outcome.recovered && t('result.recovered'));
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><AcceptedRows order={outcome.order} label={label} /></dl>;
     actions = (
       <>
@@ -147,7 +147,7 @@ export function SubmissionResultPanel({ submission, unavailable = false, canRetr
     );
   } else if (status === 'REJECTED') {
     title = t('result.notMade');
-    message = t(REJECTED.includes(outcome?.category) ? `rejected.${outcome.category}` : 'rejected.other') + (outcome?.recovered ? t('result.recheck') : '');
+    message = sentences(t(REJECTED.includes(outcome?.category) ? `rejected.${outcome.category}` : 'rejected.other'), outcome?.recovered && t('result.recheck'));
     body = <dl className="flex flex-col gap-3 rounded-md bg-bg px-4 py-3 text-body"><RequestRows request={request} label={label} /></dl>;
     actions = (
       <>

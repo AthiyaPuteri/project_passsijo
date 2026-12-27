@@ -39,14 +39,14 @@ describe('rendering (prototype s5)', () => {
   it('shows the heading, the explanation with the masked address, six boxes, the hint and the button', () => {
     show();
     expect(screen.getByRole('heading', { level: 1, name: 'Masukkan kode dari email' })).toBeInTheDocument();
-    expect(screen.getByText(/Anda masuk dari perangkat baru\./)).toHaveTextContent('Kami mengirim kode 6 digit ke ra****@contoh.id.');
+    expect(screen.getByText(/Anda masuk dari perangkat baru/)).toHaveTextContent('Kami mengirim kode 6 digit ke ra****@contoh.id');
     expect(screen.getByRole('group', { name: /Kode verifikasi/ })).toBeInTheDocument();
     expect(boxes()).toHaveLength(6);
     expect(boxes()[0]).toHaveAttribute('autocomplete', 'one-time-code');
     expect(boxes()[0]).toHaveAttribute('inputmode', 'numeric');
-    expect(screen.getByText('Jangan bagikan kode ini ke siapa pun, termasuk tim BIONS.')).toBeInTheDocument();
+    expect(screen.getByText('Jangan bagikan kode ini ke siapa pun, termasuk tim BIONS')).toBeInTheDocument();
     expect(submit()).toBeEnabled();
-    expect(screen.getByText('Sisa percobaan: 5.')).toBeInTheDocument();
+    expect(screen.getByText('Sisa percobaan: 5')).toBeInTheDocument();
     expect(screen.getByText(/Tidak bisa membuka email ini\?/)).toBeInTheDocument();
   });
 
@@ -179,7 +179,7 @@ describe('validation', () => {
     const onSubmit = vi.fn();
     show({ onSubmit });
     await user.click(submit());
-    expect(screen.getByRole('alert')).toHaveTextContent('Kode verifikasi wajib diisi.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kode verifikasi wajib diisi');
     expect(boxes()[0]).toHaveFocus();
     expect(boxes()[0]).toHaveAttribute('aria-invalid', 'true');
     expect(onSubmit).not.toHaveBeenCalled();
@@ -192,7 +192,7 @@ describe('validation', () => {
     await user.click(boxes()[0]);
     await user.keyboard('482');
     await user.click(submit());
-    expect(screen.getByRole('alert')).toHaveTextContent('Kode verifikasi terdiri dari 6 digit angka.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kode verifikasi terdiri dari 6 digit angka');
     expect(values()).toBe('482');
     expect(boxes()[3]).toHaveFocus();
     expect(onSubmit).not.toHaveBeenCalled();
@@ -294,7 +294,7 @@ describe('failures (prototype s7)', () => {
     await failWith(apiError('CODE_INVALID', 401, { attemptsLeft: 3 }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Kode salah. Periksa kode di email Anda.');
     expect(screen.queryByText(/server text that must not be shown/)).not.toBeInTheDocument();
-    expect(screen.getByText('Sisa percobaan: 3.')).toBeInTheDocument();
+    expect(screen.getByText('Sisa percobaan: 3')).toBeInTheDocument();
     expect(values()).toBe('482193');
     expect(boxes()[5]).toHaveFocus();
     for (const box of boxes()) expect(box).toHaveAttribute('aria-invalid', 'true');
@@ -303,7 +303,7 @@ describe('failures (prototype s7)', () => {
 
   it('a wrong code without attempts in the answer keeps the previous count', async () => {
     await failWith(apiError('CODE_INVALID', 401));
-    expect(await screen.findByText('Sisa percobaan: 5.')).toBeInTheDocument();
+    expect(await screen.findByText('Sisa percobaan: 5')).toBeInTheDocument();
   });
 
   it('editing after a wrong code clears the error', async () => {

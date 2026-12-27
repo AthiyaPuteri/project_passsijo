@@ -52,7 +52,8 @@ export function CustomerLayout() {
   return (
     <NotificationFeedContext.Provider value={notifications}>
     <div className="flex min-h-screen flex-col bg-bg">
-      <a href="#konten-utama" className="focus-ring sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
+      {/* no jump by the browser: its history entry is one the router can not count, and the back guard (src/app/LeaveGuard.jsx) needs the count */}
+      <a href="#konten-utama" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="focus-ring sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
         {t('skip')}
       </a>
       <header ref={boxRef} onBlur={onBlur} className="relative bg-panel">

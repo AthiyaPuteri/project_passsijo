@@ -155,7 +155,7 @@ describe('POST /auth/login: errors', () => {
     const failure = await login(username, password);
     expect(failure).toBeInstanceOf(AppError);
     expect(failure).toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
-    expect(describeAuthError(failure).message).toBe('Nama pengguna atau sandi tidak cocok.');
+    expect(describeAuthError(failure).message).toBe('Nama pengguna atau sandi tidak cocok');
   });
 
   it('all of them look alike: nobody can tell which account exists, is suspended or is internal', async () => {

@@ -64,7 +64,8 @@ export function StaffLayout() {
 
   return (
     <div className={`mo-side min-h-screen bg-bg lg:grid ${sidebar ? 'lg:grid-cols-[272px_minmax(0,1fr)]' : 'lg:grid-cols-[0px_minmax(0,1fr)]'}`}>
-      <a href="#konten-utama" className="focus-ring-light sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
+      {/* no jump by the browser: its history entry is one the router can not count, and the back guard (src/app/LeaveGuard.jsx) needs the count */}
+      <a href="#konten-utama" onClick={(event) => { event.preventDefault(); mainRef.current?.focus(); }} className="focus-ring-light sr-only rounded-sm bg-panel px-4 py-2 font-bold focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50">
         {t('skip')}
       </a>
       <aside

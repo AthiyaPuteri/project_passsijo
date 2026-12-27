@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { EmptyState, ErrorState, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
+import { Breadcrumb, EmptyState, ErrorState, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { POST_PAD, PostCard } from '../profile/PostCard.jsx';
 import { PostSection } from '../profile/PostSection.jsx';
@@ -99,7 +99,7 @@ function Replies({ post, me, replies, actions, onPageChange, onReport }) {
         <div className="mt-6 border-t border-line pt-6">
           {me.status === 'loading' ? <LoadingState embedded label={t('loadingMe')} shape="text" rows={3} /> : null}
           {me.status === 'none' ? <ProfileNeeded what="reply" /> : null}
-          {me.status === 'ready' || me.status === 'error' ? <ReplyForm reply={null} saving={actions.pending.reply === true} onSend={send} about={post.symbols} /> : null}
+          {me.status === 'ready' || me.status === 'error' ? <ReplyForm reply={null} saving={actions.pending.reply === true} onSend={send} keepAs={`reply:${post.postId}`} about={post.symbols} /> : null}
         </div>
       ) : null}
     </PostSection>
@@ -148,12 +148,12 @@ export function PostDetailPage({ post: section, replies, me, topics, stocks, act
   };
   const form = { saving: actions.pending[`edit:${post.postId}`] === true, onSend: save, onCancel: closeForm };
   const postForm = { ...form, onUpload: actions.upload };
+  const title = t(isReply ? 'popup.titleReply' : 'popup.title', { name: post.authorName });
 
   return (
     <Reveal status={section.status} className="flex flex-col gap-6">
-      <h1 id={TITLE_ID} tabIndex={-1} className="break-words text-page font-bold text-ink outline-none">
-        <ProfileLink to={COMMUNITY_PATH} className="mo-link focus-ring inline-flex min-h-11 items-center rounded-sm"><span className="mo-link-text">{t('title')}</span></ProfileLink> / {t(isReply ? 'popup.titleReply' : 'popup.title', { name: post.authorName })}
-      </h1>
+      <h1 id={TITLE_ID} tabIndex={-1} className="sr-only">{title}</h1>
+      <Breadcrumb current={title}><ProfileLink to={COMMUNITY_PATH}>{t('title')}</ProfileLink></Breadcrumb>
       {section.stale ? <StaleNotice onRefresh={section.retry} refreshing={section.retrying} /> : null}
       <div className="grid items-start gap-6 lg:grid-cols-golden">
         <div className="flex min-w-0 flex-col gap-6">

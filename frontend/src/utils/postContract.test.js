@@ -96,9 +96,9 @@ describe('a picture for a post', () => {
     expect(checkImageFile({ type: 'image/png', size: 1 })).toBeNull();
     expect(checkImageFile({ type: 'IMAGE/JPEG', size: IMAGE_MAX_BYTES })).toBeNull();
     expect(checkImageFile({ type: 'image/webp', size: 10 })).toBeNull();
-    expect(checkImageFile({ type: 'image/gif', size: 10 })).toBe('Pilih gambar PNG, JPG, atau WebP.');
-    expect(checkImageFile({ type: 'image/svg+xml', size: 10 })).toBe('Pilih gambar PNG, JPG, atau WebP.'); // a drawing that can carry a script
-    expect(checkImageFile({ type: '', size: 10 })).toBe('Pilih gambar PNG, JPG, atau WebP.');
+    expect(checkImageFile({ type: 'image/gif', size: 10 })).toBe('Pilih gambar PNG, JPG, atau WebP');
+    expect(checkImageFile({ type: 'image/svg+xml', size: 10 })).toBe('Pilih gambar PNG, JPG, atau WebP'); // a drawing that can carry a script
+    expect(checkImageFile({ type: '', size: 10 })).toBe('Pilih gambar PNG, JPG, atau WebP');
     expect(checkImageFile({ type: 'image/png', size: 0 })).toBe('File gambar ini kosong. Pilih gambar lain.');
     expect(checkImageFile({ type: 'image/png', size: IMAGE_MAX_BYTES + 1 })).toBe('Gambar terlalu besar. Paling besar 5 MB.');
   });

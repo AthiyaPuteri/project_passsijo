@@ -13,6 +13,17 @@ export const NUMBER_LOCALES = Object.freeze({ id: 'id-ID', en: 'en-US' });
 export const LANGUAGE_NAMES = Object.freeze({ id: 'Indonesia', en: 'English' });
 
 /**
+ * Texts joined into one paragraph. A text of one sentence has no full stop of its own (src/i18n/README.md); only here, next to another one, does it get one.
+ *
+ * @param {...(string | null | undefined | false)} texts what is empty is left out
+ * @returns {string}
+ */
+export function sentences(...texts) {
+  const said = texts.filter(Boolean).map((text) => text.trim());
+  return said.length < 2 ? said.join('') : said.map((text) => (/[.!?…]$/.test(text) ? text : `${text}.`)).join(' ');
+}
+
+/**
  * The sentences of one folder, in every language. Indonesian is the reference: src/i18n/messages.test.js checks that English
  * has exactly the same keys and the same `{gaps}`.
  *

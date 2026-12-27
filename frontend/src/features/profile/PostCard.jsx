@@ -215,7 +215,7 @@ export function PostCard({ post, variant = 'profile', pending, message, onReact,
         {statusNote ? <p className="mt-3 whitespace-pre-line break-words rounded-md bg-warning-soft px-4 py-3 text-label text-warning">{statusNote}</p> : null}
 
         {sections.length > 0 ? (
-          <dl className="mt-4 flex flex-col gap-3 rounded-md border-l-4 border-primary bg-bg p-4">
+          <dl className="mt-4 flex flex-col gap-3 rounded-md bg-bg p-4">
             {sections.map((key) => (
               <div key={key}>
                 <dt className="text-label font-bold text-ink">{t(`section.${key}`)}</dt>

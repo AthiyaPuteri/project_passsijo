@@ -12,7 +12,7 @@ import { NUMBER_LOCALES, translate } from './translate.js';
  * A value is a sentence with `{name}` gaps, or a function of the values for a sentence that changes with them (an English plural).
  */
 
-export { DEFAULT_LANGUAGE, defineMessages, LANGUAGE_NAMES, LANGUAGES, NUMBER_LOCALES, translate, wordsIn } from './translate.js';
+export { DEFAULT_LANGUAGE, defineMessages, LANGUAGE_NAMES, LANGUAGES, NUMBER_LOCALES, sentences, translate, wordsIn } from './translate.js';
 
 /** The language chosen now. */
 export function useLanguage() {

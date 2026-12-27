@@ -131,6 +131,7 @@ export function normalizeCash(body) {
     asOf: instant(data.asOf, 'asOf'),
     settledCash: money(data.settledCash, 'settledCash'),
     buyingPower: money(data.buyingPower, 'buyingPower'),
+    reservedForBuyOrders: money(data.reservedForBuyOrders, 'reservedForBuyOrders'),
   };
 }
 

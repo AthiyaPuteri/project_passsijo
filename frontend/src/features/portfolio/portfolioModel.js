@@ -73,6 +73,8 @@ export function buildEquity({ performance, cash, language = 'id' }) {
   if (performance !== null && performance.valuationStale) notes.push(say('note.stale'));
   return {
     totalEquity: performance ? performance.totalEquity : null,
+    netProfitLoss: performance ? performance.netProfitLoss : null,
+    asOf: performance ? performance.asOf : null,
     formulaNote: performance !== null && consistent && performance.totalEquity !== null ? say('formula') : null,
     notes,
     cash: { settled: cash ? cash.settledCash : null, buyingPower: cash ? cash.buyingPower : null, withdrawable: cash ? cash.withdrawableCash : null },

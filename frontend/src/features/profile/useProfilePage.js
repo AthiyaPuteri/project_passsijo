@@ -89,11 +89,12 @@ function useProfileParts(profile, page) {
         }),
       react,
       report: (report) => run('report', (generation) => api.reportPost({ ...report, generation })),
-      save: async (body) => {
-        const result = await run('save', (generation) => api.saveProfile({ ...body, generation }));
-        if (result.ok) await refreshProfile();
-        return result;
-      },
+      save: (body) =>
+        run('save', async (generation) => {
+          const answer = await api.saveProfile({ ...body, generation });
+          await refreshProfile(); // still saving until the page shows it
+          return answer;
+        }),
     };
   }, [pending, messages, clearMessages, run, person, handle, react, refreshProfile, refreshPosts]);
 

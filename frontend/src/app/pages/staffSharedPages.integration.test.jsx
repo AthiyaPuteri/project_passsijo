@@ -89,7 +89,7 @@ describe('UX-1B.8 Peran dan Akses', () => {
   it('says ADMIN is not full access, and the Admin row has no "Ya" for Moderasi and Penerbitan Riset', async () => {
     open('/staff/peran-akses', 'admin_bayu');
     await screen.findByRole('heading', { level: 1, name: 'Peran dan Akses' }, FIRST);
-    expect(pageMain().getByText(/Admin bukan akses penuh: hanya Dukungan Nasabah, Status Layanan, dan Kontrol Simulasi\./)).toBeInTheDocument();
+    expect(pageMain().getByText(/Admin bukan akses penuh: hanya Dukungan Nasabah, Status Layanan, dan Kontrol Simulasi/)).toBeInTheDocument();
     const admin = rowsOfTable().find((row) => within(row).getByRole('rowheader').textContent.startsWith('Admin'));
     expect(cellsOf(admin)).toEqual(['Ya', 'Tidak', 'Tidak', 'Ya', 'Ya']); // the columns: Dukungan, Moderasi, Riset, Status, Kontrol
   });
@@ -102,7 +102,7 @@ describe('UX-1B.8 Peran dan Akses', () => {
     expect(pageMain().queryAllByRole('button')).toEqual([]);
     expect(pageMain().queryAllByRole('textbox')).toEqual([]);
     expect(screen.getByRole('region', { name: /Tabel peran dan modul/ })).toHaveAttribute('tabindex', '0');
-    expect(pageMain().getByText('Belum tersedia')).toBeInTheDocument();
+    expect(pageMain().getByRole('heading', { name: 'Pengelolaan peran belum bisa dilakukan di sini' })).toBeInTheDocument();
     expect(staffCalls()).toEqual([]);
   });
 
@@ -143,7 +143,7 @@ describe('UX-1B.8 Panduan Staf', () => {
   it('an ADMIN is not offered Moderasi or Penerbitan riset', async () => {
     open('/staff/panduan', 'admin_bayu');
     await screen.findByRole('heading', { level: 1, name: 'Panduan Staf' }, FIRST);
-    expect(pageMain().getAllByRole('link').map((link) => link.getAttribute('aria-label')).sort()).toEqual(['Buka Dukungan', 'Buka Kontrol simulasi', 'Buka Status layanan']);
+    expect(pageMain().getAllByRole('link').map((link) => link.getAttribute('aria-label')).sort()).toEqual(['Buka Dukungan Nasabah', 'Buka Kontrol Simulasi', 'Buka Status Layanan']);
   });
 });
 
@@ -161,7 +161,6 @@ describe('UX-1B.8 Pengaturan, Log Audit, avatar and the cards', () => {
     open('/staff/log-audit', 'staf_semua_peran');
     await screen.findByRole('heading', { level: 1, name: 'Log Audit' }, FIRST);
     for (const role of ['table', 'button', 'combobox', 'textbox', 'listitem']) expect(pageMain().queryAllByRole(role)).toEqual([]);
-    expect(pageMain().getByText('Belum tersedia')).toBeInTheDocument();
     expect(pageMain().getByRole('heading', { level: 2, name: 'Log audit belum bisa dibaca dari konsol' })).toBeInTheDocument();
     expect(document.querySelector('main').textContent).not.toMatch(/\b20\d\d\b|WIB/);
     expect(staffCalls()).toEqual([]);

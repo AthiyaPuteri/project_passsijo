@@ -136,6 +136,15 @@ export function isSameJakartaDay(value, reference) {
   return jakartaDay(value) === jakartaDay(reference);
 }
 
+/** The `kind` of a Timestamp. Same Jakarta day as "now": time only ("14.05 WIB"); any other day: date and time. */
+export function asOfKind(asOf, now) {
+  try {
+    return isSameJakartaDay(asOf, now) ? 'time' : 'datetime';
+  } catch {
+    return 'datetime'; // invalid values are reported by Timestamp itself
+  }
+}
+
 /**
  * Validate a business date: a real calendar date, not just a pattern match.
  * @param {unknown} value "YYYY-MM-DD"

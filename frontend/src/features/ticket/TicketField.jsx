@@ -17,7 +17,7 @@ import { FormField, TextInput } from '../../components/index.js';
  */
 export function TicketField({ label, hint, error, value, onChange, placeholder, reasonId, inputMode = 'decimal', disabled = true }) {
   return (
-    <FormField label={label} hint={hint} error={error} required>
+    <FormField label={label} hint={hint} error={error} required more={Boolean(reasonId)}>
       {(control) => (
         <TextInput {...control} aria-describedby={[control['aria-describedby'], reasonId].filter(Boolean).join(' ') || undefined} value={value} onChange={onChange ? (event) => onChange(event.target.value) : undefined} placeholder={placeholder} inputMode={inputMode} autoComplete="off" disabled={disabled} />
       )}

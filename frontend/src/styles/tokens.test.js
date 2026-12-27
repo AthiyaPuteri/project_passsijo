@@ -73,6 +73,9 @@ describe.each(['light', 'dark'])('%s theme: text contrast is at least 4.5:1 (WCA
     ['ink-3', 'disabled'],
     ['on-deep', 'teal-deep'],
     ['on-deep', 'nav-active'], // also the hovered Staff primary button
+    ['nav-ink', 'teal-deep'], // the top of the "Total ekuitas" card, and the pill in it
+    ['nav-ink', 'nav-active'],
+    ['sim', 'nav-active'],
     ['on-deep', 'danger'], // Staff destructive button (UX-1B.1)
     ['on-deep', 'danger-hover'],
     ['panel', 'ink'], // an inverted note (a tooltip, the saved note)

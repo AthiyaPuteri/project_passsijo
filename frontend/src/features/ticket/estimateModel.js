@@ -1,7 +1,7 @@
 import { AppError } from '../../services/appError.js';
 import { formatIDR, isCanonicalMoney } from '../../utils/money.js';
 import { groupDigits } from './ticketModel.js';
-import { translate } from '../../i18n/translate.js';
+import { sentences, translate } from '../../i18n/translate.js';
 import { TICKET_MESSAGES } from './messages.js';
 
 /**
@@ -47,7 +47,7 @@ export function describeEstimateFailure(error, language = 'id') {
     }
     if (error.status === 409 && Object.hasOwn(CONFLICTS, error.code)) return refused(CONFLICTS[error.code](error.details.values, say, shares));
     if (error.status === 404) return refused([null, say('refused.notFound')]);
-    if (UNAVAILABLE.has(error.code)) return { kind: 'failed', message: say('unavailable.later', { reason: say(`unavailable.${error.code}`) }) };
+    if (UNAVAILABLE.has(error.code)) return { kind: 'failed', message: sentences(say(`unavailable.${error.code}`), say('unavailable.later')) };
   }
   return { kind: 'failed', message: say('estimate.failed') };
 }

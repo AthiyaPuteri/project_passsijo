@@ -9,7 +9,7 @@ function PlainLink({ to, className, children }) {
 }
 
 /**
- * "Lupa kata sandi?" (/forgot-password). The contract has NO password reset (no endpoint sends a reset link or code), so this page says so plainly and offers what the customer can do now: try again, ask Help from a device
+ * "Lupa sandi?" (/forgot-password). The contract has NO password reset (no endpoint sends a reset link or code), so this page says so plainly and offers what the customer can do now: try again, ask Help from a device
  * that is still signed in, or start again with a new account (a BIONS account holds only virtual money). It sends nothing and asks for nothing: no field takes an email address that nothing would use.
  *
  * Staff have their own page (/forgot-password/staff): only an admin can help them, and a new account from the register page would be a customer account.
