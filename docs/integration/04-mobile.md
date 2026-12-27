@@ -17,7 +17,7 @@ In `mobile/bions-mobile/.env`, the address of the API without `/api/v1`:
 | Where the app runs | `EXPO_PUBLIC_API_BASE_URL` | Also needed |
 | --- | --- | --- |
 | Android emulator | `http://10.0.2.2:3000` | Nothing. On 27 December a `localhost` address with `adb reverse` was used instead |
-| Phone on the same Wi-Fi | `http://<IP of this computer>:3000` | `HOST=0.0.0.0` in `backend/.env` while you test; set it back after |
+| Phone on the same Wi-Fi | `http://<IP of this computer>:3000` | The API started with `npm --prefix backend run dev`, and `HOST=0.0.0.0` in `backend/.env` while you test; set it back after. The gateway setup (2b in the [README](README.md#run-everything)) does not work here: its API is open for this computer only |
 | Installed APK | An `https://` address on the internet | A hosted backend |
 
 Then, in `mobile/bions-mobile`:

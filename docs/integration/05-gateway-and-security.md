@@ -31,8 +31,15 @@ The API runs in production mode here: cookies only over HTTPS, no Swagger page, 
 | New devices and staff | A code by e-mail | Acceptance S03; integration tests |
 | Script injection | Content Security Policy that allows only our own files | 12 pages opened, nothing blocked |
 | Files | Private until ClamAV says clean; only for the owner | Integration test FILE-01; live |
-| Logs | No passwords, tokens, codes or e-mail addresses | 456 log lines searched for 15 private values: none |
+| Logs | No passwords, tokens, codes, e-mail addresses or receipt keys. The API logs the pattern of an address, not the address itself | 456 log lines searched for 15 private values: none. Receipt key: see S13 in [06](06-acceptance.md) |
 | Secrets in the apps | None in the web build or the phone bundle | Both searched |
+| Learning assistant | Reads no user or account data and cannot place orders. The chat is not stored or logged. 20 questions a day per user | API tests: `education.test.js` |
+
+### What the learning assistant sends out
+
+Each question goes to the Gemini API of Google, on the internet, with up to three earlier questions and answers of the same chat and the lessons. A second request sends the reply back to be checked. No user id or account data goes along, but people can type private things themselves.
+
+On Google's free tier the content is used to improve Google's products, so real customers need the paid tier. The decision and what is still open are in [0010](../decisions/0010-retention-privacy-open.md).
 
 ## Replace the leaked secrets
 
@@ -96,7 +103,9 @@ It must say `127.0.0.1:1521`. If it says `0.0.0.0:1521`, remove the container an
 
 ## The API's own address
 
-Set `HOST=127.0.0.1` in `backend/.env`. With `0.0.0.0`, everyone on the same Wi-Fi can reach the API; use that only while you test with a phone.
+Set `HOST=127.0.0.1` in `backend/.env`. With `0.0.0.0`, everyone on the same Wi-Fi can reach the API; use that only while you test with a phone. This counts for `npm run dev`; the gateway setup ignores it and opens the API for this computer only.
+
+**State: still to do on this computer.** On 27 December 2026 `backend/.env` still says `0.0.0.0`.
 
 ## Open
 
@@ -111,3 +120,4 @@ Set `HOST=127.0.0.1` in `backend/.env`. With `0.0.0.0`, everyone on the same Wi-
 - **27 Dec 2026:** gateway added and checked; security controls compared with section 4 of the guides.
 - **27 Dec 2026:** three leaked secrets replaced and the old ones tested. Found that the Oracle admin password leaked too, and that port 1521 was open to the network.
 - **27 Dec 2026:** both fixed: admin password replaced, container made again for this computer only. The whole chain passed again: 9 of 9 acceptance checks over HTTPS.
+- **27 Dec 2026:** the learning assistant added to this page. Receipt keys looked for in the logs of the API and the gateway: none.
