@@ -1,8 +1,8 @@
 # Integration on localhost: start here
 
-This folder records how the database, backend, web and mobile app were joined on one computer. It follows the two deployment guides, [v1.0](../BIONS-Security-Integration-Deployment-Guide-v1.0.md) and [AWS v1.1](../BIONS-Security-Integration-Deployment-Guide-AWS-v1.1.md). No platform is chosen yet, so only the parts that do not need one are done: sections 1, 4 to 8, 10 and 13. These are the same in both guides.
+This folder records how the database, backend, web and mobile app were joined on one computer. It follows the two deployment guides, [v1.0](../BIONS-Security-Integration-Deployment-Guide-v1.0.md) and [AWS v1.1](../BIONS-Security-Integration-Deployment-Guide-AWS-v1.1.md). No platform is chosen yet, so only the parts that do not need one are done: sections 1, 4 to 8, 10 and 13. Sections 1 and 4 to 8 are the same in both guides. In 10 and 13 the AWS guide adds its own checks (AWS01 to AWS10) and fields, which wait for a platform.
 
-**State on 27 December 2026:** the four parts work together on localhost. **The release decision stays "Hold until reviewed"**: one check fails on the phone (S13), and some checks could not run yet.
+**State on 27 December 2026:** the four parts work together on localhost, and the work is on `main` ([PR 62](https://github.com/wolfdroid/project_passsijo/pull/62)). **The release decision stays "Hold until reviewed"**: one check fails on the phone (S13), and some checks could not run yet.
 
 | File | What it answers |
 | --- | --- |
@@ -25,7 +25,7 @@ This folder records how the database, backend, web and mobile app were joined on
 | 2. Backend | Done | 27 Dec 2026 |
 | 3. Web | Done, except the terms step for new customers (needs an approved text) | 27 Dec 2026 |
 | 4. Mobile | Works in Expo Go on an emulator; not tried on a real phone or in an APK | 27 Dec 2026 |
-| 5. HTTPS gateway and security | Done; all leaked secrets replaced | 27 Dec 2026 |
+| 5. HTTPS gateway and security | Done; all leaked secrets replaced. Still to do: [`HOST` in your own `backend/.env`](05-gateway-and-security.md#the-apis-own-address) | 27 Dec 2026 |
 | 6. Acceptance S01 to S16 | Partly; see [06-acceptance.md](06-acceptance.md) | 27 Dec 2026 |
 | 7. Platform (hosting, public TLS, backups) | Not started: no platform chosen | |
 
@@ -38,11 +38,14 @@ When you finish more work, add a dated line under "Log" in that step's file and 
                       │
  Phone    ──────────> API (port 3000)  ──>  Oracle  <──  Worker (port 3101)
                       │                                    │
-                      └──> Mailpit (sign-in codes)  <──────┘──> ClamAV (file scans)
+                      ├──> Mailpit (sign-in codes)  <──────┘──> ClamAV (file scans)
+                      │
+                      └──> Google Gemini, on the internet (only the learning assistant)
 ```
 
 - Oracle is the only source of truth. The web and the phone never talk to each other or to Oracle.
 - In this setup neither app uses mock data or Firebase.
+- The learning assistant is the only part that sends something out of this computer: see [05](05-gateway-and-security.md#what-the-learning-assistant-sends-out).
 
 ## Run everything
 
@@ -86,7 +89,9 @@ npm --prefix frontend run build:gateway
 docker compose -f infra/compose.yml up -d --build
 ```
 
-Open https://localhost. The browser warns once, because this computer signed the certificate itself.
+Open https://localhost. The browser warns once, because this computer signed the certificate itself. A real phone cannot use this setup: its ports are open for this computer only.
+
+**The learning assistant** is on in 2b and off in 2a; for 2a, add `VITE_ENABLE_AI=true`. Without a `GEMINI_API_KEY` in `backend/.env` its button shows, but questions that need Gemini fail with `503 AI_PROVIDER_ERROR`.
 
 **3. The phone:** see [04-mobile.md](04-mobile.md).
 

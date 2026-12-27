@@ -2,17 +2,19 @@
 
 Checked on 27 December 2026 on `main` (commit `0c102f67`), before anything was changed. Every side was compared with the guides and then really run together.
 
+Numbers with a zero, such as D04, are [decisions from the developer guide](../decisions/README.md#d01-to-d19), not gaps.
+
 State words: **Fixed** (done and tested), **Decision** (someone must choose), **Later** (needs a platform, a phone or another day), **Known** (left as it is on purpose).
 
 ## Database
 
 | # | Gap | State |
 | --- | --- | --- |
-| D1 | Nothing was missing in the schema: 119 tables, checked against the generator's definition | None |
-| D2 | The DEV price history is almost empty; the last prices are from 23 December | Known. `npm run seed:market` fills it |
-| D3 | No backup, and a restore was never tried (S16) | Later |
-| D4 | The Oracle admin password (`sys` and `system`) was once committed to this public repo | Fixed on 27 December 2026: replaced, and the old one is refused. See [05](05-gateway-and-security.md#replace-the-leaked-secrets) |
-| D5 | On this computer the container `oracle-alp` opened port 1521 to the whole network, because it was made with an older command | Fixed on 27 December 2026: made again, for this computer only. See [05](05-gateway-and-security.md#close-the-database-port) |
+| DB1 | Nothing was missing in the schema: 119 tables, checked against the generator's definition | None |
+| DB2 | The DEV price history is almost empty; the last prices are from 23 December | Known. `npm run seed:market` fills it |
+| DB3 | No backup, and a restore was never tried (S16) | Later |
+| DB4 | The Oracle admin password (`sys` and `system`) was once committed to this public repo | Fixed on 27 December 2026: replaced, and the old one is refused. See [05](05-gateway-and-security.md#replace-the-leaked-secrets) |
+| DB5 | On this computer the container `oracle-alp` opened port 1521 to the whole network, because it was made with an older command | Fixed on 27 December 2026: made again, for this computer only. See [05](05-gateway-and-security.md#close-the-database-port) |
 
 ## Backend
 
@@ -59,6 +61,7 @@ Features the web has and the phone does not: hiding balances on the Dana and ord
 | X1 | No single HTTPS address like on a server, so cookies, headers and caching could not be checked | Fixed: the gateway in `infra/` |
 | X2 | No automatic check with a browser and a phone at the same time | Fixed: `npm run test:acceptance` |
 | X3 | No hosting, public certificate, image registry, monitoring or rollback | Later, with the platform |
+| X4 | The learning assistant sends questions to Google Gemini, and this folder did not say so | Fixed: written down in [05](05-gateway-and-security.md#what-the-learning-assistant-sends-out). What Google may keep is still open ([decision 0010](../decisions/0010-retention-privacy-open.md)) |
 
 ## Already in place
 
