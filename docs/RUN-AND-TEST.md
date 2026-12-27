@@ -1,6 +1,6 @@
 # How to run the backend and test it by hand
 
-A short guide for the backend as it is now: every slice, the later fixes, the staff tools and the education chatbot. The larger AI assistant is not built. For the full first-time setup (installing Docker and Node, creating the database users), see [`README.md`](../README.md). For every endpoint, see [`backend/README.md`](../backend/README.md).
+A short guide for the backend as it is now: every slice, the later fixes, the staff tools and the education chatbot. The larger AI assistant is not built. For the full first-time setup (installing Docker and Node, creating the database users), see [`README.md`](../README.md). For every endpoint, see [`backend/README.md`](../backend/README.md). To run the web and the phone app on this backend, see [`docs/integration/`](integration/README.md).
 
 All commands are for PowerShell. Run them in the `backend` folder unless a step says otherwise.
 
@@ -38,7 +38,7 @@ cd backend
 npm run db:check
 ```
 
-It must say `BNS_ tables found: 118` and `Schema check passed.`
+It must say `BNS_ tables found: 119` and `Schema check passed.`
 
 **If you pulled a change to the schema, or want clean demo data**, rebuild. This deletes all data in `PASSSIJO_DEV`:
 
@@ -310,13 +310,16 @@ npm run test:contract
 | Command | Expected |
 | --- | --- |
 | `npm run lint` | no errors |
-| `npm test` (no database needed) | 269 unit and 102 API tests pass |
-| `npm run test:integration` (uses `PASSSIJO_TEST`, not DEV) | 131 pass; 127 without ClamAV |
+| `npm test` (no database needed) | 350 unit and 171 API tests pass |
+| `npm run test:integration` (uses `PASSSIJO_TEST`, not DEV) | 148 pass; a few are skipped without ClamAV |
 | `npm run check:data` | `Data check passed` |
 | `npm run check:openapi` | `OpenAPI check passed` |
 | `npm run test:contract` (needs the API from Part 1 running) | `Status ✓ PASS` |
+| `npm run test:acceptance` (needs the API, the worker, Mailpit and the web running) | `Acceptance checks passed: 8 of 8` |
 
 `test:contract` runs the Bruno collection in `backend/bruno` against your running API. It signs in as `sim.budi`, reads data, checks that wrong requests are refused, and signs out; it changes nothing. The first time on a computer it reads the sign-in code from Mailpit, so keep Mailpit running.
+
+`test:acceptance` checks a browser and a phone together through the web address, and leaves two test customers (`uji.…`) behind. How to start the web for it, and how to run it over HTTPS, is in [`docs/integration/README.md`](integration/README.md#check-that-the-parts-fit-together).
 
 The integration tests need `backend/.env.test` and the TEST schema (see `README.md`, step 7). To start them from clean data, run `npm run db:build:test` and then `npm run seed:test`.
 
@@ -332,6 +335,7 @@ The integration tests need `backend/.env.test` and the TEST schema (see `README.
 | `401` for a demo user | Wrong password or locked: run `npm run seed:dev` |
 | No code e-mail | Look in http://localhost:8025; check that Mailpit is running |
 | Orders stay `QUEUED` | Outside trading hours, or the worker is not running |
+| `429 TOO_MANY_REQUESTS` | One user sent more than 120 changes or 1,200 reads in a minute (`USER_WRITES_PER_MIN`, `USER_READS_PER_MIN`), or signed in too often. Wait the `Retry-After` seconds |
 | `503 SETTLEMENT_CALENDAR_MISSING` | The sample calendar ends in December 2027 |
 
 **Never commit** `backend/.env` or `backend/.env.test`: they hold passwords.

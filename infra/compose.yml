@@ -1,13 +1,15 @@
-# Runs the API and the worker from the Docker image, next to the containers you already have
-# (oracle-alp, bions-mailpit and, optionally, bions-clamav from the root README).
+# Runs the API, the worker and the web behind one HTTPS address (https://localhost), next to the
+# containers you already have (oracle-alp, bions-mailpit and, optionally, bions-clamav from the root README).
 #
-#   docker compose -f infra/compose.yml up -d --build     build the image and start both
+#   npm --prefix frontend run build:gateway                the web build the gateway serves
+#   docker compose -f infra/compose.yml up -d --build     build the image and start all three
 #   docker compose -f infra/compose.yml logs -f api        follow the API log
-#   docker compose -f infra/compose.yml down               stop both
+#   docker compose -f infra/compose.yml down               stop them
 #
-# Settings come from backend/.env, the same file `npm run dev` uses. Only the addresses change:
-# inside a container "localhost" is the container itself, so the database, Mailpit and ClamAV are
-# reached through host.docker.internal. Stop `npm run dev` / `npm run worker:dev` first, or set
+# Settings come from backend/.env, the same file `npm run dev` uses. The addresses change: inside a
+# container "localhost" is the container itself, so the database, Mailpit and ClamAV are reached
+# through host.docker.internal. The API also runs in production mode here, as it will on a server:
+# cookies only over HTTPS, no /docs, and one trusted proxy (the gateway) in front of it. Stop `npm run dev` / `npm run worker:dev` first, or set
 # API_PORT and WORKER_PORT to other ports.
 name: bions
 
@@ -19,7 +21,10 @@ x-backend: &backend
   env_file: ../backend/.env
   environment: &backend-env
     TZ: UTC
+    NODE_ENV: production
     HOST: 0.0.0.0
+    TRUST_PROXY: "1"
+    CORS_ORIGINS: https://localhost,http://localhost:5173
     DB_CONNECT_STRING: host.docker.internal:1521/FREEPDB1
     SMTP_HOST: host.docker.internal
     CLAMAV_HOST: ${CLAMAV_HOST:-host.docker.internal}
@@ -58,3 +63,20 @@ services:
       timeout: 5s
       start_period: 20s
       retries: 3
+
+  # The gateway (infra/Caddyfile): https://localhost serves the web build and passes /api to the API.
+  # The browser warns once, because Caddy signs the localhost certificate itself.
+  web:
+    image: caddy:2
+    ports:
+      - 127.0.0.1:443:443
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../frontend/dist:/srv:ro
+      - gateway-data:/data
+    depends_on:
+      - api
+    restart: unless-stopped
+
+volumes:
+  gateway-data:

@@ -64,6 +64,8 @@ const envSchema = z.object({
   LOGIN_MAX_FAILED_ATTEMPTS: int(1, 50, 5),
   LOGIN_LOCK_SECONDS: int(1, ONE_DAY_SECONDS, 900),
   LOGIN_RATE_LIMIT_PER_15_MIN: int(1, 10000, 20),
+  USER_WRITES_PER_MIN: int(1, 100000, 120),
+  USER_READS_PER_MIN: int(1, 100000, 1200),
 
   CORS_ORIGINS: z.string().default(''),
   // A size like "256kb" or "1mb", at most 10mb (body-parser would read anything else differently).
@@ -220,6 +222,7 @@ export function loadConfig(env) {
       trustProxy,
       // Swagger UI is only shown outside production.
       docsEnabled: !isProduction,
+      userRateLimit: Object.freeze({ writesPerMin: e.USER_WRITES_PER_MIN, readsPerMin: e.USER_READS_PER_MIN }),
     }),
     db: Object.freeze({
       user: e.DB_USER,

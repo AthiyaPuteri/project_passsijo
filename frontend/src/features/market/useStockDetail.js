@@ -9,6 +9,7 @@ import { CHART_RANGES, DEFAULT_RANGE_ID, isDefaultRange, rangeById, rangeFrom } 
 import { sessionReference } from './sessionReference.js';
 import { useWatchedIds } from './pantauanContext.js';
 import { useWorkspaceAccount } from './useWorkspaceAccount.js';
+import { isPriceOld } from '../../utils/priceChange.js';
 
 const authContextNow = () => `auth:${useAuthStore.getState().generation}`;
 const isMissing = (error) => error?.status === 404;
@@ -102,12 +103,13 @@ export function useStockDetail(instrumentId) {
         : { status: 'loading' };
 
     const read = quote.hasLoaded ? quote.data : null;
-    const quoteData = read !== null && read === expired ? { ...read, isStale: true, ageSeconds: read.maxQuoteAgeSeconds } : read;
     const standsStill = phase.hasLoaded && !phase.isStale && phase.data !== ended && !phase.data.isMatching; // not known = prices move, so an old price holds the order back
+    const isOld = isQuoteOld && !standsStill;
+    const quoteData = read && { ...read, isStale: isPriceOld({ ...read, isStale: isOld }), ageSeconds: read === expired ? read.maxQuoteAgeSeconds : read.ageSeconds };
     const retryQuote = () => { quote.refresh(); phase.refresh(); };
     // A quote answers for THIS instrument or not at all (the service refuses an answer about another one).
     const price = quote.hasLoaded
-      ? { status: 'ready', data: quoteData, stale: quote.isStale, standsStill, retry: retryQuote, retrying: quote.isLoading }
+      ? { status: 'ready', data: quoteData, stale: quote.isStale, isOld, retry: retryQuote, retrying: quote.isLoading }
       : quote.error
         ? { status: isMissing(quote.error) ? 'missing' : 'error', error: quote.error, retry: quote.refresh, retrying: quote.isLoading }
         : { status: 'loading' };
@@ -147,5 +149,5 @@ export function useStockDetail(instrumentId) {
       range: { id: rangeId, long: range.long, options: CHART_RANGES, onChange: setRangeId },
       refreshHoldings: () => { positions.refresh(); performance.refresh(); }, // after an order was accepted: the shares that can be sold changed
     };
-  }, [instrument, quote, expired, phase, ended, base, ranged, longer, range, rangeId, watchedIds, positions, performance, instrumentId, ready, language, workspace.accountsStatus, workspace.accountId, workspace.account, workspace.run]);
+  }, [instrument, quote, isQuoteOld, expired, phase, ended, base, ranged, longer, range, rangeId, watchedIds, positions, performance, instrumentId, ready, language, workspace.accountsStatus, workspace.accountId, workspace.account, workspace.run]);
 }

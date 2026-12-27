@@ -62,14 +62,14 @@ export const demoPassword = () => process.env.DEV_DEMO_PASSWORD;
 /**
  * Builds the real app on a real pool. Call `close()` in afterAll.
  * Sign-in codes go to a fake mailer (`mailer` in the result), and the "codes per 15 minutes" limit
- * is raised, because the tests sign in far more often than a person would.
+ * and the limits per user are raised, because the tests are far busier than a person would be.
  * @param {object} [options]
  * @param {object} [options.envOverrides] settings to change for this test file (e.g. another dataset)
  * @param {object} [options.clock] a test clock shared by the API and the worker jobs
  * @param {Function} [options.fetchImpl] a fake Gemini
  */
 export async function createOracleTestApp({ envOverrides = {}, clock = systemClock, scanner, fetchImpl } = {}) {
-  const config = loadConfig({ ...process.env, SIGN_IN_CODES_PER_15_MIN: '1000', ...envOverrides });
+  const config = loadConfig({ ...process.env, SIGN_IN_CODES_PER_15_MIN: '1000', USER_WRITES_PER_MIN: '100000', USER_READS_PER_MIN: '100000', ...envOverrides });
   const logger = createSilentLogger();
   const db = await createDatabase(config.db, logger);
   const readiness = createReadiness();

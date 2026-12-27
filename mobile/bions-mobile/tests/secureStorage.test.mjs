@@ -49,6 +49,27 @@ test('only the refresh token reaches the phone, readable on this phone only', as
   assert.equal(options.get('bions.deviceKey').keychainAccessible, 'THIS_DEVICE');
 });
 
+test('a phone that was removed from the account signs in again as a new device; any other refusal keeps its key', async () => {
+  store.set('bions.deviceKey', 'old-key');
+  const used = [];
+  const answer = (status, body) => {
+    globalThis.fetch = async (_url, init) => {
+      used.push(JSON.parse(init.body).deviceKey);
+      return json(status, body);
+    };
+  };
+  const signIn = () => state().login({ username: 'budi', password: 'rahasia' });
+  answer(401, { error: { code: 'INVALID_CREDENTIALS' } });
+  await assert.rejects(signIn());
+  answer(403, { error: { code: 'DEVICE_REVOKED' } });
+  await assert.rejects(signIn(), { code: 'DEVICE_REVOKED' });
+  answer(202, { status: 'CODE_REQUIRED', challengeId: 'c' });
+  await signIn();
+  assert.deepEqual(used.slice(0, 2), ['old-key', 'old-key']);
+  assert.notEqual(used[2], 'old-key');
+  assert.equal(store.get('bions.deviceKey'), used[2]);
+});
+
 test('a phone that can not read its storage may try again, and leaving still clears it', async () => {
   store.set(TOKEN, 'rt0');
   fails.add('getItemAsync');

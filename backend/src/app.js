@@ -8,7 +8,7 @@
  *  3. security headers, CORS   helmet + exact origin allow-list
  *  4. body parsing             JSON only, size-limited (upload routes read a raw file instead)
  *  5. public routes            health checks, API docs, register/login/refresh
- *  6. protected routes         each route adds `authenticate` (and staff checks) itself
+ *  6. protected routes         each route adds `authenticate` (with the limit per user) and staff checks itself
  *  7. 404 for unknown routes
  *  8. the error handler, last
  */
@@ -22,6 +22,7 @@ import YAML from 'yaml';
 import { authenticate as createAuthenticate } from './middleware/authenticate.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { routeNotFound } from './middleware/notFound.js';
+import { userRateLimit } from './middleware/rateLimit.js';
 import { requestId } from './middleware/requestId.js';
 import { requestLogger } from './middleware/requestLogger.js';
 import { requireJson } from './middleware/requireJson.js';
@@ -94,7 +95,7 @@ export function createApp({ config, logger, db, readiness, services }) {
   }
 
   // 6. Business API under /api/v1
-  const authenticate = createAuthenticate({ tokens: services.tokens, authService: services.auth });
+  const authenticate = [createAuthenticate({ tokens: services.tokens, authService: services.auth }), userRateLimit(config.http.userRateLimit)];
   const api = express.Router();
   // Balances and orders must not stay in the cache of a shared browser (the file routes say their own).
   api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });

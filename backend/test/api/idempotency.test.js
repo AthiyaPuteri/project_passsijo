@@ -10,10 +10,10 @@ import { signIn } from '../helpers/signIn.js';
 const KEY = '3f2c8a3e-6a8b-4c1e-9a0e-5c5f2d1b7e44';
 const ORDER = { accountId: 11, paperRunId: 101, instrumentId: 1, side: 'BUY', orderType: 'LIMIT', quantity: 100, limitPrice: '5400.00', timeInForce: 'DAY' };
 
-async function setup() {
-  const t = await buildTestApp();
-  const login = await signIn(t.app, { username: 'budi', password: DEMO_PASSWORD });
-  return { ...t, auth: { Authorization: `Bearer ${login.body.accessToken}` } };
+const authOf = async (app, username) => ({ Authorization: `Bearer ${(await signIn(app, { username, password: DEMO_PASSWORD })).body.accessToken}` });
+async function setup(options) {
+  const t = await buildTestApp(options);
+  return { ...t, auth: await authOf(t.app, 'budi') };
 }
 
 describe('Idempotency-Key header', () => {
@@ -42,6 +42,23 @@ describe('Idempotency-Key header', () => {
     const res = await request(app).post('/api/v1/orders').set(auth).set('Idempotency-Key', KEY).send(ORDER).expect(409);
     expect(res.headers['idempotency-replayed']).toBe('true');
     expect(res.body.error).toEqual({ code: 'INSUFFICIENT_BUYING_POWER', message: 'x', requestId: res.headers['x-request-id'] });
+  });
+});
+
+describe('limits per signed-in user', () => {
+  test('orders and reads are counted apart and per user; a refused order never reaches the service', async () => {
+    const { app, auth, services } = await setup({ configOverrides: { USER_WRITES_PER_MIN: '1', USER_READS_PER_MIN: '1' } });
+    let placed = 0;
+    services.trading.placeOrder = async () => ({ httpStatus: 201, body: { orderId: (placed += 1) }, replayed: false });
+    const order = (as) => request(app).post('/api/v1/orders').set(as).set('Idempotency-Key', KEY).send(ORDER);
+    await order(auth).expect(201);
+    const refused = await order(auth).expect(429);
+    expect(refused.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(Number(refused.headers['retry-after'])).toBeGreaterThan(0);
+    expect(placed).toBe(1);
+    await request(app).get('/api/v1/me').set(auth).expect(200);
+    await request(app).get('/api/v1/me').set(auth).expect(429);
+    await order(await authOf(app, 'admin')).expect(201); // someone else is not held up
   });
 });
 

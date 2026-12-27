@@ -227,6 +227,15 @@ describe('failures are partial and safe', () => {
     expect(quote.textContent).not.toMatch(/1\.250/);
   });
 
+  it('after the close the last price keeps its change of that day and is not called old, whatever its age', async () => {
+    server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ instrumentId: 1, symbol: 'BNSA', observedAt: '2026-12-10T07:05:00Z', lastPrice: '5500.00', tradingStatus: 'CLOSED', isStale: true, ageSeconds: 90000, maxQuoteAgeSeconds: 15 })));
+    renderApp('/app/market/1', { user: CUSTOMER });
+    const quote = await summary('BNSA');
+    expect(await within(quote).findByText('Sesi tutup')).toBeInTheDocument();
+    expect(await within(quote).findByText('+150,00')).toBeInTheDocument();
+    expect(screen.queryByText(/mungkin sudah berubah|Umur harga/)).not.toBeInTheDocument();
+  });
+
   it('a stale quote says the data may have changed; a halted one says halted', async () => {
     server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ instrumentId: 1, symbol: 'BNSA', observedAt: '2026-12-10T07:05:00Z', lastPrice: '5500.00', tradingStatus: 'HALTED', isStale: true, ageSeconds: 900, maxQuoteAgeSeconds: 300 })));
     renderApp('/app/market/1', { user: CUSTOMER });

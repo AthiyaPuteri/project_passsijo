@@ -1,8 +1,8 @@
 /**
- * Rate limit: how often one IP address may call the sign-in routes. (The limits of the education chatbot are
- * per user: see education.limiter.js.)
+ * Rate limits: how often one IP address may call the sign-in routes, and how often one signed-in user may
+ * call everything else. (The education chatbot has its own, stricter limits: see education.limiter.js.)
  *
- * It is the first line of defence against password guessing. The second line is the per-account
+ * The sign-in limit is the first line of defence against password guessing. The second line is the per-account
  * lock in the database (LOGIN_MAX_FAILED_ATTEMPTS).
  *
  * Note: the counters live in this process's memory. With more than one API instance, each instance
@@ -10,6 +10,8 @@
  */
 import { rateLimit } from 'express-rate-limit';
 import { AppError } from '../shared/errors.js';
+
+const tooMany = (message) => (_req, _res, next) => next(new AppError(429, 'TOO_MANY_REQUESTS', message));
 
 export function loginRateLimit(maxPer15Minutes, { skipSuccessfulRequests = true } = {}) {
   return rateLimit({
@@ -21,8 +23,22 @@ export function loginRateLimit(maxPer15Minutes, { skipSuccessfulRequests = true 
     // 5 tries per code already stop guessing (counting successes locked out the 7th person in a room).
     skipSuccessfulRequests,
     // express-rate-limit already sets Retry-After to the time left in this client's window.
-    handler: (_req, _res, next) => {
-      next(new AppError(429, 'TOO_MANY_REQUESTS', 'Too many attempts. Please wait and try again.'));
-    },
+    handler: tooMany('Too many attempts. Please wait and try again.'),
+  });
+}
+
+/**
+ * Per signed-in user per minute, over all their devices: changes (orders, uploads, posts) and reads (search,
+ * lists) are counted apart. It runs right after `authenticate`, so a refused request has changed nothing.
+ */
+export function userRateLimit({ writesPerMin, readsPerMin }) {
+  const isRead = (req) => req.method === 'GET' || req.method === 'HEAD';
+  return rateLimit({
+    windowMs: 60 * 1000,
+    limit: (req) => (isRead(req) ? readsPerMin : writesPerMin),
+    keyGenerator: (req) => `${req.auth.userId}:${isRead(req) ? 'read' : 'write'}`,
+    standardHeaders: 'draft-8',
+    legacyHeaders: false,
+    handler: tooMany('Too many requests. Please wait and try again.'),
   });
 }

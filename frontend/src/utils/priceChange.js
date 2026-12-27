@@ -7,6 +7,13 @@ import { moneyToMinor } from './money.js';
  *
  * Percent is rounded half away from zero to two decimals and written the Indonesian way ("+2,80%", with the real minus sign U+2212).
  */
+/**
+ * Whether a price may differ from what the market does now. The server's `isStale` is about age alone, so every price has it after the close; then the last price is simply the last price.
+ * For showing only: whether an order may be sent also depends on the session (useStockDetail.js).
+ * @param {{ isStale: boolean, tradingStatus: string | null } | null | undefined} quote
+ */
+export const isPriceOld = (quote) => quote?.isStale === true && quote.tradingStatus !== 'CLOSED';
+
 const MINUS = '\u2212';
 
 function divideRounded(a, b) {

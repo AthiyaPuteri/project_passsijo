@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { computeLevelChange, computePriceChange, formatPercent } from './priceChange.js';
+import { computeLevelChange, computePriceChange, formatPercent, isPriceOld } from './priceChange.js';
+
+describe('isPriceOld', () => {
+  it('an old price is only called old while the market is not closed', () => {
+    expect(['TRADING', 'HALTED', null].map((tradingStatus) => isPriceOld({ isStale: true, tradingStatus }))).toEqual([true, true, true]);
+    expect(isPriceOld({ isStale: true, tradingStatus: 'CLOSED' })).toBe(false);
+    expect([{ isStale: false, tradingStatus: 'TRADING' }, null].map(isPriceOld)).toEqual([false, false]);
+  });
+});
 
 describe('formatPercent', () => {
   it('writes the percentage of the server the way the app writes a change', () => {

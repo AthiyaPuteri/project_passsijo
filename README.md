@@ -4,11 +4,11 @@ BIONS is a paper-trading app (all money and trades are simulated) built on **Ora
 
 | Folder | What is inside | Read more |
 | --- | --- | --- |
-| `database_template/` | The database: 118 `BNS_` tables, sample data, reports, tests (SQL), and the generator that writes them | [`database_template/README.md`](database_template/README.md) (Indonesian) |
+| `database_template/` | The database: 119 `BNS_` tables, sample data, reports, tests (SQL), and the generator that writes them | [`database_template/README.md`](database_template/README.md) (Indonesian) |
 | `backend/` | The API and the background worker (prices, matching, settlement), with a short summary and a check against the developer guide | [`backend/README.md`](backend/README.md), [`backend-summary.md`](backend/backend-summary.md), [`guide-check.md`](backend/guide-check.md) |
-| `docs/` | How to run and test the backend by hand, design decisions, the incident runbook, and the log of what was built in each backend slice | [`docs/RUN-AND-TEST.md`](docs/RUN-AND-TEST.md), [`docs/decisions/`](docs/decisions/README.md), [`docs/runbooks/incident.md`](docs/runbooks/incident.md), `docs/logs/` (`log.md` is slice A, then `log-b1.md` onward) |
+| `docs/` | How to run and test the backend by hand, design decisions, the incident runbook, the localhost integration of all parts, and the log of what was built in each backend slice | [`docs/integration/`](docs/integration/README.md), [`docs/RUN-AND-TEST.md`](docs/RUN-AND-TEST.md), [`docs/decisions/`](docs/decisions/README.md), [`docs/runbooks/incident.md`](docs/runbooks/incident.md), `docs/logs/` (`log.md` is slice A, then `log-b1.md` onward) |
 | `frontend/`, `mobile/` | The web app and the mobile developer guide | [`frontend/README.md`](frontend/README.md) |
-| `infra/` | Docker Compose for the local containers and for running the API and worker in Docker (step 8), and the command that creates the database user | `infra/compose.yml`, `infra/create-database-user.txt` |
+| `infra/` | Docker Compose for running the API, the worker and the web behind one HTTPS address (step 8), and the command that creates the database user | `infra/compose.yml`, `infra/Caddyfile`, `infra/create-database-user.txt` |
 
 This page takes you from an empty computer to a running app in about 30 minutes; most of that is the first Oracle download. Steps 3–7 were tested from zero in a brand-new schema on Windows 11 with PowerShell 7 (3 December 2026). The `docker run` command in step 2 uses the same image and settings as the tested container.
 
@@ -66,7 +66,7 @@ Expected output: `Session altered.`, `PL/SQL procedure successfully completed.`,
 
 ## 4. Build the database
 
-This creates all 118 tables, the sample data, the reports and the ledger triggers (a posted journal can never be changed). It is safe to run again at any time: it drops and rebuilds everything in the schema (your own test data is lost).
+This creates all 119 tables, the sample data, the reports and the ledger triggers (a posted journal can never be changed). It is safe to run again at any time: it drops and rebuilds everything in the schema (your own test data is lost).
 
 **Option A: command line** (no extra tools). From the project folder:
 
@@ -84,7 +84,7 @@ docker cp database_template/db oracle-alp:/tmp/bns_db
 
 - The first command removes an older copy; without it, `docker cp` would put the new files in a subfolder and you would run the old ones.
 - **Keep `NLS_LANG=AMERICAN_AMERICA.AL32UTF8`.** Without it the script still runs without errors, but text such as `—` is silently stored as `���`.
-- It takes a few seconds and ends with a table of row counts: **118 tables, 57,858 rows** in total. Search the output for `ORA-` or `SP2-`: there should be none.
+- It takes a few seconds and ends with a table of row counts: **119 tables, 57,958 rows** in total. Search the output for `ORA-` or `SP2-`: there should be none.
 
 **Option B: VS Code.** Open `database_template/db/00-run-all.sql`, connect as `PASSSIJO_DEV @ localhost:1521/FREEPDB1`, press **F5**.
 
@@ -136,7 +136,7 @@ npm run db:check
 npm run seed:dev
 ```
 
-`db:check` must say `BNS_ tables found: 118` and `Schema check passed.` `seed:dev` sets the password of `sim.budi`, `sim.sari`, `sim.admin` and the other demo users (and unlocks them). Run it again after every database rebuild.
+`db:check` must say `BNS_ tables found: 119` and `Schema check passed.` `seed:dev` sets the password of `sim.budi`, `sim.sari`, `sim.admin` and the other demo users (and unlocks them). Run it again after every database rebuild.
 
 ## 6. Run the app
 
@@ -172,7 +172,7 @@ npm run lint
 npm test
 ```
 
-`npm test` needs no database. Expected: 269 unit and 102 API tests pass.
+`npm test` needs no database. Expected: 350 unit and 171 API tests pass.
 
 **Oracle tests** run in their own schema, `PASSSIJO_TEST`, never in `PASSSIJO_DEV`: they add users and orders and change shared data such as the calendar and the fee schedule. Create that schema once, with a different password from the DEV one:
 
@@ -202,7 +202,7 @@ npm run seed:test
 npm run test:integration
 ```
 
-Expected: 131 integration tests pass. Four of them (uploads and research, slice D2) need ClamAV: start it as shown in `backend/README.md` section 6i and set `UPLOADS_ENABLED=true` and `CLAMAV_HOST=127.0.0.1` in `.env.test`. Without it those four are skipped and 127 pass. Sign-in codes are read from a fake mailer, so the tests need no Mailpit. Run `db:build:test` and `seed:test` again whenever you want clean test data.
+Expected: 148 integration tests pass. A few of them (uploads and research, slice D2) need ClamAV: start it as shown in `backend/README.md` section 6i and set `UPLOADS_ENABLED=true` and `CLAMAV_HOST=127.0.0.1` in `.env.test`. Without it those are skipped. Sign-in codes are read from a fake mailer, so the tests need no Mailpit. Run `db:build:test` and `seed:test` again whenever you want clean test data.
 
 **Checks** (read-only):
 
@@ -229,13 +229,17 @@ Decisions about the backend (the guide's D01–D19 and newer ones) are in [`docs
 
 ## 8. Run in Docker (optional)
 
-The API and the worker can also run from the Docker image, next to the containers from steps 2 and 6. Stop `npm run dev` and `npm run worker:dev` first, then from the repository root:
+The API and the worker can also run from the Docker image, next to the containers from steps 2 and 6, with the web in front of them on one HTTPS address. Stop `npm run dev` and `npm run worker:dev` first, then from the repository root:
+
+```powershell
+npm --prefix frontend run build:gateway
+```
 
 ```powershell
 docker compose -f infra/compose.yml up -d --build
 ```
 
-It uses the same `backend/.env`. The API is on http://localhost:3000, the worker's health on http://localhost:3101. Stop both with:
+It uses the same `backend/.env`. The web is on https://localhost (the browser warns once), the API on http://localhost:3000, the worker's health on http://localhost:3101. More in [`docs/integration/`](docs/integration/README.md). Stop them with:
 
 ```powershell
 docker compose -f infra/compose.yml down
@@ -255,7 +259,7 @@ Every pull request and every push to `main` runs in GitHub Actions: a secret sca
 | Login gives 401 for a demo user | Wrong password, or the user is locked after 5 failed tries: run `npm run seed:dev` |
 | Register gives 400 `TOO_SHORT` | Passwords need at least 15 characters |
 | Text such as `—` shows as `���` | The database was built without `NLS_LANG`: rebuild with the command in step 4 |
-| `db:check` finds fewer than 118 tables | Build the database (step 4) |
+| `db:check` finds fewer than 119 tables | Build the database (step 4) |
 | `503 DATABASE_BUSY` | Every database connection is in use. Clients wait the `Retry-After` seconds and retry. If it happens often, raise `DB_POOL_MAX` in `.env` |
 | `503 SETTLEMENT_CALENDAR_MISSING` when ordering | The calendar has no settlement day for the order's trade date (the sample calendar ends in December 2027) |
 | `ORA-20101`, `ORA-20102` or `ORA-20103` | A ledger trigger refused to change a posted journal. Fix a mistake with a reversal journal, never with UPDATE or DELETE |

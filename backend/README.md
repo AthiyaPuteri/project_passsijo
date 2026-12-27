@@ -167,6 +167,7 @@ Open http://localhost:3000/docs to try the API in the browser.
 | `npm run test:api` | Run only the API tests. |
 | `npm run test:integration` | Run tests against real Oracle. Needs `.env.test` (see `.env.test.example`). |
 | `npm run test:contract` | Run the Bruno collection (`bruno/`) against a running API: start `npm run dev` (and Mailpit) first. Extra arguments go to `bru run`. |
+| `npm run test:acceptance` | Check a browser and a phone together against running services: sign-in, one order in both, a lost reply, cancel, signing out a device. See [`docs/integration/`](../docs/integration/README.md). Leaves two test customers behind. |
 
 ## 4. Folder structure
 
@@ -834,7 +835,7 @@ docker compose -f infra/compose.yml up -d --build
 docker compose -f infra/compose.yml down
 ```
 
-`infra/compose.yml` reads `backend/.env` and only changes the addresses to `host.docker.internal`. It shares `backend/var/files` with `npm run dev`. The API is on http://localhost:3000 and the worker's health on http://localhost:3101.
+`infra/compose.yml` reads `backend/.env`, changes the addresses to `host.docker.internal`, and runs the API in production mode behind a Caddy gateway that serves the web build on https://localhost (`npm --prefix frontend run build:gateway` first; see [`docs/integration/`](../docs/integration/05-gateway-and-security.md)). It shares `backend/var/files` with `npm run dev`. The API is on http://localhost:3000 and the worker's health on http://localhost:3101.
 
 **CI** (`.github/workflows/ci.yml`, guide 19.2) runs on every pull request and on pushes to `main`, for the whole repository. It uses no repository secrets: each run makes its own passwords.
 
@@ -1149,7 +1150,7 @@ The full contract, with request and response shapes, is in `docs/openapi.yaml`.
 
 ## 9. Known limits
 
-- The login rate limit and the chatbot's question limit are counted in memory. A restart clears them, and with more than one API instance a shared store is needed.
+- The login rate limit, the limits per signed-in user (`USER_WRITES_PER_MIN`, `USER_READS_PER_MIN`) and the chatbot's question limit are counted in memory. A restart clears them, and with more than one API instance a shared store is needed.
 - Sign-in codes go only by e-mail: no authenticator app (TOTP), SMS or passkeys yet, and no recovery path when someone has lost access to their mailbox (support has to help).
 - A trusted device stays trusted until it is removed; there is no "ask again after N days". The device list does not show IP addresses or places.
 - Sign-in through an external identity provider (`BNS_AUTH_IDENTITY`) is not built yet.

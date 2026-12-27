@@ -2,7 +2,10 @@
  * Portfolio valuation (developer guide 9.3 and 9.9, acceptance case VALUE-01).
  * The ledger numbers below are the balances the journals of the guide's worked example produce.
  */
+import { loadTradingStatus } from '../../src/modules/market/tradingStatus.js';
+import { createPerformanceService } from '../../src/modules/portfolio/performance.service.js';
 import { computeValuation } from '../../src/modules/portfolio/valuation.rules.js';
+import { createFixedClock } from '../../src/shared/clock.js';
 import { minorToMoney, moneyToMinor } from '../../src/shared/money.js';
 
 const m = moneyToMinor;
@@ -125,5 +128,35 @@ describe('VALUE-01 rules', () => {
     expect(result.netProfitLoss).toBe(result.realizedProfitLoss + result.unrealizedProfitLoss);
     // market value 500 x 5,450 + 1,000 x 990 = 3,715,000; unrealized 3,715,000 - 3,505,250 = 209,750
     expect(summary(result)).toEqual({ equity: '10451875.00', contributions: '10000000.00', netPnl: '451875.00', realized: '242125.00', unrealized: '209750.00' });
+  });
+});
+
+describe('when a valuation is called stale', () => {
+  const valuationStale = async ({ tradingStatus, isOpen, observedAt = '2026-12-23T07:00:00.000Z' }) => {
+    const service = createPerformanceService({
+      db: { withReadOnlySnapshot: (work) => work({}) },
+      accountsRepository: { findRunContext: async () => ({ accountId: 11, paperRunId: 101 }) },
+      ledgerRepository: { readRunBalances: async () => ({ SETTLED_CASH: 0n, RECEIVABLE: 0n, PAYABLE: 0n, INVESTMENT_COST: 0n, REALIZED_PNL: 0n, SEED_OFFSET: 0n }) },
+      positionsRepository: { listPositions: async () => [{ instrumentId: 1, symbol: 'BNSA', totalQuantity: 100, settledQuantity: 100, costBasis: '0.00' }] },
+      marketRepository: {
+        findActiveSimulationPolicy: async () => ({ maxQuoteAgeSeconds: 15 }),
+        findLatestQuote: async () => ({ lastPrice: '5000.00', observedAt, tradingStatus }),
+        findSession: async () => ({ sessionId: 1, opensAt: '2026-12-23T02:00:00.000Z' }),
+        listPhases: async () => [{ phaseCode: 'SESSION_2', startsAt: '2026-12-23T06:30:00.000Z', endsAt: isOpen ? '2026-12-23T08:50:00.000Z' : '2026-12-23T07:05:00.000Z', acceptsOrders: true }],
+      },
+      loadTradingStatus,
+      clock: createFixedClock('2026-12-23T07:10:00.000Z'),
+      marketConfig: { datasetId: 1, venueId: 1 },
+    });
+    return (await service.getPerformance({ userId: 1, accountId: 11 })).valuationStale;
+  };
+
+  test.each([
+    ['old while the market is open', { tradingStatus: 'TRADING', isOpen: true }, true],
+    ['old after the close: the last price is the price', { tradingStatus: 'TRADING', isOpen: false }, false],
+    ['old and halted', { tradingStatus: 'HALTED', isOpen: false }, true],
+    ['new', { tradingStatus: 'TRADING', isOpen: true, observedAt: '2026-12-23T07:09:55.000Z' }, false],
+  ])('%s', async (_name, quote, expected) => {
+    expect(await valuationStale(quote)).toBe(expected);
   });
 });

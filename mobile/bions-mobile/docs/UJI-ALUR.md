@@ -19,7 +19,7 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 
 ### App (`mobile/bions-mobile`)
 
-1. Cek IP laptop dengan `ipconfig` (Wi-Fi, IPv4). Isi `.env`: `EXPO_PUBLIC_API_BASE_URL=http://<IP-laptop>:3000`, tanpa `/api/v1` (app menambahkannya sendiri).
+1. Cek IP laptop dengan `ipconfig` (Wi-Fi, IPv4). Isi `.env`: `EXPO_PUBLIC_API_BASE_URL=http://<IP-laptop>:3000`, tanpa `/api/v1` (app menambahkannya sendiri). `backend/.env` perlu `HOST=0.0.0.0` selama uji lewat Wi-Fi.
 2. Jalankan `npx expo start -c`. Opsi `-c` wajib setelah `.env` atau dependensi berubah. Bila HP tidak bisa memuat app, set `REACT_NATIVE_PACKAGER_HOSTNAME=<IP-laptop>` dulu.
 3. Dari browser HP, buka `http://<IP-laptop>:3000/health/live` (tulis `http://`). Harus muncul `{"status":"ok"}`. Bila tidak terbuka, jaringan atau firewall memblokir antarperangkat; pakai hotspot HP. Jangan mengetes dengan `/docs`: header keamanan server meminta browser memuat isinya lewat `https`, jadi halaman itu hanya tampil benar di `localhost`.
 4. HP dan laptop di jaringan yang sama. Expo Go memakai versi SDK 58.
