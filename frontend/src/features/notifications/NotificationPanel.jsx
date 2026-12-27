@@ -1,4 +1,4 @@
-import { Button, ErrorState, InlineNotice, LoadingState } from '../../components/index.js';
+import { Button, ErrorState, InlineNotice, LoadingState, Reveal } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
 import { NOTIFICATION_MESSAGES } from './messages.js';
@@ -35,6 +35,7 @@ export function NotificationPanel({ section, actions, onNavigate }) {
         </div>
       ) : null}
 
+      <Reveal status={section.status}>
       {section.status === 'loading' ? <LoadingState embedded label={t('loading')} shape="text" rows={3} className="px-4 py-3" /> : null}
       {section.status === 'error' ? (
         <div className="px-4 py-3">
@@ -52,6 +53,7 @@ export function NotificationPanel({ section, actions, onNavigate }) {
           </ul>
         </>
       ) : null}
+      </Reveal>
 
       <div className="border-t border-line p-2">
         <NotificationLink to="/app/notifications" onClick={onNavigate} className="mo-control mo-tint focus-ring flex min-h-11 items-center justify-center rounded-sm px-3 text-body font-bold text-ink hover:bg-bg"><span className="mo-face">{t('panel.all')}</span></NotificationLink>

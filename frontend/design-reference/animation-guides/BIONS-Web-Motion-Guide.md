@@ -5,6 +5,16 @@ Web edition 1.2 · 17 December 2026 · React + JavaScript · Tailwind CSS v4 · 
 
 A trader opens a stock, checks the price and reviews an order. The **button** responds to the press, the **review panel** moves into place, and the **price** stays still. The reader can see what changed and still compare the figures.
 
+> **Changed on 27 December 2026, at the owner's request.** Where this note and the text below differ, this note and `frontend/src/styles/motion.css` win.
+>
+> - Dialogs, menus and detail pages grow from the point that was pressed (`src/hooks/pressPoint.js`). A page opened without a press grows from its centre.
+> - Buttons shrink to .94 while pressed and spring back.
+> - A theme change opens as a circle from the switch.
+> - Placeholders fade out over the content that replaces them, also when the answer is empty.
+> - Risk questions slide in from the right going forward and from the left going back.
+>
+> Unchanged: amounts, prices and errors switch at once. Closing a dialog is immediate, and nothing celebrates a trade.
+
 Use this guide to choose an effect, decide which component controls it and test how it behaves when a request fails. The timings are proposed design values for BIONS. The course and CP3 do not prescribe these millisecond values.
 
 [Themes and charts](#7-apply-the-figcraft-themes) · [Start here](#1-start-with-six-interactions) · [Timing](#2-use-one-timing-scale) · [64 patterns](#3-choose-a-pattern-by-component) · [Order flow](#4-compose-the-order-flow) · [Implementation](#5-implement-the-shared-patterns) · [Checks](#6-test-the-experience)

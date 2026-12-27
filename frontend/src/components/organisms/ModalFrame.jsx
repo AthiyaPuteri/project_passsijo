@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useBackStep } from '../../hooks/leaveGuard.js';
+import { growFromPress } from '../../hooks/pressPoint.js';
 import { cx } from '../../utils/cx.js';
 
 const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -16,7 +17,7 @@ let openFrames = 0; // the page scrolls again when the last one closed, in whate
  * @param {object} props
  * @param {string} props.labelledBy id of the heading
  * @param {string} [props.describedBy]
- * @param {boolean} [props.entrance=true] the backdrop and the sheet come in together, once, on opening; false when the dialog replaces another one that was already open. Closing is always immediate
+ * @param {boolean} [props.entrance=true] the backdrop and the sheet come in together, once, on opening, and the sheet grows out of the control that was pressed; false when the dialog replaces another one that was already open. Closing is always immediate
  * @param {string} [props.returnFocusId] id of an element that can always take focus (tabIndex -1)
  * @param {'dialog' | 'sheet'} [props.shape='dialog'] 'sheet': a tall panel for a whole post and its replies (the whole screen on a phone, a centred panel above it, the page behind blurred); its content lays out its own head, scrolling middle and foot
  * @param {boolean} [props.inAddress=false] it is open because the address says so: the back button then takes it out of the address, which closes it
@@ -76,7 +77,7 @@ export function ModalFrame({ labelledBy, describedBy, returnFocusId, entrance = 
   return createPortal(
     <div ref={root} className={cx(entrance && 'mo-backdrop', 'fixed inset-0 z-50 overflow-y-auto bg-scrim/50', sheet ? 'backdrop-blur-sm sm:p-4' : 'p-4')} onKeyDown={handleKey}>
       <div className="pointer-events-none grid min-h-full place-items-center">
-        <section role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy} className={cx(entrance && 'mo-sheet', 'pointer-events-auto flex w-full min-w-0 flex-col bg-panel shadow-overlay', sheet ? 'h-dvh max-w-[42rem] overflow-hidden sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-lg' : 'max-w-col-minor gap-5 rounded-lg p-5 sm:p-8')}>
+        <section ref={growFromPress} role="dialog" aria-modal="true" aria-labelledby={labelledBy} aria-describedby={describedBy} className={cx(entrance && 'mo-sheet', 'pointer-events-auto flex w-full min-w-0 flex-col bg-panel shadow-overlay', sheet ? 'h-dvh max-w-[42rem] overflow-hidden sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-lg' : 'max-w-col-minor gap-5 rounded-lg p-5 sm:p-8')}>
           {children}
         </section>
       </div>

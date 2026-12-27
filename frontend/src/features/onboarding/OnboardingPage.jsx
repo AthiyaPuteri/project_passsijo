@@ -1,4 +1,4 @@
-import { ErrorState, InlineNotice, LoadingState } from '../../components/index.js';
+import { ErrorState, InlineNotice, LoadingState, Reveal } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { ONBOARDING_MESSAGES } from './messages.js';
 import { ActivationStep } from './ActivationStep.jsx';
@@ -24,6 +24,7 @@ import { describeSteps, describeTerms } from './onboardingModel.js';
 export function OnboardingPage({ onboarding, content, consent, risk, application, cash, onOpenDashboard }) {
   const activated = application.status === 'confirmed' && application.outcome?.account != null;
   const { state } = onboarding;
+  const waiting = ['accountLoading', 'consentLoading', 'riskLoading', 'existingAccount'].includes(state) || (state === 'readyForRiskAssessment' && risk.questionnaireStatus === 'loading');
   const t = useT(ONBOARDING_MESSAGES);
   const language = useLanguage();
   const afterTerms = ['riskLoading', 'riskError', 'readyForRiskAssessment', 'readyForApplication', 'applicationPending', 'accountPending', 'existingAccount'].includes(state);
@@ -36,7 +37,9 @@ export function OnboardingPage({ onboarding, content, consent, risk, application
       </aside>
       <div className="flex min-w-0 flex-col gap-4">
         {afterTerms && consent.notice && !activated ? <InlineNotice tone={consent.notice.tone} onDismiss={consent.dismissNotice}>{consent.notice.text}</InlineNotice> : null}
-        {renderStep({ onboarding, content, consent, risk, application, cash, activated, onOpenDashboard, t, language })}
+        <Reveal status={waiting && !activated ? 'loading' : 'ready'}>
+          {renderStep({ onboarding, content, consent, risk, application, cash, activated, onOpenDashboard, t, language })}
+        </Reveal>
       </div>
     </div>
   );
@@ -47,8 +50,8 @@ function renderStep({ onboarding, content, consent, risk, application, cash, act
   if (activated) {
     return <ActivationStep mode="activated" application={application.outcome.application} account={application.outcome.account} cash={cash} notice={null} onRecheck={application.recheck} onOpenDashboard={onOpenDashboard} />;
   }
-  if (state === 'accountLoading' || state === 'consentLoading') return <LoadingState label={t('page.loadingAccount')} />;
-  if (state === 'riskLoading') return <LoadingState label={t('page.loadingRisk')} />;
+  if (state === 'accountLoading' || state === 'consentLoading') return <LoadingState label={t('page.loadingAccount')} shape="text" rows={4} />;
+  if (state === 'riskLoading') return <LoadingState label={t('page.loadingRisk')} shape="text" rows={4} />;
   if (state === 'existingAccount') return <LoadingState label={t('page.existing')} />;
   if (state === 'accountError' || state === 'consentError' || state === 'riskError') {
     const error = state === 'accountError' ? onboarding.accountError : state === 'consentError' ? onboarding.consentError : onboarding.riskError;

@@ -47,7 +47,7 @@ export function IconButton({ icon, label, tip = label, tipSide = 'end', variant 
       className={cx(BASE, variantClass, tip !== null && 'mo-tip', tip !== null && tipSide === 'end' && 'mo-tip-end', className)}
       {...rest}
     >
-      <span className="mo-face"><span className="mo-icon">{busy ? <Spinner size="sm" decorative /> : <Icon name={icon} size={size} />}</span></span>
+      <span className="mo-face"><span className="mo-icon">{busy ? <Spinner size="sm" decorative /> : null}<Icon name={icon} size={size} className={busy ? 'hidden' : undefined} /></span></span>
       {children}
     </button>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Button, ErrorState, InlineNotice, LoadingState } from '../../components/index.js';
 import { useBackStep, useLeaveGuard } from '../../hooks/leaveGuard.js';
 import { useLanguage, useT } from '../../i18n/index.js';
@@ -28,6 +28,8 @@ export function RiskStep({ questionnaireStatus, errorMessage = null, onReload, q
   const hintId = useId();
   const sectionId = useId();
   const firstRender = useRef(true);
+  const [shown, setShown] = useState({ index, way: undefined }); // the next question comes from the right, the one before it from the left
+  if (shown.index !== index) setShown({ index, way: index > shown.index ? 'mo-next' : 'mo-prev' });
   const t = useT(ONBOARDING_MESSAGES);
   const language = useLanguage();
   useBackStep(status === 'submitting' ? () => {} : index > 0 ? () => onGoTo(index - 1) : null);
@@ -40,7 +42,7 @@ export function RiskStep({ questionnaireStatus, errorMessage = null, onReload, q
     headingRef.current?.focus();
   }, [index]);
 
-  if (questionnaireStatus === 'loading') return <LoadingState label={t('risk.loading')} />;
+  if (questionnaireStatus === 'loading') return <LoadingState label={t('risk.loading')} shape="text" rows={4} />;
   if (questionnaireStatus === 'error' || questionnaire === null || questions.length === 0) {
     return (
       <ErrorState
@@ -65,7 +67,7 @@ export function RiskStep({ questionnaireStatus, errorMessage = null, onReload, q
       <h2 id={sectionId} className="sr-only">{t('risk.title')}</h2>
       <p className="text-body text-ink-2">{progress.label}</p>
       <div role="progressbar" aria-label={t('risk.progressLabel')} aria-valuemin={1} aria-valuemax={questions.length} aria-valuenow={index + 1} aria-valuetext={progress.label} className="mt-2 h-2 w-full overflow-hidden rounded-pill bg-line">
-        <div className="h-full rounded-pill bg-primary" style={{ width: `${progress.percent}%` }} />
+        <div className="mo-fill h-full rounded-pill bg-primary" style={{ transform: `translateX(${progress.percent - 100}%)` }} />
       </div>
 
       {expired ? <InlineNotice className="mt-4" tone="info">{t('risk.expired')}</InlineNotice> : null}
@@ -76,7 +78,7 @@ export function RiskStep({ questionnaireStatus, errorMessage = null, onReload, q
       ) : null}
 
       <div className="mt-6">
-        <RiskQuestion key={question.id} question={question} value={chosen} onChange={(code) => onChoose(question.id, code)} describedBy={hintId} headingRef={headingRef} />
+        <div key={question.id} className={shown.way}><RiskQuestion question={question} value={chosen} onChange={(code) => onChoose(question.id, code)} describedBy={hintId} headingRef={headingRef} /></div>
       </div>
 
       <p id={hintId} className="mt-4 text-label text-ink-2">

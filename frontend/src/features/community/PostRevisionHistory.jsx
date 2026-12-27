@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, EmptyState, ErrorState, Icon, LoadingState, StaleNotice } from '../../components/index.js';
+import { Button, EmptyState, ErrorState, Icon, LoadingState, Reveal, StaleNotice } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { describeReadError } from '../profile/profileModel.js';
 import { formatInstant } from '../../utils/dates.js';
@@ -62,7 +62,7 @@ export function PostRevisionHistory({ postId, revisionNo }) {
       </div>
       <div id={`riwayat-${postId}-isi`} className="mt-4" aria-live="polite">
         {open ? (
-          <div className="mo-enter">
+          <Reveal status={history.status} className="mo-enter">
             {history.status === 'loading' ? <LoadingState embedded label={t('revisions.loading')} shape="text" rows={4} /> : null}
             {history.status === 'error' ? <ErrorState title={t('revisions.error')} message={describeReadError(history.error, language)} requestId={history.error?.requestId ?? null} onRetry={history.retry} retrying={history.retrying} /> : null}
             {history.status === 'gone' ? <EmptyState title={t('revisions.gone')} description={t('revisions.goneText')} /> : null}
@@ -78,7 +78,7 @@ export function PostRevisionHistory({ postId, revisionNo }) {
                 )}
               </>
             ) : null}
-          </div>
+          </Reveal>
         ) : null}
       </div>
     </section>

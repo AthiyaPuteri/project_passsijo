@@ -7,6 +7,7 @@ import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { visibleStaffNav } from '../../utils/staffPermissions.js';
 import { STAFF_FOOTER_NAV, STAFF_NAV_GROUPS } from '../navigation.js';
 import { usePageEntrance } from '../usePageEntrance.js';
+import { growFromPress } from '../../hooks/pressPoint.js';
 import { useRouteFocus } from '../useRouteFocus.js';
 import { BrandLogo } from './BrandLogo.jsx';
 import { SHELL_MESSAGES } from './messages.js';
@@ -171,7 +172,7 @@ export function StaffLayout() {
           </div>
         </header>
         <main id="konten-utama" ref={mainRef} tabIndex={-1} className="min-w-0 flex-1 px-4 pb-10 focus:outline-none md:px-6 lg:px-10">
-          <div key={page.key} className={page.className}>
+          <div key={page.key} ref={growFromPress} className={page.className}>
             <Outlet />
           </div>
         </main>

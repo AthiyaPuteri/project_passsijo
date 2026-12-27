@@ -1,4 +1,4 @@
-import { act, renderHook } from '@testing-library/react';
+import { act, fireEvent, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { usePreferencesStore } from '../stores/usePreferencesStore.js';
 import { resolveTheme, usePreferenceEffects } from './usePreferenceEffects.js';
@@ -38,6 +38,31 @@ describe('usePreferenceEffects', () => {
     unmount();
     expect(device.listeners.size).toBe(0);
     vi.unstubAllGlobals();
+  });
+
+  it('a theme that was chosen opens from the press; not on the first paint, not when the device changed it, not with reduced motion', () => {
+    const device = fakeDevice(true); // every media query answers this, so also "no-preference"
+    document.startViewTransition = vi.fn((paint) => paint());
+    try {
+      usePreferencesStore.getState().setPreferences({ theme: 'light' });
+      fireEvent.pointerDown(document.body, { clientX: 40, clientY: 30 });
+      const { unmount } = renderHook(() => usePreferenceEffects());
+      expect(document.startViewTransition).not.toHaveBeenCalled();
+
+      act(() => usePreferencesStore.getState().setPreferences({ theme: 'dark' }));
+      expect(document.startViewTransition).toHaveBeenCalledTimes(1);
+      expect(html.dataset.theme).toBe('dark');
+      expect(html.style.getPropertyValue('--mo-x')).toBe('40px');
+
+      act(() => device.turn(false)); // now it answers no
+      act(() => usePreferencesStore.getState().setPreferences({ theme: 'light' }));
+      expect(document.startViewTransition).toHaveBeenCalledTimes(1);
+      expect(html.dataset.theme).toBe('light');
+      unmount();
+    } finally {
+      delete document.startViewTransition;
+      vi.unstubAllGlobals();
+    }
   });
 
   it('resolveTheme: a choice of its own wins over the device', () => {

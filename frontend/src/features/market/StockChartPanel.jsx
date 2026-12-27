@@ -1,5 +1,5 @@
 import { useId, useMemo, useRef, useState } from 'react';
-import { EmptyState, ErrorState, Icon, LoadingState, MoneyText } from '../../components/index.js';
+import { EmptyState, ErrorState, Icon, LoadingState, MoneyText, Reveal } from '../../components/index.js';
 import { cx } from '../../utils/cx.js';
 import { formatBusinessDate } from '../../utils/dates.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
@@ -320,6 +320,7 @@ export function StockChartPanel({ symbol, section, lastPrice, range }) {
       </div>
 
       <div ref={body} className="flex grow flex-col" style={section.status === 'loading' && held > 0 ? { minHeight: held } : undefined}>
+        <Reveal status={section.status} className="flex grow flex-col">
         {section.status === 'loading' ? <LoadingState embedded label={t('chart.loading')} shape="chart" className="mt-6 h-[260px]" /> : null}
         {section.status === 'error' ? (
           <ErrorState embedded className="mt-6 min-h-[260px] justify-center" title={t('chart.error')} message={describeSectionError(section.error, language)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying === true} />
@@ -357,6 +358,7 @@ export function StockChartPanel({ symbol, section, lastPrice, range }) {
             </dl>
           </>
         ) : null}
+        </Reveal>
       </div>
     </Card>
   );

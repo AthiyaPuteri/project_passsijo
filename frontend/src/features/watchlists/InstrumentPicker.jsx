@@ -1,5 +1,5 @@
 import { useId } from 'react';
-import { Button, ErrorState, LoadingState, StockLogo } from '../../components/index.js';
+import { Button, ErrorState, LoadingState, Reveal, StockLogo } from '../../components/index.js';
 import { useT } from '../../i18n/index.js';
 import { WATCHLIST_MESSAGES } from './messages.js';
 
@@ -28,7 +28,8 @@ export function InstrumentPicker({ picker, busy, onAdd, onPage, onClose, id }) {
         <Button variant="secondary" onClick={onClose}>{t('picker.done')}</Button>
       </div>
 
-      {picker.status === 'loading' ? <LoadingState embedded label={t('picker.loading')} className="mt-4 min-h-[160px]" /> : null}
+      <Reveal status={picker.status}>
+      {picker.status === 'loading' ? <LoadingState embedded label={t('picker.loading')} shape="text" rows={4} className="mt-4 min-h-[160px]" /> : null}
       {picker.status === 'error' ? <ErrorState embedded className="mt-4" title={t('picker.error')} message={picker.errorMessage} onRetry={picker.retry} retrying={picker.retrying === true} /> : null}
       {picker.status === 'ready' ? (
         <>
@@ -60,6 +61,7 @@ export function InstrumentPicker({ picker, busy, onAdd, onPage, onClose, id }) {
           </div>
         </>
       ) : null}
+      </Reveal>
     </section>
   );
 }

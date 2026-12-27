@@ -38,7 +38,7 @@ export function WatchlistsPage({ view }) {
       {writing ? <p role="status" className="text-label text-ink-2">{t(`busy.${busy.kind}`)}</p> : null}
 
       <Reveal status={lists.status} className="flex flex-col gap-6">
-        {lists.status === 'loading' ? <LoadingState label={t('loading')} /> : null}
+        {lists.status === 'loading' ? <LoadingState label={t('loading')} shape="table" rows={4} /> : null}
         {lists.status === 'error' ? <ErrorState title={t('loadError')} message={lists.errorMessage} requestId={lists.error?.requestId ?? null} onRetry={lists.retry} retrying={lists.retrying} /> : null}
         {lists.status === 'empty' ? (
           <Card label={t('empty.label')}>

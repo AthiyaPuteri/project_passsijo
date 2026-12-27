@@ -1,4 +1,4 @@
-import { ErrorState, LoadingState } from '../../components/index.js';
+import { ErrorState, LoadingState, Reveal } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { ProfileLink } from '../profile/ProfileLink.jsx';
 import { describeReadError, formatCount } from '../profile/profileModel.js';
@@ -13,6 +13,7 @@ export function CitedResearch({ read }) {
   return (
     <section aria-labelledby="dirujuk-title" className={CARD}>
       <h2 id="dirujuk-title" className="text-section text-ink">{t('cited.title')}</h2>
+      <Reveal status={read.data ? 'ready' : read.error ? 'error' : 'loading'}>
       {read.data ? (
         <ul className="mt-4 flex flex-col gap-3">
           {read.data.items.map((item) => (
@@ -27,6 +28,7 @@ export function CitedResearch({ read }) {
       ) : (
         <LoadingState embedded label={t('cited.loading')} shape="text" rows={3} className="mt-4" />
       )}
+      </Reveal>
     </section>
   );
 }

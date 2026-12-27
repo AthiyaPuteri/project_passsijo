@@ -1,5 +1,5 @@
 import { useContext, useEffect, useId, useRef, useState } from 'react';
-import { Button, LoadingState } from '../../components/index.js';
+import { Button, LoadingState, Reveal } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { cx } from '../../utils/cx.js';
 import { PostCard } from '../profile/PostCard.jsx';
@@ -131,6 +131,7 @@ export function CommunityPage({ filters, onFilter, onPageChange, me, topics, fee
         <div className="flex min-w-0 flex-col gap-6">
           <section aria-label={t('writePost')} className="min-w-0 rounded-card bg-panel p-4 shadow-card sm:px-6">
             {sent ? <Sent key={sent.postId} post={sent} /> : null}
+            <Reveal status={me.status}>
             {me.status === 'loading' ? <LoadingState embedded label={t('loadingMe')} shape="text" rows={3} /> : null}
             {me.status === 'none' ? <ProfileNeeded what="write" /> : null}
             {me.status === 'ready' || me.status === 'error' ? (
@@ -144,6 +145,7 @@ export function CommunityPage({ filters, onFilter, onPageChange, me, topics, fee
                 prompt={t('writePost')}
               />
             ) : null}
+            </Reveal>
           </section>
           <PostSection
             id="feed-title"

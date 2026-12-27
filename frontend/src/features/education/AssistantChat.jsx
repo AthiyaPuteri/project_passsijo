@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button, Disclosure, FormField, Icon, IconButton, InlineNotice, PendingDots, TextInput } from '../../components/index.js';
+import { growFromPress } from '../../hooks/pressPoint.js';
 import { useT } from '../../i18n/index.js';
 import { EDUCATION_MESSAGES } from './messages.js';
 import { useAskQuestion } from './useAskQuestion.js';
@@ -117,7 +118,7 @@ export function AssistantChat({ open, onOpenChange, menuButton }) {
         <span className="mo-face"><Icon name={open ? 'close' : 'smart-toy'} size={28} /></span>
       </button>
       {open ? (
-        <section id={panelId} aria-label={t('title')} className="mo-sheet fixed inset-x-3 bottom-20 top-4 flex flex-col overflow-hidden rounded-card border border-line bg-panel shadow-overlay sm:left-auto sm:top-auto sm:h-[min(34rem,calc(100dvh-6rem))] sm:w-96">
+        <section ref={growFromPress} id={panelId} aria-label={t('title')} className="mo-sheet fixed inset-x-3 bottom-20 top-4 flex flex-col overflow-hidden rounded-card border border-line bg-panel shadow-overlay sm:left-auto sm:top-auto sm:h-[min(34rem,calc(100dvh-6rem))] sm:w-96">
           <h2 className="flex items-center gap-3 border-b border-line px-5 py-4 text-sub font-bold text-ink"><Icon name="smart-toy" className="text-primary" />{t('title')}</h2>
           <div ref={log} role="log" className="relative flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-5 py-4">
             <div>

@@ -2,6 +2,9 @@
  * BIONS motion (design-reference/animation-guides/BIONS-Web-Motion-Guide.md; pattern ids such as A02 or O03 are that guide's).
  * Loaded once by src/main.jsx, after index.css. Colours come from the tokens of index.css.
  *
+ * Added at the owner's request, 2026-12-27: what opens grows out of what was pressed (hooks/pressPoint.js), placeholder bars fade into the content, a press springs back,
+ * a new theme opens from the choice, and the questions of the onboarding slide in from the side they come from.
+ *
  * Rules that every pattern here keeps:
  *  - Reduced motion is the baseline: without the media query below nothing moves, and every label, state, value and focus ring is still there.
  *    `data-motion="reduce"` on <html> does the same for an in-app switch (none exists yet).
@@ -17,6 +20,7 @@
   --mo-accent: 360ms;
   --mo-out: cubic-bezier(0.2, 0, 0, 1);
   --mo-both: cubic-bezier(0.4, 0, 0.2, 1);
+  --mo-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
 /* ---------- Final states: what is drawn with or without motion ---------- */
@@ -62,6 +66,22 @@
 
 /* M04, M09: a menu panel opens from its button (the top right corner on a wide screen). */
 .mo-pop { transform-origin: top right; }
+/* A page or dialog that no press opened (the browser's back button) grows from the middle of its top. */
+:is(.mo-page, .mo-sheet) { transform-origin: 50% 0; }
+
+/* A16: the bars that fade into the answer of their read (Reveal.jsx) lie over it, within its region. */
+.mo-reveal { position: relative; }
+.mo-ghost { display: flex; position: absolute; bottom: 0; flex-direction: column; overflow: hidden; pointer-events: none; opacity: 0; }
+
+/* The line from one step to the next: drawn when the step is done. */
+.mo-join { position: relative; }
+.mo-join::before, .mo-join::after { content: ''; position: absolute; z-index: 1; top: calc(50% + 1.25rem); left: calc(1.875rem - 1px); width: 2px; height: calc(100% - 2rem); background: var(--color-line); transform-origin: top; }
+.mo-join::after { background: var(--color-primary); transform: scaleY(0); }
+.mo-join[data-done]::after { transform: scaleY(1); }
+
+/* The theme opens as a circle over the old one (app/usePreferenceEffects.js): no fade of the browser's own, and a press is never lost to it. */
+::view-transition { pointer-events: none; }
+::view-transition-old(root), ::view-transition-new(root) { mix-blend-mode: normal; }
 
 /* L02: the line under the current page in the main navigation. The links have different widths, so each has its own line (M07). */
 .mo-nav-link { position: relative; }
@@ -153,10 +173,16 @@
 @keyframes mo-grow { from { transform: scaleX(0); } }
 @keyframes mo-run { to { transform: translateX(-50%); } }
 @keyframes mo-surface { from { opacity: 0.78; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-@keyframes mo-sheet { from { transform: translateY(12px); } to { transform: translateY(0); } }
+@keyframes mo-page { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: scale(1); } }
+@keyframes mo-sheet { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
+@keyframes mo-ghost { from { opacity: 1; } to { opacity: 0; } }
+@keyframes mo-swap { from { opacity: 0; transform: scale(0.5) rotate(-30deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes mo-next { from { opacity: 0; transform: translateX(32px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes mo-prev { from { opacity: 0; transform: translateX(-32px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes mo-open { from { clip-path: circle(0 at var(--mo-x) var(--mo-y)); } to { clip-path: circle(150vmax at var(--mo-x) var(--mo-y)); } }
 @keyframes mo-backdrop { from { background-color: transparent; } }
 @keyframes mo-fade { from { opacity: 0; } to { opacity: 1; } }
-@keyframes mo-pop { from { opacity: 0; transform: translateY(-6px) scale(0.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes mo-pop { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: scale(1); } }
 @keyframes mo-mark { from { opacity: 1; } to { opacity: 0; } }
 @keyframes mo-spin { to { transform: rotate(360deg); } }
 @keyframes mo-sweep { to { transform: translateX(100%); } }
@@ -181,9 +207,9 @@
   :root:not([data-motion='reduce']) :is(.mo-run-box:hover, .mo-run-box[data-paused='true']) .mo-run { animation-play-state: paused; }
   :root:not([data-motion='reduce']) .mo-run-box:has(:focus-visible) .mo-run { animation: none; }
 
-  /* A02 */
-  :root:not([data-motion='reduce']) .mo-face { transition: transform var(--mo-press) var(--mo-out); }
-  :root:not([data-motion='reduce']) .mo-control:active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) > .mo-face { transform: scale(0.98); }
+  /* A02: down at once, back with a small spring */
+  :root:not([data-motion='reduce']) .mo-face { transition: transform var(--mo-panel) var(--mo-spring); }
+  :root:not([data-motion='reduce']) .mo-control:active:not(:disabled, [aria-disabled='true'], [aria-busy='true']) > .mo-face { transform: scale(0.94); transition-duration: var(--mo-press); transition-timing-function: var(--mo-out); }
 
   /* A10, A12, A14, L02: changes that can be reversed halfway */
   :root:not([data-motion='reduce']) .mo-chevron { transition: transform var(--mo-enter) var(--mo-both); }
@@ -192,14 +218,26 @@
 
   /* One entrance for a whole group or surface: never on its children too. */
   :root:not([data-motion='reduce']) .mo-enter { animation: mo-surface var(--mo-enter) var(--mo-out); }
-  :root:not([data-motion='reduce']) .mo-reveal[data-revealed] { animation: mo-surface var(--mo-enter) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-reveal[data-revealed] > :not(.mo-ghost) { animation: mo-fade var(--mo-panel) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-ghost { animation: mo-ghost var(--mo-panel) var(--mo-out); }
   :root:not([data-motion='reduce']) .mo-sheet { animation: mo-sheet var(--mo-panel) var(--mo-out); }
   :root:not([data-motion='reduce']) .mo-backdrop { animation: mo-backdrop var(--mo-panel) var(--mo-out); }
   :root:not([data-motion='reduce']) .mo-fade { animation: mo-fade var(--mo-fast) var(--mo-out); }
   :root:not([data-motion='reduce']) .mo-pop { animation: mo-pop var(--mo-enter) var(--mo-out); }
 
-  /* L01, L02, P02: a new page comes in once (6 px, inside the layout: the header, navigation and footer stay still). Not on the first page of a visit (P09). */
-  :root:not([data-motion='reduce']) .mo-page { animation: mo-surface var(--mo-enter) var(--mo-out); }
+  /* L01, L02, P02: a new page comes in once, out of the link that opened it (inside the layout: the header, navigation and footer stay still). Not on the first page of a visit (P09). */
+  :root:not([data-motion='reduce']) .mo-page { animation: mo-page var(--mo-panel) var(--mo-out); }
+
+  /* The next question from the right, the one before it from the left; the bar and the line of the steps follow. */
+  :root:not([data-motion='reduce']) .mo-next { animation: mo-next var(--mo-panel) var(--mo-out); }
+  :root:not([data-motion='reduce']) .mo-prev { animation: mo-prev var(--mo-panel) var(--mo-out); }
+  :root:not([data-motion='reduce']) :is(.mo-fill, .mo-join::after) { transition: transform var(--mo-accent) var(--mo-both); }
+
+  /* A11: an icon that became another one */
+  :root:not([data-motion='reduce']) .mo-swap { animation: mo-swap var(--mo-panel) var(--mo-spring); }
+
+  :root:not([data-motion='reduce'])::view-transition-old(root) { animation: none; }
+  :root:not([data-motion='reduce'])::view-transition-new(root) { animation: mo-open var(--mo-accent) var(--mo-both); }
 
   :root:not([data-motion='reduce']) .mo-accent { animation: mo-mark var(--mo-accent) var(--mo-out); }
 

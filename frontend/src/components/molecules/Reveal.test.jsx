@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Reveal } from './Reveal.jsx';
 import { Skeleton } from './Skeleton.jsx';
@@ -24,11 +24,39 @@ describe('Reveal', () => {
     expect(play([['loading', 0], ['ready', 900], ['ready', 5000]])).toEqual([false, true, true]); // the attribute stays, so the CSS animation has nothing to restart
   });
 
-  it('a fast answer, a result that was already there, an error and an empty answer do not move', () => {
+  it('a fast answer, a result that was already there and an error do not move', () => {
     expect(play([['loading', 0], ['ready', 65]])).toEqual([false, false]);
     expect(play([['ready', 0]])).toEqual([false]);
     expect(play([['loading', 0], ['error', 900], ['ready', 2000]])).toEqual([false, false, false]);
-    expect(play([['loading', 0], ['empty', 900]])).toEqual([false, false]);
+    expect(play([['loading', 0], ['ready', 900], ['error', 2000]])).toEqual([false, true, false]);
+  });
+
+  it('an empty answer takes the place of the bars like any other answer', () => {
+    expect(play([['loading', 0], ['empty', 900]])).toEqual([false, true]);
+  });
+
+  it('the bars fade over the answer, unseen by a screen reader, and are gone after it; an error shows at once', async () => {
+    const clock = vi.spyOn(performance, 'now');
+    let end;
+    Element.prototype.getAnimations = () => [{ finished: new Promise((resolve) => { end = resolve; }) }];
+    try {
+      const draw = (status) => <Reveal status={status}>{status === 'loading' ? <Skeleton /> : <p>Rp1.000,00</p>}</Reveal>;
+      clock.mockReturnValue(0);
+      const { container, rerender } = render(draw('loading'));
+      clock.mockReturnValue(900);
+      rerender(draw('ready'));
+      expect(screen.getByText('Rp1.000,00')).toBeVisible();
+      expect(container.querySelector('.mo-ghost[aria-hidden="true"] .mo-bone')).not.toBeNull();
+      await act(async () => end());
+      expect(container.querySelector('.mo-bone')).toBeNull();
+
+      rerender(draw('loading'));
+      clock.mockReturnValue(2000);
+      rerender(draw('error'));
+      expect(container.querySelector('.mo-ghost')).toBeNull();
+    } finally {
+      delete Element.prototype.getAnimations;
+    }
   });
 
   it('a new read of another account or page starts from nothing', () => {

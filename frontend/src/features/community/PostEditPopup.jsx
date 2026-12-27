@@ -1,4 +1,4 @@
-import { EmptyState, ErrorState, IconButton, LoadingState, ModalFrame } from '../../components/index.js';
+import { EmptyState, ErrorState, IconButton, LoadingState, ModalFrame, Reveal } from '../../components/index.js';
 import { useLanguage, useT } from '../../i18n/index.js';
 import { canEdit, describeReadError } from '../profile/profileModel.js';
 import { COMMUNITY_MESSAGES } from './messages.js';
@@ -30,7 +30,7 @@ export function PostEditPopup({ post: section, topics, actions, onClose, onSaved
         <h2 id={EDIT_TITLE_ID} tabIndex={-1} className="min-w-0 flex-1 truncate text-center text-sub font-bold text-ink outline-none">{t('editPost')}</h2>
         <IconButton icon="close" size={22} variant="soft" label={t('close')} onClick={onClose} />
       </header>
-      <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain py-5 ${PAD}`}>
+      <Reveal status={section.status} className={`min-h-0 flex-1 overflow-y-auto overscroll-contain py-5 ${PAD}`}>
         {section.status === 'loading' ? <LoadingState embedded label={t('loadingPost')} shape="text" rows={5} /> : null}
         {section.status === 'error' ? <ErrorState embedded title={t('postError')} message={describeReadError(section.error, language)} requestId={section.error?.requestId ?? null} onRetry={section.retry} retrying={section.retrying} /> : null}
         {section.status === 'gone' ? <EmptyState embedded title={t('goneTitle')} description={t('goneText')} /> : null}
@@ -38,7 +38,7 @@ export function PostEditPopup({ post: section, topics, actions, onClose, onSaved
         {section.status === 'ready' && canEdit(post) ? (
           <PostForm post={post} topics={topics} labelledBy={EDIT_TITLE_ID} saving={actions.pending[`edit:${post.postId}`] === true} onSend={actions.edit} onSaved={onSaved} onCancel={onClose} onUpload={actions.upload} />
         ) : null}
-      </div>
+      </Reveal>
     </ModalFrame>
   );
 }
