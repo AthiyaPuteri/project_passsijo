@@ -172,7 +172,9 @@ describeOracle('Slice C1 account experience on Oracle', () => {
       expect(all).toHaveLength(1);
       expect(all[0].items.map((i) => [i.instrumentId, i.sortOrder])).toEqual([[BNSA, 1], [BMDK, 2]]);
       for (const item of all[0].items) {
-        if (item.quote) expect(item.quote).toEqual(expect.objectContaining({ lastPrice: expect.stringMatching(/^\d+\.\d{2}$/), isStale: expect.any(Boolean) }));
+        if (!item.quote) continue;
+        expect(item.quote).toEqual(expect.objectContaining({ lastPrice: expect.stringMatching(/^\d+\.\d{2}$/), isStale: expect.any(Boolean) }));
+        expect(item.quote.tradingStatus).toBe((await api.get(`/api/v1/instruments/${item.instrumentId}/quote`).expect(200)).body.tradingStatus);
       }
 
       await api.delete(`${base}/${BNSA}`).expect(204);

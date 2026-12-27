@@ -497,7 +497,7 @@ components:
         lastPrice: { type: string, examples: ['5025.00'] }
         bidPrice: { type: [string, 'null'] }
         askPrice: { type: [string, 'null'] }
-        tradingStatus: { type: string, enum: [TRADING, HALTED, SUSPENDED, CLOSED] }
+        tradingStatus: { type: string, enum: [TRADING, HALTED, SUSPENDED, CLOSED], description: 'Status at `asOf`. CLOSED outside the hours in which the market takes orders.' }
         sourceSequence: { type: [integer, 'null'] }
         dataMode: { type: string, examples: [SYNTHETIC] }
         datasetName: { type: string }

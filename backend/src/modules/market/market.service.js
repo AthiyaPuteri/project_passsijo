@@ -12,6 +12,7 @@ import { badRequest, notFound, serviceUnavailable } from '../../shared/errors.js
 import { minorToMoney, moneyToMinor } from '../../shared/money.js';
 import { toOffset } from '../../shared/pagination.js';
 import { jakartaDate, toDbTimestamp } from '../../shared/time.js';
+import { loadTradingStatus } from './tradingStatus.js';
 
 const DEFAULT_BAR_DAYS = 30;
 const MAX_BAR_DAYS = 366;
@@ -114,6 +115,7 @@ export function createMarketService({ db, repository, clock, marketConfig }) {
         const quote = await repository.findLatestQuote(connection, { instrumentId, datasetId: marketConfig.datasetId });
         if (!quote) throw notFound('QUOTE_NOT_FOUND', 'No price is available for this instrument yet.');
         const policy = await repository.findActiveSimulationPolicy(connection);
+        const statusNow = await loadTradingStatus(connection, { marketRepository: repository, venueId: marketConfig.venueId, now });
 
         const ageSeconds = Math.max(0, Math.floor((now.getTime() - new Date(quote.observedAt).getTime()) / 1000));
         // Without an active policy we cannot judge freshness, so we play safe and call it stale.
@@ -122,6 +124,7 @@ export function createMarketService({ db, repository, clock, marketConfig }) {
           instrumentId: instrument.instrumentId,
           symbol: instrument.symbol,
           ...quote,
+          tradingStatus: statusNow(quote.tradingStatus),
           synthetic: quote.dataMode === 'SYNTHETIC',
           ageSeconds,
           isStale,
