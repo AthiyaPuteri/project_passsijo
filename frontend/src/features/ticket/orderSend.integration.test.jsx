@@ -374,6 +374,52 @@ describe('a price that is too old while the market is open', () => {
   });
 });
 
+describe('a price that is old because prices stand still (before the opening, the break, before the close)', () => {
+  const OLD = 'Harga terakhir sudah lama, jadi perbarui dulu sebelum mengirim';
+  const oldPrice = http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ ...quotes[0], isStale: true }));
+  /** The break until 06:30, then a session. */
+  const day = (time) => HttpResponse.json({
+    asOf: `2026-12-10T${time}Z`,
+    phases: [['05:00:00', '06:30:00', false], ['06:30:00', '08:50:00', true]].map(([start, end, allowsMatching]) => ({ startsAt: `2026-12-10T${start}Z`, endsAt: `2026-12-10T${end}Z`, allowsMatching })),
+  });
+
+  it('does not hold the order back', async () => {
+    server.use(oldPrice, http.get('*/api/v1/market/sessions/today', () => day('05:30:00')));
+    const { dialog } = await send();
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(within(dialog).queryByText(OLD)).not.toBeInTheDocument();
+  });
+
+  it('holds it back again once prices move, also in a review that stayed open', async () => {
+    let answer;
+    server.use(oldPrice, http.get('*/api/v1/market/sessions/today', async () => {
+      await new Promise((resolve) => { answer = resolve; });
+      return day('06:29:58.500');
+    }));
+    const { dialog } = await review();
+    expect(await within(dialog).findByText(OLD)).toBeInTheDocument(); // the hours are not known yet
+    answer();
+    expect(await within(dialog).findByRole('checkbox', { name: /^Saya setuju/ })).toBeInTheDocument();
+    expect(await within(dialog).findByText(OLD, {}, { timeout: 4000 })).toBeInTheDocument(); // 06:30: the session started
+    expect(within(dialog).queryByRole('button', { name: 'Kirim order beli' })).not.toBeInTheDocument();
+  });
+
+  it('hours that could not be read hold it back; refreshing reads them again', async () => {
+    let asked = 0;
+    server.use(oldPrice, http.get('*/api/v1/market/sessions/today', () => (asked++ === 0 ? HttpResponse.json({ error: { code: 'CALENDAR_NOT_AVAILABLE', message: 'raw', details: [], requestId: 'r-1' } }, { status: 503 }) : day('05:30:00'))));
+    const { dialog, user } = await review();
+    expect(await within(dialog).findByText(OLD)).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Perbarui harga' }));
+    expect(await within(dialog).findByRole('checkbox', { name: /^Saya setuju/ })).toBeInTheDocument();
+  });
+
+  it('a price that is not old never asks for the hours', async () => {
+    const { dialog } = await review();
+    await within(dialog).findByRole('checkbox', { name: /^Saya setuju/ });
+    expect(requests.filter((r) => r.path === '/market/sessions/today')).toEqual([]);
+  });
+});
+
 it('hidden balances: the buying power is hidden in the ticket and the review, the terms of the order are not', async () => {
   usePreferencesStore.getState().setPreferences({ maskBalances: true });
   try {

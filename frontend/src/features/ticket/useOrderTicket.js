@@ -158,7 +158,7 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
       lots: evaluation.lots.lots,
       funds: funds.status === 'ready' && funds.stale !== true ? { kind: funds.kind, value: funds.value } : null, // an older answer kept after a failed refresh is not a figure a review may show
       lastPrice: quote ? quote.lastPrice : null,
-      isPriceOld: quote?.isStale === true,
+      isPriceOld: quote?.isStale === true && !detail.quote.standsStill,
       account: detail.account,
       estimate,
       language,

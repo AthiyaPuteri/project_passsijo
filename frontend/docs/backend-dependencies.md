@@ -325,7 +325,7 @@ Batch 10a hanya visual. **Batch 10b** menghubungkan Pasar dan Detail Saham ke da
 | MKT-08 | Pencarian saham | tidak ada parameter pencarian di `GET /instruments` | CONTRACT PENDING | Kotak pencarian tidak digambar. Tidak ada parameter `search`/`q`, tidak ada filter lokal satu halaman, tidak ada pemuatan seluruh katalog. Perlu parameter pencarian server-side di kontrak. |
 | MKT-09 | Paging daftar | `page`, `pageSize` pada MKT-01 | CONNECTED (MSW) | Halaman ada di alamat (`?page=N`, tidak valid → 1). Jumlah halaman = ceil(`total`/`pageSize`) dari server. Halaman di luar jangkauan ≠ katalog kosong (`total` 0). Respons halaman lama dibatalkan/diabaikan. |
 | MKT-10 | Kartu indeks | `GET /api/v1/market/indices` | CONNECTED (MSW) | Jumlah kartu = jumlah indeks dari server (mock hanya SIMCOMP; SIMBANK/SIM30 prototipe tidak ada). Hanya level terbaru, tanpa riwayat. |
-| MKT-11 | Status sesi pasar | `GET /api/v1/market/sessions/today` | NOT USED | Badge sesi memakai `tradingStatus` quote, yang sejak 2026-12-27 dihitung backend dari fase bursa saat ini (`CLOSED` di luar jam terima order). Endpoint ini belum dibaca. |
+| MKT-11 | Status sesi pasar | `GET /api/v1/market/sessions/today` | CONNECTED | Dibaca di Detail saham hanya saat harga terakhir sudah lama: harga lama menahan order selama harga bergerak, tidak di fase tanpa pencocokan (sebelum buka, istirahat, sebelum tutup). Badge sesi memakai `tradingStatus` quote, yang sejak 2026-12-27 dihitung backend dari fase bursa saat ini (`CLOSED` di luar jam terima order). |
 | MKT-12 | Pantauan saya / bintang / ticker Pantauan | `GET /api/v1/watchlists` (daftar milik pengguna BESERTA item dan quote terbaru tiap item). Koreksi: `GET /watchlists/{id}/items` yang tertulis pada versi dokumen 10a TIDAK ada di OpenAPI; endpoint item hanya `POST` dan `DELETE`. | CONNECTED (10d, MSW, hanya baca) | Ticker di layout dan bintang di Pasar membaca SATU request ini. Detail di MKT-22. |
 | MKT-13 | Posisi Anda di Detail Saham | `GET /api/v1/accounts/{accountId}/positions?paperRunId`, `GET /api/v1/accounts/{accountId}/performance?paperRunId` | CONNECTED (MSW) | Memakai `totalQuantity`, `sellableQuantity`, `averageCost` (positions) dan `unrealizedProfitLoss` per holding (performance). Akun/run dari `GET /accounts` + workspace store; tanpa akun/run tidak ada request privat. Tombol Jual nonaktif. |
 | MKT-14 | Tiket order | endpoint order | DEFERRED ke Batch 13+ | Panel hanya placeholder tanpa input. |
@@ -737,7 +737,6 @@ Semua baris di bawah ini sebelumnya "Belum tersedia" atau hanya baca. Mock (MSW)
 | CUS-03 | Mengatur ulang sandi. `/forgot-password` menjelaskan langkah yang bisa dilakukan sekarang. | Endpoint di backend |
 | CUS-04 | Masuk lewat BIONS, akun asli dan pindah mode | Keputusan dan backend |
 | Staf | Memberi peran dan membuat akun staf | Endpoint di backend. Sekarang lewat perintah `npm run staff:create`. |
-| MKT-11 | `GET /market/sessions/today` tidak dibaca | Tidak dibutuhkan: lencana sesi memakai `tradingStatus` pada kuotasi |
 
 #### d. Sudah dibangun, dimatikan, belum dicoba ke backend nyata
 

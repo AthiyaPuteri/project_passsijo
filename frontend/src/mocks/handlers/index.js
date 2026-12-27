@@ -35,6 +35,7 @@ import { watchlistHandlers } from './watchlists.js';
  *   /instruments, /instruments/{id}, /instruments/{id}/quote, /instruments/{id}/bars
  *   /orders, /orders/{id}, /orders/estimate, POST /orders, /requests/{key}
  *   /accounts/{id}/positions, /accounts/{id}/cash, /accounts/{id}/performance
+ *   /market/sessions/today   (Detail saham, while the last price is old)
  *   /market/indices, /research, /feed   (Batch 9b: what the customer Beranda reads)
  *   /me/profile, /profiles/{handle}, /profiles/{handle}/posts, /followers, /following, and what a customer changes there   (handlers/community.js)
  *   GET /watchlists   (Batch 10d: the Pantauan strip)
