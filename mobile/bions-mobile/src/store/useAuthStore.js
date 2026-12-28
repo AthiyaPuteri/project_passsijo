@@ -21,8 +21,11 @@ let hydrationError = null;
 
 const signedOut = { status: 'signedOut', user: null, accessToken: null, refreshToken: null, restoreError: null };
 
-/** Jawaban /auth/refresh yang berarti sesi itu memang sudah tidak berlaku di server. */
-const isRefused = (error) => [400, 401, 403].includes(error?.status);
+/**
+ * Jawaban /auth/refresh yang berarti sesi itu memang sudah tidak berlaku di server. Tanpa kode dari server BIONS (mis. 403
+ * dari penyaring di depannya) itu gangguan, bukan penolakan.
+ */
+const isRefused = (error) => [400, 401, 403].includes(error?.status) && error.code !== 'UNKNOWN_ERROR';
 
 /**
  * Akhiri sesi lama di server setelah HP keluar. Bila access token sudah kedaluwarsa, sesi lama di-refresh
@@ -86,6 +89,7 @@ export const useAuthStore = create(persist(immer((set, get) => {
     await dropLocalSession(notice);
   }
 
+  /** Pengguna diambil dari jawaban masuk itu sendiri: GET /me di sini hanya mengulang isi yang sama. */
   async function startSession(tokens) {
     generation += 1;
     try {
@@ -116,7 +120,8 @@ export const useAuthStore = create(persist(immer((set, get) => {
     try {
       tokens = await rotation;
     } catch (error) {
-      // Ditolak server: sesi selesai. Jaringan/503: token disimpan untuk dicoba lagi.
+      // Ditolak server: sesi selesai. Jaringan/503: token disimpan untuk dicoba lagi. Bila ternyata hanya jawabannya yang
+      // hilang, server menolak token lama itu dan mengakhiri sesinya; mengeluarkan pengguna lebih dulu tidak lebih aman.
       if (isRefused(error) && startedAt === generation) await endSession();
       throw error;
     } finally {

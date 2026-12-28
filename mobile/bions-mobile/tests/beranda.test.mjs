@@ -41,7 +41,7 @@ test('orders helpers: lots, status labels', () => {
   assert.equal(formatLots(800), '8 lot');
   assert.equal(formatLots(150), '150 lembar');
   assert.equal(orderStatusInfo('PARTIALLY_FILLED').label, 'Terisi sebagian');
-  assert.equal(orderStatusInfo('SOMETHING_NEW').label, 'SOMETHING_NEW');
+  assert.deepEqual(orderStatusInfo('SOMETHING_NEW'), { ...orderStatusInfo('UNKNOWN'), label: 'Status belum dikenal' });
 });
 
 test('WIB formatting', () => {

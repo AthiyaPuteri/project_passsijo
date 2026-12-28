@@ -1,5 +1,6 @@
 /** Endpoint order sesuai backend/docs/openapi.yaml di repo utama (wolfdroid/project_passsijo, main). */
 import { request } from './apiClient';
+import { requireList, requireReply } from './requireReply';
 
 /**
  * @typedef {{ orderId: number, symbol: string, side: 'BUY'|'SELL', quantity: number, limitPrice: string,
@@ -20,13 +21,13 @@ export async function listOrders({ accountId, paperRunId, group = null, page = 1
   const query = new URLSearchParams({ accountId: String(accountId), page: String(page), pageSize: String(pageSize) });
   if (paperRunId != null) query.set('paperRunId', String(paperRunId));
   if (group) query.set('group', group);
-  const body = await request(`/orders?${query.toString()}`, { signal });
+  const body = requireList(await request(`/orders?${query.toString()}`, { signal }));
   return {
-    data: body?.data ?? [],
-    total: body?.total ?? 0,
-    page: body?.page ?? page,
-    pageSize: body?.pageSize ?? pageSize,
-    counts: body?.counts ?? null,
+    data: body.data,
+    total: body.total ?? 0,
+    page: body.page ?? page,
+    pageSize: body.pageSize ?? pageSize,
+    counts: body.counts ?? null,
   };
 }
 
@@ -121,14 +122,20 @@ export function placeOrder(order, idempotencyKey, signal) {
 }
 
 /**
- * Hasil permintaan sebelumnya (GET /requests/{key}). 404 REQUEST_NOT_FOUND berarti belum ada hasil.
+ * Hasil permintaan sebelumnya (GET /requests/{key}). 404 REQUEST_NOT_FOUND berarti belum ada hasil. Jawaban untuk key atau
+ * operasi lain dianggap tidak terbaca (INVALID_RESPONSE), bukan hasil permintaan ini.
  *
  * @param {string} idempotencyKey
  * @param {'PLACE_ORDER'|'CANCEL_ORDER'|'TOP_UP'|'WITHDRAW'} operation
  * @param {AbortSignal} [signal]
- * @returns {Promise<{ outcome: 'COMPLETED'|'REJECTED', httpStatus: number, response: any, completedAt: string }>}
+ * @returns {Promise<{ operation: string, idempotencyKey: string, outcome: 'COMPLETED'|'REJECTED', httpStatus: number, response: any,
+ *   completedAt: string }>}
  */
-export function getRequestOutcome(idempotencyKey, operation, signal) {
+export async function getRequestOutcome(idempotencyKey, operation, signal) {
   const query = new URLSearchParams({ operation });
-  return request(`/requests/${encodeURIComponent(idempotencyKey)}?${query.toString()}`, { signal });
+  const receipt = await request(`/requests/${encodeURIComponent(idempotencyKey)}?${query.toString()}`, { signal });
+  return requireReply(
+    receipt,
+    (value) => value?.operation === operation && value.idempotencyKey?.toLowerCase() === idempotencyKey.toLowerCase(),
+  );
 }

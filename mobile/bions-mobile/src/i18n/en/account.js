@@ -97,6 +97,7 @@ export const accountTexts = {
   settingsDevices: 'Trusted devices',
   settingsDevicesLine: (n) => (n > 1 ? `${n} devices, including this one` : 'Only this device'),
   settingsDevicesError: 'The list of devices could not be loaded',
+  settingsPassword: 'Change password',
   settingsPrivacy: 'Privacy',
   settingsConsentsSub: 'Terms of service and information emails',
   settingsSaveFailed: 'Not saved',
@@ -128,6 +129,16 @@ export const accountTexts = {
   deviceRemoveBody: (name) => `${name} will be signed out and can not sign in again with its device key`,
   deviceRemoved: 'Device removed',
 
+  passwordIntro: 'All other devices will be signed out',
+  passwordCurrent: 'Current password',
+  passwordCurrentRequired: 'Enter your current password',
+  passwordNew: 'New password',
+  passwordSame: 'Choose a password that differs from the current one',
+  passwordChanged: 'Password changed',
+  passwordChangedBody: 'Other devices must sign in again',
+  passwordFailed: 'The password was not changed',
+  passwordUncertainBody: 'Try again. If the current password is refused, the new one already works.',
+
   consentIntro:
     'You can change the optional choices at any time',
   consentTitles: {
@@ -135,11 +146,10 @@ export const accountTexts = {
     MARKETING_COMMUNICATIONS: 'Research summary and information emails',
     OPTIONAL_ANALYTICS: 'Usage analytics',
   },
-  consentHelp: {
-    TERMS_ACCEPTANCE: 'The rules for using the BIONS simulation',
-    MARKETING_COMMUNICATIONS: 'The latest research and BIONS news by email',
-    OPTIONAL_ANALYTICS: 'Help us understand which features are used. No balance data.',
-  },
+  legalTitles: { terms: 'Terms of service', privacy: 'Privacy policy' },
+  legalErrorTitle: 'This text could not be loaded',
+  legalMissingTitle: 'No text yet',
+  legalMissingBody: 'The terms of service are not published yet, so they cannot be accepted. Please try again later.',
   consentRequired: 'Required',
   consentOptional: 'Optional',
   consentVersion: (n, date) => `Version ${n}, published ${date}`,

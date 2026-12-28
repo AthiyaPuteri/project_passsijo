@@ -1,5 +1,6 @@
 import * as accountService from '../services/accountService';
 import * as documentService from '../services/documentService';
+import * as legalService from '../services/legalService';
 import * as meService from '../services/meService';
 import * as supportService from '../services/supportService';
 import { useRequest } from './useRequest';
@@ -67,4 +68,9 @@ export function useDevices(reloadKey) {
 /** Kebijakan dan persetujuan saya (Persetujuan dan privasi, onboarding A3). */
 export function useConsents(reloadKey) {
   return useRequest((signal) => meService.getConsents(signal), 'me:consents', { reloadKey });
+}
+
+/** Teks yang berlaku untuk syarat, privasi, dan persetujuan opsional; `data.version` null bila belum ada. */
+export function useLegalText(reloadKey) {
+  return useRequest((signal) => legalService.getLegalText(signal), 'legal', { reloadKey });
 }

@@ -4,7 +4,7 @@ import { texts } from '../../i18n/texts';
 import { useUiStore } from '../../store/useUiStore';
 import { radius, space, useTheme } from '../../theme';
 import { formatTimeWib } from '../../utils/datetime';
-import { formatPrice, formatRupiah } from '../../utils/money';
+import { formatPrice, formatRupiah, HIDDEN_MONEY } from '../../utils/money';
 import { fillProgress, formatLots, OPEN_STATUSES, orderValue } from '../../utils/orders';
 import AppText from '../atoms/AppText';
 import Icon from '../atoms/Icon';
@@ -21,15 +21,17 @@ import StockLogo from '../atoms/StockLogo';
  * @param {object} props
  * @param {import('../../services/orderService').OrderSummary & { queuedAt?: string|null, terminalReasonCode?: string|null }} props.order
  * @param {(order: any) => void} props.onPress
+ * @param {boolean} [props.hidden=false] Nilai order disembunyikan bersama saldo, juga dari label pembaca layar.
  * @returns {JSX.Element}
  */
-function OrderRow({ order, onPress }) {
+function OrderRow({ order, onPress, hidden = false }) {
   const { colors, ripple, styles } = useTheme(makeStyles);
   const isCompact = useUiStore((s) => s.prefs.compactRows);
   const isOpen = OPEN_STATUSES.includes(order.status);
   const sideLabel = texts.orderSide(order.side);
   const line = texts.orderLine(formatLots(order.quantity), formatPrice(order.limitPrice) ?? texts.notAvailable);
   const value = formatRupiah(orderValue(order.limitPrice, order.quantity));
+  const spokenValue = value && hidden ? texts.balanceHidden : value;
   const sentIso = order.submittedAt ?? order.queuedAt ?? null;
   const time = sentIso ? formatTimeWib(sentIso) : '';
   const progress = fillProgress(order.quantity, order.filledQuantity);
@@ -42,7 +44,7 @@ function OrderRow({ order, onPress }) {
       android_ripple={ripple}
       onPress={() => onPress(order)}
       accessibilityRole="button"
-      accessibilityLabel={[`${sideLabel} ${order.symbol}`, line, value, filled, reason, time].filter(Boolean).join(', ')}
+      accessibilityLabel={[`${sideLabel} ${order.symbol}`, line, spokenValue, filled, reason, time].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.card, isCompact && styles.compact, pressed && styles.pressed]}
     >
       <View style={styles.main}>
@@ -54,7 +56,7 @@ function OrderRow({ order, onPress }) {
             </AppText>
           </View>
           {value ? (
-            <AppText color={mainColor}>{value}</AppText>
+            <AppText color={mainColor}>{hidden ? HIDDEN_MONEY : value}</AppText>
           ) : null}
         </View>
         <AppText variant="small" color={colors.ink3}>

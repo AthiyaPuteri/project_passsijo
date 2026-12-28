@@ -12,7 +12,8 @@ import { useHardwareBack } from '../hooks/useHardwareBack';
 import { texts } from '../i18n/texts';
 import { leaveFlow } from '../navigation/leaveFlow';
 import { refreshAfter } from '../query/queryClient';
-import { confirmTransfer, submitTransfer } from '../services/transferSubmission';
+import { classifySendError } from '../services/orderSubmission';
+import { confirmTransfer, letGoTransfer, submitTransfer } from '../services/transferSubmission';
 import { useAccountStore } from '../store/useAccountStore';
 import { cardMargin, space, useTheme } from '../theme';
 import { formatTimeWib } from '../utils/datetime';
@@ -22,7 +23,7 @@ import { formatRupiah } from '../utils/money';
 /** Pemeriksaan otomatis GET /requests/{key}: tiap 5 detik, paling lama 2 menit, lalu manual (sama dengan order). */
 const POLL_MS = 5000;
 const POLL_LIMIT = 24;
-/** Tombol kirim ulang (key sama) baru muncul setelah beberapa kali server belum punya hasil. */
+/** Kirim ulang (key sama) dan lepaskan catatan baru muncul setelah beberapa kali server belum punya hasil. */
 const RESEND_AFTER = 3;
 
 /**
@@ -44,7 +45,7 @@ export default function FundsResultScreen({ navigation, route }) {
   });
   const [misses, setMisses] = useState(0);
   const [isBusy, setBusy] = useState(false);
-  const isChecking = useRef(false);
+  const running = useRef(null);
   const accountId = useAccountStore((s) => s.activeAccountId);
   const runNumber = useAccountStore((s) => s.activeRunNumber);
   const accountLabel = useAccountStore((s) => s.accountLabel);
@@ -65,17 +66,23 @@ export default function FundsResultScreen({ navigation, route }) {
     return true;
   }, []);
 
-  const check = useCallback(async () => {
-    if (isChecking.current || !pending.idempotencyKey) return;
-    isChecking.current = true;
+  /** Memeriksa, mengirim ulang, dan melepas catatan bergantian: catatan tidak dilepas selama kiriman ulang masih berjalan. */
+  const oneAtATime = useCallback((work) => {
+    if (running.current) return;
     setBusy(true);
-    try {
-      if (!apply(await confirmTransfer(pending))) setMisses((count) => count + 1);
-    } finally {
-      isChecking.current = false;
+    running.current = work().finally(() => {
+      running.current = null;
       setBusy(false);
-    }
-  }, [pending, apply]);
+    });
+  }, []);
+
+  const check = useCallback(
+    () =>
+      oneAtATime(async () => {
+        if (!apply(await confirmTransfer(pending))) setMisses((count) => count + 1);
+      }),
+    [pending, apply, oneAtATime],
+  );
 
   useEffect(() => {
     if (!canConfirm || misses >= POLL_LIMIT) return undefined;
@@ -88,15 +95,18 @@ export default function FundsResultScreen({ navigation, route }) {
   }, [state.result, state.error, reloadAccount]);
 
   /** Kirim ulang niat yang SAMA: key tersimpan dipakai lagi, jadi tidak ada transfer ganda. */
-  const resend = async () => {
-    setBusy(true);
-    try {
-      const outcome = await submitTransfer({ transfer: pending.transfer, userId: pending.userId });
-      if (outcome.kind === 'retryable') Alert.alert(texts.transferSendFailedTitle, transferErrorMessage(outcome.error));
-      else if (!apply(outcome)) setMisses(0);
-    } finally {
-      setBusy(false);
-    }
+  const resend = () =>
+    oneAtATime(async () => {
+      const outcome = await submitTransfer(pending);
+      if (apply(outcome)) return;
+      if (classifySendError(outcome.error) === 'retryable') showStillUnsure(outcome.error);
+      else setMisses(0);
+    });
+
+  /** Kiriman ulang atau pemeriksaan ini gagal; transfer yang pertama tetap belum pasti dan tetap diperiksa. */
+  const showStillUnsure = (error) => {
+    Alert.alert(texts.confirmingBadge, transferErrorMessage(error));
+    setMisses((count) => count + 1);
   };
 
   const direction = pending.transfer.direction === 'WITHDRAW' ? 'WITHDRAW' : 'TOP_UP';
@@ -112,6 +122,19 @@ export default function FundsResultScreen({ navigation, route }) {
       : navigation.popTo('Funds', { direction });
   useHardwareBack(backToFunds);
   const toPortfolio = () => navigation.popTo('Main', { screen: 'Invest', params: { tab: 'portfolio' } });
+  const letGo = async () => {
+    await running.current; // pemeriksaan otomatis tetap berjalan selama dialog terbuka; jawaban pengguna tidak boleh hilang
+    oneAtATime(async () => {
+      const outcome = await letGoTransfer(pending);
+      if (outcome.kind === 'released') backToFunds();
+      else if (!apply(outcome)) showStillUnsure(outcome.error);
+    });
+  };
+  const askLetGo = () =>
+    Alert.alert(texts.letGoTransferTitle, texts.letGoTransferBody, [
+      { text: texts.cancel, style: 'cancel' },
+      { text: texts.letGo, style: 'destructive', onPress: letGo },
+    ]);
 
   let hero;
   let actions;
@@ -163,7 +186,10 @@ export default function FundsResultScreen({ navigation, route }) {
       <>
         <Button variant="secondary" title={texts.checkNow} onPress={check} loading={isBusy} />
         {misses >= RESEND_AFTER ? (
-          <Button variant="link" title={texts.resendSame} onPress={resend} disabled={isBusy} />
+          <>
+            <Button variant="link" title={texts.resendSame} onPress={resend} disabled={isBusy} />
+            <Button variant="link" title={texts.letGo} onPress={askLetGo} disabled={isBusy} />
+          </>
         ) : null}
       </>
     );

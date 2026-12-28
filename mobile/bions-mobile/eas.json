@@ -1,5 +1,6 @@
 {
   "cli": {
+    "version": "28.5.0",
     "appVersionSource": "remote"
   },
   "build": {
@@ -7,6 +8,9 @@
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
+      "env": {
+        "APP_VARIANT": "development"
+      },
       "android": {
         "buildType": "apk"
       }
@@ -14,8 +18,19 @@
     "preview": {
       "distribution": "internal",
       "environment": "preview",
+      "env": {
+        "APP_VARIANT": "test",
+        "EXPO_PUBLIC_BACKEND": "api"
+      },
       "android": {
         "buildType": "apk"
+      }
+    },
+    "preview-firebase": {
+      "extends": "preview",
+      "env": {
+        "APP_VARIANT": "firebase",
+        "EXPO_PUBLIC_BACKEND": "firebase"
       }
     },
     "production": {

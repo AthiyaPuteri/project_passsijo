@@ -34,6 +34,7 @@ export const errorTexts = {
 
   errors: {
     INVALID_CREDENTIALS: 'The username or password is wrong',
+    CURRENT_PASSWORD_WRONG: 'The current password is wrong',
     CODE_INVALID: 'The code is wrong',
     CODE_EXPIRED: 'The code has expired. Please sign in again.',
     TOO_MANY_ATTEMPTS: 'Too many attempts. Please sign in again.',

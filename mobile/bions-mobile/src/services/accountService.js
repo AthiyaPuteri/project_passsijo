@@ -1,5 +1,6 @@
 /** Endpoint akun dan saldo sesuai backend/docs/openapi.yaml (0.11.0). */
 import { request } from './apiClient';
+import { requireList } from './requireReply';
 
 /**
  * @typedef {{ paperRunId: number, runNumber: number, startedAt: string }} ActiveRun
@@ -18,8 +19,7 @@ import { request } from './apiClient';
 
 /** @returns {Promise<Account[]>} Akun milik pengguna. Run aktif ada di `activeRun`. */
 export async function getAccounts(signal) {
-  const body = await request('/accounts', { signal });
-  return body?.data ?? [];
+  return requireList(await request('/accounts', { signal })).data;
 }
 
 /**
@@ -52,6 +52,5 @@ export function getPerformance(accountId, signal) {
 
 /** @returns {Promise<Position[]>} Posisi di run aktif. */
 export async function getPositions(accountId, signal) {
-  const body = await request(`/accounts/${accountId}/positions`, { signal });
-  return body?.data ?? [];
+  return requireList(await request(`/accounts/${accountId}/positions`, { signal })).data;
 }

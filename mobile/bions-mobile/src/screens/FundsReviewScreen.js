@@ -40,13 +40,15 @@ export default function FundsReviewScreen({ navigation, route }) {
   const userId = useAuthStore((s) => s.user?.userId ?? null);
   const reloadKey = useFocusReload();
   const cash = useCash(accountId, reloadKey);
-  const [isAgreed, setAgreed] = useState(false);
+  /** Run yang disetujui: bila run berganti, persetujuannya gugur dan harus dicentang lagi. */
+  const [agreedRunId, setAgreedRunId] = useState(null);
 
   const canSend = accountId != null && paperRunId != null && userId != null;
+  const isAgreed = canSend && agreedRunId === paperRunId;
   const transfer = { accountId, paperRunId, direction, amount };
   const { confirm, isSubmitting, error: sendError } = useGuardedSubmit({
     navigation,
-    isReady: canSend && isAgreed,
+    isReady: isAgreed,
     owner: { userId, accountId, paperRunId },
     change: 'transfer',
     submit: () => submitTransfer({ transfer, userId }),
@@ -78,7 +80,7 @@ export default function FundsReviewScreen({ navigation, route }) {
             title={texts.transferSend(direction)}
             loading={isSubmitting}
             loadingTitle={texts.sending}
-            disabled={!canSend || !isAgreed}
+            disabled={!isAgreed}
             onPress={confirm}
           />
           <Button
@@ -117,7 +119,7 @@ export default function FundsReviewScreen({ navigation, route }) {
         <AgreeRow
           label={texts.agreeTransfer(direction, formatRupiah(amount))}
           checked={isAgreed}
-          onChange={setAgreed}
+          onChange={(next) => setAgreedRunId(next ? paperRunId : null)}
           disabled={!canSend || isSubmitting}
         />
       </View>

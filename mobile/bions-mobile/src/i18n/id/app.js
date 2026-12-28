@@ -30,6 +30,8 @@ export const texts = {
   cancel: 'Batal',
   loading: 'Memeriksa sesi…',
   retry: 'Coba lagi',
+  screenBrokenTitle: 'Layar ini tidak bisa ditampilkan',
+  screenBrokenBody: 'Coba lagi membuka aplikasi dari awal',
   sessionRestoreFailed: 'Sesi Anda belum bisa dibuka',
 
   loginTitle: 'Masuk ke BIONS',
@@ -346,6 +348,10 @@ export const texts = {
   checkNow: 'Periksa status sekarang',
   resendSame: 'Kirim ulang permintaan yang sama',
   resendNote: 'Aman dikirim ulang: order tidak akan tercatat dua kali',
+  letGo: 'Lepaskan catatan',
+  letGoOrderTitle: 'Lepaskan catatan order ini?',
+  letGoOrderBody:
+    'Lihat dulu semua order Anda. Bila order ini ada di sana, jangan kirim lagi. Setelah dilepas, Anda bisa mengirim order lain.',
   viewOrder: 'Lihat detail order',
   backToStock: (symbol) => `Kembali ke ${symbol}`,
   pendingBannerTitle: 'Ada order yang hasilnya belum pasti',
@@ -556,6 +562,9 @@ export const texts = {
   transferBlockedTitle: 'Transfer sebelumnya belum pasti',
   transferBlockedBody: 'Pastikan dulu hasil transfer sebelumnya sebelum mengirim yang baru',
   transferResendNote: 'Aman dikirim ulang: dana tidak akan tercatat dua kali',
+  letGoTransferTitle: 'Lepaskan catatan transfer ini?',
+  letGoTransferBody:
+    'Lihat dulu Riwayat dana virtual. Bila transfer ini ada di sana, jangan kirim lagi. Setelah dilepas, Anda bisa mengisi jumlah lain.',
   runChangedNote: 'Run simulasi sudah berganti. Akun dimuat ulang; isi jumlah lagi sebelum mengirim.',
 
   // Riset (Tahap 16, frame L1, L2, H1).

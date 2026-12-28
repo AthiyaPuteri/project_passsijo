@@ -9,7 +9,8 @@
  */
 import * as Crypto from 'expo-crypto';
 import { cancelOrder, getRequestOutcome } from './orderService';
-import { classifySendError, isOrderReply, readStoredOutcome, requireReply } from './orderSubmission';
+import { classifySendError, isOrderReply, readStoredOutcome } from './orderSubmission';
+import { requireReply } from './requireReply';
 
 /** @type {Map<string, string>} niat batal → Idempotency-Key */
 const keys = new Map();

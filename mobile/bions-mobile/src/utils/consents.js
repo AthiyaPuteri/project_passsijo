@@ -1,3 +1,4 @@
+import { getLanguage } from '../i18n/language';
 import { sentences } from '../i18n/sentences';
 import { texts } from '../i18n/texts';
 
@@ -29,6 +30,20 @@ export function isRequired(consent) {
 export function consentAction(consent, on) {
   const wanted = consent.policyKind === 'CONSENT' ? (on ? 'GRANT' : 'REVOKE') : on ? 'ACCEPT' : 'DECLINE';
   return consent.allowedActions?.includes(wanted) ? wanted : null;
+}
+
+/**
+ * Teks yang berlaku untuk versi kebijakan ini, dalam bahasa app: isi persetujuannya, atau untuk syarat layanan kalimat
+ * pembukanya. Null bila belum ada teks untuk versi itu: yang tidak bisa dibaca tidak boleh disetujui.
+ * @param {import('../services/meService').Consent} consent
+ * @param {import('../services/legalService').LegalText|null} legal
+ */
+export function consentText(consent, legal) {
+  if (consent.policyKind === 'TERMS') {
+    return legal?.version === consent.version ? legal.terms[getLanguage()].intro : null;
+  }
+  const text = legal?.consents?.[consent.purposeCode];
+  return text?.version === consent.version ? text[getLanguage()] : null;
 }
 
 /** "Versi 3, terbit 1 Des 2026" + status bila perlu diputuskan ulang. */

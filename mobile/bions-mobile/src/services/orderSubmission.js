@@ -7,15 +7,17 @@
  * - Hasil belum pasti (timeout, jaringan putus, 5xx selain 503, 503 OUTCOME_UNCONFIRMED, atau jawaban sukses
  *   yang isinya tidak lengkap): key dan niat dipertahankan, lalu hasilnya dicek lewat GET /requests/{key}.
  *   Kirim ulang niat yang sama memakai key yang sama.
- * - Server sudah menjawab pasti (diterima dengan data order, atau ditolak 4xx): key dilepas. Percobaan
- *   berikutnya niat baru.
- * - 503 lain, 429, 403, SESSION_REFRESHED, dan OFFLINE_NOT_SENT tidak diproses server: key dipertahankan, pengguna boleh
- *   menekan lagi.
+ * - Kiriman PERTAMA yang dijawab pasti melepas key: diterima dengan data order, ditolak, atau tidak diproses
+ *   (401, 403, 429, 503 lain, offline). Percobaan berikutnya niat baru, jadi order lain tidak tertahan.
+ * - KIRIM ULANG (niatnya masih tersimpan, juga dari app yang tertutup): 401, 403, 429, 503, dan offline hanya berkata
+ *   tentang kiriman ulang itu. Kiriman sebelumnya mungkin sudah jadi, jadi key dipertahankan sampai server menjawab
+ *   niatnya sendiri, atau pengguna melepasnya (letGoOrder).
  */
 import * as Crypto from 'expo-crypto';
 import { ApiError } from './apiClient';
 import { getRequestOutcome, placeOrder } from './orderService';
 import { clearPendingOrder, loadPendingOrder, savePendingOrder } from './pendingOrderStorage';
+import { requireReply } from './requireReply';
 
 const ORDER_FIELDS = ['accountId', 'paperRunId', 'instrumentId', 'side', 'orderType', 'quantity', 'limitPrice', 'timeInForce'];
 const UNCERTAIN_CODES = [
@@ -26,6 +28,10 @@ const UNCERTAIN_CODES = [
   'OUTCOME_UNCONFIRMED',
 ];
 const RETRYABLE_STATUSES = [403, 429, 503];
+/** Server mencari key itu dulu sebelum menjawab dengan status ini, jadi jawabannya berlaku juga untuk kiriman sebelumnya. */
+const INTENT_STATUSES = [400, 404, 409, 422];
+/** Kecuali kode ini: jawaban tanpa kode bukan dari server BIONS, dan key yang sudah dipakai berarti kiriman pertama tercatat. */
+const NOT_ABOUT_INTENT = ['UNKNOWN_ERROR', 'IDEMPOTENCY_KEY_REUSED'];
 
 /** Dua body order sama persis (niat yang sama). */
 export function sameIntent(a, b) {
@@ -40,28 +46,34 @@ export function sameIntent(a, b) {
 export function classifySendError(error) {
   if (!(error instanceof ApiError)) return 'uncertain'; // mis. abort: request mungkin sudah sampai server
   if (UNCERTAIN_CODES.includes(error.code)) return 'uncertain';
+  if (error.status === 503 && error.code === 'UNKNOWN_ERROR') return 'uncertain'; // dari perantara, bukan server BIONS
   if (['SESSION_REFRESHED', 'OFFLINE_NOT_SENT'].includes(error.code) || RETRYABLE_STATUSES.includes(error.status)) return 'retryable';
   if (error.status >= 500 || error.status === 0) return 'uncertain';
   return 'rejected';
 }
 
+/**
+ * Nasib niat setelah kirimannya gagal. Dipakai order dan transfer (lihat "Aturan key" di atas).
+ *
+ * @template {{ idempotencyKey: string, userId: number }} T
+ * @param {object} input
+ * @param {any} input.error
+ * @param {T} input.pending
+ * @param {boolean} input.isResend Niat ini sudah pernah dikirim dan hasilnya belum pasti.
+ * @param {(pending: T) => Promise<void>} input.clear
+ * @returns {Promise<{ kind: 'uncertain', pending: T, error: any } | { kind: 'retryable'|'rejected', error: ApiError }>}
+ */
+export async function settleFailedSend({ error, pending, isResend, clear }) {
+  const kind = classifySendError(error);
+  const isAnswered = INTENT_STATUSES.includes(error?.status) && !NOT_ABOUT_INTENT.includes(error.code);
+  if (kind === 'uncertain' || (isResend && !isAnswered)) return { kind: 'uncertain', pending, error };
+  await clear(pending);
+  return { kind, error };
+}
+
 /** Jawaban sukses yang benar-benar berisi order (bukan body kosong atau terpotong). */
 export function isOrderReply(value) {
   return Number.isInteger(value?.orderId) && typeof value.status === 'string';
-}
-
-/**
- * Pastikan jawaban sukses berisi data yang diharapkan. Bila tidak, hasilnya belum pasti: server mungkin
- * sudah memprosesnya, jadi key tidak boleh dilepas.
- *
- * @template T
- * @param {T} value
- * @param {(value: any) => boolean} isExpected
- * @returns {T}
- */
-export function requireReply(value, isExpected) {
-  if (!isExpected(value)) throw new ApiError({ code: 'INVALID_RESPONSE' });
-  return value;
 }
 
 /**
@@ -105,6 +117,26 @@ export async function confirmOutcome(pending, signal) {
 }
 
 /**
+ * Lepas niat yang hasilnya belum pasti atas keputusan pengguna, setelah ia melihat daftarnya sendiri (seperti "Lepaskan
+ * catatan" di web). Server ditanya sekali lagi: niat dilepas hanya bila server menjawab belum punya hasilnya.
+ *
+ * @template {{ idempotencyKey: string, userId: number }} T
+ * @param {T} pending
+ * @param {(pending: T) => Promise<any>} confirm confirmOutcome atau confirmTransfer.
+ * @param {(pending: T) => Promise<void>} clear
+ * @returns {Promise<{ kind: 'released' } | any>} Selain 'released': jawaban `confirm`, dan niatnya tidak dilepas di sini.
+ */
+export async function letGo(pending, confirm, clear) {
+  const outcome = await confirm(pending);
+  if (outcome.kind !== 'pending' || outcome.error) return outcome;
+  await clear(pending);
+  return { kind: 'released' };
+}
+
+/** @param {import('./pendingOrderStorage').PendingOrder} pending */
+export const letGoOrder = (pending) => letGo(pending, confirmOutcome, clearPendingOrder);
+
+/**
  * Kirim satu niat order.
  *
  * @param {object} input
@@ -113,15 +145,16 @@ export async function confirmOutcome(pending, signal) {
  * @param {string} input.symbol
  * @param {string|null} input.name
  * @param {number} input.lotSize
+ * @param {string|null} [input.idempotencyKey] Key niat yang dikirim ulang, supaya tetap sama walau catatannya sudah hilang.
  * @returns {Promise<
  *   | { kind: 'accepted', order: any }
  *   | { kind: 'rejected', error: ApiError }
  *   | { kind: 'retryable', error: ApiError }
- *   | { kind: 'uncertain', pending: import('./pendingOrderStorage').PendingOrder }
+ *   | { kind: 'uncertain', pending: import('./pendingOrderStorage').PendingOrder, error: any }
  *   | { kind: 'blocked', pending: import('./pendingOrderStorage').PendingOrder }>}
  *   `blocked`: masih ada niat lain yang hasilnya belum pasti; pastikan dulu, jangan kirim order baru.
  */
-export async function submitOrder({ order, userId, symbol, name, lotSize }) {
+export async function submitOrder({ order, userId, symbol, name, lotSize, idempotencyKey = null }) {
   let pending = await loadPendingOrder(userId);
 
   if (pending && !sameIntent(pending.order, order)) {
@@ -130,10 +163,11 @@ export async function submitOrder({ order, userId, symbol, name, lotSize }) {
     pending = null;
   }
 
+  const usedKey = pending?.idempotencyKey ?? idempotencyKey;
   const now = new Date().toISOString();
   pending = pending
     ? { ...pending, sentAt: now }
-    : { idempotencyKey: Crypto.randomUUID(), userId, order, symbol, name, lotSize, savedAt: now, sentAt: now };
+    : { idempotencyKey: usedKey ?? Crypto.randomUUID(), userId, order, symbol, name, lotSize, savedAt: now, sentAt: now };
   await savePendingOrder(pending);
 
   try {
@@ -141,9 +175,6 @@ export async function submitOrder({ order, userId, symbol, name, lotSize }) {
     await clearPendingOrder(pending);
     return { kind: 'accepted', order: placed };
   } catch (error) {
-    const kind = classifySendError(error);
-    if (kind === 'uncertain') return { kind, pending };
-    if (kind === 'rejected') await clearPendingOrder(pending);
-    return { kind, error };
+    return settleFailedSend({ error, pending, isResend: usedKey != null, clear: clearPendingOrder });
   }
 }

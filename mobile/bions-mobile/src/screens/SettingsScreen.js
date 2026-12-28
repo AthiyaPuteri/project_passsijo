@@ -144,6 +144,12 @@ export default function SettingsScreen({ navigation }) {
             subtitle={deviceLine}
             onPress={() => navigation.navigate('Devices')}
           />
+          <Divider kind="inset" />
+          <MenuRow
+            icon="pencil-simple"
+            title={texts.settingsPassword}
+            onPress={() => navigation.navigate('ChangePassword')}
+          />
         </SectionCard>
 
         <SectionCard title={texts.settingsPrivacy}>

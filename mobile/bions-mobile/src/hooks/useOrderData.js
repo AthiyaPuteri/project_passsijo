@@ -2,6 +2,7 @@ import * as accountService from '../services/accountService';
 import * as instrumentService from '../services/instrumentService';
 import * as orderService from '../services/orderService';
 import { loadPendingOrder } from '../services/pendingOrderStorage';
+import { followRun } from '../store/useAccountStore';
 import { barForDate, jakartaDate } from '../utils/market';
 import { activePriceLimits } from '../utils/orderValidation';
 import { useRequest } from './useRequest';
@@ -12,7 +13,7 @@ import { useRequest } from './useRequest';
  * @param {number} reloadKey
  */
 export function useCash(accountId, reloadKey) {
-  return useRequest((signal) => accountService.getCash(accountId, signal), `cash:${accountId}`, {
+  return useRequest(async (signal) => followRun(await accountService.getCash(accountId, signal)), `cash:${accountId}`, {
     enabled: accountId != null,
     reloadKey,
   });

@@ -1,6 +1,6 @@
 # Firebase sebagai backend sementara (mode dev)
 
-`npx expo start` memakai proyek Firebase, bukan backend BIONS. Build produksi tetap memakai backend BIONS (`EXPO_PUBLIC_API_BASE_URL`).
+`npx expo start` memakai proyek Firebase, bukan backend BIONS. App yang dibangun memakai backend BIONS, kecuali profil `preview-firebase` ([BUILD.md](BUILD.md)).
 
 ## 1. Menyiapkan proyek Firebase (sekali saja)
 
@@ -55,7 +55,7 @@ Saklarnya di Pengaturan → "Notifikasi order di HP" (bawaan: mati). Harga dihit
 ## 5. Batasnya
 
 - Paket gratis tidak punya kode server. Saldo dan pemeriksaan order dihitung di HP, jadi pengguna yang paham teknis bisa mengubah saldo virtualnya sendiri. Cukup untuk dev, tidak untuk produksi.
-- Tidak ada kode verifikasi email, pemulihan password, moderator, atau petugas bantuan.
+- Tidak ada kode verifikasi email, pemulihan password, ganti sandi, moderator, atau petugas bantuan.
 - Dokumen dan laporan bulanan belum tersedia; riset contoh tidak punya PDF.
 - Asisten belajar hanya punya jawaban tetap untuk pertanyaan contoh, tanpa AI.
 - Gambar tidak bisa dilampirkan di postingan, karena penyimpanan file Firebase tidak dipakai.

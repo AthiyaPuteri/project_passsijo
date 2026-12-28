@@ -2,6 +2,7 @@ import * as accountService from '../services/accountService';
 import { getUnreadCount } from '../services/notificationService';
 import { listOrders } from '../services/orderService';
 import { getWatchlists } from '../services/watchlistService';
+import { followRun } from '../store/useAccountStore';
 import { useRequest } from './useRequest';
 
 /** Beranda menampilkan beberapa order terbaru; sisanya di tab Order. */
@@ -21,7 +22,7 @@ export function useBalance(accountId, reloadKey) {
         accountService.getCash(accountId, signal),
         accountService.getPerformance(accountId, signal),
       ]);
-      return { cash, performance };
+      return { cash: followRun(cash), performance };
     },
     `balance:${accountId}`,
     { enabled: accountId != null, reloadKey },

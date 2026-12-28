@@ -83,15 +83,16 @@ test('business rejection (409 stored by server) releases the key; next try gets 
   assert.notEqual(calls[1].key, k1);
 });
 
-test('503 / SESSION_REFRESHED are retryable and keep the key; no auto-retry of POST', async () => {
+test('503 / SESSION_REFRESHED are retryable and leave no note; no auto-retry of POST', async () => {
   fakeFetch(async () => respond(503, { error: { code: 'SERVICE_PAUSED' } }));
   const r = await submitOrder(intent);
   assert.equal(r.kind, 'retryable');
   assert.equal(calls.length, 1);
-  assert.notEqual(await loadPendingOrder(1), null);
+  assert.equal(await loadPendingOrder(1), null, 'nothing was made, so nothing may block the next order');
   assert.equal(classifySendError(new ApiError({ status: 401, code: 'SESSION_REFRESHED' })), 'retryable');
   assert.equal(classifySendError(new ApiError({ status: 500, code: 'INTERNAL' })), 'uncertain');
   assert.equal(classifySendError(new ApiError({ status: 503, code: 'OUTCOME_UNCONFIRMED' })), 'uncertain');
+  assert.equal(classifySendError(new ApiError({ status: 503, code: 'UNKNOWN_ERROR' })), 'uncertain', 'not from our server');
   assert.equal(classifySendError(new ApiError({ status: 201, code: 'INVALID_RESPONSE' })), 'uncertain');
   assert.equal(classifySendError(new ApiError({ status: 400, code: 'VALIDATION_FAILED' })), 'rejected');
 });
@@ -122,12 +123,18 @@ test('confirmOutcome: 404 pending, COMPLETED accepted, REJECTED rejected', async
   fakeFetch(async () => respond(404, { error: { code: 'REQUEST_NOT_FOUND' } }));
   assert.equal((await confirmOutcome(pending)).kind, 'pending');
   assert.match(calls[0].url, /\/requests\/k-1\?operation=PLACE_ORDER$/);
+  const receipt = { operation: 'PLACE_ORDER', idempotencyKey: 'k-1' };
   fakeFetch(async () =>
-    respond(200, { outcome: 'COMPLETED', httpStatus: 201, response: { orderId: 7, status: 'QUEUED' } }),
+    respond(200, { ...receipt, outcome: 'COMPLETED', httpStatus: 201, response: { orderId: 7, status: 'QUEUED' } }),
   );
   assert.deepEqual(await confirmOutcome(pending), { kind: 'accepted', order: { orderId: 7, status: 'QUEUED' } });
   fakeFetch(async () =>
-    respond(200, { outcome: 'REJECTED', httpStatus: 409, response: { error: { code: 'INSUFFICIENT_BUYING_POWER' } } }),
+    respond(200, {
+      ...receipt,
+      outcome: 'REJECTED',
+      httpStatus: 409,
+      response: { error: { code: 'INSUFFICIENT_BUYING_POWER' } },
+    }),
   );
   const rej = await confirmOutcome(pending);
   assert.equal(rej.kind, 'rejected');

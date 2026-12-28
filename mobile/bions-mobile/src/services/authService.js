@@ -52,6 +52,15 @@ export function logout(accessToken) {
 }
 
 /**
+ * Ganti sandi (204). Semua sesi lain milik pengguna berakhir; sesi ini tetap jalan. Sandi lama yang salah dijawab 403
+ * CURRENT_PASSWORD_WRONG, bukan 401, jadi tidak mengeluarkan pengguna.
+ * @param {{ currentPassword: string, newPassword: string }} input
+ */
+export function changePassword({ currentPassword, newPassword }, signal) {
+  return request('/auth/password', { method: 'POST', body: { currentPassword, newPassword }, signal });
+}
+
+/**
  * @param {string} [token] Bila diisi, dipakai langsung tanpa memicu refresh.
  * @returns {Promise<User>}
  */

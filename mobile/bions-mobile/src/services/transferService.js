@@ -1,5 +1,6 @@
 /** Dana virtual (GET/POST /accounts/{id}/transfers, backend/docs/openapi.yaml 0.12.0). Uang selalu string. */
 import { request } from './apiClient';
+import { requireList } from './requireReply';
 
 /**
  * @typedef {'TOP_UP'|'WITHDRAW'} TransferDirection
@@ -18,8 +19,7 @@ import { request } from './apiClient';
  */
 export async function listTransfers({ accountId, page = 1, pageSize = 5 }, signal) {
   const query = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
-  const body = await request(`/accounts/${accountId}/transfers?${query.toString()}`, { signal });
-  return body?.data ?? [];
+  return requireList(await request(`/accounts/${accountId}/transfers?${query.toString()}`, { signal })).data;
 }
 
 /**

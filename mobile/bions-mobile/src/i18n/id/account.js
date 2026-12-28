@@ -98,6 +98,7 @@ export const accountTexts = {
   settingsDevices: 'Perangkat tepercaya',
   settingsDevicesLine: (n) => (n > 1 ? `${n} perangkat, termasuk perangkat ini` : 'Hanya perangkat ini'),
   settingsDevicesError: 'Daftar perangkat tidak dapat dimuat',
+  settingsPassword: 'Ganti sandi',
   settingsPrivacy: 'Privasi',
   settingsConsentsSub: 'Syarat layanan dan email info',
   settingsSaveFailed: 'Belum tersimpan',
@@ -130,6 +131,17 @@ export const accountTexts = {
   deviceRemoveBody: (name) => `${name} akan keluar dan tidak bisa masuk lagi dengan kunci perangkatnya`,
   deviceRemoved: 'Perangkat dihapus',
 
+  // Ganti sandi.
+  passwordIntro: 'Semua perangkat lain akan keluar',
+  passwordCurrent: 'Sandi saat ini',
+  passwordCurrentRequired: 'Isi sandi saat ini',
+  passwordNew: 'Sandi baru',
+  passwordSame: 'Pakai sandi yang berbeda dari sandi saat ini',
+  passwordChanged: 'Sandi sudah diganti',
+  passwordChangedBody: 'Perangkat lain harus masuk lagi',
+  passwordFailed: 'Sandi belum diganti',
+  passwordUncertainBody: 'Coba lagi. Bila sandi saat ini ditolak, sandi baru sudah berlaku.',
+
   // Persetujuan.
   consentIntro:
     'Pilihan opsional bisa diubah kapan saja',
@@ -138,11 +150,10 @@ export const accountTexts = {
     MARKETING_COMMUNICATIONS: 'Email ringkasan riset dan info',
     OPTIONAL_ANALYTICS: 'Analitik penggunaan',
   },
-  consentHelp: {
-    TERMS_ACCEPTANCE: 'Aturan memakai simulasi BIONS',
-    MARKETING_COMMUNICATIONS: 'Riset terbaru dan info BIONS lewat email',
-    OPTIONAL_ANALYTICS: 'Bantu kami memahami fitur yang dipakai. Tanpa data saldo.',
-  },
+  legalTitles: { terms: 'Ketentuan layanan', privacy: 'Kebijakan privasi' },
+  legalErrorTitle: 'Teks ini tidak dapat dimuat',
+  legalMissingTitle: 'Teks belum tersedia',
+  legalMissingBody: 'Ketentuan layanan belum terbit, jadi belum bisa disetujui. Coba lagi nanti.',
   consentRequired: 'Wajib',
   consentOptional: 'Opsional',
   consentVersion: (n, date) => `Versi ${n}, terbit ${date}`,

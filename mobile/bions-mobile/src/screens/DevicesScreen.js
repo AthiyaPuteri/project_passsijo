@@ -25,7 +25,8 @@ import { errorMessage } from '../utils/errors';
 /**
  * Perangkat tepercaya (frame A9 "Keamanan"; tautan notifikasi /settings/devices). Hapus perangkat yang bukan
  * milik Anda: sesinya berakhir dan masuk dari perangkat itu ditolak. Perangkat ini
- * sendiri tidak punya tombol Hapus: untuk itu ada Keluar.
+ * sendiri tidak punya tombol Hapus: untuk itu ada Keluar. Di bawah daftar ada Ganti sandi, langkah berikutnya bila ada
+ * perangkat yang tidak dikenali.
  *
  * @returns {JSX.Element}
  */
@@ -94,7 +95,18 @@ export default function DevicesScreen({ navigation }) {
           </View>
         }
         ListEmptyComponent={empty ? <View style={styles.padded}>{empty}</View> : null}
-        ListFooterComponent={devices.data?.length ? <ListBoxBottom /> : null}
+        ListFooterComponent={
+          <View>
+            {devices.data?.length ? <ListBoxBottom /> : null}
+            <View style={styles.top}>
+              <Button
+                variant="link"
+                title={texts.settingsPassword}
+                onPress={() => navigation.navigate('ChangePassword')}
+              />
+            </View>
+          </View>
+        }
         renderItem={({ item }) => (
           <ListBoxRow>
             <View style={[styles.row, layoutScale > 1.1 && styles.rowLarge]}>

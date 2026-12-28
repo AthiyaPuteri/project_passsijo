@@ -2,6 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import ErrorBoundary from './src/components/molecules/ErrorBoundary';
 import RootNavigator from './src/navigation/RootNavigator';
 import { AppQueryProvider } from './src/query/AppQueryProvider';
 import { usePreferencesStore } from './src/store/usePreferencesStore';
@@ -47,7 +48,9 @@ export default function App() {
       <SafeAreaProvider>
         <AppQueryProvider>
           <ThemeProvider>
-            <ThemedApp />
+            <ErrorBoundary>
+              <ThemedApp />
+            </ErrorBoundary>
           </ThemeProvider>
         </AppQueryProvider>
       </SafeAreaProvider>

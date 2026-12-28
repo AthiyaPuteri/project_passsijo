@@ -1,12 +1,13 @@
 /** Beli dari halaman saham sampai hasilnya: dua kali setuju, tidak bisa kembali saat mengirim, dan formulir tidak terbuka lagi. */
 import { useState } from 'react';
-import { AppState, Text } from 'react-native';
+import { Alert, AppState, Text } from 'react-native';
 import { NavigationContainer, StackActions, useNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { act, screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent, waitFor } from '@testing-library/react-native';
 import { queryClient } from '../../src/query/queryClient';
 import OrderResultScreen from '../../src/screens/OrderResultScreen';
 import ReviewOrderScreen from '../../src/screens/ReviewOrderScreen';
+import { loadPendingOrder } from '../../src/services/pendingOrderStorage';
 import { useAccountStore } from '../../src/store/useAccountStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { watchAndroidBack } from './support/androidBack';
@@ -122,8 +123,81 @@ test.each([
   expect(stack()).toEqual(['Main', 'StockDetail']);
 });
 
+test('tombol kirim yang ditekan dua kali sekaligus mengirim satu order', async () => {
+  let answer;
+  const server = fakeServer({ reads, writes: [{ status: 201, body: placed }] });
+  const respond = globalThis.fetch.getMockImplementation();
+  globalThis.fetch.mockImplementation(async (url, init) => {
+    const reply = await respond(url, init); // dicatat dulu, jawabannya ditahan
+    if (init.method !== 'GET') await new Promise((resolve) => (answer = resolve));
+    return reply;
+  });
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={[]} />);
+  await user.press(await screen.findByRole('checkbox', { ...AGREE, disabled: false }));
+  const { onClick } = screen.getByRole('button', SEND).props;
+  // Dua tekanan sebelum layar sempat digambar ulang: tombolnya belum mati, hanya kunci di useGuardedSubmit yang menahan.
+  await act(async () => {
+    onClick({ persist: () => {} });
+    onClick({ persist: () => {} });
+  });
+  await user.press(screen.getByRole('button', { name: 'Kirim order beli' }));
+  expect(server.sent).toHaveLength(1);
+  await act(async () => answer());
+  expect(await screen.findByRole('button', DETAIL)).toBeOnTheScreen();
+  expect(server.sent).toHaveLength(1);
+});
+
+test('run yang berganti saat Tinjau terbuka menggugurkan persetujuan walau totalnya sama', async () => {
+  const server = fakeServer({ reads });
+  const user = userEvent.setup();
+  await renderInApp(<OrderFlow below={[]} />);
+  await user.press(await screen.findByRole('checkbox', { ...AGREE, disabled: false }));
+  expect(screen.getByRole('button', SEND)).toBeEnabled();
+  await act(async () => useAccountStore.setState({ activePaperRunId: 12, activeRunNumber: 2 }));
+  expect(await screen.findByRole('checkbox', { ...AGREE, disabled: false })).not.toBeChecked();
+  expect(screen.getByRole('button', SEND)).toBeDisabled();
+  expect(server.sent).toHaveLength(0);
+});
+
+test('sambungan putus: hasilnya belum pasti, lalu catatannya bisa dilepas setelah server ditanya lagi', async () => {
+  jest.useFakeTimers();
+  try {
+    const answers = { ...reads };
+    const server = fakeServer({ reads: answers, writes: [new TypeError('Network request failed')] });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderInApp(<OrderFlow below={[]} />);
+    await agreeAndSend(user);
+    expect(await screen.findByText('Hasil belum pasti')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Periksa status sekarang' })).toBeOnTheScreen();
+    expect(screen.queryByText('Order simulasi diterima')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Lepaskan catatan' })).toBeNull();
+    expect((await loadPendingOrder(7)).idempotencyKey).toBe(server.sent[0].key);
+
+    for (let check = 0; check < 3; check += 1) await act(async () => jest.advanceTimersByTimeAsync(5000)); // belum ada hasilnya
+    expect(screen.getByRole('button', { name: 'Lihat semua order' })).toBeOnTheScreen();
+    await user.press(screen.getByRole('button', { name: 'Lepaskan catatan' }));
+    expect(alert).toHaveBeenLastCalledWith('Lepaskan catatan order ini?', expect.any(String), expect.any(Array));
+    expect(await loadPendingOrder(7)).not.toBeNull(); // belum dijawab
+    // Pemeriksaan otomatis berjalan terus di balik dialog: jawaban pengguna menunggunya, tidak hilang.
+    const answer = fetch.getMockImplementation();
+    let release;
+    fetch.mockImplementationOnce((...request) => new Promise((resolve) => { release = () => resolve(answer(...request)); }));
+    await act(async () => jest.advanceTimersByTimeAsync(5000));
+    await act(async () => { alert.mock.lastCall[2].at(-1).onPress(); });
+    expect(await loadPendingOrder(7)).not.toBeNull();
+    await act(async () => release());
+    await waitFor(() => expect(stack()).toEqual(['Main']));
+    expect(await loadPendingOrder(7)).toBeNull();
+    expect(server.sent).toHaveLength(1);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 test('"Ubah order" untuk order SEBELUMNYA membuka formulir baru, bukan formulir saham lain yang masih terisi', async () => {
-  fakeServer({ reads: { ...reads, '/requests/key-a': { outcome: 'REJECTED', httpStatus: 409, response: { error: { code: 'INSUFFICIENT_BUYING_POWER' } } } } });
+  fakeServer({ reads: { ...reads, '/requests/key-a': { operation: 'PLACE_ORDER', idempotencyKey: 'key-a', outcome: 'REJECTED', httpStatus: 409, response: { error: { code: 'INSUFFICIENT_BUYING_POWER' } } } } });
   const user = userEvent.setup();
   await renderInApp(<OrderFlow below={[{ name: 'StockDetail', params: STOCK }]} />);
   const order = { accountId: 1, paperRunId: 11, instrumentId: 9, side: 'BUY', orderType: 'LIMIT', quantity: 100, limitPrice: '4000.00', timeInForce: 'DAY' };

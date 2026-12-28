@@ -8,21 +8,22 @@ import AppText from '../atoms/AppText';
 import CheckBox from '../atoms/CheckBox';
 
 /**
- * Satu kebijakan dengan kotak centang (frame A3): judul, "Wajib"/"Opsional" di kanan, keterangan, lalu versi.
+ * Satu kebijakan dengan kotak centang (frame A3): judul, "Wajib"/"Opsional" di kanan, teksnya, lalu versi.
  * Persetujuan opsional tidak pernah dicentang otomatis.
  *
  * @param {object} props
  * @param {import('../../services/meService').Consent} props.consent
+ * @param {string|null} props.text Teks yang berlaku untuk versi ini (utils/consents consentText).
  * @param {boolean} props.checked
  * @param {(next: boolean) => void} props.onChange
  * @param {boolean} [props.disabled=false]
  * @returns {JSX.Element}
  */
-export default function ConsentRow({ consent, checked, onChange, disabled = false }) {
+export default function ConsentRow({ consent, text, checked, onChange, disabled = false }) {
   const { colors, styles } = useTheme(makeStyles);
   const required = isRequired(consent);
   const title = texts.consentTitles[consent.purposeCode] ?? consent.purposeCode;
-  const help = texts.consentHelp[consent.purposeCode];
+  const help = text ?? texts.legalMissingTitle;
   const line = consentLine(consent, formatDateWib(consent.publishedAt));
   return (
     <Pressable
@@ -45,11 +46,9 @@ export default function ConsentRow({ consent, checked, onChange, disabled = fals
             {required ? texts.consentRequired : texts.consentOptional}
           </AppText>
         </View>
-        {help ? (
-          <AppText variant="small" color={colors.ink2}>
-            {help}
-          </AppText>
-        ) : null}
+        <AppText variant="small" color={colors.ink2}>
+          {help}
+        </AppText>
         <AppText variant="caption" color={colors.ink3}>
           {line}
         </AppText>

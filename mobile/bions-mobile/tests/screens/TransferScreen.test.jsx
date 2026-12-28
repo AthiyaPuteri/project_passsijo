@@ -1,12 +1,13 @@
 /** Guide v1.3 S7.03 dan S7.04: dana virtual ditolak di layar sebelum dikirim, dan gagal kirim tidak menghasilkan transfer ganda. */
-import { AppState } from 'react-native';
+import { Alert, AppState } from 'react-native';
 import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { screen, userEvent } from '@testing-library/react-native';
+import { act, screen, userEvent } from '@testing-library/react-native';
 import { queryClient } from '../../src/query/queryClient';
 import FundsResultScreen from '../../src/screens/FundsResultScreen';
 import FundsReviewScreen from '../../src/screens/FundsReviewScreen';
 import FundsScreen from '../../src/screens/FundsScreen';
+import { loadPendingTransfer } from '../../src/services/transferSubmission';
 import { useAccountStore } from '../../src/store/useAccountStore';
 import { useAuthStore } from '../../src/store/useAuthStore';
 import { watchAndroidBack } from './support/androidBack';
@@ -35,6 +36,7 @@ const done = {
   transferId: 31, direction: 'WITHDRAW', amount: '100000.00', status: 'COMPLETED',
   completedAt: '2026-12-23T04:00:00.000Z', createdAt: '2026-12-23T04:00:00.000Z',
 };
+let userId = 7;
 const SEND = { name: 'Tarik dana virtual' };
 const AGREE = { name: 'Saya setuju menarik Rp100.000,00 uang virtual' };
 /** Persetujuan kedua, lalu kirim. */
@@ -46,7 +48,8 @@ async function agreeAndSend(user) {
 
 beforeEach(() => {
   AppState.currentState = 'active'; // app sedang dibuka; selain itu pengiriman ditahan (query/sendGuard)
-  useAuthStore.setState({ status: 'signedIn', user: { userId: 7 } });
+  userId += 1; // catatan transfer yang belum pasti milik satu pengguna, jadi tidak terbawa ke tes berikutnya
+  useAuthStore.setState({ status: 'signedIn', user: { userId } });
   useAccountStore.setState({
     status: 'ready', activeAccountId: 1, activePaperRunId: 11, activeRunNumber: 1, accountLabel: 'Akun simulasi utama',
   });
@@ -80,7 +83,7 @@ test('jumlah di atas kas yang bisa ditarik ditolak di layar, tanpa permintaan ke
   expect(globalThis.fetch).toHaveBeenCalledTimes(before);
 });
 
-test('server sibuk: pesannya tampil, tombol tetap bisa dipakai, dan kiriman ulang memakai kunci yang sama', async () => {
+test('server sibuk: pesannya tampil, tombol tetap bisa dipakai, dan tidak ada catatan yang tertinggal', async () => {
   const server = fakeServer({
     reads: { '/cash': cashOf('5000000.00'), '/transfers': { data: [] } },
     writes: [{ status: 503, body: { error: { code: 'DATABASE_BUSY', message: 'busy' } } }, { status: 201, body: done }],
@@ -96,12 +99,13 @@ test('server sibuk: pesannya tampil, tombol tetap bisa dipakai, dan kiriman ulan
   expect(await screen.findByText('Transfer belum terkirim')).toBeOnTheScreen();
   expect(screen.getByRole('button', SEND)).toBeEnabled();
   expect(server.sent).toHaveLength(1);
+  expect(await loadPendingTransfer(userId)).toBeNull(); // server menolak sebelum memproses: jumlah lain boleh dikirim
 
   await user.press(screen.getByRole('button', SEND));
 
   expect(await screen.findByText('−Rp100.000,00')).toBeOnTheScreen();
   expect(server.sent).toHaveLength(2);
-  expect(server.sent[1]).toEqual(server.sent[0]);
+  expect(server.sent[1].body).toEqual(server.sent[0].body);
 
   // Kembali ke Dana virtual: jumlah yang sudah dikirim tidak tertinggal di isiannya.
   await pressBack();
@@ -125,4 +129,50 @@ test('sambungan putus saat mengirim: app memeriksa hasilnya dan tidak mengirim l
   expect(server.sent).toHaveLength(1);
   const checks = globalThis.fetch.mock.calls.filter(([url]) => String(url).includes(`/requests/${server.sent[0].key}`));
   expect(checks.length).toBeGreaterThan(0);
+});
+
+test('kirim ulang yang ditolak tetap belum pasti; kuncinya sama, dan catatannya baru lepas atas permintaan pengguna', async () => {
+  jest.useFakeTimers();
+  try {
+    const server = fakeServer({
+      reads: { '/cash': cashOf('5000000.00'), '/transfers': { data: [] } },
+      writes: [new TypeError('Network request failed'), { status: 503, body: { error: { code: 'DATABASE_BUSY', message: 'busy' } } }],
+    });
+    const user = userEvent.setup({ advanceTimers: jest.advanceTimersByTime });
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderInApp(<FundsFlow />);
+    await screen.findByText('Bisa ditarik Rp5.000.000,00');
+    await review(user, '100000');
+    await agreeAndSend(user);
+    await screen.findByText('Memastikan hasil transfer');
+    for (let check = 0; check < 3; check += 1) await act(async () => jest.advanceTimersByTimeAsync(5000)); // belum ada hasilnya
+
+    await user.press(screen.getByRole('button', { name: 'Kirim ulang permintaan yang sama' }));
+    expect(alert).toHaveBeenLastCalledWith('Hasil belum pasti', expect.any(String));
+    expect(screen.getByText('Memastikan hasil transfer')).toBeOnTheScreen();
+    expect(server.sent).toHaveLength(2);
+    expect(server.sent[1]).toEqual(server.sent[0]);
+    expect((await loadPendingTransfer(userId)).idempotencyKey).toBe(server.sent[0].key);
+
+    await user.press(screen.getByRole('button', { name: 'Lepaskan catatan' }));
+    await act(async () => alert.mock.lastCall[2].at(-1).onPress());
+    expect(await loadPendingTransfer(userId)).toBeNull();
+    expect(await screen.findByLabelText('Jumlah uang virtual')).toBeEnabled();
+    expect(server.sent).toHaveLength(2);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
+test('run yang berganti saat Tinjau terbuka menggugurkan persetujuan', async () => {
+  fakeServer({ reads: { '/cash': cashOf('5000000.00'), '/transfers': { data: [] } } });
+  const user = userEvent.setup();
+  await renderInApp(<FundsFlow />);
+  await screen.findByText('Bisa ditarik Rp5.000.000,00');
+  await review(user, '100000');
+  await user.press(await screen.findByRole('checkbox', { ...AGREE, disabled: false }));
+  expect(screen.getByRole('button', SEND)).toBeEnabled();
+  await act(async () => useAccountStore.setState({ activePaperRunId: 12, activeRunNumber: 2 }));
+  expect(screen.getByRole('checkbox', AGREE)).not.toBeChecked();
+  expect(screen.getByRole('button', SEND)).toBeDisabled();
 });

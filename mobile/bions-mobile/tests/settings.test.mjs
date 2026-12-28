@@ -134,6 +134,13 @@ test('register check mirrors /auth/register rules', () => {
   assert.equal(o.riskBandLabel('MODERATE'), 'Moderat');
 });
 
+test('password change: current password needed, new one follows the register rules and differs', () => {
+  const good = 'Kalimat panjang ke-1';
+  assert.deepEqual(o.checkPasswordChange({ currentPassword: 'sandi lama', newPassword: good }), {});
+  assert.deepEqual(Object.keys(o.checkPasswordChange({ currentPassword: '', newPassword: 'pendek' })), ['currentPassword', 'newPassword']);
+  assert.ok(o.checkPasswordChange({ currentPassword: good, newPassword: good }).newPassword, 'the same password is refused');
+});
+
 test('register sends no token; application sends one Idempotency-Key, reused on retry', async () => {
   fakeFetch((path) =>
     path === '/applications' ? json(403, { error: { code: 'TERMS_NOT_ACCEPTED' } }) : json(201, { userId: 9 }),

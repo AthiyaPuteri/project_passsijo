@@ -35,6 +35,12 @@ export function utf8Length(text) {
   return bytes;
 }
 
+/** @returns {string|undefined} Pesan bila sandi baru belum memenuhi syarat, untuk daftar dan ganti sandi. */
+function passwordIssue(password) {
+  if (utf8Length(password) > PASSWORD_MAX_BYTES) return texts.registerPasswordLong;
+  return passwordRules(password).some((rule) => !rule.isMet) ? texts.registerPasswordWeak : undefined;
+}
+
 /**
  * Pemeriksaan isian daftar sebelum dikirim (server tetap memeriksa ulang).
  * @param {{ username: string, email: string, password: string }} input username sudah huruf kecil.
@@ -44,8 +50,21 @@ export function checkRegister({ username, email, password }) {
   const issues = {};
   if (!USERNAME.test(username)) issues.username = texts.registerUsernameRule;
   if (!EMAIL.test(email)) issues.email = texts.registerEmailRule;
-  if (utf8Length(password) > PASSWORD_MAX_BYTES) issues.password = texts.registerPasswordLong;
-  else if (passwordRules(password).some((rule) => !rule.isMet)) issues.password = texts.registerPasswordWeak;
+  const weak = passwordIssue(password);
+  if (weak) issues.password = weak;
+  return issues;
+}
+
+/**
+ * Pemeriksaan isian ganti sandi sebelum dikirim (server tetap memeriksa ulang).
+ * @param {{ currentPassword: string, newPassword: string }} input
+ * @returns {{ currentPassword?: string, newPassword?: string }}
+ */
+export function checkPasswordChange({ currentPassword, newPassword }) {
+  const issues = {};
+  if (!currentPassword) issues.currentPassword = texts.passwordCurrentRequired;
+  const weak = passwordIssue(newPassword) ?? (newPassword === currentPassword ? texts.passwordSame : undefined);
+  if (weak) issues.newPassword = weak;
   return issues;
 }
 

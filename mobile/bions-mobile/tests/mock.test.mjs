@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 process.env.EXPO_PUBLIC_API_BASE_URL = 'http://mock';
 const { useAuthStore } = await import('../src/store/useAuthStore.js');
 const { request } = await import('../src/services/apiClient.js');
+const { placeOrder } = await import('../src/services/orderService.js');
 const { store } = await import('./support/stub-secure-store.mjs');
 const { toBase64Url, createDeviceKey } = await import('../src/utils/deviceKey.js');
 
@@ -68,6 +69,57 @@ test('restore offline keeps the token', async () => {
   await useAuthStore.getState().restore();
   assert.equal(useAuthStore.getState().status, 'restoreFailed');
   assert.equal(store.get('bions.refreshToken'), 'rt0');
+});
+test('a phone removed elsewhere opens signed out after a cold start, with nothing kept', async () => {
+  signIn();
+  useAuthStore.setState({ status: 'checking', user: null, accessToken: null });
+  routes = { ...base, '/auth/refresh': () => fail(401, 'SESSION_EXPIRED') };
+  await useAuthStore.getState().restore();
+  const { status, user, accessToken, refreshToken } = useAuthStore.getState();
+  assert.deepEqual([status, user, accessToken, refreshToken], ['signedOut', null, null, null]);
+  assert.equal(store.has('bions.refreshToken'), false);
+  assert.deepEqual(calls, ['/auth/refresh']);
+});
+test('a refusal that is not from the BIONS server is an outage: the session stays', async () => {
+  signIn();
+  routes = { ...base, '/auth/refresh': () => new Response('<html>Forbidden</html>', { status: 403 }) };
+  await useAuthStore.getState().restore();
+  assert.equal(useAuthStore.getState().status, 'restoreFailed');
+  assert.equal(store.get('bions.refreshToken'), 'rt0');
+});
+test('no redirect is followed, and a file of another type is not used', async () => {
+  signIn();
+  let redirect;
+  const file = (type) => new Response('x', { status: 200, headers: { 'Content-Type': type } });
+  routes = { ...base, '/x': (o) => ((redirect = o.redirect), reply(200, { ok: 1 })) };
+  await request('/x');
+  assert.equal(redirect, 'error', 'the phone itself refuses it, before anything is sent to the other address');
+  routes['/file'] = () => file('text/html');
+  await assert.rejects(request('/file', { binary: 'application/pdf' }), { code: 'INVALID_RESPONSE' });
+  routes['/file'] = () => file('application/pdf');
+  assert.equal((await request('/file', { binary: 'application/pdf' })).bytes.length, 1);
+});
+test('with the BIONS backend, signing in, reading and ordering work without any Firebase address', async () => {
+  const api = globalThis.fetch;
+  const hosts = new Set();
+  globalThis.fetch = async (url, init) => {
+    hosts.add(new URL(url).host);
+    if (!url.startsWith('http://mock/')) throw new TypeError('blocked');
+    return api(url, init);
+  };
+  try {
+    routes = {
+      ...base,
+      '/auth/login': () => reply(200, { accessToken: 'new', refreshToken: 'rtNew', user: { userId: 1, username: 'b' } }),
+      '/orders': () => reply(201, { orderId: 5 }),
+    };
+    await useAuthStore.getState().login({ username: 'b', password: 'p' });
+    assert.equal((await request('/me')).username, 'u');
+    assert.equal((await placeOrder({ side: 'BUY' }, 'key')).orderId, 5);
+  } finally {
+    globalThis.fetch = api;
+  }
+  assert.deepEqual([...hosts], ['mock']);
 });
 test('restore with valid token signs in', async () => {
   signIn();

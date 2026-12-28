@@ -214,14 +214,15 @@ test('cancel 503: retryable, key kept', async () => {
 });
 
 test('confirmCancel: CANCEL_ORDER operation; COMPLETED / REJECTED / 404 pending', async () => {
+  const receipt = (idempotencyKey, rest) => respond(200, { operation: 'CANCEL_ORDER', idempotencyKey, ...rest });
   fakeFetch(async () =>
-    respond(200, { outcome: 'COMPLETED', httpStatus: 200, response: { orderId: 11, status: 'CANCELED' } }),
+    receipt('k1', { outcome: 'COMPLETED', httpStatus: 200, response: { orderId: 11, status: 'CANCELED' } }),
   );
   const done = await confirmCancel({ orderId: 11, version: 0, idempotencyKey: 'k1' });
   assert.equal(done.kind, 'accepted');
   assert.match(calls[0].url, /\/requests\/k1\?operation=CANCEL_ORDER$/);
   fakeFetch(async () =>
-    respond(200, { outcome: 'REJECTED', httpStatus: 409, response: { error: { code: 'ORDER_NOT_CANCELABLE' } } }),
+    receipt('k2', { outcome: 'REJECTED', httpStatus: 409, response: { error: { code: 'ORDER_NOT_CANCELABLE' } } }),
   );
   const rejected = await confirmCancel({ orderId: 11, version: 0, idempotencyKey: 'k2' });
   assert.equal(rejected.kind, 'rejected');
