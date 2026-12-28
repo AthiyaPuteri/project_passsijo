@@ -301,9 +301,12 @@ describe('staff service controls', () => {
   test('an expired or revoked grant stops working at once', async () => {
     const { app, store } = await buildTestApp();
     const auth = await signIn(app, 'admin');
-    store.data.roleGrants[0].revokedAt = '2026-12-02T03:00:00.000Z';
-    const res = await request(app).get('/api/v1/staff/ops/service-controls').set(auth).expect(403);
-    expect(res.body.error.code).toBe('ROLE_REQUIRED');
+    const [grant] = store.data.roleGrants;
+    for (const ended of [{ expiresAt: '2026-12-02T03:00:00.000Z' }, { expiresAt: null, revokedAt: '2026-12-02T03:00:00.000Z' }]) {
+      Object.assign(grant, ended);
+      const res = await request(app).get('/api/v1/staff/ops/service-controls').set(auth).expect(403);
+      expect(res.body.error.code).toBe('ROLE_REQUIRED');
+    }
   });
 
   test('staff switch a service off with a reason; the change is audited with the request id', async () => {

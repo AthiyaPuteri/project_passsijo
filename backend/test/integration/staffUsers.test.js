@@ -2,9 +2,12 @@
  * Staff user tools on Oracle (guide 7.3, 19): suspend and reinstate, sign out everywhere, remove a
  * staff role. Each test makes its own users, so it can run in parallel with the other files.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, test } from '@jest/globals';
 import request from 'supertest';
-import { returningId } from '../../src/db/oracle.js';
+import { createStaffProvisioning } from '../../src/modules/identity/staffProvisioning.js';
+import { auditRepository } from '../../src/modules/ops/audit.repository.js';
+import { toDbTimestamp } from '../../src/shared/time.js';
 import { apiClient, createOracleTestApp, demoPassword, describeOracle, newCustomer } from '../helpers/oracleTestApp.js';
 import { signIn, startSignIn } from '../helpers/signIn.js';
 
@@ -12,10 +15,11 @@ describeOracle('Staff user tools on Oracle', () => {
   let app;
   let db;
   let close;
+  let services;
   const sql = (text, binds = {}) => db.withConnection(async (c) => (await c.execute(text, binds)).rows);
 
   beforeAll(async () => {
-    ({ app, db, close } = await createOracleTestApp({ envOverrides: { LOGIN_RATE_LIMIT_PER_15_MIN: '1000' } }));
+    ({ app, db, close, services } = await createOracleTestApp({ envOverrides: { LOGIN_RATE_LIMIT_PER_15_MIN: '1000' } }));
   });
   afterAll(async () => {
     await close?.();
@@ -66,23 +70,19 @@ describeOracle('Staff user tools on Oracle', () => {
     expect(await auditCount('USER_SESSIONS_REVOKED', customer.userId)).toBe(1);
   });
 
-  test('a staff role grant can be removed; nobody changes themselves; customers cannot use the tools', async () => {
+  test('a staff role grant can be removed and stops working at once; nobody changes themselves; customers cannot use the tools', async () => {
     const ops = await admin();
-    // A staff member with one SUPPORT grant, made directly (no sign-in needed for this test).
+    // A signed-in staff member with one SUPPORT grant.
     const username = `it.staff.${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`;
-    const staffId = await db.withTransaction(async (c) => {
-      const user = await c.execute(
-        "INSERT INTO bns_app_users (username, role, status) VALUES (:username, 'STAFF', 'ACTIVE') RETURNING user_id INTO :id",
-        { username, id: returningId() },
-      );
-      const userId = Number(user.outBinds.id[0]);
-      await c.execute(
-        `INSERT INTO bns_user_role (user_id, role_id, valid_from, grant_reason)
-         VALUES (:userId, (SELECT role_id FROM bns_role WHERE code = 'SUPPORT'), SYS_EXTRACT_UTC(SYSTIMESTAMP) - INTERVAL '1' HOUR, 'Test grant')`,
-        { userId },
-      );
-      return userId;
-    });
+    const password = `staff-${randomUUID()}`;
+    const passwordHash = await services.passwords.hash(password);
+    await db.withTransaction((c) =>
+      createStaffProvisioning({ auditRepository })(c, { username, email: `${username}@it.bions.test`, passwordHash, roleCodes: ['SUPPORT'], reason: 'Integration test support agent', now: toDbTimestamp(new Date()), correlationId: `it-${username}`, operator: 'jest' }),
+    );
+    const login = await signIn(app, { username, password });
+    const staffId = login.body.user.userId;
+    const theirs = apiClient(app, login.body.accessToken);
+    await theirs.get('/api/v1/staff/support/cases').expect(200);
     const before = await ops.get(`/api/v1/staff/users/${staffId}`).expect(200);
     expect(before.body.staffRoles.map((g) => g.code)).toEqual(['SUPPORT']);
     const grantId = before.body.staffRoles[0].userRoleId;
@@ -91,6 +91,16 @@ describeOracle('Staff user tools on Oracle', () => {
     expect(after.body.staffRoles).toEqual([]);
     expect((await ops.post(`/api/v1/staff/users/${staffId}/roles/${grantId}/revoke`, { reason: 'Test: remove twice' }).expect(404)).body.error.code).toBe('ROLE_GRANT_NOT_FOUND');
     expect(await auditCount('STAFF_ROLE_REVOKED', staffId)).toBe(1);
+    // The token from before is refused at the next request, and a grant that has run out gives nothing back.
+    expect((await theirs.get('/api/v1/staff/support/cases').expect(403)).body.error.code).toBe('ROLE_REQUIRED');
+    await db.withTransaction((c) =>
+      c.execute(
+        `INSERT INTO bns_user_role (user_id, role_id, valid_from, expires_at, grant_reason)
+         VALUES (:staffId, (SELECT role_id FROM bns_role WHERE code = 'SUPPORT'), SYS_EXTRACT_UTC(SYSTIMESTAMP) - INTERVAL '2' HOUR, SYS_EXTRACT_UTC(SYSTIMESTAMP) - INTERVAL '1' MINUTE, 'Test grant that ran out')`,
+        { staffId },
+      ),
+    );
+    expect((await theirs.get('/api/v1/staff/support/cases').expect(403)).body.error.code).toBe('ROLE_REQUIRED');
 
     const me = (await ops.get('/api/v1/staff/users?username=sim.admin').expect(200)).body;
     expect((await ops.post(`/api/v1/staff/users/${me.userId}/sessions/revoke`, { reason: 'Test: sign myself out' }).expect(403)).body.error.code).toBe('SELF_CHANGE_NOT_ALLOWED');

@@ -77,6 +77,21 @@ export const consentRepository = {
     return result.rows[0] ? mapDecision(result.rows[0]) : null;
   },
 
+  /** Locks every version of one policy until the transaction ends, so a policy gets its next version one at a time. */
+  async lockPolicies(connection, purposeCode) {
+    await connection.execute('SELECT consent_policy_id FROM bns_consent_policy WHERE purpose_code = :purposeCode FOR UPDATE', { purposeCode });
+  },
+
+  /** Publishes the next version of a policy. Call after `lockPolicies`. */
+  async insertPolicy(connection, { purposeCode, policyKind, textUri, textSha256, publishedAt }) {
+    await connection.execute(
+      `INSERT INTO bns_consent_policy (purpose_code, policy_kind, version, text_uri, text_sha256, published_at)
+       SELECT :purposeCode, :policyKind, NVL(MAX(version), 0) + 1, :textUri, :textSha256, ${tsParam('publishedAt')}
+         FROM bns_consent_policy WHERE purpose_code = :purposeCode`,
+      { purposeCode, policyKind, textUri, textSha256, publishedAt },
+    );
+  },
+
   /** Locks the user's row until the transaction ends, so the user's decisions are numbered one at a time. */
   async lockUser(connection, userId) {
     await connection.execute('SELECT user_id FROM bns_app_users WHERE user_id = :userId FOR UPDATE', { userId });

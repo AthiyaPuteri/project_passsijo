@@ -1,11 +1,11 @@
 /**
  * Sign-in flows. Matches acceptance cases AUTH-01 (bad tokens), AUTH-02 (logout / revoked
- * session) and AUTH-04 (refresh reuse), plus registration and account lock-out.
+ * session) and AUTH-04 (refresh reuse), plus registration, account lock-out and changing the password.
  */
 import request from 'supertest';
 import { serviceUnavailable } from '../../src/shared/errors.js';
 import { buildTestApp, DEMO_PASSWORD } from '../helpers/buildTestApp.js';
-import { signIn, startSignIn } from '../helpers/signIn.js';
+import { signIn, startSignIn, testDeviceKey } from '../helpers/signIn.js';
 
 /** A full sign-in (with the e-mailed code when the device is new). Browser by default. */
 const login = (app, username = 'budi', { clientType = 'WEB' } = {}) => signIn(app, { username, password: DEMO_PASSWORD, clientType });
@@ -129,6 +129,23 @@ describe('refresh and logout (AUTH-02, AUTH-04)', () => {
     await request(app).post('/api/v1/auth/refresh').send({ refreshToken: second.refreshToken }).expect(401);
     expect(store.data.sessions[0]).toMatchObject({ status: 'REVOKED', revokeReason: 'REFRESH_REUSE' });
     expect(store.data.refreshTokens.filter((t) => t.status === 'ACTIVE')).toHaveLength(0);
+    // Security staff see it once, not again for every later try.
+    expect(store.data.auditEvents.filter((e) => e.action === 'REFRESH_TOKEN_REUSED')).toEqual([
+      expect.objectContaining({ actorUserId: null, resourceType: 'auth_session', resourceKey: store.data.sessions[0].sessionId, correlationId: reuse.headers['x-request-id'], metadata: { userId: 1 } }),
+    ]);
+  });
+
+  test('a flood of refused tokens is stopped; asking without a token never counts', async () => {
+    const { app } = await buildTestApp();
+    const refresh = (body) => request(app).post('/api/v1/auth/refresh').send(body);
+    const good = (await login(app, 'budi', { clientType: 'MOBILE' })).body;
+    await refresh(undefined).expect(401); // the web app at every page load
+    const next = (await refresh({ refreshToken: good.refreshToken }).expect(200)).body; // a good token does not count either
+    for (let i = 0; i < 300; i += 1) await refresh({ refreshToken: 'x'.repeat(43) }).expect(401);
+    const stopped = await refresh({ refreshToken: next.refreshToken }).expect(429);
+    expect(stopped.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(Number(stopped.headers['retry-after'])).toBeGreaterThan(0);
+    await refresh(undefined).expect(401);
   });
 
   test('WEB refresh uses the cookie and checks the Origin header', async () => {
@@ -178,6 +195,8 @@ describe('refresh and logout (AUTH-02, AUTH-04)', () => {
   test('logout ends the session at once, even though the access token has time left', async () => {
     const { app } = await buildTestApp();
     const { body } = await login(app, 'budi', { clientType: 'MOBILE' });
+    const extra = await request(app).post('/api/v1/auth/logout').set(bearer(body.accessToken)).send({ everywhere: true }).expect(400);
+    expect(extra.body.error.details[0]).toMatchObject({ issue: 'UNKNOWN_FIELD:everywhere' });
     await request(app).post('/api/v1/auth/logout').set(bearer(body.accessToken)).expect(204);
     expect((await request(app).get('/api/v1/me').set(bearer(body.accessToken)).expect(401)).body.error.code).toBe('SESSION_ENDED');
     await request(app).post('/api/v1/auth/refresh').send({ refreshToken: body.refreshToken }).expect(401);
@@ -188,5 +207,103 @@ describe('refresh and logout (AUTH-02, AUTH-04)', () => {
     const { body } = await login(app);
     store.data.users.find((u) => u.username === 'budi').status = 'SUSPENDED';
     await request(app).get('/api/v1/me').set(bearer(body.accessToken)).expect(401);
+  });
+});
+
+describe('change my password', () => {
+  const NEW_PASSWORD = 'another-long-passphrase';
+  const change = (app, token, body) => request(app).post('/api/v1/auth/password').set(bearer(token)).send(body);
+  const both = (currentPassword, newPassword = NEW_PASSWORD) => ({ currentPassword, newPassword });
+
+  test.each(['budi', 'admin'])('%s: the new password works, the old one and every other session do not', async (username) => {
+    const { app, store, mailer } = await buildTestApp();
+    const here = (await login(app, username, { clientType: 'MOBILE' })).body;
+    const other = (await login(app, username)).body;
+    const stranger = (await login(app, 'sari')).body;
+
+    const res = await change(app, here.accessToken, both(DEMO_PASSWORD)).expect(204);
+    expect(res.body).toEqual({});
+
+    expect((await request(app).get('/api/v1/me').set(bearer(other.accessToken)).expect(401)).body.error.code).toBe('SESSION_ENDED');
+    await request(app).get('/api/v1/me').set(bearer(here.accessToken)).expect(200);
+    await request(app).post('/api/v1/auth/refresh').send({ refreshToken: here.refreshToken }).expect(200);
+    await request(app).get('/api/v1/me').set(bearer(stranger.accessToken)).expect(200); // another user
+
+    expect((await loginStep(app, username).expect(401)).body.error.code).toBe('INVALID_CREDENTIALS');
+    await signIn(app, { username, password: NEW_PASSWORD });
+
+    const { userId } = here.user;
+    const audit = store.data.auditEvents.filter((e) => e.action === 'PASSWORD_CHANGED');
+    expect(audit).toEqual([expect.objectContaining({ actorUserId: userId, resourceType: 'app_user', resourceKey: userId, correlationId: res.headers['x-request-id'], metadata: { sessionsEnded: 1 } })]);
+    expect(store.data.sessions.filter((s) => s.status === 'REVOKED')).toEqual([expect.objectContaining({ userId, revokeReason: 'PASSWORD_CHANGED' })]);
+    // The owner is told; neither password is in the message.
+    const notices = mailer.sent.filter((m) => m.subject === '[SIMULASI] Kata sandi BIONS diganti');
+    expect(notices).toEqual([expect.objectContaining({ to: `${username}@bions.test` })]);
+    expect(notices[0].text).not.toMatch(new RegExp(`${NEW_PASSWORD}|${DEMO_PASSWORD}`));
+  });
+
+  test('a wrong current password is a 403 and changes nothing; the session goes on', async () => {
+    const { app, store } = await buildTestApp();
+    const { accessToken } = (await login(app)).body;
+    const res = await change(app, accessToken, both('a-wrong-password-here')).expect(403);
+    expect(res.body.error.code).toBe('CURRENT_PASSWORD_WRONG');
+    expect(store.data.auditEvents.filter((e) => e.action === 'PASSWORD_CHANGED')).toEqual([]);
+    await request(app).get('/api/v1/me').set(bearer(accessToken)).expect(200);
+    await login(app); // the old password still works
+  });
+
+  test('the new password follows the rules of registration and differs from the current one', async () => {
+    const { app } = await buildTestApp();
+    const { accessToken } = (await login(app)).body;
+    for (const [newPassword, issue] of [['short', 'TOO_SHORT'], ['é'.repeat(40), 'TOO_LONG'], [DEMO_PASSWORD, 'SAME_AS_CURRENT']]) {
+      const res = await change(app, accessToken, both(DEMO_PASSWORD, newPassword)).expect(400);
+      expect(res.body.error).toMatchObject({ code: 'VALIDATION_FAILED', details: [{ field: 'newPassword', issue }] });
+    }
+    await change(app, accessToken, { ...both(DEMO_PASSWORD), userId: 2 }).expect(400);
+    await change(app, accessToken, { newPassword: NEW_PASSWORD }).expect(400);
+  });
+
+  test('needs a sign-in and an allowed origin', async () => {
+    const { app } = await buildTestApp();
+    const { accessToken } = (await login(app)).body;
+    await request(app).post('/api/v1/auth/password').send(both(DEMO_PASSWORD)).expect(401);
+    const res = await change(app, accessToken, both(DEMO_PASSWORD)).set('Origin', 'https://evil.example').expect(403);
+    expect(res.body.error.code).toBe('ORIGIN_NOT_ALLOWED');
+  });
+
+  test('too many wrong tries are a 429, for this user only', async () => {
+    const { app } = await buildTestApp({ configOverrides: { LOGIN_RATE_LIMIT_PER_15_MIN: '2' } });
+    const budi = (await login(app)).body.accessToken;
+    const sari = (await login(app, 'sari')).body.accessToken;
+    await change(app, budi, both('a-wrong-password-here')).expect(403);
+    await change(app, budi, both('a-wrong-password-here')).expect(403);
+    const res = await change(app, budi, both(DEMO_PASSWORD)).expect(429);
+    expect(res.body.error.code).toBe('TOO_MANY_REQUESTS');
+    expect(Number(res.headers['retry-after'])).toBeGreaterThan(0);
+    await change(app, sari, both(DEMO_PASSWORD)).expect(204);
+  });
+
+  test('a sign-in code that was waiting no longer lets anybody in with the old password', async () => {
+    const { app, mailer } = await buildTestApp();
+    const { accessToken } = (await login(app)).body;
+    const deviceKey = testDeviceKey('a stolen password on another phone');
+    const waiting = await startSignIn(app, { username: 'budi', password: DEMO_PASSWORD, deviceKey }).expect(202);
+    const code = mailer.codeFor('budi');
+    await change(app, accessToken, both(DEMO_PASSWORD)).expect(204);
+    const res = await request(app).post('/api/v1/auth/login/verify').send({ challengeId: waiting.body.challengeId, code, deviceKey }).expect(401);
+    expect(res.body.error.code).toBe('CODE_CHALLENGE_ENDED');
+  });
+
+  test('a sign-in that checked the old password just before the change is refused', async () => {
+    const { app, services, store } = await buildTestApp();
+    await login(app); // the browser is trusted now: no code needed
+    const { verify } = services.passwords;
+    services.passwords.verify = async (...args) => {
+      const matches = await verify(...args);
+      store.data.users.find((u) => u.username === 'budi').passwordHash = 'changed meanwhile';
+      return matches;
+    };
+    expect((await loginStep(app).expect(401)).body.error.code).toBe('INVALID_CREDENTIALS');
+    expect(store.data.sessions).toHaveLength(1);
   });
 });

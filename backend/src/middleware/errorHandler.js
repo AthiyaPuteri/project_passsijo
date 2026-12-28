@@ -52,13 +52,15 @@ export function errorHandler(logger) {
     const publicError = toPublicError(error);
 
     if (publicError.status >= 500) {
-      // Full detail goes to the log only (the logger hides secret fields).
+      // The detail goes to the log only (the logger hides secret fields and the row values in Oracle's texts).
       logger.error({
         event: 'request_failed',
         requestId: req.id,
         code: publicError.code,
         errorName: error?.name,
         errorCode: error?.code ?? error?.errorNum,
+        // Why a commit is uncertain (db/oracle.js): a lost connection, a time-out, a full disk.
+        causeCode: error?.cause?.code ?? error?.cause?.errorNum,
         errorMessage: error?.message,
         stack: error?.stack,
       });

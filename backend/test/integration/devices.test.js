@@ -142,6 +142,12 @@ describeOracle('Slice E1 devices and sign-in codes on Oracle', () => {
     expect(devices).toHaveLength(2);
     const tabletDevice = devices.find((d) => d.label === 'Tab S9');
     expect(tabletDevice).toMatchObject({ current: false, pushRegistered: true, status: 'TRUSTED' });
+
+    // Signed in days ago and still in use: a renewed sign-in counts as "last active".
+    await db.withTransaction((c) => c.execute(`UPDATE bns_device SET last_seen_at = last_seen_at - INTERVAL '3' DAY WHERE device_id = :deviceId`, { deviceId: tabletDevice.deviceId }));
+    const again = (await phone.get('/api/v1/me/devices').expect(200)).body.data.find((d) => d.deviceId === tabletDevice.deviceId);
+    expect(new Date(again.lastSeenAt).getTime()).toBeGreaterThanOrEqual(new Date(tabletDevice.lastSeenAt).getTime());
+
     expect((await phone.patch(`/api/v1/me/devices/${tabletDevice.deviceId}`, { label: 'Old tablet' }).expect(200)).body.label).toBe('Old tablet');
 
     const removed = await phone.post(`/api/v1/me/devices/${tabletDevice.deviceId}/revoke`, {}).expect(200);

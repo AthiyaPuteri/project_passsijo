@@ -10,13 +10,15 @@
  * - verifyCode: the second step. The right code from the same device starts the session; the
  *             device becomes TRUSTED and the session is marked as verified (mfa_verified_at).
  * - refresh:  swap a refresh token for a new pair ("rotation"). Using an old token again means it
- *             may be stolen, so the whole session is revoked ("reuse detection").
+ *             may be stolen, so the whole session is revoked and audited ("reuse detection").
  * - logout:   revoke the session, its refresh tokens and the device's push token. Access tokens
  *             stop working at once, because every request checks the session.
+ * - changePassword: check the current password, store the new one, and end every other session and
+ *             every sign-in that still waits for its code.
  *
  * The service does not know about HTTP (no req/res). It gets plain values and returns plain values.
  */
-import { AppError, forbidden, serviceUnavailable, tooManyRequests, unauthorized } from '../../shared/errors.js';
+import { AppError, badRequest, forbidden, serviceUnavailable, tooManyRequests, unauthorized } from '../../shared/errors.js';
 import { addSeconds, toDbTimestamp } from '../../shared/time.js';
 import {
   afterWrongCode,
@@ -29,7 +31,7 @@ import {
   MAX_CODE_ATTEMPTS,
   newChallenge,
 } from './device.rules.js';
-import { renderSignInCodeEmail, signInCodeMessageId } from './signInCode.js';
+import { renderPasswordChangedEmail, renderSignInCodeEmail, signInCodeMessageId } from './signInCode.js';
 
 // One message for every sign-in failure, so the response does not reveal whether a username
 // exists, the password was wrong, or the account is locked.
@@ -193,7 +195,10 @@ export function createAuthService({
       // The password is right. The transaction returns an outcome instead of throwing, so the
       // reset failure counter and a new device row are kept even when the answer is an error.
       const outcome = await db.withTransaction(async (connection) => {
-        await repository.recordSuccessfulLogin(connection, { userId: user.userId });
+        // The password may have been changed since it was checked: then the old one must not start a session.
+        if (!(await repository.recordSuccessfulLogin(connection, { userId: user.userId, passwordHash: user.passwordHash }))) {
+          return { kind: 'PASSWORD_CHANGED' };
+        }
         const device = await deviceFor(connection, { userId: user.userId, deviceKey, clientType, label: cleanLabel(deviceLabel), now });
         if (device.status === 'REVOKED') return { kind: 'DEVICE_REVOKED' };
 
@@ -207,6 +212,16 @@ export function createAuthService({
         if (!user.email) return { kind: 'NO_EMAIL' };
         const since = toDbTimestamp(addSeconds(now, -CODE_WINDOW_SECONDS));
         if ((await deviceRepository.countCodesSince(connection, { userId: user.userId, since })) >= authConfig.codesPer15Min) {
+          // Somebody who knows the password keeps asking for codes: security staff must be able to see it.
+          await auditRepository.addEvent(connection, {
+            actorUserId: null,
+            action: 'SIGN_IN_CODE_LIMIT_REACHED',
+            resourceType: 'app_user',
+            resourceKey: user.userId,
+            correlationId: requestId,
+            occurredAt: toDbTimestamp(now),
+            metadata: { purpose, codesPer15Min: authConfig.codesPer15Min },
+          });
           return { kind: 'TOO_MANY_CODES' };
         }
         await deviceRepository.cancelPendingCodes(connection, { deviceId: device.deviceId });
@@ -225,6 +240,10 @@ export function createAuthService({
         return { kind: 'CODE_REQUIRED', challenge, verificationId, purpose, expiresAt };
       });
 
+      if (outcome.kind === 'PASSWORD_CHANGED') {
+        logger.info({ event: 'login_failed', reason: 'PASSWORD_CHANGED' });
+        throw invalidCredentials();
+      }
       if (outcome.kind === 'DEVICE_REVOKED') {
         throw forbidden('DEVICE_REVOKED', 'This device was removed from your account. Sign in again from a new device.');
       }
@@ -232,6 +251,7 @@ export function createAuthService({
         throw forbidden('VERIFICATION_UNAVAILABLE', 'We need an e-mail address to send a sign-in code. Please contact support.');
       }
       if (outcome.kind === 'TOO_MANY_CODES') {
+        logger.warn({ event: 'sign_in_code_limit_reached', userId: user.userId });
         throw tooManyRequests('TOO_MANY_CODES', 'Too many sign-in codes were sent. Please wait 15 minutes and try again.', CODE_WINDOW_SECONDS);
       }
       if (outcome.kind === 'SIGNED_IN') {
@@ -363,7 +383,7 @@ export function createAuthService({
      * Swaps a refresh token for a new access token and a new refresh token.
      * Errors: 401 REFRESH_TOKEN_INVALID, REFRESH_TOKEN_REUSED or SESSION_EXPIRED.
      */
-    async refresh({ refreshToken }) {
+    async refresh({ refreshToken }, { requestId = 'no-request-id' } = {}) {
       if (!refreshToken) throw unauthorized('REFRESH_TOKEN_INVALID', 'Please sign in again.');
       const now = clock.now();
       const nowText = toDbTimestamp(now);
@@ -381,6 +401,18 @@ export function createAuthService({
           // An old token was used again. Someone may have copied it, so end the whole session.
           const revoked = await repository.revokeSession(connection, { sessionId: stored.sessionId, reason: 'REFRESH_REUSE', now: nowText });
           await repository.revokeActiveRefreshTokens(connection, { sessionId: stored.sessionId, now: nowText });
+          // Only when this ended the session: a device that was signed out earlier also comes back with an old token.
+          if (revoked) {
+            await auditRepository.addEvent(connection, {
+              actorUserId: null,
+              action: 'REFRESH_TOKEN_REUSED',
+              resourceType: 'auth_session',
+              resourceKey: stored.sessionId,
+              correlationId: requestId,
+              occurredAt: nowText,
+              metadata: { userId: stored.userId },
+            });
+          }
           return { kind: 'REUSED', sessionId: stored.sessionId, revoked };
         }
 
@@ -422,6 +454,55 @@ export function createAuthService({
         refreshToken: next.token,
         sessionExpiresAt: stored.sessionExpiresAt,
       });
+    },
+
+    /**
+     * Replaces the signed-in user's own password. Every other session ends; this one goes on.
+     * Errors: 400 VALIDATION_FAILED, 403 CURRENT_PASSWORD_WRONG (not 401: clients take that as an ended session).
+     */
+    async changePassword({ userId, sessionId, currentPassword, newPassword }, { requestId = 'no-request-id' } = {}) {
+      passwords.checkPolicy(newPassword, 'newPassword');
+      if (newPassword === currentPassword) {
+        throw badRequest('VALIDATION_FAILED', 'Please check the highlighted fields.', [
+          { location: 'body', field: 'newPassword', issue: 'SAME_AS_CURRENT', message: 'Choose a password that differs from the current one.' },
+        ]);
+      }
+      const wrongPassword = () => {
+        logger.info({ event: 'password_change_refused', userId });
+        return forbidden('CURRENT_PASSWORD_WRONG', 'The current password is not correct.');
+      };
+      const user = await db.withConnection((connection) => repository.findUserById(connection, userId));
+      if (!(await passwords.verify(currentPassword, user.passwordHash))) throw wrongPassword();
+      const newHash = await passwords.hash(newPassword);
+      const now = toDbTimestamp(clock.now());
+
+      const outcome = await db.withTransaction(async (connection) => {
+        // The user row first, as at sign-in: a sign-in with the old password is now either finished (and ended below) or refused.
+        if (!(await repository.changePassword(connection, { userId, oldHash: user.passwordHash, newHash, now }))) return null;
+        // The codes before the sessions: a code that is being checked right now may still start one.
+        await deviceRepository.cancelPendingCodesOfUser(connection, { userId });
+        const sessionsEnded = await repository.revokeOtherSessions(connection, { userId, sessionId, now });
+        await auditRepository.addEvent(connection, {
+          actorUserId: userId,
+          action: 'PASSWORD_CHANGED',
+          resourceType: 'app_user',
+          resourceKey: userId,
+          correlationId: requestId,
+          occurredAt: now,
+          metadata: { sessionsEnded },
+        });
+        return { sessionsEnded };
+      });
+      if (!outcome) throw wrongPassword(); // another request changed it a moment ago
+      logger.info({ event: 'password_changed', userId, sessionId, sessionsEnded: outcome.sessionsEnded });
+
+      // Tell the owner, in case it was not them. Nobody waits for it: the password is already changed.
+      // shortcut: sent once, straight away. A notice that is tried again needs its own type in BNS_NOTIFICATION_TYPE.
+      if (mailer && user.email) {
+        mailer.send({ to: user.email, ...renderPasswordChangedEmail(user) }).catch((error) => {
+          logger.error({ event: 'password_notice_not_sent', userId, errorCode: error.code ?? error.name });
+        });
+      }
     },
 
     /** Ends the session, all its refresh tokens and the device's push token. Safe to call twice. */

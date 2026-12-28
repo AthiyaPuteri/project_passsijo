@@ -115,10 +115,25 @@ export function createFakeRepositories(store) {
       user.failedLoginCount += 1;
       return { locked: false };
     },
-    async recordSuccessfulLogin(_c, { userId }) {
-      const user = d().users.find((u) => u.userId === userId);
+    async recordSuccessfulLogin(_c, { userId, passwordHash }) {
+      const user = d().users.find((u) => u.userId === userId && u.passwordHash === passwordHash);
+      if (!user) return false;
       user.failedLoginCount = 0;
       user.lockedUntil = null;
+      return true;
+    },
+    async changePassword(_c, { userId, oldHash, newHash }) {
+      const user = d().users.find((u) => u.userId === userId && u.passwordHash === oldHash);
+      if (user) user.passwordHash = newHash;
+      return Boolean(user);
+    },
+    async revokeOtherSessions(_c, { userId, sessionId, now }) {
+      const others = d().sessions.filter((s) => s.userId === userId && s.sessionId !== sessionId && s.status === 'ACTIVE');
+      for (const other of others) {
+        await auth.revokeActiveRefreshTokens(_c, { sessionId: other.sessionId, now });
+        await auth.revokeSession(_c, { sessionId: other.sessionId, reason: 'PASSWORD_CHANGED', now });
+      }
+      return others.length;
     },
     async createSession(_c, { userId, clientType, deviceId = null, mfaVerifiedAt = null, issuedAt, expiresAt }) {
       const sessionId = newId();
@@ -254,6 +269,9 @@ export function createFakeRepositories(store) {
     },
     async cancelPendingCodes(_c, { deviceId }) {
       for (const v of d().verifications) if (v.deviceId === deviceId && v.status === 'PENDING') v.status = 'CANCELED';
+    },
+    async cancelPendingCodesOfUser(_c, { userId }) {
+      for (const v of d().verifications) if (v.userId === userId && v.status === 'PENDING') v.status = 'CANCELED';
     },
     async insertChallenge(_c, { deviceId, userId, purpose, reference, codeHash, clientType, expiresAt, now }) {
       const verificationId = newId();

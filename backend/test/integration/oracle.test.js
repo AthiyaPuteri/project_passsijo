@@ -21,8 +21,8 @@ import { createPasswordService } from '../../src/modules/identity/passwords.js';
 import { createStaffProvisioning } from '../../src/modules/identity/staffProvisioning.js';
 import { auditRepository } from '../../src/modules/ops/audit.repository.js';
 import { toDbTimestamp } from '../../src/shared/time.js';
-import { createOracleTestApp, demoPassword, describeOracle } from '../helpers/oracleTestApp.js';
-import { signIn as signInWithCode } from '../helpers/signIn.js';
+import { createOracleTestApp, demoPassword, describeOracle, newCustomer } from '../helpers/oracleTestApp.js';
+import { signIn as signInWithCode, startSignIn, testDeviceKey } from '../helpers/signIn.js';
 
 const provisionStaffUser = createStaffProvisioning({ auditRepository });
 
@@ -141,6 +141,43 @@ describeOracle('Oracle integration', () => {
     expect(row.tokens.filter((t) => t.PARENT_TOKEN_ID !== null)).toHaveLength(1); // rotated exactly once
   });
 
+  test('changing the password ends every other session and every waiting sign-in, in one transaction', async () => {
+    const customer = await newCustomer(app, { acceptTerms: false });
+    const { username, userId } = customer;
+    const bearer = (token) => ({ Authorization: `Bearer ${token}` });
+    const change = (body) => request(app).post('/api/v1/auth/password').set(bearer(customer.accessToken)).send(body);
+    const other = (await signInWithCode(app, { username, password: customer.password })).body;
+    const deviceKey = testDeviceKey(`${username} waiting`);
+    const waiting = await startSignIn(app, { username, password: customer.password, deviceKey }).expect(202);
+    const newPassword = randomBytes(15).toString('base64url');
+
+    const wrong = await change({ currentPassword: 'a-wrong-passphrase-123', newPassword }).expect(403);
+    expect(wrong.body.error.code).toBe('CURRENT_PASSWORD_WRONG');
+    await request(app).get('/api/v1/me').set(bearer(other.accessToken)).expect(200);
+
+    // Sign-ins with the old password at the same moment: each is either refused or ended (3, so the account is not locked).
+    const [changed] = await Promise.all([
+      change({ currentPassword: customer.password, newPassword }),
+      ...Array.from({ length: 3 }, () => startSignIn(app, { username, password: customer.password })),
+    ]);
+    expect(changed.status).toBe(204);
+    const sessions = (await db.withConnection((c) => c.execute('SELECT status, revoke_reason FROM bns_auth_session WHERE user_id = :userId', { userId }))).rows;
+    expect(sessions.filter((s) => s.STATUS === 'ACTIVE')).toHaveLength(1);
+    expect(sessions.filter((s) => s.STATUS !== 'ACTIVE').every((s) => s.REVOKE_REASON === 'PASSWORD_CHANGED')).toBe(true);
+    await request(app).get('/api/v1/me').set(bearer(customer.accessToken)).expect(200); // this session goes on
+    await request(app).get('/api/v1/me').set(bearer(other.accessToken)).expect(401);
+    await request(app).post('/api/v1/auth/refresh').send({ refreshToken: other.refreshToken }).expect(401);
+    const late = await request(app).post('/api/v1/auth/login/verify').send({ challengeId: waiting.body.challengeId, code: '000000', deviceKey }).expect(401);
+    expect(late.body.error.code).toBe('CODE_CHALLENGE_ENDED');
+
+    await startSignIn(app, { username, password: customer.password }).expect(401);
+    await startSignIn(app, { username, password: newPassword }).expect(200);
+    const audit = (await db.withConnection((c) =>
+      c.execute("SELECT actor_user_id, correlation_id, metadata_redacted FROM bns_audit_event WHERE action = 'PASSWORD_CHANGED' AND resource_key = :id", { id: String(userId) }),
+    )).rows;
+    expect(audit).toEqual([{ ACTOR_USER_ID: String(userId), CORRELATION_ID: changed.headers['x-request-id'], METADATA_REDACTED: JSON.stringify({ sessionsEnded: sessions.length - 1 }) }]);
+  });
+
   test('market reads return exact prices and the calendar', async () => {
     const { accessToken } = await signIn('sim.sari');
     const auth = { Authorization: `Bearer ${accessToken}` };
@@ -169,7 +206,7 @@ describeOracle('Oracle integration', () => {
     await expect(db.withTransaction((c) => provisionStaffUser(c, { ...base, roleCodes: ['CUSTOMER'] }))).rejects.toMatchObject({ code: 'VALIDATION_FAILED' });
     expect(await countUsers()).toBe('0');
 
-    const created = await db.withTransaction((c) => provisionStaffUser(c, { ...base, roleCodes: ['trading_ops', 'ADMIN'], approvalReference: 'IT-1' }));
+    const created = await db.withTransaction((c) => provisionStaffUser(c, { ...base, roleCodes: ['trading_ops', 'ADMIN'], approvalReference: 'IT-1', expiresAt: '2099-12-31T17:00:00.000Z' }));
     expect(created.roles).toEqual(['ADMIN', 'TRADING_OPS']);
     await expect(db.withTransaction((c) => provisionStaffUser(c, { ...base, roleCodes: ['ADMIN'] }))).rejects.toMatchObject({ code: 'USERNAME_TAKEN' });
     expect(await countUsers()).toBe('1');
@@ -190,5 +227,14 @@ describeOracle('Oracle integration', () => {
     expect(typeof status.body.documents.pending).toBe('number');
     expect(typeof status.body.email.queued).toBe('number');
     expect(typeof status.body.scans.failed).toBe('number');
+
+    // The roles end by themselves on the given day, and staff change their own password like customers do.
+    const auth = { Authorization: `Bearer ${login.body.accessToken}` };
+    const me = await request(app).get('/api/v1/me').set(auth).expect(200);
+    expect(me.body.staffRoles.map((role) => role.expiresAt)).toEqual(['2099-12-31T17:00:00.000Z', '2099-12-31T17:00:00.000Z']);
+    const newPassword = randomBytes(15).toString('base64url');
+    await request(app).post('/api/v1/auth/password').set(auth).send({ currentPassword: staffPassword, newPassword }).expect(204);
+    await startSignIn(app, { username, password: staffPassword }).expect(401);
+    await signInWithCode(app, { username, password: newPassword });
   });
 });

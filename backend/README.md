@@ -124,7 +124,7 @@ Open `.env` and fill in the values marked as required:
 - `DEV_DEMO_PASSWORD`: a password of at least 15 characters for the demo users.
 - E-mail (slice E1, required): start Mailpit as shown in [6g](#6g-documents-and-e-mail-slice-c2) and keep `EMAIL_ENABLED=true`. Sign-in codes go there, so without it nobody can sign in on a new device, and the API refuses to start.
 - Optional (slice D2): `UPLOADS_ENABLED=true` and `CLAMAV_HOST=127.0.0.1` once ClamAV runs (see [6i](#6i-uploads-and-published-research-slice-d2)). Without them uploads answer `503 UPLOADS_DISABLED`.
-- Optional (education chatbot): `GEMINI_API_KEY`, a key from Google AI Studio. Without it a question that needs Gemini answers `503 AI_PROVIDER_ERROR`.
+- Optional (education chatbot): `GEMINI_API_KEY`, a key from Google AI Studio. Without it the assistant is off: a question answers `503 CAPABILITY_DISABLED`.
 
 Then:
 
@@ -148,17 +148,17 @@ Open http://localhost:3000/docs to try the API in the browser.
 | `npm start` | Start the API (production style). Settings come from the environment. |
 | `npm run worker:dev` | Start the background worker and restart it when a file changes. Reads `.env`. |
 | `npm run worker` | Start the background worker (production style). |
-| `npm run db:check` | Check the database connection and that every table and column is as the code expects, then exit. |
+| `npm run db:check` | Check the database connection and that every table and column is as the code expects and that the ledger triggers refuse a change to a posted journal, then exit. |
 | `npm run schema:manifest` | Rebuild `src/db/schemaManifest.json` from `database_template/tools/schema_v11.json` after a schema change. No database needed. |
-| `npm run seed:dev` | Set the demo users' password. Only runs when `BIONS_ENV=DEV` or `TEST`. In DEV it also gives the seeded research versions a small PDF and the seeded post attachments a generated file, which the worker then scans (D2). |
-| `npm run seed:market` | Fill the synthetic daily price history (from January 2025) that the stock and index charts need. Only runs when `BIONS_ENV=DEV`. Safe to run again: it keeps existing stock bars and quotes, but replaces the index levels of the dataset. Run it after `seed:dev`. It also adds 16 made-up stocks, so there are 22 in all. |
+| `npm run seed:dev` | Set the demo users' password. Only runs when `BIONS_ENV=DEV` or `TEST`. It also hands the seeded documents of `sim.budi`, which have no file, to the worker. In DEV it also gives the seeded research versions a small PDF and the seeded post attachments a generated file, which the worker then scans (D2). |
+| `npm run seed:market` | Fill the synthetic daily price history (from January 2025) that the stock and index charts need. For DEV; the set-up of a new [AWS TEST server](../docs/runbooks/aws-server.md) runs it too. Safe to run again: it keeps existing stock bars and quotes, but replaces the index levels of the dataset. Run it after `seed:dev`. It also adds 16 made-up stocks, so there are 22 in all. |
 | `npm run seed:history` | Fill DEV with two years of made-up activity: 38 new customers plus a longer history for `sim.budi` and `sim.sari`, about 5,000 orders, top-ups, resets, watchlists, posts, support cases, notifications and PDF documents. Everything goes through the real services and jobs with their clock set in the past, so `check:data` still passes. Only runs when `BIONS_ENV=DEV`. **Before it:** make a [backup](../docs/runbooks/backup-restore.md) (ledger rows cannot be deleted), run `seed:market`, and stop the worker. Takes about two minutes. A second run changes nothing; after a run that stopped halfway, restore the backup. The new customers (`sim.bagas`, `sim.tiara`, … see `scripts/seed-history-content.js`) sign in with `DEV_DEMO_PASSWORD`. |
 | `npm run seed:test` | The same for the test schema (reads `.env.test`). |
 | `npm run db:build -- --yes` | Rebuild `PASSSIJO_DEV` from `database_template/db` (deletes its data). |
 | `npm run db:build:test` | Rebuild the test schema (reads `.env.test`). |
 | `npm run db:build -- --yes --reference` | Rebuild with reference data only: roles, calendar, stocks, policies. No users or orders. |
 | `npm run db:upgrade` | Replace the views and triggers of the existing schema without losing data, then check row counts and data. Stop the API and the worker first. `db:upgrade:test` for the test schema. |
-| `npm run staff:create -- --username <name> --email <e-mail> --role <ROLE> --reason "<why>"` | Create a staff user with roles and an audit record. The e-mail address is required: every staff sign-in sends a code there. The password comes from `STAFF_PASSWORD` or a hidden prompt. DEV/TEST only. `staff:create:test` for the test schema. |
+| `npm run staff:create -- --username <name> --email <e-mail> --role <ROLE> --reason "<why>"` | Create a staff user with roles and an audit record. The e-mail address is required: every staff sign-in sends a code there. The password comes from `STAFF_PASSWORD` or a hidden prompt. Production also needs `--approval <ticket>`; `--expires <YYYY-MM-DD>` ends the roles after that day. `staff:create:test` for the test schema. |
 | `npm run education:evaluate` | Asks the learning assistant the 45 evaluation questions with the real Gemini (needs `GEMINI_API_KEY`) and stores the result. A model needs a passed run before it can be approved. |
 | `npm run check:data` | Read-only data check: the `bns_cek_validasi` view plus four JavaScript checks. `check:data:test` for the test schema. |
 | `npm run check:openapi` | Check `docs/openapi.yaml` and that it lists exactly the app's routes. No database needed. |
@@ -168,7 +168,7 @@ Open http://localhost:3000/docs to try the API in the browser.
 | `npm run test:api` | Run only the API tests. |
 | `npm run test:integration` | Run tests against real Oracle. Needs `.env.test` (see `.env.test.example`). |
 | `npm run test:contract` | Run the Bruno collection (`bruno/`) against a running API: start `npm run dev` (and Mailpit) first. Extra arguments go to `bru run`. |
-| `npm run test:acceptance` | Check a browser and a phone together against running services: sign-in, one order in both, a lost reply, cancel, signing out a device. See [`docs/integration/`](../docs/integration/README.md). Leaves two test customers behind. |
+| `npm run test:acceptance` | Check a browser and a phone together against running services: sign-in, one order in both, a lost reply, cancel, signing out a device. Fails while the terms are not approved. Runs against this computer, or against the one https host named in `ACCEPTANCE_TEST_HOST`. See [`docs/integration/`](../docs/integration/README.md). Leaves two test customers behind. |
 
 ## 4. Folder structure
 
@@ -205,15 +205,16 @@ backend/
                          notification.rules.js; e-mail copies (email.rules.js, email.service.js,
                          email.job.js); push delivery (push.service.js)
       documents/         trade confirmations and monthly statements: rules (periods, totals),
-                         PDF rendering (documents.render.js), SQL, routes and the worker job
+                         PDF rendering (documents.render.js), SQL, routes and the worker job; the seeded
+                         documents get their PDF through documents.fixtures.js
       support/           customer and staff support cases; SLA and access rules in support.rules.js
       community/         public profiles, posts and replies with revisions, feed, reactions, follows
                          and blocks; handles and visibility in community.rules.js; the attachment
                          scan status (syncAttachmentScan, called by the files service)
       moderation/        screening, reports, the moderation queue and decisions, restrictions;
                          detectors, decision effects and restriction timing in moderation.rules.js
-      files/             uploads: type and scan rules (files.rules.js), quarantine, the scan and
-                         cleanup jobs, POST /uploads, DEV files for seeded attachments (files.fixtures.js),
+      files/             uploads: type and scan rules (files.rules.js), pictures without their metadata
+                         (imageMetadata.js), quarantine, the scan and cleanup jobs, POST /uploads, DEV files for seeded attachments (files.fixtures.js),
                          the orphaned-file cleanup (orphanFiles.service.js)
       research/          published research: access and workflow rules (research.rules.js), reader
                          and staff routes, the scheduled-publish job, DEV research PDFs (research.fixtures.js)
@@ -496,7 +497,7 @@ A quote older than the policy's `maxQuoteAgeSeconds` still counts, but sets `val
 | --- | --- |
 | `/health/live` | 200 while the process runs. |
 | `/health/ready` | 200 when a tick finished in the last `max(3 × tick, 30 s)` and the database answers. Otherwise 503 `NO_RECENT_TICK` or `DATABASE_UNAVAILABLE`. |
-| `/health/worker` | The tick count, the last tick's start, end and duration, and each job's last success and last error. |
+| `/health/worker` | The tick count, the last tick's start, end and duration, and each job's last success and last error (a run in which an item failed counts as an error), and `attention`: the backlogs a person has to look at. The AWS alarm listens to all of it. |
 
 **Staff status page.** `GET /api/v1/staff/ops/status` (TRADING_OPS, SECURITY_OPS or ADMIN) shows:
 - the outbox backlog: due, oldest, expired claims, dead;
@@ -528,7 +529,7 @@ A quote older than the policy's `maxQuoteAgeSeconds` still counts, but sets `val
 The generator refuses to write the files if a reference row points at demo data. A full build has 119 tables and 57,958 rows. A reference-only build (`npm run db:build -- --yes --reference`) has 5,996 rows and no users. Create the first operator with:
 
 ```text
-npm run staff:create -- --username ops.ani --email ops.ani@bions.test --role TRADING_OPS --role ADMIN --reason "First operator" [--approval <ticket>]
+npm run staff:create -- --username ops.ani --email ops.ani@bions.test --role TRADING_OPS --role ADMIN --reason "First operator" [--approval <ticket>] [--expires <YYYY-MM-DD>]
 ```
 
 The script:
@@ -536,7 +537,7 @@ The script:
 - checks the password rules;
 - writes the user, one role grant per role and a `STAFF_USER_CREATED` audit record, in one transaction.
 
-It refuses a username that is already taken, an unknown role, `CUSTOMER`, and `PAPER_PROD`.
+It refuses a username that is already taken, an unknown role and `CUSTOMER`. Production (`NODE_ENV=production`, always so in `PAPER_PROD`) also needs `--approval`. With `--expires <YYYY-MM-DD>` the roles end by themselves after that day.
 
 **Upgrade in place (MIG-01).** `npm run db:upgrade` re-runs `05-laporan.sql` (views) and `08-trigger.sql` (triggers) through the Oracle driver:
 
@@ -598,7 +599,7 @@ C1 uses tables that were already in the schema; it adds no table or column.
   - `POST .../assign` takes an unassigned `OPEN` case. When two agents try at once, one wins and the other gets `409 CASE_NOT_ASSIGNABLE`.
   - Only the assigned agent can reply (`visibility` `CUSTOMER` or `INTERNAL`) and resolve; anyone else gets `409 CASE_NOT_ASSIGNED_TO_YOU`.
   - The first `CUSTOMER` reply sets `first_response_at` and sends a `support.replied` notification. Resolving needs a note and sends `support.resolved`.
-  - Assign and resolve write an audit record (`SUPPORT_CASE_ASSIGNED`, `SUPPORT_CASE_RESOLVED`).
+  - Assign and resolve write an audit record (`SUPPORT_CASE_ASSIGNED`, `SUPPORT_CASE_RESOLVED`), and so does an `ADMIN` who opens another agent's case (`SUPPORT_CASE_VIEWED`).
 
 **Scheduled data check.** Job 11 of the worker (see 6c) runs the same checks as `npm run check:data`. Every run logs `data_check_passed` or `data_check_problems` (with rule and key, never customer data). `/health/worker` shows `dataCheck`: `everyMinutes`, `lastRunAt`, `lastDurationMs`, `problems` and up to 10 `examples`.
 
@@ -736,7 +737,7 @@ Then set `UPLOADS_ENABLED=true` and `CLAMAV_HOST=127.0.0.1` in `.env` and restar
 
 **An upload, step by step** (`files.service.js`):
 1. **Receive.** `POST /uploads` (customers, post attachments) or `POST /staff/research/uploads` (research PDFs). The body is the raw file with its real `Content-Type`, not JSON and not a form; `requireJson` lets exactly these two paths through. Checked first: the type is allowed for the purpose (`415 UNSUPPORTED_FILE_TYPE`; never SVG or HTML), the declared size (`413 FILE_TOO_LARGE`: 10 MiB for PDFs, 5 MiB for images), the `UPLOADS` switch, and at most 20 uploads per hour.
-2. **Quarantine.** The body is streamed into private storage under a key the server makes, while its size (stopped at the limit) and SHA-256 are counted. The type is then checked from the first bytes: a body that is not what it claims to be is deleted (`415 FILE_TYPE_MISMATCH`). The row starts as `PENDING`, and the answer is `202` with the file id.
+2. **Quarantine.** The body is streamed into private storage under a key the server makes, while its size (stopped at the limit) and SHA-256 are counted. The type is then checked from the first bytes: a body that is not what it claims to be is deleted (`415 FILE_TYPE_MISMATCH`), and so is a picture that is cut off. A picture is stored without its metadata. The row starts as `PENDING`, and the answer is `202` with the file id.
 3. **Scan.** The worker job `file_scan` claims due files (`SKIP LOCKED`), streams each one to clamd, and records the scanner version and result in a second short transaction, fenced by the attempt number, so no database lock is held during a scan. `CLEAN`, or `BLOCKED` (the content is deleted before the row says so), or a retry after 1, 2, 4, … minutes; after 5 failed attempts the file is `FAILED`. A claim counts as an attempt: a file whose 5 attempts were all cut off (the worker stopped mid-scan) becomes `FAILED` with `SCAN_INTERRUPTED` on its next claim, without a sixth attempt, so it can never block the scan queue. An error is never treated as clean.
 4. **Use.** Only `CLEAN` files are published, shown to others or downloaded. A download checks the reader's right first, then that the content still matches its SHA-256.
 5. **Clean up.** `upload_cleanup` (every 10 minutes) deletes files never attached within `UPLOAD_RETENTION_HOURS` (24) and temporary files left by a crash. The rows stay as evidence (`purged_at`, `purge_reason`).
@@ -823,7 +824,7 @@ docker build -f backend/Dockerfile -t bions-backend:local .
 docker run --rm bions-backend:local src/selfCheck.js     # checks the image, no database needed
 ```
 
-- Node 24.21.0 on Debian bookworm-slim, pinned by digest. Production packages only, installed with `npm ci --omit=dev --ignore-scripts`: bcrypt ships prebuilt binaries and oracledb runs in Thin mode, so no compiler or Oracle Instant Client is needed.
+- Node 24.24.0 on Debian bookworm-slim, pinned by digest, without npm and yarn: the server does not use them, and they bring known weak packages. CI scans the finished image and fails on a serious weak point that has a fix. Production packages only, installed with `npm ci --omit=dev --ignore-scripts`: bcrypt ships prebuilt binaries and oracledb runs in Thin mode, so no compiler or Oracle Instant Client is needed.
 - `NODE_ENV=production` and `TZ=UTC`. It runs as the `node` user. The code belongs to root and cannot be changed by the process; only `/app/var` is writable. Mount a volume at `/app/var/files` (`FILE_STORAGE_DIR`): the container's own files are lost when it is removed.
 - The API is the default command (`src/server.js`, port 3000). The worker uses the same image with the command `src/worker.js` (health port 3101; keep it private).
 - The root `.dockerignore` lets in only `backend/package.json`, the lockfile, `backend/src` and `backend/docs/openapi.yaml`. No `.env`, `.git`, tests or upload contents reach the build.
@@ -847,15 +848,15 @@ It checks only what a change touches. The first job compares the commit with the
 | --- | --- | --- |
 | What changed | always | decides which jobs below run, and lists the changed files |
 | Secret scan | always | `scripts/secret-scan.js` over every tracked file in the repository |
-| Backend lint, unit and API tests | `backend/` or `database_template/` changed | `npm ci`; lint; `check:openapi`; unit and API tests; `npm audit --omit=dev --audit-level=high`; the JUnit reports are kept 14 days |
+| Backend lint, unit and API tests | `backend/`, `database_template/` or `infra/aws/worker-beat.sh` changed | `npm ci`; lint; `check:openapi`; unit and API tests; `npm audit --omit=dev --audit-level=high`; the JUnit reports are kept 14 days |
 | Database files match their definition | `database_template/` changed | runs `build_schema.py` and `gen_sql.py` again and `npm run schema:manifest`, then fails if `db/`, `tools/pg/`, `schema_v11.json` or `src/db/schemaManifest.json` differ from what is committed |
-| Frontend lint, tests and builds | `frontend/` or `netlify.toml` changed | `npm ci`; lint; `npm run audit` and `npm run smoke`; Vitest (mock API) with a JUnit report; `npm run build`; the Netlify demo build with the same variables as `netlify.toml`; `npm audit --omit=dev`; the report and the demo build are kept 7 days |
-| Mobile tests | `mobile/bions-mobile/` changed, or one of the web files that its tests compare the app with (colours, logos, profile covers) | `npm ci`; unit tests (`npm test`) and screen tests (`npm run test:jest`) |
-| Oracle, image and contract | after the backend checks (and the database check, when it runs) pass | Oracle Free, Mailpit and ClamAV containers; build the image, run its self check, scan it for secrets and record its digest in the run summary; create `passsijo_test`, `db:build:test`, `seed:test`; `test:integration`; `check:data:test`; start the API from the image (`NODE_ENV=production`) and run the Bruno contract against it; start the worker from the image; the JUnit reports of the integration tests and the contract run are kept 14 days |
+| Frontend lint, tests and builds | `frontend/`, `infra/aws/` or `netlify.toml` changed | `npm ci`; lint; `npm run audit` and `npm run smoke`; Vitest (mock API) with a JUnit report; `npm run build`; the Netlify demo build with the same variables as `netlify.toml`; `npm audit --omit=dev`; the report and the demo build are kept 7 days |
+| Mobile tests | `mobile/bions-mobile/` changed, or one of the web files that its tests compare the app with (colours, logos, profile covers) | `npm ci`; the packages fit the Expo version; unit tests (`npm test`) and screen tests (`npm run test:jest`); no critical weak package; the app can be bundled for a release |
+| Oracle, image and contract | after the backend checks (and the database check, when it runs) pass | Oracle Free, Mailpit and ClamAV containers; build the image, run its self check, scan it for secrets and for known weak packages (Grype), and record its digest in the run summary; create `passsijo_test`, `db:build:test`, `seed:test`; `test:integration`; `check:data:test`; start the API from the image (`NODE_ENV=production`) and run the Bruno contract against it; start the worker from the image; the JUnit reports of the integration tests and the contract run are kept 14 days |
 
 | CI result | always | green when every job that ran passed; this is the one check to require in branch protection |
 
-Actions are pinned to commit SHAs. The workflow only reads the repository (`contents: read`). Images are built, not pushed: where they go is part of decision D15.
+Actions are pinned to commit SHAs. The workflow only reads the repository (`contents: read`). Only the job "Upload the image to AWS TEST" may also ask GitHub for a sign-in to AWS; it runs by hand, from `main`, after every other job passed ([runbook](../docs/runbooks/aws-server.md#2-upload-the-image)).
 
 The secret scan treats `*.test.js` and `*.spec.js` files like backend `test/` folders (made-up passwords allowed), does not count a `${...}` template as a literal, and allows a Vite mode file such as `frontend/.env.demo` when every variable in it is a public `VITE_*` one. `test/unit/secretScan.test.js` checks these rules.
 
@@ -889,7 +890,7 @@ These close items the developer guide asks for that earlier slices left out.
 - Changing a staff user, or removing an `ADMIN` role, needs `ADMIN`. Nobody can change themselves (`SELF_CHANGE_NOT_ALLOWED`) or a system user. Audited as `USER_SUSPENDED`, `USER_REINSTATED`, `USER_SESSIONS_REVOKED` and `STAFF_ROLE_REVOKED`.
 
 **Masked usernames.** Staff answers carry a customer's username masked (`ra***o`, `maskUsername` in `shared/text.js`): support cases, moderation, research grants, staff user tools and customers in the audit log. The user id and the names of colleagues stay readable. No staff answer has an e-mail address.
-- `POST /staff/username-reveals` with `source`, `sourceId` and `userId` shows one full username. It needs a staff role of the page the name is on, and the record must open for the caller and show that person.
+- `POST /staff/username-reveals` with `source`, `sourceId` and `userId` shows one full username. It needs a staff role of the page the name is on, and the record must open for the caller and show that person. From the restrictions page (`MODERATION_USER`) only a customer who was reported or restricted, so a moderator cannot read every username by counting.
 - Each reveal writes one `PERSONAL_DATA_REVEALED` audit record (the field and the page, never the value) in the transaction that reads the name.
 
 **Other changes.**
@@ -1182,7 +1183,7 @@ The full contract, with request and response shapes, is in `docs/openapi.yaml`.
   - Uploaded files live on the local disk of one machine, like the documents. A file is scanned once; files are not scanned again when the signatures update.
   - Attachments of older revisions are not served; only the current revision's attachments (moderators can see every revision's).
   - A refused upload (413 from `Content-Length`) is answered before the body is read; a client still sending may see the connection close instead of the 413.
-  - Images are served as uploaded: no resizing and no removal of EXIF data (such as camera location) yet.
+  - Images are not resized. Their metadata (camera, position, text, hidden previews) is removed before they are stored; only the orientation is kept (`files/imageMetadata.js`). PDF files keep theirs.
 - The newest-quote index (`ix_bns_market_quote_newest`, C2) exists, but on the small seed table Oracle still reads the whole table; it pays off once the worker has written many quotes.
 - Daily price limits use the session's daily bar when there is one; otherwise the newest quote. The worker writes the bar from pre-opening; an order placed earlier in the day (or with the worker off) is checked against the newest quote.
 - Integration tests leave their test customers (`it.*`) and orders in `PASSSIJO_TEST`. Rebuild it with `npm run db:build:test` and `npm run seed:test` for clean data.

@@ -74,6 +74,19 @@ describe('answers of a signed-in user', () => {
     expect((await request(app).get('/api/v1/me').set(auth).expect(200)).headers['cache-control']).toBe('no-store');
     expect((await request(app).get('/api/v1/me').expect(401)).headers['cache-control']).toBe('no-store');
   });
+
+  test('nor is an error about the body itself', async () => {
+    const { app } = await buildTestApp({ configOverrides: { JSON_BODY_LIMIT: '1kb' } });
+    const send = (type, body) => request(app).post('/api/v1/auth/login').set('Content-Type', type).send(body);
+    for (const [res, status] of [
+      [await send('application/json', '{bad'), 400],
+      [await send('application/json', JSON.stringify({ username: 'x'.repeat(2000) })), 413],
+      [await send('text/plain', 'hello'), 415],
+    ]) {
+      expect(res.status).toBe(status);
+      expect(res.headers['cache-control']).toBe('no-store');
+    }
+  });
 });
 
 describe('dates Oracle cannot store', () => {

@@ -333,6 +333,22 @@ export function createModerationService({ db, repository, communityRepository, o
       });
     },
 
+    /**
+     * For POST /staff/username-reveals only. The restrictions page opens for every user, but a full name is moderation
+     * work only for a customer with a report or a restriction: otherwise a moderator could count through the ids and
+     * read every username.
+     */
+    async findModeratedUser({ userId }) {
+      return db.withReadOnlySnapshot(async (connection) => {
+        const user = await repository.findUser(connection, userId);
+        const isModerated =
+          user?.role === 'CUSTOMER' &&
+          ((await repository.listRestrictionEvents(connection, { userId })).length > 0 || (await repository.wasReviewed(connection, userId)));
+        if (!isModerated) throw notFound('USER_NOT_FOUND', 'User not found.');
+        return { userId };
+      });
+    },
+
     /** POST /staff/moderation/users/{userId}/restrictions (not tied to one post). */
     async grantRestriction({ staff, userId, scope, durationDays = null, reason, requestId = 'no-request-id' }) {
       return db.withTransaction((connection) => grant(connection, { staffUserId: staff.userId, userId, scope, durationDays, reason, requestId, now: clock.now() }));

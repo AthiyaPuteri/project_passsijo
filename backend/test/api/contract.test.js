@@ -125,7 +125,7 @@ describe('API docs', () => {
   });
 
   test('docs are hidden in production', async () => {
-    const { app } = await buildTestApp({ configOverrides: { NODE_ENV: 'production' } });
+    const { app } = await buildTestApp({ configOverrides: { NODE_ENV: 'production', BCRYPT_COST: '12' } });
     await request(app).get('/docs/openapi.json').expect(404);
   });
 });

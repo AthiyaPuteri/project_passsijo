@@ -65,8 +65,12 @@ export function createEducationService({ db, repository, serviceControls, resear
   async function assertOpen(connection) {
     await serviceControls.assertEnabled(connection, 'AI');
     const { enabled, modelApproved } = await readState(connection);
+    let reason = null;
+    if (!enabled) reason = 'SWITCHED_OFF';
+    // Without a key no question gets an answer, today or tomorrow: "try again later" would be wrong.
+    else if (!config.gemini.apiKey) reason = 'GEMINI_API_KEY_MISSING';
     // DEV and TEST may try a model before its approval: it has to run somewhere to be evaluated.
-    const reason = !enabled ? 'SWITCHED_OFF' : environment === 'PAPER_PROD' && !modelApproved ? 'MODEL_NOT_APPROVED' : null;
+    else if (environment === 'PAPER_PROD' && !modelApproved) reason = 'MODEL_NOT_APPROVED';
     if (reason) throw Object.assign(serviceUnavailable('CAPABILITY_DISABLED', 'The learning assistant is switched off for now. Please try again later.'), { reason });
   }
 
@@ -74,7 +78,6 @@ export function createEducationService({ db, repository, serviceControls, resear
 
   async function callGemini({ instruction, message, format, schema, signal }) {
     const { apiKey, model } = config.gemini;
-    if (!apiKey) throw providerError(503, 'GEMINI_API_KEY_MISSING');
 
     let response;
     let payload;

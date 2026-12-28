@@ -85,19 +85,22 @@ export const staffUsersRepository = {
     await connection.execute('UPDATE bns_app_users SET status = :status WHERE user_id = :userId', { userId, status });
   },
 
-  /** Ends every active session of the user and their refresh tokens. Returns how many sessions ended. */
-  async revokeAllSessions(connection, { userId, reason, now }) {
-    await connection.execute(`SELECT auth_session_id FROM bns_auth_session WHERE user_id = :userId AND status = 'ACTIVE' FOR UPDATE`, { userId });
+  /** Ends every active session of the user (but `keepSessionId`) and their refresh tokens. Returns how many sessions ended. */
+  async revokeAllSessions(connection, { userId, keepSessionId = 0, reason, now }) {
+    await connection.execute(
+      `SELECT auth_session_id FROM bns_auth_session WHERE user_id = :userId AND status = 'ACTIVE' AND auth_session_id <> :keepSessionId FOR UPDATE`,
+      { userId, keepSessionId },
+    );
     await connection.execute(
       `UPDATE bns_refresh_token SET status = 'REVOKED', revoked_at = ${tsParam('now')}
         WHERE status = 'ACTIVE'
-          AND auth_session_id IN (SELECT auth_session_id FROM bns_auth_session WHERE user_id = :userId AND status = 'ACTIVE')`,
-      { userId, now },
+          AND auth_session_id IN (SELECT auth_session_id FROM bns_auth_session WHERE user_id = :userId AND status = 'ACTIVE' AND auth_session_id <> :keepSessionId)`,
+      { userId, keepSessionId, now },
     );
     const sessions = await connection.execute(
       `UPDATE bns_auth_session SET status = 'REVOKED', revoked_at = ${tsParam('now')}, revoke_reason = :reason
-        WHERE user_id = :userId AND status = 'ACTIVE'`,
-      { userId, reason, now },
+        WHERE user_id = :userId AND status = 'ACTIVE' AND auth_session_id <> :keepSessionId`,
+      { userId, keepSessionId, reason, now },
     );
     return sessions.rowsAffected;
   },

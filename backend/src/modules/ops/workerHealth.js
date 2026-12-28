@@ -6,7 +6,12 @@
  *   GET /health/live     200 while the process runs
  *   GET /health/ready    200 when the last tick is recent AND the database answers, else 503
  *   GET /health/worker   details: last tick, how long it took, last success/error of each job,
- *                        and `dataCheck`: when the scheduled data check last ran and what it found
+ *                        `dataCheck`: when the scheduled data check last ran and what it found, and
+ *                        `attention`: the backlogs that need a person (opsStatus.service.js), null
+ *                        when they could not be read
+ *
+ * A job that worked but reports `failed` items counts as an error, not as a success: one order or
+ * settlement that fails in every tick must be noticed too.
  *
  * "Recent" means within max(3 ticks, 30 seconds). A tick that is still running counts as recent
  * until it has run that long, so one slow tick under load does not flap the health check.
@@ -35,7 +40,7 @@ export function createWorkerHealth({ tickMs, now = () => new Date(), details = (
       state.lastTickStartedAt = now();
     },
 
-    /** @param {Record<string, object>} results what runJobsOnce returned (`{ error }` for a failed job) */
+    /** @param {Record<string, object>} results what runJobsOnce returned (`{ error }` for a failed job, `{ failed: 2 }` for failed items) */
     tickFinished(results) {
       const finished = now();
       state.running = false;
@@ -44,9 +49,10 @@ export function createWorkerHealth({ tickMs, now = () => new Date(), details = (
       state.lastTickMs = state.lastTickStartedAt ? finished.getTime() - state.lastTickStartedAt.getTime() : null;
       for (const [name, result] of Object.entries(results)) {
         const job = (state.jobs[name] ??= { lastSuccessAt: null, lastErrorAt: null, lastError: null });
-        if (result?.error) {
+        const error = result?.error ?? (result?.failed > 0 ? `ITEMS_FAILED: ${result.failed}` : null);
+        if (error) {
           job.lastErrorAt = finished;
-          job.lastError = String(result.error).slice(0, 120);
+          job.lastError = String(error).slice(0, 120);
         } else {
           job.lastSuccessAt = finished;
         }
@@ -86,9 +92,9 @@ export function createWorkerHealth({ tickMs, now = () => new Date(), details = (
 
 /**
  * Starts the health server. Resolves with the Node server once it listens.
- * @param {{ health: ReturnType<typeof createWorkerHealth>, db: { ping(): Promise<void> }, port: number, host: string, logger: object }} options
+ * @param {{ health: ReturnType<typeof createWorkerHealth>, db: { ping(): Promise<void> }, port: number, host: string, logger: object, readAttention?: () => Promise<string[]> }} options
  */
-export function startWorkerHealthServer({ health, db, port, host, logger }) {
+export function startWorkerHealthServer({ health, db, port, host, logger, readAttention = async () => [] }) {
   const send = (res, status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(body));
@@ -98,7 +104,7 @@ export function startWorkerHealthServer({ health, db, port, host, logger }) {
     if (req.method !== 'GET') return send(res, 405, { status: 'method_not_allowed' });
     const path = (req.url ?? '/').split('?')[0];
     if (path === '/health/live') return send(res, 200, { status: 'ok' });
-    if (path === '/health/worker') return send(res, 200, health.snapshot());
+    if (path === '/health/worker') return send(res, 200, { ...health.snapshot(), attention: await readAttention().catch(() => null) });
     if (path === '/health/ready') {
       if (!health.isTicking()) return send(res, 503, { status: 'not_ready', reason: 'NO_RECENT_TICK' });
       try {

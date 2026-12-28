@@ -130,7 +130,7 @@ const envSchema = z.object({
   UPLOAD_RETENTION_HOURS: int(1, 720, 24),
 
   // Education chatbot (Gemini). Without a key the API still starts, and a question that
-  // needs Gemini answers 503 AI_PROVIDER_ERROR.
+  // needs Gemini answers 503 CAPABILITY_DISABLED.
   GEMINI_API_KEY: z.string().trim().optional().transform((value) => value || undefined),
   GEMINI_MODEL: z.preprocess(unsetIfEmpty, z.string().trim().regex(/^[\w.-]+$/, 'Use a model name like "gemini-helium".').default('gemini-helium')),
   // Below the 30 seconds after which the web app gives up.
@@ -147,6 +147,9 @@ function splitList(text) {
     .map((item) => item.trim())
     .filter(Boolean);
 }
+
+/** This computer itself: the one place where a web origin may use http in production mode. */
+const isLocalOrigin = (origin) => /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
 /** "256kb" -> 262144. */
 function sizeInBytes(text) {
@@ -186,6 +189,18 @@ export function loadConfig(env) {
   const problems = [];
   if (corsOrigins.includes('*')) problems.push('CORS_ORIGINS must list exact origins; "*" is not allowed');
   if (e.BIONS_ENV === 'PAPER_PROD' && !isProduction) problems.push('PAPER_PROD must run with NODE_ENV=production');
+  if (isProduction) {
+    // Lower values are for tests; here they would weaken every new password without a word.
+    if (e.BCRYPT_COST < 12) problems.push('BCRYPT_COST must be at least 12 with NODE_ENV=production');
+    if (e.PASSWORD_MIN_LENGTH < 15) problems.push('PASSWORD_MIN_LENGTH must be at least 15 with NODE_ENV=production');
+    if (corsOrigins.some((origin) => !origin.startsWith('https://') && !isLocalOrigin(origin))) {
+      problems.push('CORS_ORIGINS must use https with NODE_ENV=production (only localhost may use http)');
+    }
+    // DEV is the default, so a server that forgot BIONS_ENV would run as DEV. The local gateway (infra/compose.yml) does so on purpose.
+    if (e.BIONS_ENV === 'DEV' && !(corsOrigins.length > 0 && corsOrigins.every(isLocalOrigin))) {
+      problems.push('BIONS_ENV=DEV with NODE_ENV=production is only for the local gateway (CORS_ORIGINS on localhost): set TEST or PAPER_PROD');
+    }
+  }
   if (e.DB_POOL_MIN > e.DB_POOL_MAX) problems.push('DB_POOL_MIN must not be larger than DB_POOL_MAX');
   if (e.ACCESS_TOKEN_TTL_SECONDS >= e.SESSION_TTL_SECONDS) {
     problems.push('ACCESS_TOKEN_TTL_SECONDS must be shorter than SESSION_TTL_SECONDS');

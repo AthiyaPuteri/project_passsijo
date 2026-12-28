@@ -1,12 +1,12 @@
 /**
- * `npm run db:check` — checks the database connection and schema version, then exits.
+ * `npm run db:check` — checks the database connection, the schema version and the ledger triggers, then exits.
  *
  * Prints only safe facts (user name, connect string, counts). Never prints the password.
  * Exit code 0 = everything fine, 1 = a problem (the message says what to do).
  */
 import { loadConfig } from '../src/config.js';
 import { createDatabase } from '../src/db/oracle.js';
-import { checkSchema } from '../src/db/schemaCheck.js';
+import { checkLedgerTriggers, checkSchema } from '../src/db/schemaCheck.js';
 import { createSilentLogger } from '../src/shared/logger.js';
 
 async function main() {
@@ -15,7 +15,7 @@ async function main() {
   const db = await createDatabase(config.db, createSilentLogger());
   try {
     const { schema, tableCount } = await db.withConnection(async (connection) => {
-      const tables = await connection.execute(`SELECT COUNT(*) AS n FROM user_tables WHERE table_name LIKE 'BNS\\_%' ESCAPE '\\'`);
+      const tables = await connection.execute(`SELECT COUNT(*) AS n FROM all_tables WHERE owner = SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') AND table_name LIKE 'BNS\\_%' ESCAPE '\\'`);
       return { schema: await checkSchema(connection), tableCount: Number(tables.rows[0].N) };
     });
     console.log(`Connected. BNS_ tables found: ${tableCount}`);
@@ -28,6 +28,14 @@ async function main() {
       return;
     }
     console.log('Schema check passed.');
+    const triggers = await db.withConnection(checkLedgerTriggers);
+    if (triggers.problems.length) {
+      console.error(`Ledger triggers: ${triggers.problems.join('; ')}. Posted journals could be changed.`);
+      console.error('Fix: as the owner of the tables, run npm run db:upgrade (it keeps all data), then db:check again.');
+      process.exitCode = 1;
+      return;
+    }
+    console.log(triggers.tested ? 'Ledger triggers check passed.' : 'Ledger triggers not tested: there is no posted journal yet.');
   } finally {
     await db.close(0);
   }

@@ -218,6 +218,7 @@ describeOracle('Slice B2 worker on Oracle', () => {
   let partialId;
   test('a big order fills in parts; cancel stops the rest and keeps the filled part (TRADE-06)', async () => {
     const bar = await limitsFor(SURY, day.sessionId);
+    const before = await cash();
     const res = await place({ instrumentId: SURY, side: 'BUY', quantity: 30000, limitPrice: money(bar.upperMinor) }).expect(201);
     partialId = res.body.orderId;
     await at(addSeconds(clock.now(), 6).toISOString()); // the next quote interval
@@ -226,10 +227,18 @@ describeOracle('Slice B2 worker on Oracle', () => {
     expect(partial.status).toBe('PARTIALLY_FILLED');
     expect(partial.filledQuantity).toBeGreaterThan(0);
     expect(partial.filledQuantity).toBeLessThan(30000);
+    const paid = cents((await cash()).unsettledBuyPayables) - cents(before.unsettledBuyPayables);
+    expect(paid).toBeGreaterThan(0);
 
     const canceled = (await api.post(`/api/v1/orders/${partialId}/cancel`, {}).expect(200)).body;
     expect(canceled).toMatchObject({ status: 'CANCELED', filledQuantity: partial.filledQuantity });
-    expect((await order(partialId)).reservation.status).toBe('RELEASED');
+    const kept = await order(partialId);
+    expect(kept.reservation.status).toBe('RELEASED');
+    expect(kept.fills).toEqual(partial.fills); // price, fees and settlement of what was bought
+    const after = await cash();
+    expect(after.reservedForBuyOrders).toBe(before.reservedForBuyOrders);
+    expect(cents(after.unsettledBuyPayables) - cents(before.unsettledBuyPayables)).toBe(paid);
+    expect(cents(after.buyingPower)).toBe(cents(before.buyingPower) - paid);
     expect(await position('SURY')).toMatchObject({ totalQuantity: partial.filledQuantity, settledQuantity: 0 });
   });
 

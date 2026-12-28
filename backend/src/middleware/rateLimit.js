@@ -13,7 +13,8 @@ import { AppError } from '../shared/errors.js';
 
 const tooMany = (message) => (_req, _res, next) => next(new AppError(429, 'TOO_MANY_REQUESTS', message));
 
-export function loginRateLimit(maxPer15Minutes, { skipSuccessfulRequests = true } = {}) {
+/** `options` are options of express-rate-limit that differ on one route. */
+export function loginRateLimit(maxPer15Minutes, options = {}) {
   return rateLimit({
     windowMs: 15 * 60 * 1000,
     limit: maxPer15Minutes,
@@ -21,7 +22,8 @@ export function loginRateLimit(maxPer15Minutes, { skipSuccessfulRequests = true 
     legacyHeaders: false,
     // Only failed attempts count: people on one Wi-Fi share one address, and the account lock and the
     // 5 tries per code already stop guessing (counting successes locked out the 7th person in a room).
-    skipSuccessfulRequests,
+    skipSuccessfulRequests: true,
+    ...options,
     // express-rate-limit already sets Retry-After to the time left in this client's window.
     handler: tooMany('Too many attempts. Please wait and try again.'),
   });

@@ -192,7 +192,7 @@ test('PAPER_PROD answers only with an approved model', async () => {
     repository: { findState: async () => ({ ...t.store.data.educationState }) },
     serviceControls: { assertEnabled: async () => {} },
     researchRepository: { listPublishedLessons: async () => [] },
-    config: { ...t.config, bionsEnv: 'PAPER_PROD' },
+    config: { ...t.config, bionsEnv: 'PAPER_PROD', gemini: { ...t.config.gemini, apiKey: KEY } },
     clock: t.clock,
     lessons: loadLessons(),
     logger: { info: () => {} },
@@ -269,8 +269,9 @@ test.each([
   expect(t.logged()).toEqual([expect.objectContaining({ outcome: 'ERROR' })]);
 });
 
-test('without GEMINI_API_KEY the API runs, and a question that needs Gemini gets 503', async () => {
-  const t = await setup({ env: {} });
-  await t.ask({ question: SETTLEMENT }).expect(503);
+test('without GEMINI_API_KEY the API runs, and the assistant is off: CAPABILITY_DISABLED, never the daily limit', async () => {
+  const t = await setup({ env: { EDUCATION_DAILY_LIMIT: '1' } });
+  for (let i = 0; i < 2; i += 1) expect((await t.ask({ question: SETTLEMENT }).expect(503)).body.error.code).toBe('CAPABILITY_DISABLED');
   expect(t.calls).toHaveLength(0);
+  expect(t.logged()[0]).toMatchObject({ outcome: 'ERROR', reason: 'GEMINI_API_KEY_MISSING' });
 });

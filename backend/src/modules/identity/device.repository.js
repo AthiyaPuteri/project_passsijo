@@ -9,9 +9,12 @@ import { isUniqueViolation } from '../../db/oracleErrors.js';
 import { toCount, toId } from '../../shared/ids.js';
 import { sqlTimestampParam as tsParam, sqlTimestampText as tsText } from '../../shared/time.js';
 
+/** A renewed sign-in is noted on the session only, so the device was last seen at the newest of the two. */
+const LAST_SEEN = 'NVL(GREATEST(d.last_seen_at, (SELECT MAX(s.last_seen_at) FROM bns_auth_session s WHERE s.device_id = d.device_id)), d.last_seen_at)';
+
 const DEVICE_COLUMNS = `
   d.device_id, d.user_id, d.status, d.client_type, d.label,
-  ${tsText('d.created_at')} AS created_at, ${tsText('d.last_seen_at')} AS last_seen_at,
+  ${tsText('d.created_at')} AS created_at, ${tsText(LAST_SEEN)} AS last_seen_at,
   ${tsText('d.trusted_at')} AS trusted_at, ${tsText('d.revoked_at')} AS revoked_at`;
 
 function mapDevice(row) {
@@ -98,7 +101,7 @@ export const deviceRepository = {
               (SELECT COUNT(*) FROM bns_push_registration p WHERE p.device_id = d.device_id AND p.status = 'ACTIVE') AS push_count
          FROM bns_device d
         WHERE d.user_id = :userId AND d.status <> 'REVOKED'
-        ORDER BY d.last_seen_at DESC NULLS LAST, d.device_id DESC`,
+        ORDER BY ${LAST_SEEN} DESC NULLS LAST, d.device_id DESC`,
       { userId },
     );
     return result.rows.map((row) => ({ ...mapDevice(row), pushRegistered: toCount(row.PUSH_COUNT) > 0 }));
@@ -179,6 +182,14 @@ export const deviceRepository = {
     await connection.execute(
       `UPDATE bns_device_verification SET status = 'CANCELED' WHERE device_id = :deviceId AND status = 'PENDING'`,
       { deviceId },
+    );
+  },
+
+  /** The password changed: no sign-in that began with the old one may be finished with its code. */
+  async cancelPendingCodesOfUser(connection, { userId }) {
+    await connection.execute(
+      `UPDATE bns_device_verification SET status = 'CANCELED' WHERE user_id = :userId AND status = 'PENDING'`,
+      { userId },
     );
   },
 

@@ -10,7 +10,8 @@
  * - reply while the case is OPEN or ASSIGNED.
  *
  * Staff (role SUPPORT or ADMIN; see support.rules.js `staffAccess`):
- * - see the queue (OPEN, nobody assigned) and their own ASSIGNED cases; ADMIN can open any case;
+ * - see the queue (OPEN, nobody assigned) and their own ASSIGNED cases; ADMIN can open any case, and opening
+ *   another agent's case is audited (SUPPORT_CASE_VIEWED);
  * - assign a queued case to themselves (audited: SUPPORT_CASE_ASSIGNED);
  * - reply to the customer (CUSTOMER) or leave a note for colleagues (INTERNAL) on their own case;
  *   the first customer-visible reply sets first_responded_at (the SLA clock);
@@ -187,13 +188,31 @@ export function createSupportService({ db, repository, outboxRepository, auditRe
       }));
     },
 
-    /** GET /staff/support/cases/{id}: with INTERNAL notes. */
-    async getStaffCase({ staff, caseId }) {
-      return db.withReadOnlySnapshot(async (connection) => {
-        const supportCase = await repository.findCase(connection, caseId);
-        if (!supportCase || !staffAccess(supportCase, staff).canView) throw caseNotFound();
-        return staffView(supportCase, await repository.listMessages(connection, { caseId, includeInternal: true }));
+    /**
+     * GET /staff/support/cases/{id}: with INTERNAL notes. Without a requestId nothing is audited: username-reveals
+     * only checks the access here and writes a record of its own.
+     */
+    async getStaffCase({ staff, caseId, requestId }) {
+      const { supportCase, view } = await db.withReadOnlySnapshot(async (connection) => {
+        const found = await repository.findCase(connection, caseId);
+        if (!found || !staffAccess(found, staff).canView) throw caseNotFound();
+        return { supportCase: found, view: staffView(found, await repository.listMessages(connection, { caseId, includeInternal: true })) };
       });
+      // Only ADMIN gets here for a case that is neither in the queue nor their own. Without the record there is no answer.
+      if (requestId && !staffAccess(supportCase, staff).canAssign && supportCase.assignedUserId !== staff.userId) {
+        await db.withTransaction((connection) =>
+          auditRepository.addEvent(connection, {
+            actorUserId: staff.userId,
+            action: 'SUPPORT_CASE_VIEWED',
+            resourceType: 'support_case',
+            resourceKey: caseId,
+            correlationId: requestId,
+            occurredAt: toDbTimestamp(clock.now()),
+            metadata: { caseNumber: supportCase.caseNumber, status: supportCase.status, assignedUserId: supportCase.assignedUserId },
+          }),
+        );
+      }
+      return view;
     },
 
     /** POST /staff/support/cases/{id}/assign: take a queued case. */

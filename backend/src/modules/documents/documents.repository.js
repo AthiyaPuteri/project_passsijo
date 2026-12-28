@@ -232,11 +232,11 @@ export const documentsRepository = {
     return this.findDocument(connection, toId(result.rows[0].GENERATED_DOCUMENT_ID));
   },
 
-  /** The number of the last attempt (0 when none started yet). */
+  /** The number of the last attempt (0 when none started yet). A seeded document only has SUCCEEDED. */
   async lastAttemptNo(connection, documentId) {
     const result = await connection.execute(
       `SELECT NVL(MAX(attempt_no), 0) AS last_attempt FROM bns_document_generation_event
-        WHERE generated_document_id = :documentId AND event_type IN ('STARTED', 'FAILED')`,
+        WHERE generated_document_id = :documentId AND event_type IN ('STARTED', 'SUCCEEDED', 'FAILED')`,
       { documentId },
     );
     return toCount(result.rows[0].LAST_ATTEMPT);

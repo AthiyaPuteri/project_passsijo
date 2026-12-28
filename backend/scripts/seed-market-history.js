@@ -1,5 +1,5 @@
 /**
- * `npm run seed:market` (DEV only) — fills the synthetic market history the charts need.
+ * `npm run seed:market` (DEV, and a new AWS TEST server through infra/aws/setup-database.sh) — fills the synthetic market history the charts need.
  *
  * The database template ships only one or two daily bars per stock, so the stock charts
  * (1 bln ... 1 thn) and the index charts are nearly empty after `db:build`. This script adds,
@@ -395,7 +395,7 @@ function buildIndices(sessions, state, stockCloses, datasetId) {
 
 async function main() {
   const config = loadConfig(process.env);
-  if (config.bionsEnv !== 'DEV' || config.isProduction) throw new Error('seed:market only runs with BIONS_ENV=DEV and a non-production NODE_ENV.');
+  if (!['DEV', 'TEST'].includes(config.bionsEnv) || config.isProduction) throw new Error('seed:market only runs with BIONS_ENV=DEV or TEST and a non-production NODE_ENV.');
   const { datasetId, venueId } = config.market;
   const db = await createDatabase(config.db, createSilentLogger());
   try {

@@ -153,6 +153,24 @@ describeOracle('Retries and worker recovery on Oracle', () => {
       expect(canceled.body.status).toBe('CANCELED');
     });
 
+    test('every kind of action can be found again by its key, not only an order', async () => {
+      const own = apiClient(app, (await newCustomer(app)).accessToken);
+      const act = async (operation, resourceType, path, body, status = 201) => {
+        const key = randomUUID();
+        const answer = await own.post(`/api/v1${path}`, body, key).expect(status);
+        const receipt = await own.get(`/api/v1/requests/${key}?operation=${operation}`).expect(200);
+        expect(receipt.body).toMatchObject({ operation, outcome: 'COMPLETED', httpStatus: status, resourceType, resourceKey: expect.stringMatching(/^\d+$/), response: answer.body });
+        return answer.body;
+      };
+      const { accountId, activeRun } = (await act('OPEN_ACCOUNT', 'account_application', '/applications', { accountLabel: 'Latihan' })).account;
+      const { paperRunId } = activeRun;
+      await act('TOP_UP', 'paper_transfer', `/accounts/${accountId}/transfers`, { paperRunId, direction: 'TOP_UP', amount: '1000.00' });
+      await act('WITHDRAW', 'paper_transfer', `/accounts/${accountId}/transfers`, { paperRunId, direction: 'WITHDRAW', amount: '1000.00' });
+      const { orderId } = await act('PLACE_ORDER', 'trade_order', '/orders', order({ accountId, paperRunId }));
+      await act('CANCEL_ORDER', 'trade_order', `/orders/${orderId}/cancel`, {}, 200);
+      await act('RESET_RUN', 'paper_run', `/accounts/${accountId}/runs`, { currentPaperRunId: paperRunId });
+    });
+
     test('an account or run that does not exist, or is someone else\'s, answers 404 (not 500) and stores nothing', async () => {
       // The receipt is written before the action checks the ids, so it must not carry them yet:
       // an id that does not exist would break its foreign keys (AUTH-03: no difference either).

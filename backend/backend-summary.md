@@ -76,7 +76,7 @@ Jobs claim work with locks or leases, so a crash or a second worker does not do 
 | Oracle integration tests (TEST schema) | 131 (4 need ClamAV) |
 | Contract run | Bruno collection against a running API |
 | Data checks | 22 SQL rules plus JavaScript checks (`npm run check:data`, and hourly in the worker) |
-| CI | GitHub Actions: a secret scan of the repo and the image, lint, OpenAPI check, unit and API tests, a dependency audit, the Docker image and its digest, a fresh Oracle test schema, integration tests (a skipped one fails the run), data checks, and a contract run against the API in the image. Test reports are kept 14 days |
+| CI | GitHub Actions: a secret scan of the repo and the image, lint, OpenAPI check, unit and API tests, a dependency audit, the Docker image with its digest and a scan for known weak packages, a fresh Oracle test schema, integration tests (a skipped one fails the run), data checks, and a contract run against the API in the image. Test reports are kept 14 days |
 
 Run it locally with `npm run dev` and `npm run worker:dev` in `backend/`. The setup steps are in `README.md` and `RUN-AND-TEST.md`.
 
