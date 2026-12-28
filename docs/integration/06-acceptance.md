@@ -22,7 +22,7 @@ The 34 checks of the guides. Results of **27 and 28 December 2026** on one Windo
 | **S04** Sessions | Two tabs, and signing out in one of them | PASS | Live in the browser; `refreshCrossTab.test.js` |
 | | Signing out during a refresh | PASS | Automatic: `mobile/bions-mobile/tests/logout.test.mjs`, web sign-out tests |
 | | Phone removed from the web, then started again | PASS | Live on the emulator; automatic in `test:acceptance` |
-| | A new password ends all other sessions | PASS | Live in the production run; `devices.test.js` |
+| | A new password ends all other sessions | PASS | Live in the production run; `auth.test.js`, `oracle.test.js` |
 | **S05** Access | A second customer and staff roles | PASS | Automatic: integration tests and `test:acceptance` |
 | **S06** One order | Bought on the phone, the same order in the browser | PASS | Live, also with the APK, and automatic in `test:acceptance` |
 | **S07** Double confirm | Two quick clicks make one order | PASS | Live in the browser; `orderSend.integration.test.jsx` |
