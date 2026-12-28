@@ -1,12 +1,12 @@
 # Runbook: backup, restore and going back a version
 
-For localhost. All commands are for PowerShell, from the project folder. Practised on 27 December 2026; the results are in [06-acceptance.md](../integration/06-acceptance.md) (S16).
+For localhost. The AWS server has its own steps in [aws-server.md](aws-server.md#6-backup-and-restore). All commands are for PowerShell, from the project folder. Practised on 27 December 2026; the results are in [06-acceptance.md](../integration/06-acceptance.md) (S16). The two copy commands were made safer on 28 December: the shell in them was tried with small folders, not yet with the real database.
 
 The database and the private files belong together: the database only stores the name and checksum of a file. Always back up and restore **both, from the same moment**. That is why everything stops for a short time.
 
 ## 1. Make a backup
 
-It took 15 seconds and 10.2 GB. The new backup replaces the last one. Stop `npm run dev` and `worker:dev` too, if they run.
+It took 15 seconds and 10.2 GB. The new backup replaces the last one, but only after it is complete, so for a moment you need 10 GB more. Stop `npm run dev` and `worker:dev` too, if they run.
 
 ```powershell
 docker compose -f infra/compose.yml stop api worker
@@ -17,7 +17,7 @@ docker stop -t 120 oracle-alp
 ```
 
 ```powershell
-docker run --rm --network none -v oracle-alp-data:/from/database:ro -v "${PWD}/backend/var/files:/from/files:ro" -v bions-backup:/backup caddy:2 sh -c "rm -rf /backup/* && cp -a /from/. /backup/"
+docker run --rm --network none -v oracle-alp-data:/from/database:ro -v "${PWD}/backend/var/files:/from/files:ro" -v bions-backup:/backup caddy:2 sh -c "rm -rf /backup/new && mkdir -p /backup/new && cp -a /from/. /backup/new/ && rm -rf /backup/database /backup/files && mv /backup/new/database /backup/new/files /backup/ && rmdir /backup/new"
 ```
 
 ```powershell
@@ -61,8 +61,10 @@ docker compose -f infra/restore-check.yml down --volumes
 2. **Put the backup back:**
 
    ```powershell
-   docker run --rm --network none -v bions-backup:/backup:ro -v oracle-alp-data:/to/database -v "${PWD}/backend/var/files:/to/files" caddy:2 sh -c "rm -rf /to/database/* /to/files/* && cp -a /backup/. /to/"
+   docker run --rm --network none -v bions-backup:/backup:ro -v oracle-alp-data:/to/database -v "${PWD}/backend/var/files:/to/files" caddy:2 sh -c "test -d /backup/database/FREE && test -d /backup/files && rm -rf /to/database/* /to/files/* && cp -a /backup/database /backup/files /to/"
    ```
+
+   It first checks that there is a backup. If it ends with an error at once, nothing was deleted: look for the backup with `docker volume ls`.
 
 3. **Start only the database:** `docker start oracle-alp`, and wait for `(healthy)`.
 4. **End all sessions.** The backup brings back sessions that people have closed since then.

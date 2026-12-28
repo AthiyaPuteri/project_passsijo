@@ -9,7 +9,7 @@
 | Address | What happens |
 | --- | --- |
 | `/api/…` | Passed to the API. Errors stay JSON, never a web page |
-| `/assets/…` | Files of the web build, kept by the browser for a year. A missing file is a 404 and is not kept |
+| `/assets/…` | Files of the web build, kept by the browser for a year. On AWS only `index-*.js` and `index-*.css` are, because the pictures keep their names. A missing file is a 404 and is not kept |
 | `/health`, `/docs`, `/metrics` | 404: only for use inside |
 | Everything else | The web app, with the security headers of `frontend/vercel.json` |
 

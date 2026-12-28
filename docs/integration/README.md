@@ -2,7 +2,7 @@
 
 This folder records how the database, backend, web and mobile app were joined on one computer. It follows the two deployment guides, [v1.0](../BIONS-Security-Integration-Deployment-Guide-v1.0.md) and [AWS v1.1](../BIONS-Security-Integration-Deployment-Guide-AWS-v1.1.md). No platform is chosen yet, so only the parts that do not need one are done: sections 1, 4 to 8, 10 and 13. Sections 1 and 4 to 8 are the same in both guides. In 10 and 13 the AWS guide adds its own checks (AWS01 to AWS10) and fields, which wait for a platform.
 
-**State on 27 December 2026:** the four parts work together on localhost, and backup, restore and going back a version are practised. **The release decision stays "Hold until reviewed"**: one check fails on the phone (S13), and some checks could not run yet.
+**State on 28 December 2026:** the four parts work together on localhost, also in production mode and with a release APK. Compared with the [four guides of version 1.2](09-four-guides-check.md). **The release decision stays "Hold until reviewed"**: no check fails, but AWS and a real phone could not be tried yet, and some decisions wait for the owner.
 
 | File | What it answers |
 | --- | --- |
@@ -12,8 +12,11 @@ This folder records how the database, backend, web and mobile app were joined on
 | [03-web.md](03-web.md) | Step 3: the web app on the real backend |
 | [04-mobile.md](04-mobile.md) | Step 4: the phone app on the real backend |
 | [05-gateway-and-security.md](05-gateway-and-security.md) | Step 5: one HTTPS address, and the security controls |
-| [06-acceptance.md](06-acceptance.md) | The results of S01 to S16 |
+| [06-acceptance.md](06-acceptance.md) | The results of S01 to S16, AWS01 to AWS10 and F01 to F08 |
 | [07-release-record.md](07-release-record.md) | The release record, open risks, and what a platform adds |
+| [08-aws-readiness.md](08-aws-readiness.md) | Is it ready for AWS? What is missing, and what in the AWS guide does not fit |
+| [09-four-guides-check.md](09-four-guides-check.md) | The four guides of version 1.2, the run in production mode, and **everything that is still open** |
+| [10-security-standards.md](10-security-standards.md) | A first look at OWASP ASVS, OWASP MASVS and NIST, chapter by chapter |
 
 ## Progress
 
@@ -23,12 +26,13 @@ This folder records how the database, backend, web and mobile app were joined on
 | Check what is missing on all sides | Done | 27 Dec 2026 |
 | 1. Database | Done | 27 Dec 2026 |
 | 2. Backend | Done | 27 Dec 2026 |
-| 3. Web | Done, also in a real browser over HTTPS, except the terms step for new customers (needs an approved text) | 27 Dec 2026 |
-| 4. Mobile | Works in Expo Go on an emulator; not tried on a real phone or in an APK | 27 Dec 2026 |
+| 3. Web | Done, also in a real browser over HTTPS, and with the terms step for new customers | 28 Dec 2026 |
+| 4. Mobile | Works on an emulator, in Expo Go and as a release APK; not tried on a real phone | 28 Dec 2026 |
 | 5. HTTPS gateway and security | Done; all leaked secrets replaced. On another computer, check [`HOST` in `backend/.env`](05-gateway-and-security.md#the-apis-own-address) | 27 Dec 2026 |
-| 6. Acceptance S01 to S16 | Partly; see [06-acceptance.md](06-acceptance.md) | 27 Dec 2026 |
+| 6. Acceptance S01 to S16 | All that this computer allows; see [06-acceptance.md](06-acceptance.md) | 28 Dec 2026 |
 | 7. Backup, restore and going back a version, on localhost | Done; see the [runbook](../runbooks/backup-restore.md) | 27 Dec 2026 |
-| 8. Platform (hosting, public TLS, backups outside this computer) | Not started: no platform chosen | |
+| 8. Platform (hosting, public TLS, backups outside this computer) | Started. The files for the AWS server are rehearsed on this computer ([runbook](../runbooks/aws-server.md)); nothing runs on AWS, and it is [not ready yet](08-aws-readiness.md) | 28 Dec 2026 |
+| 9. Compare with the four guides of version 1.2, and run everything in production mode | Done; see [09](09-four-guides-check.md) | 28 Dec 2026 |
 
 When you finish more work, add a dated line under "Log" in that step's file and update this table and [06-acceptance.md](06-acceptance.md).
 
@@ -94,7 +98,7 @@ docker compose -f infra/compose.yml up -d --build
 
 Open https://localhost. The browser warns once, because this computer signed the certificate itself. A real phone cannot use this setup: its ports are open for this computer only.
 
-**The learning assistant** is on in 2b and off in 2a; for 2a, add `VITE_ENABLE_AI=true`. Without a `GEMINI_API_KEY` in `backend/.env` its button shows, but questions that need Gemini fail with `503 AI_PROVIDER_ERROR`.
+**The learning assistant** is on in 2b and off in 2a; for 2a, add `VITE_ENABLE_AI=true`. Without a `GEMINI_API_KEY` in `backend/.env` its button shows, but questions that need Gemini fail with `503 CAPABILITY_DISABLED`.
 
 **3. The phone:** see [04-mobile.md](04-mobile.md).
 
@@ -112,7 +116,7 @@ Sign-in codes arrive in Mailpit: http://localhost:8025.
 
 ## Check that the parts fit together
 
-`test:acceptance` signs in as a browser and as a phone at the same time and walks through sign-in, an order, a lost reply, a cancel and signing out a device. It needs the API, the worker, Mailpit and the web address to be running. It only runs against this computer, and every run leaves two test customers (`uji.…`) in the database.
+`test:acceptance` signs in as a browser and as a phone at the same time and walks through sign-in, an order, a lost reply, a cancel and signing out a device. It needs the API, the worker, Mailpit and the web address to be running. It only runs against this computer (or a hosted TEST address that you name, see the [AWS runbook](../runbooks/aws-server.md)), and every run leaves two test customers (`uji.…`) in the database. **First an ADMIN must have [approved the terms](02-backend.md#the-terms-text)**, or it stops at S06.
 
 Against the development web (2a):
 
@@ -143,7 +147,7 @@ Expected: `Acceptance checks passed: 8 of 8` for the first address and `9 of 9` 
 | `EXPO_PUBLIC_API_URL` | `EXPO_PUBLIC_API_BASE_URL`, without `/api/v1` |
 | `FILES_ROOT` | `FILE_STORAGE_DIR` |
 | `GET /documents/{id}/file` | `GET /documents/{id}/download` |
-| 128 API operations | 144 |
+| 128 API operations | 148 |
 | `mobile/` | `mobile/bions-mobile/` |
 | (not mentioned) | `VITE_API_MODE=real`. Without it a production build does not use the real backend |
 | (not mentioned) | The four `VITE_ENABLE_…` write switches, off by default |
