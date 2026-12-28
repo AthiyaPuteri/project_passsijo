@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { parseConfig } from '../src/config.js';
 
 /**
  * Vite plugin for the mock layer (Batch 5).
@@ -7,7 +8,8 @@ import { createRequire } from 'node:module';
  * 1. Development: serves MSW's own, unmodified service worker file at `<base>mockServiceWorker.js`, straight from
  *    node_modules. The file is NOT kept in public/, because everything in public/ is copied into every build.
  * 2. Production: `vite build` stops with a clear error when VITE_API_MODE=mock, because a production build must
- *    never ship (or switch on) the mock API.
+ *    never ship (or switch on) the mock API. It stops as well when a setting the app needs is missing or wrong:
+ *    without this the build is green and the browser shows only the configuration error screen.
  * 3. Demo: `vite build --mode demo` (npm run build:demo) is the ONE exception, for a public mockup without a backend.
  *    It must be in mock mode and must not call itself production; it gets the worker file and a "noindex" tag.
  */
@@ -46,6 +48,7 @@ export default function mswWorkerPlugin() {
       isDemoBuild = config.mode === DEMO_MODE;
       if (isDemoBuild) assertDemoBuild(config.env);
       else assertNoMockInBuild(config.env);
+      parseConfig({ ...config.env, DEV: false }); // throws one message with every problem; a build never gets the defaults of development
     },
     generateBundle() {
       if (isDemoBuild) this.emitFile({ type: 'asset', fileName: WORKER_FILE_NAME, source: readMswWorker() });

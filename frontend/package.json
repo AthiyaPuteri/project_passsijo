@@ -8,6 +8,7 @@
     "build": "vite build",
     "build:demo": "vite build --mode demo",
     "build:gateway": "vite build --mode gateway",
+    "build:aws": "vite build --mode aws",
     "lint": "eslint .",
     "test": "vitest",
     "test:run": "vitest run",

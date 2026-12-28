@@ -3,6 +3,8 @@ import { NotFoundPage } from './NotFoundPage.jsx';
 import { StaffAccessPage } from '../../features/staff/StaffAccessPage.jsx';
 import { StaffGuidePage } from '../../features/staff/StaffGuidePage.jsx';
 import { StaffHomePage } from '../../features/staff/StaffHomePage.jsx';
+import { PasswordPanel } from '../../features/settings/PasswordPanel.jsx';
+import { usePasswordChange } from '../../features/settings/usePasswordChange.js';
 import { StaffSettingsPage } from '../../features/staff/StaffSettingsPage.jsx';
 import { AuditLogScreen } from '../../features/staffOps/AuditLogScreen.jsx';
 import { IncidentsScreen } from '../../features/staffOps/IncidentsScreen.jsx';
@@ -69,10 +71,11 @@ export function StaffGuideRoute() {
   );
 }
 
-/** Route element of /staff/pengaturan (FigCraft "Staf · Pengaturan"): the account of the session, read only. */
+/** Route element of /staff/pengaturan (FigCraft "Staf · Pengaturan"): the account of the session, and the change of its password (the card of the customer's settings). */
 export function StaffSettingsRoute() {
   const user = useAuthStore((state) => state.user);
-  return <StaffSettingsPage username={typeof user?.username === 'string' ? user.username : ''} grants={readStaffGrants(user)} />;
+  const password = <PasswordPanel view={usePasswordChange()} className="shadow-card" />;
+  return <StaffSettingsPage username={typeof user?.username === 'string' ? user.username : ''} grants={readStaffGrants(user)} password={password} />;
 }
 
 /** Route element of /staff/log-audit (FigCraft s63): the audit records, read only. Keyed by the session. */

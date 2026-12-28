@@ -26,16 +26,16 @@ const read = (file) => readFileSync(join(root, file), 'utf8');
 const code = (file) => read(file).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/.*$/gm, '$1');
 const production = (file) => !/\.test\.jsx?$/.test(file);
 
-describe('the 22 Staff reads', () => {
+describe('the 23 Staff reads', () => {
   const SAMPLES = {
     opsStatus: '/staff/ops/status', serviceControls: '/staff/ops/service-controls', deadOutbox: '/staff/ops/outbox/dead', supportCases: '/staff/support/cases', supportCase: '/staff/support/cases/5',
     moderationQueue: '/staff/moderation/queue', moderationRevision: '/staff/moderation/revisions/5', moderationRestrictions: '/staff/moderation/users/5/restrictions', moderationAttachment: '/staff/moderation/revisions/5/attachments/6',
     researchDocuments: '/staff/research/documents', researchDocument: '/staff/research/documents/5', researchGrants: '/staff/research/documents/5/grants', researchAuthors: '/staff/research/authors',
     researchReview: '/staff/research/documents/5/versions/6/download', researchUploadStatus: '/uploads/5', assistantKnowledge: '/staff/ai/knowledge',
-    auditEvents: '/staff/audit-events', roleGrants: '/staff/role-grants', staffUser: '/staff/users', incidents: '/staff/ops/incidents', incident: '/staff/ops/incidents/5', assistantCapability: '/staff/ai/capabilities',
+    auditEvents: '/staff/audit-events', roleGrants: '/staff/role-grants', staffUser: '/staff/users', incidents: '/staff/ops/incidents', incident: '/staff/ops/incidents/5', assistantCapability: '/staff/ai/capabilities', legalText: '/staff/legal',
   };
 
-  it('are exactly these twenty-two, each with its own path shape, and only the two files are read as a file', () => {
+  it('are exactly these twenty-three, each with its own path shape, and only the two files are read as a file', () => {
     expect(STAFF_READ_OPERATIONS.map((operation) => operation.name)).toEqual(Object.keys(SAMPLES));
     expect(STAFF_READ_OPERATIONS.filter((operation) => operation.binary === true).map((operation) => operation.name)).toEqual(['moderationAttachment', 'researchReview']);
     expect(Object.isFrozen(STAFF_READ_OPERATIONS)).toBe(true);
@@ -56,7 +56,7 @@ describe('the 22 Staff reads', () => {
       '/staff', '/staff/', '/staff/me', '/staff/audit', '/staff/audit-log', '/staff/roles', '/staff/users/5', '/staff/users/5/status', '/staff/ops', '/staff/ops/outbox', '/staff/ops/outbox/5/replay', '/staff/ops/service-controls/AI',
       '/staff/support/cases/5/messages', '/staff/support/cases/5/assign', '/staff/support/cases/0', '/staff/support/cases/01', '/staff/support/cases/-1', '/staff/moderation', '/staff/moderation/actions', '/staff/moderation/revisions/5/actions',
       '/staff/moderation/restrictions/5/revoke', '/staff/moderation/users/5', '/staff/research', '/staff/research/uploads', '/staff/research/documents/5/versions', '/staff/research/documents/5/versions/6', '/staff/research/documents/5/versions/6/workflow',
-      '/staff/research/documents/5/grants/6/revoke', '/staff/research/authors/5', '/staff/ai', '/staff/ai/knowledge/1', '/staff/ai/capabilities/EDUCATION', '/staff/audit-events/5', '/staff/role-grants/5', '/staff/ops/incidents/0', '/staff/ops/incidents/5/events', '/uploads', '/uploads/0', '/uploads/5/extra', '/uploads/abc', '/orders', '/me', '/research/5', '/staff/../orders', '/staff/ops/status/', '//staff/ops/status', 'staff/ops/status',
+      '/staff/research/documents/5/grants/6/revoke', '/staff/research/authors/5', '/staff/ai', '/staff/ai/knowledge/1', '/staff/legal/approval', '/staff/ai/capabilities/EDUCATION', '/staff/audit-events/5', '/staff/role-grants/5', '/staff/ops/incidents/0', '/staff/ops/incidents/5/events', '/uploads', '/uploads/0', '/uploads/5/extra', '/uploads/abc', '/orders', '/me', '/research/5', '/staff/../orders', '/staff/ops/status/', '//staff/ops/status', 'staff/ops/status',
       '/staff/research/documents/99999999999999999', '/staff/ops/status%2F..', null, 5,
     ]) expect(() => transport.get(path), String(path)).toThrow(expect.objectContaining({ code: 'INVALID_REQUEST' }));
     for (const options of [{ headers: { Authorization: 'x' } }, { body: '{}' }, { method: 'POST' }, { auth: 'none' }, { parseAs: 'blob' }, { query: { page: 1 } }]) expect(() => transport.get('/staff/ops/status', options), JSON.stringify(options)).toThrow(expect.objectContaining({ code: 'INVALID_REQUEST' }));
@@ -72,9 +72,9 @@ describe('the 22 Staff reads', () => {
   });
 });
 
-describe('the 24 Staff writes, in four boundaries that do not overlap', () => {
+describe('the 25 Staff writes, in four boundaries that do not overlap', () => {
   const DOMAINS = [
-    ['ops', matchStaffOpsOperation, STAFF_OPS_WRITE_OPERATIONS, [['PUT', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/outbox/5/replay'], ['POST', '/staff/users/5/roles/6/revoke'], ['PUT', '/staff/users/5/status'], ['POST', '/staff/users/5/sessions/revoke'], ['POST', '/staff/ops/incidents'], ['POST', '/staff/ops/incidents/5/events'], ['PUT', '/staff/ai/capabilities/EDUCATION'], ['POST', '/staff/ai/capabilities/EDUCATION/approval']]],
+    ['ops', matchStaffOpsOperation, STAFF_OPS_WRITE_OPERATIONS, [['PUT', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/outbox/5/replay'], ['POST', '/staff/users/5/roles/6/revoke'], ['PUT', '/staff/users/5/status'], ['POST', '/staff/users/5/sessions/revoke'], ['POST', '/staff/ops/incidents'], ['POST', '/staff/ops/incidents/5/events'], ['PUT', '/staff/ai/capabilities/EDUCATION'], ['POST', '/staff/ai/capabilities/EDUCATION/approval'], ['POST', '/staff/legal/approval']]],
     ['support', matchStaffSupportOperation, STAFF_SUPPORT_WRITE_OPERATIONS, [['POST', '/staff/support/cases/5/assign'], ['POST', '/staff/support/cases/5/messages'], ['POST', '/staff/support/cases/5/resolve']]],
     ['moderation', matchStaffModerationOperation, STAFF_MODERATION_WRITE_OPERATIONS, [['POST', '/staff/moderation/revisions/5/actions'], ['POST', '/staff/moderation/users/5/restrictions'], ['POST', '/staff/moderation/restrictions/5/revoke']]],
     ['research', matchStaffResearchOperation, STAFF_RESEARCH_WRITE_OPERATIONS, [
@@ -83,16 +83,16 @@ describe('the 24 Staff writes, in four boundaries that do not overlap', () => {
     ]],
   ];
 
-  it('are 9 + 3 + 3 + 9 = 24, frozen, and each domain\'s matcher accepts exactly its own method and path pairs', () => {
-    expect(DOMAINS.map(([name, , operations]) => [name, operations.length])).toEqual([['ops', 9], ['support', 3], ['moderation', 3], ['research', 9]]);
-    expect(DOMAINS.reduce((sum, [, , operations]) => sum + operations.length, 0)).toBe(24);
+  it('are 10 + 3 + 3 + 9 = 25, frozen, and each domain\'s matcher accepts exactly its own method and path pairs', () => {
+    expect(DOMAINS.map(([name, , operations]) => [name, operations.length])).toEqual([['ops', 10], ['support', 3], ['moderation', 3], ['research', 9]]);
+    expect(DOMAINS.reduce((sum, [, , operations]) => sum + operations.length, 0)).toBe(25);
     for (const [name, , operations, samples] of DOMAINS) {
       expect(Object.isFrozen(operations), name).toBe(true);
       expect(samples, name).toHaveLength(operations.length);
     }
   });
 
-  it('every one of the 24 pairs is accepted by ONE matcher and by none of the three others', () => {
+  it('every one of the 25 pairs is accepted by ONE matcher and by none of the three others', () => {
     for (const [name, , , samples] of DOMAINS) {
       for (const [method, path] of samples) {
         const accepting = DOMAINS.filter(([, matcher]) => matcher(method, path) !== null).map(([domain]) => domain);
@@ -105,7 +105,7 @@ describe('the 24 Staff writes, in four boundaries that do not overlap', () => {
     const stray = [
       ['GET', '/staff/research/documents'], ['DELETE', '/staff/research/documents/5'], ['PUT', '/staff/research/documents/5'], ['PATCH', '/staff/support/cases/5/assign'], ['PUT', '/staff/moderation/revisions/5/actions'], ['DELETE', '/staff/ops/service-controls/AI'],
       ['PATCH', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/service-controls/AI'], ['POST', '/staff/ops/status'], ['POST', '/staff/support/cases'], ['POST', '/staff/support/cases/5/reopen'], ['POST', '/staff/moderation/queue'],
-      ['POST', '/staff/research/documents/5/download'], ['POST', '/staff/research/documents/5/versions/6/download'], ['POST', '/staff/audit'], ['POST', '/staff/roles'], ['POST', '/staff/users/5/roles'], ['POST', '/staff/users/5/roles/0/revoke'], ['POST', '/staff/users/5/roles/6'], ['POST', '/staff/users/5/status'], ['PUT', '/staff/users/0/status'], ['DELETE', '/staff/users/5'], ['POST', '/staff/ops/incidents/5'], ['PUT', '/staff/ops/incidents/5/events'], ['PUT', '/staff/ai/capabilities/COMMUNITY'], ['POST', '/staff/ai/capabilities/EDUCATION'], ['POST', '/uploads'],
+      ['POST', '/staff/research/documents/5/download'], ['POST', '/staff/research/documents/5/versions/6/download'], ['POST', '/staff/audit'], ['POST', '/staff/roles'], ['POST', '/staff/users/5/roles'], ['POST', '/staff/users/5/roles/0/revoke'], ['POST', '/staff/users/5/roles/6'], ['POST', '/staff/users/5/status'], ['PUT', '/staff/users/0/status'], ['DELETE', '/staff/users/5'], ['POST', '/staff/ops/incidents/5'], ['PUT', '/staff/ops/incidents/5/events'], ['PUT', '/staff/ai/capabilities/COMMUNITY'], ['POST', '/staff/ai/capabilities/EDUCATION'], ['POST', '/staff/legal'], ['PUT', '/staff/legal/approval'], ['POST', '/uploads'],
       ['POST', '/staff/support/cases/5/assign?x=1'], ['POST', '/staff/support/cases/0/assign'], ['POST', '/staff/support/cases/05/assign'], ['POST', '/staff/research/documents/0/versions'], ['POST', '/staff/moderation/revisions/-1/actions'],
       ['POST', '/support/cases'], ['POST', '/support/cases/5/messages'], ['POST', '/posts'], ['PUT', '/posts/5'], ['POST', '/posts/5/reports'], ['POST', '/orders'], ['POST', '/me/consents'], ['POST', '/staff/ops/outbox/5/replay/'],
     ];

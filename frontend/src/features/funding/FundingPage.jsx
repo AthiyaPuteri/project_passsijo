@@ -34,7 +34,7 @@ const CHIP = 'mo-control mo-tint focus-ring inline-flex min-h-11 items-center ro
  * @param {(direction: string) => void} props.onDirectionChange
  * @param {number} props.page
  * @param {(page: number) => void} props.onPageChange
- * @param {{ enabled: boolean, status: string, notice: object | null, retryInput: object | null, send: (input: object) => Promise<{ ok: boolean }>, clear: () => void }} props.transfer
+ * @param {{ enabled: boolean, status: string, notice: object | null, retryInput: object | null, isChecking: boolean, canLetGo: boolean, send: (input: object) => Promise<{ ok: boolean }>, check: () => Promise<void>, letGo: () => Promise<void>, clear: () => void }} props.transfer `retryInput`: the transfer whose answer was lost; until that is settled the form is closed: the same one can be sent again or checked, and let go of once the server says that it never received it
  * @param {{ accountId: number, paperRunId: number } | null} props.target
  */
 export function FundingPage({ hero, balance, list, canMove, noRun, direction, onDirectionChange, page, onPageChange, transfer, target }) {
@@ -61,9 +61,13 @@ export function FundingPage({ hero, balance, list, canMove, noRun, direction, on
       {transfer.notice ? (
         <InlineNotice
           tone={transfer.notice.tone}
-          onDismiss={transfer.status === 'sending' ? undefined : transfer.clear}
-          action={transfer.retryInput ? { label: t('uncertain.retry'), onClick: sendAgain } : undefined}
+          onDismiss={transfer.status === 'sending' || transfer.retryInput ? undefined : transfer.clear}
+          action={transfer.retryInput ? [
+            { label: t('uncertain.retry'), onClick: sendAgain, disabled: transfer.isChecking },
+            transfer.canLetGo ? { label: t('uncertain.letGo'), onClick: transfer.letGo, disabled: transfer.isChecking } : { label: t('uncertain.check'), onClick: transfer.check, disabled: transfer.isChecking },
+          ] : undefined}
         >
+          {transfer.retryInput ? <strong className="block">{`${t(`direction.${transfer.retryInput.direction}`)} ${formatIDR(transfer.retryInput.amount)}`}</strong> : null}
           {transfer.notice.text}
           {transfer.notice.requestId ? <span className="mt-1 block text-caption text-ink-3">{t('reference', { id: transfer.notice.requestId })}</span> : null}
         </InlineNotice>
@@ -93,13 +97,14 @@ function TransferForm({ balance, canMove, noRun, direction, onDirectionChange, t
   const cash = balance.status === 'ready' ? balance.data : null;
   const check = checkAmount(text, direction, cash?.withdrawableCash ?? null);
   const sending = transfer.status === 'sending';
-  const ready = transfer.enabled && canMove && cash !== null && target !== null;
+  const ready = transfer.enabled && canMove && cash !== null && target !== null && transfer.retryInput === null;
   const after = check.ok && cash ? cashAfter(cash.settledCash, direction, check.value) : null;
   const problem = shown && !check.ok ? t(isMasked && check.values ? 'error.INSUFFICIENT_FUNDS.plain' : check.key, check.values) : undefined;
 
   let blocked = null;
   if (!transfer.enabled) blocked = t('form.off');
   else if (noRun || (!canMove && balance.status !== 'loading')) blocked = t('form.noRun');
+  else if (transfer.retryInput) blocked = t('form.unresolved');
   else if (cash === null) blocked = t('form.waiting');
 
   const review = (event) => {

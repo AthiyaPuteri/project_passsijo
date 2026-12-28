@@ -12,7 +12,7 @@ import { nextTransferId, recordTransfer, topUpsMinor } from './transferLedger.js
 const DAILY_TOP_UP_LIMIT = 10_000_000_000n; // Rp100.000.000,00 in sen
 const BANK_LABEL = 'Dompet demo (SIM)';
 
-let outcomes = new Map(); // the customer's Idempotency-Key (trading.slot) -> { fingerprint, status, body }
+let outcomes = new Map(); // the customer's Idempotency-Key (trading.slot) -> { fingerprint, direction, at, status, body }
 
 /** Forgets every stored transfer outcome (tests and the developer controls). */
 export function resetTransferWrites() {
@@ -53,7 +53,7 @@ export function transferAnswer(key, accountId, body, trading) {
   const row = (status, extra = {}) => ({ transferId: nextTransferId(), direction: body.direction, amount: body.amount, status, simulatedBankLabel: BANK_LABEL, failureCode: null, failureMessage: null, completedAt: null, failedAt: null, createdAt: at, ...extra });
   const refuse = (code, message, details, record) => {
     if (record) recordTransfer(run.paperRunId, row('FAILED', { failureCode: code, failureMessage: message, failedAt: at }));
-    outcomes.set(slot, { fingerprint, status: 409, body: { error: { code, message, details, requestId: 'mock-stored' } } });
+    outcomes.set(slot, { fingerprint, direction: body.direction, at, status: 409, body: { error: { code, message, details, requestId: 'mock-stored' } } });
     return errorResponse({ status: 409, code, message, details });
   };
 
@@ -73,6 +73,17 @@ export function transferAnswer(key, accountId, body, trading) {
   const done = row('COMPLETED', { completedAt: at });
   recordTransfer(run.paperRunId, done);
   const answer = { ...done, accountId, paperRunId: run.paperRunId };
-  outcomes.set(slot, { fingerprint, status: 201, body: answer });
+  outcomes.set(slot, { fingerprint, direction: body.direction, at, status: 201, body: answer });
   return jsonResponse(answer, { status: 201 });
+}
+
+/** GET /requests/{key}?operation=TOP_UP|WITHDRAW: the stored outcome of that POST. */
+export function transferOutcomeAnswer(key, operation, trading) {
+  const found = outcomes.get(trading.slot(key));
+  if (found?.direction !== operation) return notFound('REQUEST_NOT_FOUND', 'No finished request with this key yet.');
+  const done = found.status === 201;
+  return jsonResponse({
+    operation, idempotencyKey: key, outcome: done ? 'COMPLETED' : 'REJECTED', httpStatus: found.status, response: found.body,
+    resourceType: done ? 'paper_transfer' : null, resourceKey: done ? String(found.body.transferId) : null, completedAt: found.at,
+  });
 }

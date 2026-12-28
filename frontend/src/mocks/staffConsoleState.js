@@ -15,6 +15,7 @@ let incidents = null;
 let audit = null;
 let assistant = null;
 let nextId = 0;
+let legalTextApproved = false;
 
 /** [minutes ago, user id or null for the system, action, resource type, resource key, metadata], newest first. */
 const AUDIT_SEED = [
@@ -56,6 +57,13 @@ function ensure() {
 
 export function resetStaffConsoleMock() {
   audit = null;
+  legalTextApproved = false;
+}
+
+/** The terms: one text waits until an ADMIN approves it (handlers/legal.js). */
+export const isLegalTextWaiting = () => !legalTextApproved;
+export function setLegalTextApproved() {
+  legalTextApproved = true;
 }
 
 export function recordAudit(actorUserId, action, resourceType, resourceKey, metadata) {

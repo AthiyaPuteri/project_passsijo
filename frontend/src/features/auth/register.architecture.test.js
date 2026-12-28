@@ -16,7 +16,7 @@ const read = (file) => strip(readFileSync(join(root, file), 'utf8'));
 const importsOf = (file) => [...read(file).matchAll(/from\s+['"]([^'"]+)['"]/g)].map((m) => m[1]).sort();
 const sources = walk(src).map(rel).filter((file) => /\.jsx?$/.test(file) && !/\.test\./.test(file) && !file.startsWith('src/mocks/') && !file.startsWith('src/test/'));
 
-const SCREEN = ['RegisterPage.jsx', 'RegisterForm.jsx', 'PasswordField.jsx', 'useRegister.js', 'registerModel.js', 'registrationHandoff.js'].map((name) => `src/features/auth/${name}`);
+const SCREEN = ['RegisterPage.jsx', 'RegisterForm.jsx', 'PasswordChecklist.jsx', 'PasswordField.jsx', 'useRegister.js', 'registerModel.js', 'registrationHandoff.js'].map((name) => `src/features/auth/${name}`);
 
 describe('the screen files', () => {
   it('import no service (except the error text helper), store, router, transport or mock, and start no request', () => {
@@ -98,9 +98,9 @@ describe('the public write path (D-07)', () => {
 });
 
 describe('the existing transports are NOT widened', () => {
-  it('the non-trading write allowlist is its twelve operations, none of them a registration', async () => {
+  it('the non-trading write allowlist is its thirteen operations, none of them a registration', async () => {
     const { WRITE_OPERATIONS } = await import('../../services/accountWritePolicy.js');
-    expect(WRITE_OPERATIONS.map((operation) => operation.name).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
+    expect(WRITE_OPERATIONS.map((operation) => operation.name).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'changePassword', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
   });
 
   it('the order, community, account and auth transports do not mention the registration or the onboarding writes', () => {

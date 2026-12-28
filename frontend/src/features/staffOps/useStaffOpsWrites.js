@@ -164,6 +164,7 @@ const ACTIONS = Object.freeze({
   addIncidentStep: { build: buildIncidentStep, send: (incident, body) => getStaffOpsWriteApi().addIncidentStep({ incidentId: incident.incidentId, ...body }) },
   switchAssistant: { build: buildReason, send: ({ action }, body) => getStaffOpsWriteApi().switchAssistant({ action, ...body }) },
   approveAssistant: { build: buildReason, send: (_, body) => getStaffOpsWriteApi().approveAssistant(body) },
+  approveLegalText: { build: buildReason, send: ({ textSha256 }, body) => getStaffOpsWriteApi().approveLegalText({ textSha256, ...body }) },
 });
 
 /**

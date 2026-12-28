@@ -17,8 +17,8 @@ describe('public routes', () => {
     ['/login', 'Masuk'],
     ['/register', 'Buat akun'], // Batch 18b: the registration screen replaced the placeholder titled "Daftar"
     ['/verify-device', 'Verifikasi tidak dapat dilanjutkan'],
-    ['/terms', 'Ketentuan Layanan (draf)'],
-    ['/privacy', 'Kebijakan Privasi (draf)'],
+    ['/terms', 'Ketentuan Layanan'],
+    ['/privacy', 'Kebijakan Privasi'],
   ])('%s opens inside the public layout without a session', (path, title) => {
     renderApp(path);
     expect(heading(title)).toBeInTheDocument();

@@ -9,7 +9,7 @@
  * HTML, stack traces and unexpected payloads can not reach the screen.
  */
 
-import { AppError, ERROR_CODES, emptyDetails } from './appError.js';
+import { AppError, ERROR_CODES, UNINTERPRETABLE_CODES, emptyDetails } from './appError.js';
 import { parseRetryAfter } from './retryAfter.js';
 
 const FIELD_ERROR_KEYS = new Set(['location', 'field', 'issue', 'message']);
@@ -149,12 +149,7 @@ const UNCERTAIN_CODES = new Set([
 
 // A 502 or 504 is uncertain only when the answer can not be interpreted safely: a proxy page, JSON that is
 // not the error envelope, or an envelope without a usable code. A gateway answer that carries a real backend
-// code is the backend's own interpretable answer and follows that code.
-const UNINTERPRETABLE_CODES = new Set([
-  ERROR_CODES.NON_JSON_ERROR_RESPONSE,
-  ERROR_CODES.INVALID_ERROR_RESPONSE,
-  ERROR_CODES.HTTP_ERROR,
-]);
+// code is the backend's own interpretable answer and follows that code (UNINTERPRETABLE_CODES).
 
 /**
  * Decide whether the server may have done the work although the caller did not get a clear answer.
@@ -173,7 +168,7 @@ export function isOutcomeUncertain({ code, method, status = null, sent = true })
   if (!sent) return false;
   if (!UNSAFE_METHODS.has(String(method).toUpperCase())) return false;
   if (UNCERTAIN_CODES.has(code)) return true;
-  return (status === 502 || status === 504) && UNINTERPRETABLE_CODES.has(code);
+  return (status === 502 || status === 504) && UNINTERPRETABLE_CODES.includes(code);
 }
 
 /**

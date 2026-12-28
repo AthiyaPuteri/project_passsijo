@@ -7,14 +7,15 @@ import { CARD, CardHead, Fact, GOLDEN, PAGE, PageTop } from './StaffParts.jsx';
 const CHIP = 'inline-flex min-h-8 items-center rounded-pill bg-bg px-3 text-label text-ink';
 
 /**
- * "Pengaturan" (FigCraft "Staf · Pengaturan"): what the session says about this account (the user name and the ACTIVE grants, from GET /me) and how the session is protected. Read only: the server offers no staff setting to change,
- * so "Preferensi" says so in words and draws no switch, field or button. It fetches nothing.
+ * "Pengaturan" (FigCraft "Staf · Pengaturan"): what the session says about this account (the user name and the ACTIVE grants, from GET /me) and how the session is protected. The one thing to change is the password, in the card the
+ * route gives it. It fetches nothing.
  *
  * @param {object} props
  * @param {string} props.username
  * @param {{ known: string[], unknown: string[] }} props.grants see readStaffGrants
+ * @param {React.ReactNode} props.password the card that changes the password
  */
-export function StaffSettingsPage({ username, grants }) {
+export function StaffSettingsPage({ username, grants, password }) {
   const t = useT(STAFF_MESSAGES);
   const language = useLanguage();
   const held = STAFF_GRANTS.filter((code) => grants.known.includes(code));
@@ -47,6 +48,7 @@ export function StaffSettingsPage({ username, grants }) {
               <Fact icon="logout" label={t('settings.end')}>{t('settings.endText')}</Fact>
             </dl>
           </section>
+          {password}
           <section aria-labelledby="preferensi" className={`${CARD} flex flex-col gap-3`}>
             <CardHead icon="settings" tone="quiet" id="preferensi" title={t('settings.preferences')} />
             <p className="text-label text-ink-2">{t('settings.preferencesText')}</p>

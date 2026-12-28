@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
-import { ChoiceGroup, Icon, IconButton } from '../../components/index.js';
+import { ChoiceGroup, Icon, IconButton, SimulationNote } from '../../components/index.js';
 import { LANGUAGES, useT } from '../../i18n/index.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
@@ -155,10 +155,8 @@ export function StaffLayout() {
             <p className="min-w-0 break-words text-section font-bold text-ink">{t(staffPageTitleKey(pathname))}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-            {/* The widest sentence of both languages fits this width, so nothing beside it moves when the language changes. */}
-            <span role="note" className="inline-flex min-h-8 min-w-52 items-center justify-center rounded-pill bg-sim px-2 text-caption font-bold text-on-bright sm:min-w-60 sm:text-label">
-              {t('staff.chip')}
-            </span>
+            {/* the width of the longest wording, so nothing beside it moves when the language changes */}
+            <SimulationNote className="min-w-52 text-right" />
             <ChoiceGroup
               hideLegend
               legend={t('language')}

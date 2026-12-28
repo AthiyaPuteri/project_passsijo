@@ -59,4 +59,16 @@ describe('a transfer that did not complete', () => {
     expect(describeTransferFailure(error(503, 'SERVICE_PAUSED'))).toMatchObject({ tone: 'error', uncertain: false });
     expect(describeTransferFailure(error(401, 'TOKEN_EXPIRED')).text).toMatch(/Masuk lagi/);
   });
+
+  it('on a resend only the server\'s own refusal of the request settles it', () => {
+    const resent = (...args) => describeTransferFailure(error(...args), 'id', false, true);
+    for (const [status, code] of [[429, 'RATE_LIMITED'], [403, 'NON_JSON_ERROR_RESPONSE'], [403, 'FORBIDDEN'], [404, 'NON_JSON_ERROR_RESPONSE'], [401, 'TOKEN_EXPIRED'], [503, 'SERVICE_PAUSED'], [null, 'NETWORK_ERROR']]) {
+      expect(resent(status, code), `${status} ${code}`).toMatchObject({ tone: 'uncertain', uncertain: true });
+    }
+    expect(resent(409, 'REQUEST_IN_PROGRESS', {}, { outcomeUncertain: true })).toMatchObject({ uncertain: true });
+    expect(resent(401, 'TOKEN_EXPIRED').text).toMatch(/Masuk lagi/);
+    expect(resent(503, 'SERVICE_PAUSED').text).toMatch(/dihentikan sementara/); // the server did answer
+    expect(resent(429, 'RATE_LIMITED').text).toMatch(/Terlalu banyak permintaan/);
+    for (const [status, code] of [[409, 'INSUFFICIENT_FUNDS'], [400, 'VALIDATION_FAILED'], [404, 'PAPER_RUN_NOT_FOUND']]) expect(resent(status, code), code).toMatchObject({ uncertain: false });
+  });
 });

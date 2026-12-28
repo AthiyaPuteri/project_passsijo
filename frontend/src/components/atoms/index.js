@@ -10,6 +10,7 @@ export { MockDataBadge } from './MockDataBadge.jsx';
 export { MoneyText } from './MoneyText.jsx';
 export { PendingDots } from './PendingDots.jsx';
 export { RequiredMark } from './RequiredMark.jsx';
+export { SimulationNote } from './SimulationNote.jsx';
 export { Spinner } from './Spinner.jsx';
 export { StatusBadge } from './StatusBadge.jsx';
 export { StockLogo } from './StockLogo.jsx';

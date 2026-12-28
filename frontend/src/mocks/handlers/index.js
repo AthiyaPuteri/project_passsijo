@@ -6,6 +6,7 @@ import { consentHandlers } from './consents.js';
 import { documentHandlers } from './documents.js';
 import { educationHandlers } from './education.js';
 import { instrumentHandlers } from './instruments.js';
+import { legalHandlers } from './legal.js';
 import { marketHandlers } from './market.js';
 import { notificationHandlers } from './notifications.js';
 import { onboardingHandlers } from './onboarding.js';
@@ -29,7 +30,7 @@ import { watchlistHandlers } from './watchlists.js';
 
 /**
  * Every mock endpoint, under /api/v1. All are GET except the sign-in steps, placing an order (POST), the customer's own community changes (PUT, DELETE, one POST), the watchlist writes (POST, DELETE) and the two notification reads-as-read (POST):
- *   POST /auth/login, POST /auth/login/verify   (handlers/auth.js; refresh, logout and /me from the mock state come later)
+ *   POST /auth/login, POST /auth/login/verify, POST /auth/password   (handlers/auth.js; refresh, logout and /me from the mock state come later)
  *   /me
  *   /accounts, /accounts/{id}
  *   /instruments, /instruments/{id}, /instruments/{id}/quote, /instruments/{id}/bars
@@ -44,6 +45,7 @@ import { watchlistHandlers } from './watchlists.js';
  *   GET /notifications, POST /notifications/{id}/read, POST /notifications/read-all   (Batch 17c: non-trading, in memory; handlers/notifications.js)
  *   GET /me/devices, PATCH /me/devices/{id}, POST /me/devices/{id}/revoke, GET and PUT /me/notification-preferences, GET and PUT /me/preferences   (Settings; non-trading, in memory; handlers/settings.js)
  *   GET and POST /me/consents   (Batch 18c: per user, in memory; handlers/consents.js)
+ *   GET /legal, GET /staff/legal, POST /staff/legal/approval   (the terms and their approval; handlers/legal.js)
  *   GET /risk-questionnaire, GET and POST /risk-assessments, GET and POST /applications, GET /applications/{id}   (Batch 18d: per user, in memory; handlers/onboarding.js)
  *   GET and POST /accounts/{id}/transfers   (virtual top-ups and withdrawals, in memory; handlers/transfers.js)
  *   GET /support/cases, GET /support/cases/{id}   (Batch 19b: the customer's own cases, per user, fail-closed, read only; handlers/support.js)
@@ -70,6 +72,7 @@ export const handlers = [
   ...notificationHandlers,
   ...settingsHandlers,
   ...consentHandlers,
+  ...legalHandlers,
   ...onboardingHandlers,
   ...supportHandlers,
   ...educationHandlers,

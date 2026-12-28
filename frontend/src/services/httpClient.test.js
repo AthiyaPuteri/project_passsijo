@@ -147,6 +147,13 @@ describe('request: a successful JSON response', () => {
     expect(init.body).toBeUndefined();
   });
 
+  it('never follows a redirect: a proxy that sends the API elsewhere fails instead of giving an unreadable answer', async () => {
+    const { client, fetchMock } = clientWith(json({ ok: true }));
+    await client.get('/orders');
+    await client.post('/orders', {}, { credentials: 'include' });
+    expect(fetchMock.mock.calls.map(([, init]) => init.redirect)).toEqual(['error', 'error']);
+  });
+
   it('uses the base path of an absolute base URL', async () => {
     const fetchMock = vi.fn(async () => json({}));
     const client = createHttpClient({ baseUrl: 'https://api.example.com/api/v1/', fetch: fetchMock });

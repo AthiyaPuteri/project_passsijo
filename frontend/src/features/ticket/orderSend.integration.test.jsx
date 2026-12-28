@@ -209,8 +209,13 @@ describe('sending an order the server accepts', () => {
 describe('sending an order the server refuses', () => {
   it('says no order was made, keeps the ticket as it was and can be changed and sent as a NEW order', async () => {
     useSubmissionMock({ directive: ({ index }) => (index === 0 ? { refuse: { status: 409, code: 'INSUFFICIENT_BUYING_POWER' } } : undefined) });
-    const { p, user } = await send();
+    const cashReads = () => requests.filter((r) => /^\/accounts\/\d+\/cash$/.test(r.path)).length;
+    const { p, user, dialog } = await review();
+    await agree({ dialog, user });
+    const before = cashReads();
+    await user.click(within(dialog).getByRole('button', { name: /^Kirim order/ }));
     const result = await screen.findByRole('dialog', { name: 'Order tidak dibuat' });
+    await waitFor(() => expect(cashReads()).toBe(before + 1)); // the buying power beside "saldo tidak cukup" is the present one
     expect(noted()).toEqual([]);
     await user.click(within(result).getByRole('button', { name: 'Kembali ke BNSA' }));
     expect(price(p)).toHaveValue('5.500');
@@ -356,9 +361,9 @@ describe('no secure random generator (a page that is not https)', () => {
 });
 
 describe('a price that is too old while the market is open', () => {
-  it.each([['the server said so', { isStale: true }], ['the time ran out on the page', { ageSeconds: 299 }]])('%s: it has to be refreshed first, then the order can be agreed to and sent', async (_, first) => {
+  it.each([['the server said so, also when the review opened', { isStale: true }, 2], ['the time ran out in the review', { ageSeconds: 299 }, 1]])('%s: it has to be refreshed first, then the order can be agreed to and sent', async (_, old, times) => {
     let reads = 0;
-    server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ ...quotes[0], ...(reads++ === 0 ? first : {}) })));
+    server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ ...quotes[0], ...(reads++ < times ? old : {}) })));
     const { user, dialog } = await review();
     expect(line(dialog, 'Akun')).toHaveTextContent(/Run 2/);
     expect(line(dialog, 'Saham')).toHaveTextContent('PT Bank Nusa Sentosa Tbk');
@@ -371,6 +376,14 @@ describe('a price that is too old while the market is open', () => {
     await user.click(agree);
     await user.click(within(dialog).getByRole('button', { name: 'Kirim order beli' }));
     await waitFor(() => expect(posts()).toHaveLength(1));
+  });
+
+  it('a page that was open for a while: opening the review reads the price again, so nothing has to be pressed', async () => {
+    let reads = 0;
+    server.use(http.get('*/api/v1/instruments/1/quote', () => HttpResponse.json({ ...quotes[0], isStale: reads++ === 0 })));
+    const { dialog } = await review();
+    expect(await within(dialog).findByRole('checkbox', { name: /^Saya setuju/ })).toBeInTheDocument();
+    expect(reads).toBe(2);
   });
 });
 
@@ -406,7 +419,7 @@ describe('a price that is old because prices stand still (before the opening, th
 
   it('hours that could not be read hold it back; refreshing reads them again', async () => {
     let asked = 0;
-    server.use(oldPrice, http.get('*/api/v1/market/sessions/today', () => (asked++ === 0 ? HttpResponse.json({ error: { code: 'CALENDAR_NOT_AVAILABLE', message: 'raw', details: [], requestId: 'r-1' } }, { status: 503 }) : day('05:30:00'))));
+    server.use(oldPrice, http.get('*/api/v1/market/sessions/today', () => (asked++ < 2 ? HttpResponse.json({ error: { code: 'CALENDAR_NOT_AVAILABLE', message: 'raw', details: [], requestId: 'r-1' } }, { status: 503 }) : day('05:30:00'))));
     const { dialog, user } = await review();
     expect(await within(dialog).findByText(OLD)).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Perbarui harga' }));

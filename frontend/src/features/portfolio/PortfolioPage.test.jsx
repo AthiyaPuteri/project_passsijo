@@ -75,7 +75,7 @@ describe('what is not given is not made up: null is not zero', () => {
   it('a missing figure says "Belum tersedia" and a real 0.00 is shown as Rp0,00', () => {
     show({ equity: equityWith({ cash: { settled: null, buyingPower: null, withdrawable: '0.00' }, stocks: { marketValue: null, payableUnsettled: '0.00', receivableUnsettled: null } }) });
     const total = card('Total ekuitas');
-    expect(within(total).getAllByText('Belum tersedia')).toHaveLength(4); // one for each missing amount
+    expect(within(total).getAllByText('Belum tersedia')).toHaveLength(5); // one for each missing amount, and the run return
     expect(within(total).getByText('Bisa ditarik').nextSibling).toHaveTextContent('Rp0,00');
     expect(within(total).getByText('Utang beli belum settle').nextSibling).toHaveTextContent('Rp0,00');
     expect(within(total).getByText('Kas settle').nextSibling).toHaveTextContent('Belum tersedia');
@@ -90,9 +90,9 @@ describe('what is not given is not made up: null is not zero', () => {
     expect(card('Posisi saham')).not.toHaveTextContent('T+2');
   });
 
-  it('there is no percentage return: this app does not read it yet (PRT-08), and none is computed', () => {
+  it('a run return that is not given says "Belum tersedia", and none is computed', () => {
     show();
-    expect(card('Total ekuitas')).toHaveTextContent('Sudah terealisasi');
+    expect(within(card('Total ekuitas')).getByText('Imbal hasil run').nextSibling).toHaveTextContent('Belum tersedia');
     expect(card('Total ekuitas')).not.toHaveTextContent('%');
   });
 

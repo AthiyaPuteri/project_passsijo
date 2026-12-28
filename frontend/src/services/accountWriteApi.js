@@ -12,7 +12,7 @@ export const DEFAULT_WATCHLIST_NAME = 'Pantauan Utama';
  *   addWatchlistItem / removeWatchlistItem
  *   markNotificationRead / markAllNotificationsRead
  *   revokeDevice             only for a device that a FRESH list proves is not the current one (see utils/deviceContract.js)
- *   createWatchlist / deleteWatchlist, renameDevice, changeNotification, decideConsent, savePreferences, requestStatement   one request each, as the allowlist describes it
+ *   createWatchlist / deleteWatchlist, renameDevice, changeNotification, decideConsent, savePreferences, requestStatement, changePassword   one request each, as the allowlist describes it
  *
  * Nothing is sent twice by this file. Nothing here changes the authentication state.
  *
@@ -87,6 +87,7 @@ export function createAccountWriteApi({ writeTransport, listWatchlists, listDevi
     savePreferences: ({ preferences, ...rest }) => writeTransport.request('PUT', '/me/preferences', { ...base(rest), body: preferences }),
     /** Asking again for the same run and month answers with the document that is there, so this needs no key and may be repeated by the user. */
     requestStatement: ({ accountId, paperRunId, month, ...rest }) => writeTransport.request('POST', `/accounts/${accountId}/statements`, { ...base(rest), body: { month, paperRunId } }),
+    changePassword: ({ currentPassword, newPassword, ...rest }) => writeTransport.request('POST', '/auth/password', { ...base(rest), body: { currentPassword, newPassword } }),
     addWatchlistItem: ({ watchlistId, instrumentId, ...rest }) =>
       writeTransport.request('POST', `/watchlists/${watchlistId}/items`, { ...base(rest), body: { instrumentId } }),
     removeWatchlistItem: ({ watchlistId, instrumentId, ...rest }) => writeTransport.request('DELETE', `/watchlists/${watchlistId}/items/${instrumentId}`, base(rest)),

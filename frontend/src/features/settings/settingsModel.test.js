@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { describeAccount, describeChangeError, describeConsents, describeCurrentDevice, describeDevices, describeRevokeError, deviceStateIn, summarizeChannels } from './settingsModel.js';
+import { describeAccount, describeChangeError, describeConsents, describeCurrentDevice, describeDevices, describePasswordError, describeRevokeError, deviceStateIn, summarizeChannels } from './settingsModel.js';
 
 const device = (id, over = {}) => ({ deviceId: id, label: `D${id}`, clientType: 'WEB', status: 'TRUSTED', current: false, pushRegistered: false, createdAt: '2026-12-01T00:00:00Z', lastSeenAt: null, trustedAt: null, ...over });
 const FRESH = { stale: false, writing: false };
@@ -67,6 +67,20 @@ describe('describeDevices (K4: removal only for a verified non-current device)',
   });
 });
 
+describe('describePasswordError', () => {
+  const NOW = Date.parse('2026-12-28T03:00:00Z');
+  const refusedAs = (issue) => ({ status: 400, code: 'VALIDATION_FAILED', details: { fieldErrors: [{ field: 'newPassword', issue }] } });
+  it('says it at the field it is about, or above the form; a lost answer is never "failed"', () => {
+    expect(describePasswordError({ status: 403, code: 'CURRENT_PASSWORD_WRONG' }, NOW)).toEqual({ tone: 'error', field: 'currentPassword', text: 'Sandi sekarang salah' });
+    expect(describePasswordError(refusedAs('SAME_AS_CURRENT'), NOW, 'en')).toMatchObject({ field: 'newPassword', text: 'Choose a password that differs from the current one' });
+    expect(describePasswordError(refusedAs('TOO_SHORT'), NOW).text).toMatch(/terlalu pendek/);
+    expect(describePasswordError(refusedAs('TOO_LONG'), NOW).text).toMatch(/Maksimal 72 byte/);
+    expect(describePasswordError({ status: 429, retryAfterSeconds: 600 }, NOW)).toMatchObject({ field: null, text: 'Terlalu banyak percobaan. Anda bisa mencoba lagi pukul 10.10 WIB.' });
+    expect(describePasswordError({ status: 503, outcomeUncertain: true }, NOW)).toMatchObject({ tone: 'uncertain', field: null });
+    expect(describePasswordError(new Error('raw text'), NOW)).toMatchObject({ tone: 'error', field: null, text: 'Perubahan belum disimpan. Coba lagi.' });
+  });
+});
+
 const row = (channel, over = {}) => ({ category: 'ORDER', channel, enabled: true, locked: false, requiresConsent: null, consentGiven: null, deliveryAvailable: true, ...over });
 
 describe('summarizeChannels (s32: Di BIONS, Email, Push)', () => {
@@ -94,6 +108,12 @@ describe('summarizeChannels (s32: Di BIONS, Email, Push)', () => {
 
 describe('describeConsents', () => {
   const consent = (over) => ({ purposeCode: 'TERMS_ACCEPTANCE', policyKind: 'TERMS', version: 2, status: 'ACCEPTED', permitted: true, allowedActions: ['ACCEPT', 'DECLINE'], publishedAt: null, lastDecision: null, ...over });
+  it('newer terms are only mentioned: this customer is not asked to accept them again', () => {
+    const of = (item) => describeConsents([consent(item)], () => null)[0].status.label;
+    expect(of({ policyKind: 'TERMS', status: 'OUTDATED' })).toBe('Ada versi baru');
+    expect(of({ policyKind: 'CONSENT', status: 'OUTDATED' })).toBe('Perlu diputuskan ulang');
+  });
+
   it('names the policy and the status in words, and keeps no link', () => {
     const [a, b] = describeConsents([consent({ lastDecision: { action: 'ACCEPT', version: 2, decidedAt: '2026-12-01T00:00:00Z' } }), consent({ purposeCode: 'PORTFOLIO_AI', status: 'NO_DECISION' })], () => null);
     expect(a).toMatchObject({ label: 'Syarat dan ketentuan', version: 2, decidedAt: '2026-12-01T00:00:00Z' });

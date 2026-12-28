@@ -4,7 +4,7 @@ import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
- * Batch 17d boundaries of Settings: it writes only through the write API of Batch 17a (devices, notification switches, optional consents); the Community profile stays separate; nothing asks the browser for permission, polls or subscribes.
+ * Batch 17d boundaries of Settings: it writes only through the write API of Batch 17a (devices, notification switches, optional consents, the password); the Community profile stays separate; nothing asks the browser for permission, polls or subscribes.
  */
 const root = join(import.meta.dirname, '..', '..', '..');
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
@@ -22,7 +22,7 @@ const importsOf = (file) => [...read(file).matchAll(/from\s+'([^']+)'/g)].map((m
 describe('Batch 17d: Settings boundaries', () => {
   it('the feature has exactly the files that were designed (no stray module)', () => {
     expect(feature.map((f) => f.split('/').pop()).sort()).toEqual([
-      'DevicesPanel.jsx', 'NotificationSettingsPanel.jsx', 'ProfilePanel.jsx', 'RevokeDeviceDialog.jsx', 'SettingsCard.jsx', 'SettingsPage.jsx', 'SettingsTabs.jsx', 'messages.js', 'settingsModel.js', 'useDeviceManagement.js', 'useSettingChanges.js', 'useSettingsReads.js',
+      'DevicesPanel.jsx', 'NotificationSettingsPanel.jsx', 'PasswordPanel.jsx', 'ProfilePanel.jsx', 'RevokeDeviceDialog.jsx', 'SettingsCard.jsx', 'SettingsPage.jsx', 'SettingsTabs.jsx', 'messages.js', 'settingsModel.js', 'useDeviceManagement.js', 'usePasswordChange.js', 'useSettingChanges.js', 'useSettingsReads.js',
     ]);
   });
 
@@ -44,9 +44,9 @@ describe('Batch 17d: Settings boundaries', () => {
       expect(text, file).not.toMatch(/\.(post|put|patch|delete)\(/);
       expect(text, file).not.toMatch(/Idempotency-Key|\/me\/profile|\/me\/preferences|notification-preferences|\/me\/consents/);
     }
-    // the writes go through the 17a write API, and only these two hooks import its setup
+    // the writes go through the 17a write API, and only these hooks import its setup
     expect(read('src/features/settings/useDeviceManagement.js')).toMatch(/writeApi\.revokeDevice\(/);
-    expect(feature.filter((f) => importsOf(f).some((i) => /accountWriteSetup/.test(i)))).toEqual(['src/features/settings/useDeviceManagement.js', 'src/features/settings/useSettingChanges.js']);
+    expect(feature.filter((f) => importsOf(f).some((i) => /accountWriteSetup/.test(i)))).toEqual(['src/features/settings/useDeviceManagement.js', 'src/features/settings/usePasswordChange.js', 'src/features/settings/useSettingChanges.js']);
   });
 
   it('the read service has GET only; the write allowlist has no Community profile, deep link or push registration, and a consent there is never the terms', () => {

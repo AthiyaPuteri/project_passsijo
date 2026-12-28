@@ -22,8 +22,8 @@ describe('resolveDeepLink (W17-04: the server sends paths WITHOUT /app; the app 
     expect(isAllowedPath(result.to.split('?')[0])).toBe(true); // a route the app really has (src/app/routePolicy.js)
   });
 
-  it('the server\'s /accounts/{id} and /security have no page in the app: not openable', () => {
-    expect(resolveDeepLink('/accounts/1')).toBeNull();
+  it('the server\'s /security has no page in the app: not openable; an account opens Portfolio', () => {
+    expect(resolveDeepLink('/accounts/1')).toEqual({ to: '/app/portfolio', label: 'Buka Portofolio' });
     expect(resolveDeepLink('/security')).toBeNull();
   });
 

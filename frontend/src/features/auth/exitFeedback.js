@@ -10,7 +10,7 @@ import { noticeMessage } from '../../utils/sessionNotice.js';
  *                notice the store holds says what happened ("Anda sudah keluar", or that the server has not confirmed it).
  *   superseded   the request belonged to a context that is no longer current (another session replaced it, or it ended meanwhile).
  *                Nothing is shown and nothing is touched: the old answer says nothing about the new session.
- *   notStarted   nothing was sent and nothing was cleared: the user is still signed in. A safe message says so.
+ *   notStarted   no logout was sent and nothing was cleared (no lock, or the browser's storage refuses): the user is still signed in. A safe message says so.
  *
  * The text never carries a token, cookie, stack, server message or request id.
  *

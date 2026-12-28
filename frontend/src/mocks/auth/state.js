@@ -165,6 +165,12 @@ export function revokeSession(sessionId, reason = 'LOGOUT') {
   return true;
 }
 
+/** After a new password: every other session of the user ends, and a sign-in that still waits for its code can not be finished. */
+export function endOtherSessions(userId, keptSessionId) {
+  for (const session of sessions.values()) if (session.userId === userId && session.sessionId !== keptSessionId) revokeSession(session.sessionId, 'PASSWORD_CHANGED');
+  for (const challenge of challenges.values()) if (challenge.userId === userId) cancelChallenge(challenge.challengeId);
+}
+
 export const listSessions = () => [...sessions.values()].map((session) => getSession(session.sessionId));
 
 // ---------------------------------------------------------------------------------------------- access tokens

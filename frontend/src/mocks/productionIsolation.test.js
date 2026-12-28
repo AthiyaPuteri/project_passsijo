@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { build, createServer } from 'vite';
 import { afterAll, describe, expect, it } from 'vitest';
 import { WORKER_FILE_NAME, assertDemoBuild, assertNoMockInBuild, readMswWorker } from '../../tools/mswWorkerPlugin.js';
+import { parseConfig } from '../config.js';
 
 const root = join(import.meta.dirname, '..', '..');
 const outDirs = [];
@@ -77,6 +78,21 @@ describe('a build with VITE_API_MODE=mock is refused', () => {
 
   it.each([['real'], [''], [undefined]])('assertNoMockInBuild accepts %j', (value) => {
     expect(() => assertNoMockInBuild({ VITE_API_MODE: value })).not.toThrow();
+  });
+});
+
+describe('a build without its settings is refused', () => {
+  it('names every missing setting, before anything is built', async () => {
+    const error = await runBuild({ VITE_API_MODE: '', VITE_API_BASE_URL: '', VITE_APP_ENV: '' }).catch((reason) => reason);
+    expect(error).toBeInstanceOf(Error);
+    for (const name of ['VITE_API_MODE is required', 'VITE_APP_ENV is required']) expect(error.message).toContain(name);
+    await expect(runBuild({ VITE_API_MODE: 'real', VITE_API_BASE_URL: '', VITE_APP_ENV: 'production' })).rejects.toThrow(/VITE_API_BASE_URL/);
+  }, 60_000);
+
+  it.each(['gateway', 'aws', 'demo'])('the settings of "npm run build:%s" are complete', (mode) => {
+    const file = join(root, `.env.${mode}`);
+    const env = Object.fromEntries([...readFileSync(file, 'utf8').matchAll(/^(VITE_\w+)=(.*?)\r?$/gm)].map((m) => [m[1], m[2]]));
+    expect(() => parseConfig({ ...env, DEV: false })).not.toThrow();
   });
 });
 

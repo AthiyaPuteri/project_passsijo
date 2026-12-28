@@ -99,6 +99,20 @@ describe('R4 verification slot', () => {
     expect(api.refresh).toHaveBeenCalledTimes(1);
   });
 
+  it('a 403 of a web filter on the verification is an outage (tried again with the same token); a 403 of the BIONS server is not', async () => {
+    const { api, run } = setup();
+    const filtered = new AppError('Blocked', { code: 'NON_JSON_ERROR_RESPONSE', status: 403 });
+    api.me.mockRejectedValueOnce(filtered);
+    await expect(run()).rejects.toBe(filtered);
+    await expect(run()).resolves.toEqual({ ...token, user: profile });
+    expect(api.refresh).toHaveBeenCalledTimes(1);
+
+    api.me.mockRejectedValueOnce(new AppError('No', { code: 'FORBIDDEN', status: 403 }));
+    await expect(run()).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(run()).rejects.toMatchObject({ code: 'FORBIDDEN' }); // held: not asked again
+    expect(api.me).toHaveBeenCalledTimes(3);
+  });
+
   it.each(['TOKEN_INVALID', 'TOKEN_EXPIRED', 'SESSION_ENDED', 'INVALID_RESPONSE', 'REQUEST_ABORTED'])(
     'drops the token after a terminal verification error %s',
     async (code) => {

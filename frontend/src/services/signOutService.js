@@ -6,6 +6,9 @@ function describeFailure(error) {
   return { code, status, outcomeUncertain, retryAfterSeconds };
 }
 
+/** The server itself says that this session is over: there is nothing left to sign out. */
+const ENDED_CODES = ['SESSION_EXPIRED', 'SESSION_ENDED', 'REFRESH_TOKEN_REUSED'];
+
 function beforeDispatch(error, details) {
   return {
     serverConfirmed: 'unknown', localCleared: false, logoutStarted: false,
@@ -47,18 +50,41 @@ export function createSignOutService({ runExclusive, api, marker, getContext, en
       });
     }
 
+    const unconfirmed = (error, logoutStarted) => ({
+      serverConfirmed: 'unknown', localCleared: endSession('SIGN_OUT_UNCONFIRMED', generation), logoutStarted,
+      markerCleanup: { status: 'retained' }, error: describeFailure(error),
+      warning: 'Server belum mengonfirmasi bahwa sesi telah berakhir.',
+    });
+    const alreadyEnded = (error, logoutStarted) => ({
+      serverConfirmed: 'alreadyEnded', localCleared: endSession('SESSION_ENDED', generation), logoutStarted,
+      markerCleanup: { status: logoutStarted ? 'retained' : 'absent' }, error: describeFailure(error),
+    });
+    // The user asked to leave, so a server that does not answer (offline, 503, a gateway page) must not keep the private pages open.
+    // Only with the marker written: without it a reload would bring the session back, and then the user is told that they are still signed in.
+    const leaveAnyway = (error) => {
+      checkActive();
+      if (error instanceof AppError && error.status === 401 && ENDED_CODES.includes(error.code)) return alreadyEnded(error, false);
+      if (marker.write().status !== 'written') throw error;
+      return unconfirmed(error, false);
+    };
+
     let tokens;
     try {
       tokens = await api.refresh({ signal });
     } catch (error) {
       checkContext();
       recordRefreshFailure(error, generation);
-      throw error;
+      return leaveAnyway(error);
     }
     checkActive();
 
     const headers = { Authorization: 'Bearer ' + tokens.accessToken };
-    const user = await api.me({ headers, signal, timeoutMs: 10_000 });
+    let user;
+    try {
+      user = await api.me({ headers, signal, timeoutMs: 10_000 });
+    } catch (error) {
+      return leaveAnyway(error);
+    }
     checkActive();
     if (user.userId !== userId) {
       const error = new AppError('The cookie verified a different user.', { code: 'REFRESH_USER_MISMATCH' });
@@ -83,14 +109,8 @@ export function createSignOutService({ runExclusive, api, marker, getContext, en
     } catch (error) {
       if (notDispatched(error)) return beforeDispatch(error, { markerCleanup: marker.remove() });
 
-      const alreadyEnded = error instanceof AppError && !error.outcomeUncertain && error.status === 401 && error.code === 'SESSION_ENDED';
-      const localCleared = endSession(alreadyEnded ? 'SESSION_ENDED' : 'SIGN_OUT_UNCONFIRMED', generation);
-      return {
-        serverConfirmed: alreadyEnded ? 'alreadyEnded' : 'unknown',
-        localCleared, logoutStarted: true, markerCleanup: { status: 'retained' },
-        error: describeFailure(error),
-        ...(!alreadyEnded && { warning: 'Server belum mengonfirmasi bahwa sesi telah berakhir.' }),
-      };
+      const isEnded = error instanceof AppError && !error.outcomeUncertain && error.status === 401 && error.code === 'SESSION_ENDED';
+      return isEnded ? alreadyEnded(error, true) : unconfirmed(error, true);
     }
 
     const localCleared = endSession('SIGNED_OUT', generation);

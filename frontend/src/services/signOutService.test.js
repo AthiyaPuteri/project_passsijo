@@ -191,23 +191,47 @@ describe('signOut fails before dispatch', () => {
   });
 
   it.each([
-    ['refresh network failure', refreshPath, 'NETWORK_ERROR', () => HttpResponse.error()],
+    [refreshPath, 'SESSION_EXPIRED'], [refreshPath, 'REFRESH_TOKEN_REUSED'], [refreshPath, 'SESSION_ENDED'], [mePath, 'SESSION_ENDED'],
+  ])('%s answers %s: the server says that the session is over, so there is nothing left to confirm', async (path, code) => {
+    fakeSession();
+    server.use((path === refreshPath ? http.post : http.get)(path, () => errorResponse(code, 401)));
+    expect(await getAuthApi().signOut()).toMatchObject({ logoutStarted: false, localCleared: true, serverConfirmed: 'alreadyEnded', error: { code } });
+    expect(store()).toMatchObject({ status: 'anonymous', accessToken: null, sessionNotice: { reason: 'SESSION_ENDED' } });
+    expect(storedMarker()).toBeNull();
+  });
+
+  it.each([
+    ['refresh while offline', refreshPath, 'NETWORK_ERROR', () => HttpResponse.error()],
     ['refresh 503', refreshPath, 'SERVICE_UNAVAILABLE', () => errorResponse('SERVICE_UNAVAILABLE', 503)],
     ['refresh credential rejection', refreshPath, 'REFRESH_TOKEN_INVALID', () => errorResponse('REFRESH_TOKEN_INVALID', 401)],
+    ['refresh 403 page of a firewall', refreshPath, 'NON_JSON_ERROR_RESPONSE', () => HttpResponse.html('<h1>403</h1>', { status: 403 })],
+    ['verification while offline', mePath, 'NETWORK_ERROR', () => HttpResponse.error()],
     ['verification 503', mePath, 'SERVICE_UNAVAILABLE', () => errorResponse('SERVICE_UNAVAILABLE', 503)],
-  ])('%s preserves the session and never dispatches logout', async (_label, path, code, response) => {
-    const before = fakeSession();
+    ['verification 403 page of a firewall', mePath, 'NON_JSON_ERROR_RESPONSE', () => HttpResponse.html('<h1>403</h1>', { status: 403 })],
+  ])('%s: leaves this browser as "not confirmed", keeps the marker and never dispatches logout', async (_label, path, code, response) => {
+    fakeSession();
     const route = path === refreshPath ? http.post : http.get;
     server.use(route(path, response));
-    expect(await getAuthApi().signOut()).toMatchObject({ ...noDispatch, error: { code } });
-    expect(store()).toBe(before);
-    expect(storedMarker()).toBeNull();
-    if (path === refreshPath && code !== 'REFRESH_TOKEN_INVALID') {
-      await expect(getRefreshCoordinator().refreshSession()).rejects.toMatchObject({ code });
-    }
+    expect(await getAuthApi().signOut()).toMatchObject({
+      logoutStarted: false, localCleared: true, serverConfirmed: 'unknown', markerCleanup: { status: 'retained' }, error: { code }, warning: expect.any(String),
+    });
+    expect(store()).toMatchObject({ status: 'anonymous', accessToken: null, sessionNotice: { reason: 'SIGN_OUT_UNCONFIRMED' } });
+    expect(storedMarker()).not.toBeNull(); // a reload does not bring the session back
     expect(requests.map((entry) => entry.path)).toEqual(path === refreshPath
       ? ['/api/v1/auth/refresh']
       : ['/api/v1/auth/refresh', '/api/v1/me']);
+  });
+
+  it.each([
+    ['refresh', refreshPath, http.post],
+    ['verification', mePath, http.get],
+  ])('keeps the session when the %s fails and the marker can not be written (a reload would bring it back)', async (_label, path, route) => {
+    const before = fakeSession();
+    server.use(route(path, () => HttpResponse.error()));
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementationOnce(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    expect(await getAuthApi().signOut()).toMatchObject({ ...noDispatch, error: { code: 'NETWORK_ERROR' } });
+    expect(store()).toBe(before);
+    expect(storedMarker()).toBeNull();
   });
 
   it('checks generation again after verification and before writing the marker', async () => {

@@ -154,9 +154,8 @@ describe('Journey A: the normal customer UI (Registration -> Login -> Device ver
     for (const path of ['/auth/register', '/me/consents', '/risk-assessments', '/applications']) expect(posts(path), path).toHaveLength(1);
   }, 15_000); // the whole journey, typed and clicked: near the 5 s limit on a busy machine
 
-  it('with a real backend: registers without a session, signs in through the 202 code, and reaches the UNAVAILABLE legal-content state: onboarding is NOT completed', async () => {
-    vi.stubEnv('VITE_API_MODE', 'real');
-    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+  it('while no text is approved: registers without a session, signs in through the 202 code, and reaches the UNAVAILABLE legal-content state: onboarding is NOT completed', async () => {
+    server.use(http.get('*/api/v1/legal', () => HttpResponse.json({ error: { code: 'LEGAL_TEXT_NOT_PUBLISHED', message: 'x' } }, { status: 404 })));
     const user = userEvent.setup();
     resetAuthStoreForTests();
     store().markAnonymous();
@@ -558,10 +557,9 @@ describe('the edges of the activation', () => {
   });
 });
 
-describe('with a real backend the legal-content blocker cannot be switched on (D-04), whatever the address or the page', () => {
+describe('while no text is approved the acceptance cannot be switched on (D-04), whatever the address or the page', () => {
   beforeEach(() => {
-    vi.stubEnv('VITE_API_MODE', 'real');
-    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+    server.use(http.get('*/api/v1/legal', () => HttpResponse.json({ error: { code: 'LEGAL_TEXT_NOT_PUBLISHED', message: 'x' } }, { status: 404 })));
   });
   it.each([
     '/onboarding?konten=tersedia&terms=1&accept=1&bypass=1&fixture=1&debug=1#accept',

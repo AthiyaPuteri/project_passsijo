@@ -143,9 +143,8 @@ describe('announcements', () => {
     gate.resolve();
   });
 
-  it('the blocked consent step (a real backend, no approved text): the disabled acceptance is explained and is not a keyboard trap', async () => {
-    vi.stubEnv('VITE_API_MODE', 'real');
-    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+  it('the blocked consent step (no approved text): the disabled acceptance is explained and is not a keyboard trap', async () => {
+    server.use(http.get('*/api/v1/legal', () => HttpResponse.json({ error: { code: 'LEGAL_TEXT_NOT_PUBLISHED', message: 'x' } }, { status: 404 })));
     const user = userEvent.setup();
     open('/onboarding', { terms: false });
     await screen.findByRole('heading', { name: 'Baca dan setujui ketentuan' }, FIRST_RENDER_WAIT);

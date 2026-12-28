@@ -21,6 +21,9 @@ export const ERROR_CODES = Object.freeze({
   DOWNLOAD_UNSUPPORTED: 'DOWNLOAD_UNSUPPORTED',
 });
 
+/** An error status that does not carry a code of the BIONS server: a page or JSON of something in front of it (proxy, gateway, web filter). It says nothing about the request itself. */
+export const UNINTERPRETABLE_CODES = Object.freeze([ERROR_CODES.NON_JSON_ERROR_RESPONSE, ERROR_CODES.INVALID_ERROR_RESPONSE, ERROR_CODES.HTTP_ERROR]);
+
 /**
  * One normalized field-level problem, from the array form of error.details.
  * @typedef {object} FieldError

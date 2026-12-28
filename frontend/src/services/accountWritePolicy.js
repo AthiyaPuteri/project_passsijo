@@ -1,6 +1,7 @@
 import { normalizeDevices } from '../utils/deviceContract.js';
 import { normalizeDocument } from '../utils/documentContract.js';
 import { isValidId } from '../utils/identifiers.js';
+import { PASSWORD_MAX_CHARACTERS, passwordProblem } from '../utils/registerContract.js';
 import {
   CONSENT_PURPOSES, PREFERENCE_CATEGORIES, PREFERENCE_CHANNELS, PREFERENCE_LANGUAGES, PREFERENCE_THEMES, normalizeConsents, normalizeNotificationPreferences, normalizePreferences,
 } from '../utils/settingsContract.js';
@@ -21,6 +22,7 @@ import {
  *   decideConsent           POST   /me/consents                                  body { purposeCode, version, action: GRANT | REVOKE }    201 | 200 Consent   (409 POLICY_VERSION_OUTDATED)
  *   savePreferences         PUT    /me/preferences                               the changed ones of { languageCode, theme, hideBalances, compactLayout }   200 Preferences
  *   requestStatement        POST   /accounts/{accountId}/statements              body { month, paperRunId } 202 asked | 200 there already, Document   (409 PERIOD_NOT_FINISHED | PERIOD_OUTSIDE_RUN)
+ *   changePassword          POST   /auth/password                                body { currentPassword, newPassword }   204: every other session ended   (403 CURRENT_PASSWORD_WRONG; 400: the rules of a password)
  *
  * Not here on purpose: the terms (services/onboardingWritePolicy.js records those, where their text is read), push registration (the mobile app), and every trading, run and funding call. The list is closed: a new operation is a new, reviewed line here and a test.
  *
@@ -209,6 +211,19 @@ export const WRITE_OPERATIONS = Object.freeze([
       const document = normalizeDocument(answer.data, ids.accountId);
       if (document.period?.month !== body.month || document.paperRunId !== body.paperRunId) wrong('the answer is about another statement');
       return { documentId: document.documentId, alreadyThere: answer.status === 200 };
+    },
+  }),
+  Object.freeze({
+    name: 'changePassword',
+    method: 'POST',
+    pattern: /^\/auth\/password$/,
+    ids: () => ({}),
+    validBody: (body) => hasOnly(body, ['currentPassword', 'newPassword']) && typeof body.currentPassword === 'string' && body.currentPassword !== '' && body.currentPassword.length <= PASSWORD_MAX_CHARACTERS
+      && passwordProblem(body.newPassword) === null && body.newPassword !== body.currentPassword,
+    statuses: [204],
+    parse: (answer) => {
+      if (answer.data !== null && answer.data !== undefined) wrong('a 204 must have no body');
+      return { changed: true };
     },
   }),
 ]);

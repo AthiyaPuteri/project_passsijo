@@ -382,6 +382,11 @@ export const useAuthStore = create(persist(immer((set, get) => ({
 
 export const selectIsAuthenticated = (state) => state.status === 'authenticated';
 
+/** Calls `forget` after every EXPLICIT sign-out (the customer asked to leave, confirmed by the server or not), never after a session that merely ended: the same customer may sign in again in this tab. */
+export const onExplicitSignOut = (forget) => useAuthStore.subscribe((state, previous) => {
+  if (previous.status === 'authenticated' && state.status === 'anonymous' && ['signedOut', 'signOutUnconfirmed'].includes(state.sessionNotice?.kind)) forget();
+});
+
 /** Test helper: back to the initial state (generation included) and nothing in storage. Not for application code. */
 export function resetAuthStoreForTests() {
   useAuthStore.setState(initialState());

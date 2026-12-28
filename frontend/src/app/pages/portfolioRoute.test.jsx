@@ -38,7 +38,8 @@ describe('/app/portfolio behind the route guard', () => {
   it('a signed-in customer sees the Portofolio inside the customer layout; the menu marks Portofolio as the current page; the layout\'s strips are unchanged', async () => {
     vi.stubEnv('VITE_API_MODE', 'mock');
     renderApp('/app/portfolio', { user: CUSTOMER });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Portofolio' })).toBeInTheDocument();
+    await main().findByText('Rp10.494.128,00'); // the page that loads and the loaded page each draw their own title
+    expect(screen.getByRole('heading', { level: 1, name: 'Portofolio' })).toBeInTheDocument();
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' });
     expect(within(nav).getByRole('link', { name: 'Portofolio' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('region', { name: 'Pantauan' })).toBeInTheDocument();

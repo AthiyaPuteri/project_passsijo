@@ -311,7 +311,7 @@ export function createHttpClient({ baseUrl, fetch: fetchImpl, headers: defaultHe
       if (!requestHeaders.has('Accept')) requestHeaders.set('Accept', acceptFor(parseAs));
       if (prepared.json && !requestHeaders.has('Content-Type')) requestHeaders.set('Content-Type', 'application/json');
 
-      const init = { method: verb, headers: requestHeaders };
+      const init = { method: verb, headers: requestHeaders, redirect: 'error' }; // the API never redirects: a proxy that does is a fault, not an answer
       if (prepared.body !== undefined) init.body = prepared.body;
       const useCredentials = requestCredentials ?? credentials;
       if (useCredentials) init.credentials = useCredentials;

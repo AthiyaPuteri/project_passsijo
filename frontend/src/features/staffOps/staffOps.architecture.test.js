@@ -6,7 +6,7 @@ import { getReadTransport } from '../../services/readTransport.js';
 import { STAFF_READ_OPERATIONS } from '../../services/staffReadTransport.js';
 import { STAFF_OPS_WRITE_OPERATIONS } from '../../services/staffOpsWritePolicy.js';
 
-/** Batch 21c: Staff Operations keep the layering, write only through the one closed boundary of nine, and stay apart from every customer service. */
+/** Batch 21c: Staff Operations keep the layering, write only through the one closed boundary of ten, and stay apart from every customer service. */
 const root = join(import.meta.dirname, '..', '..', '..');
 const walk = (dir) => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name);
@@ -55,8 +55,8 @@ describe('layers', () => {
 });
 
 describe('the write boundary', () => {
-  it('has exactly nine operations: a service switch, a replay, a role revoke, the status and the sessions of an account, an incident and its step, and the switch and approval of the assistant', () => {
-    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => `${operation.method} ${operation.name}`)).toEqual(['PUT changeServiceControl', 'POST replayOutboxEvent', 'POST revokeRole', 'PUT setUserStatus', 'POST endSessions', 'POST openIncident', 'POST addIncidentStep', 'PUT switchAssistant', 'POST approveAssistant']);
+  it('has exactly ten operations: a service switch, a replay, a role revoke, the status and the sessions of an account, an incident and its step, the switch and approval of the assistant, and the approval of the terms', () => {
+    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => `${operation.method} ${operation.name}`)).toEqual(['PUT changeServiceControl', 'POST replayOutboxEvent', 'POST revokeRole', 'PUT setUserStatus', 'POST endSessions', 'POST openIncident', 'POST addIncidentStep', 'PUT switchAssistant', 'POST approveAssistant', 'POST approveLegalText']);
   });
 
   it('the transport imports only the error type and the policy; it has no store, no storage, no timer, no retry loop, no header, no Idempotency-Key and replays nothing', () => {
@@ -78,9 +78,9 @@ describe('the write boundary', () => {
     for (const file of feature.filter((name) => !HOOKS.includes(name))) expect(code(file), file).not.toMatch(/changeServiceControl|replayOutboxEvent|getStaffOpsWriteApi|\.request\(|writeTransport/);
   });
 
-  it('the Staff read list has exactly the twenty-two GETs of Ops (five), Support (two), Moderation (four), Research (six), the assistant (two), the audit log, the role grants and one user account, and the customer read transport refuses all of them', () => {
-    expect(STAFF_READ_OPERATIONS.map((operation) => operation.name)).toEqual(['opsStatus', 'serviceControls', 'deadOutbox', 'supportCases', 'supportCase', 'moderationQueue', 'moderationRevision', 'moderationRestrictions', 'moderationAttachment', 'researchDocuments', 'researchDocument', 'researchGrants', 'researchAuthors', 'researchReview', 'researchUploadStatus', 'assistantKnowledge', 'auditEvents', 'roleGrants', 'staffUser', 'incidents', 'incident', 'assistantCapability']);
-    for (const operation of STAFF_READ_OPERATIONS) expect(String(operation.pattern)).toMatch(/\\\/staff\\\/(?:(?:ops|support|moderation|research|ai)\\\/|audit-events|role-grants|users)|\\\/uploads\\\//);
+  it('the Staff read list has exactly the twenty-three GETs of Ops (five), Support (two), Moderation (four), Research (six), the assistant (two), the audit log, the role grants, one user account and the terms, and the customer read transport refuses all of them', () => {
+    expect(STAFF_READ_OPERATIONS.map((operation) => operation.name)).toEqual(['opsStatus', 'serviceControls', 'deadOutbox', 'supportCases', 'supportCase', 'moderationQueue', 'moderationRevision', 'moderationRestrictions', 'moderationAttachment', 'researchDocuments', 'researchDocument', 'researchGrants', 'researchAuthors', 'researchReview', 'researchUploadStatus', 'assistantKnowledge', 'auditEvents', 'roleGrants', 'staffUser', 'incidents', 'incident', 'assistantCapability', 'legalText']);
+    for (const operation of STAFF_READ_OPERATIONS) expect(String(operation.pattern)).toMatch(/\\\/staff\\\/(?:(?:ops|support|moderation|research|ai)\\\/|audit-events|role-grants|users|legal)|\\\/uploads\\\//);
     for (const path of ['/staff/ops/status', '/staff/ops/service-controls', '/staff/ops/outbox/dead']) expect(() => getReadTransport().get(path), path).toThrow(expect.objectContaining({ code: 'INVALID_REQUEST' }));
   });
 });

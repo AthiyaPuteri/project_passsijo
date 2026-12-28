@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { SERVICE_CODES } from './staffOpsContract.js';
-import { canChangeAccount, canReadDeadOutbox, canReadOpsStatus, canReadRoleGrants, canReadServiceControls, canReplayOutbox, canRevokeRole, canRunAssistant, canSwitchService, switchableServices } from './staffOpsPermissions.js';
+import { canApproveLegalText, canChangeAccount, canReadDeadOutbox, canReadOpsStatus, canReadRoleGrants, canReadServiceControls, canReplayOutbox, canRevokeRole, canRunAssistant, canSwitchService, switchableServices } from './staffOpsPermissions.js';
 
 /** Batch 21c: what a grant allows in Staff Ops (the matrix of the backend, written out). Reading is never writing, and ADMIN is not a superuser. */
 const staff = (...codes) => ({ userId: 1, username: 'x', role: 'STAFF', status: 'ACTIVE', staffRoles: codes.map((code) => ({ code, expiresAt: null })) });
@@ -43,6 +43,7 @@ describe('the matrix', () => {
     expect([security, admin].map((user) => canChangeAccount(user, { userId: 2, role: 'STAFF' }))).toEqual([false, true]);
     expect([{ userId: 1, role: 'STAFF' }, { userId: 2, role: 'SYSTEM' }].map((target) => canChangeAccount(admin, target))).toEqual([false, false]);
     expect([security, admin, ai].map((user) => canRunAssistant(user))).toEqual([false, true, true]);
+    expect([security, admin, ai].map((user) => canApproveLegalText(user))).toEqual([false, true, false]);
   });
 
   it('several grants have the union of what each allows, and nothing more', () => {

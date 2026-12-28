@@ -1,5 +1,5 @@
 /**
- * The strong-password checklist of the registration form. Pure functions, no React.
+ * The strong-password checklist of the registration form and of the password change (features/settings). Pure functions, no React.
  *
  * The length is the server's default minimum (PASSWORD_MIN_LENGTH = 15, backend guide §password policy). A server set to a longer minimum still
  * refuses a shorter password, and that refusal is shown at the field. The other three rules are this app's own: stricter than the server, never looser.

@@ -13,9 +13,18 @@ const TO_SERVER = {
   compactLayout: (value) => ({ compactLayout: value }),
 };
 
+let applying = false; // a change made by this file is not a choice of the user
+function apply(change) {
+  applying = true;
+  change();
+  applying = false;
+}
+
 /**
  * Keeps theme, language, hidden balances and compact layout the same on every device of the user. After sign-in the saved choices are read and used, unless the user never saved any (this browser's choices then stay) or
- * changed one while they were on their way. Every change after that is saved, one after the other. The browser keeps its own copy (usePreferencesStore), so a failed read or save is silent and changes nothing on the screen.
+ * changed that one while they were on their way. Every change after that is saved, one after the other. The browser keeps its own copy (usePreferencesStore), so a failed read or save is silent.
+ *
+ * Balances stay hidden until the read answers: this browser's copy may be the choice of the person who used it before. After a failed read they stay hidden until the eye button is pressed.
  *
  * shortcut: a change whose save failed is not sent again, so the next sign-in brings the older choice back; keep the unsaved ones when somebody notices.
  */
@@ -24,24 +33,29 @@ export function usePreferenceSync() {
   useEffect(() => {
     if (generation === null) return undefined;
     const reading = new AbortController();
-    let applying = false;
+    const chosen = new Set(); // changed here since sign-in: the answer of the read is older than these
     let queue = Promise.resolve();
+    apply(() => usePreferencesStore.setState({ isMaskUnknown: true }));
     const unsubscribe = usePreferencesStore.subscribe((state, before) => {
-      const changed = Object.keys(TO_SERVER).filter((key) => state[key] !== before[key]);
+      // The eye button while the choice is unknown shows the balances: a choice, also when the browser's copy already said so.
+      const revealed = before.isMaskUnknown && !state.isMaskUnknown;
+      const changed = Object.keys(TO_SERVER).filter((key) => state[key] !== before[key] || (key === 'maskBalances' && revealed));
       if (applying || changed.length === 0) return;
-      reading.abort();
+      changed.forEach((key) => chosen.add(key));
       const preferences = Object.assign({}, ...changed.map((key) => TO_SERVER[key](state[key])));
       queue = queue.then(() => getAccountWriteApi().savePreferences({ preferences, generation })).catch(() => {});
     });
     getSettingsApi().getPreferences({ signal: reading.signal }).then((saved) => {
-      if (reading.signal.aborted || saved.updatedAt === null) return;
-      applying = true;
-      usePreferencesStore.getState().setPreferences(fromServer(saved));
-      applying = false;
+      if (reading.signal.aborted) return;
+      apply(() => {
+        if (saved.updatedAt === null) usePreferencesStore.setState({ isMaskUnknown: false });
+        else usePreferencesStore.getState().setPreferences(Object.fromEntries(Object.entries(fromServer(saved)).filter(([key]) => !chosen.has(key))));
+      });
     }).catch(() => {});
     return () => {
       reading.abort();
       unsubscribe();
+      apply(() => usePreferencesStore.setState({ isMaskUnknown: false }));
     };
   }, [generation]);
 }

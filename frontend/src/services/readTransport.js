@@ -3,6 +3,7 @@ import { getAuthTransport } from './authServices.js';
 import { createCommunityApi } from './communityApi.js';
 import { createDashboardApi } from './dashboardApi.js';
 import { createDocumentApi } from './documentApi.js';
+import { createLegalApi } from './legalApi.js';
 import { createMarketApi } from './marketApi.js';
 import { createNotificationApi } from './notificationApi.js';
 import { createOnboardingApi } from './onboardingApi.js';
@@ -36,6 +37,7 @@ let settingsApi = null;
 let onboardingApi = null;
 let supportApi = null;
 let researchApi = null;
+let legalApi = null;
 
 /** The customer reads never reach the staff routes (Batch 21b): those have their own, narrower boundary (services/staffReadTransport.js). */
 function withoutStaffPaths(inner) {
@@ -53,6 +55,12 @@ export function getReadTransport() {
     readTransport = Object.freeze({ get: (path, options = {}) => transport.get(path, { ...options, auth: 'bearer' }) });
   }
   return readTransport;
+}
+
+/** The approved terms and privacy policy: the one public read, so it goes past the Bearer of the read transport. */
+export function getLegalApi() {
+  if (legalApi === null) legalApi = createLegalApi(getAuthTransport());
+  return legalApi;
 }
 
 /** The history of a post (Batch 20c). */

@@ -549,7 +549,7 @@ Namun, penyelesaian backend dependencies dan pengujian integrasi yang relevan me
 
 | ID | Kebutuhan | Endpoint | Status | Catatan |
 |---|---|---|---|---|
-| ONB-02 | Terima ketentuan | `POST /me/consents` | Demo: CONNECTED (draf, 2026-12-22). Backend nyata: **BLOCKED — AUTHORITATIVE LEGAL CONTENT REQUIRED (D-04, OPEN)** | Di demo, pelanggan baru dapat menyelesaikan onboarding dengan draf ketentuan yang ditandai. Dengan backend nyata, langkah Ketentuan tetap nonaktif sampai teks yang disetujui diisi di `features/legal/legalContent.js` (`APPROVED`). |
+| ONB-02 | Terima ketentuan | `POST /me/consents` | **CONNECTED (2026-12-28)** | Teks datang dari `GET /legal`, setelah ADMIN menyetujuinya di Kontrol Simulasi (`POST /staff/legal/approval`). Sebelum itu langkah Ketentuan tetap nonaktif. Teksnya masih draf. |
 | ONB-06 | Reload dan niat pengajuan | `POST /applications`, `GET /applications`, `GET /accounts` | **OPEN** sampai perilaku backend nyata diverifikasi | Kunci idempotensi hanya di memori; pengajuan yang masih diproses saat reload bisa tampak belum ada. |
 | ACCT-03 | Federasi dengan akun BIONS nyata (live) | tidak ada di kontrak | **NOT SUPPORTED — keputusan produk/arsitektur terpisah** | `User` = identitas login simulator; `Account` dari onboarding = PAPER; Paper Run milik akun itu. Tidak ada SSO, tidak ada penggabungan identitas PAPER/live. |
 | ACCT-04 | Trading pada akun sintetis di mock | `POST /orders` pada akun baru | SUPPORTED (mock, sejak 2026-12-22) | Order (estimasi, kirim, daftar, detail, batal), top-up/tarik dana, run baru, dan `GET /requests/{key}` berjalan pada akun milik pelanggan itu sendiri (`mocks/handlers/tradingScope.js`). Order tidak pernah terisi (tidak ada matching engine). |

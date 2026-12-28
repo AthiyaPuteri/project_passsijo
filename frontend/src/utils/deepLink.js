@@ -9,8 +9,8 @@
  * (null): a scheme (`https:`, `javascript:`, `data:`), a host or a protocol-relative `//host`, a query or fragment, a dot segment, an encoded character, a backslash, an upper-case word, a leading zero or sign in an id, an id beyond a safe
  * integer, a length over 200. The answer is an INTERNAL path of this app, built here from the matched pattern and the numeric id, never copied from the input.
  *
- * Where the server's list has no page in the app, the link is not openable (the notification is still shown, without a link, and says so): /accounts/{id} (no account page) and /security. Where the app has only the list page, the link
- * opens that list: /documents/{id} -> /app/documents (there is no page of one document), /settings/devices -> /app/settings?tab=devices (Batch 17d: the Devices tab; the query is a CONSTANT of this table, never copied from the input). Nothing is invented: every target is a
+ * Where the server's list has no page in the app, the link is not openable (the notification is still shown, without a link, and says so): /security. Where the app has no page of one item, the link
+ * opens the page that shows it: /accounts/{id} -> /app/portfolio (as the phone does), /documents/{id} -> /app/documents (there is no page of one document), /settings/devices -> /app/settings?tab=devices (Batch 17d: the Devices tab; the query is a CONSTANT of this table, never copied from the input). Nothing is invented: every target is a
  * route that exists in src/app/routes.jsx.
  *
  * The server's own check (`POST /me/deep-links/check`: "does it exist and is it yours") is NOT used: it is a POST outside the allowlist of the non-trading write transport (Batch 17a). The page a link opens enforces ownership
@@ -26,7 +26,7 @@ const ROUTES = Object.freeze([
   Object.freeze({ link: '/portfolio', to: '/app/portfolio', label: { id: 'Buka Portofolio', en: 'Open Portfolio' } }),
   Object.freeze({ link: '/orders', to: '/app/orders', label: { id: 'Buka Daftar order', en: 'Open the order list' } }),
   Object.freeze({ link: '/orders/:id', to: '/app/orders/:id', label: { id: 'Buka order', en: 'Open the order' } }),
-  Object.freeze({ link: '/accounts/:id', to: null }),
+  Object.freeze({ link: '/accounts/:id', to: '/app/portfolio', label: { id: 'Buka Portofolio', en: 'Open Portfolio' } }),
   Object.freeze({ link: '/documents/:id', to: '/app/documents', label: { id: 'Buka Dokumen', en: 'Open Documents' } }),
   Object.freeze({ link: '/support/cases/:id', to: '/app/support/:id', label: { id: 'Buka kasus bantuan', en: 'Open the support case' } }),
   Object.freeze({ link: '/posts/:id', to: '/app/community/posts/:id', label: { id: 'Buka postingan', en: 'Open the post' } }),

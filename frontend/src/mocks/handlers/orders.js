@@ -6,6 +6,7 @@ import { withDetail } from '../orderDetail.js';
 import { estimateAnswer, outcomeAnswer, placeAnswer } from '../orderPlacement.js';
 import { newRunOutcomeAnswer } from '../runReset.js';
 import { withScenario } from '../scenarios.js';
+import { transferOutcomeAnswer } from '../transferWrites.js';
 import { resolveScope } from './scope.js';
 import { tradingScopeOf } from './tradingScope.js';
 
@@ -15,7 +16,7 @@ import { tradingScopeOf } from './tradingScope.js';
  * GET /api/v1/orders/estimate?<the order's fields> -> OrderEstimate
  * GET /api/v1/orders/{orderId} -> OrderDetail (orderDetail.js)
  * POST /api/v1/orders (Idempotency-Key) -> 201 Order with what it holds
- * GET /api/v1/requests/{key}?operation=PLACE_ORDER -> the stored outcome of that POST
+ * GET /api/v1/requests/{key}?operation=PLACE_ORDER -> the stored outcome of that POST (also CANCEL_ORDER, RESET_RUN, TOP_UP and WITHDRAW)
  *
  * Whose orders: the caller's (handlers/tradingScope.js). A customer who registered trades on their own new account; an order of somebody else is a 404.
  *
@@ -86,6 +87,7 @@ export const orderHandlers = [
       const trading = tradingScopeOf(request);
       if (operation === 'CANCEL_ORDER') return cancelOutcomeAnswer(params.key, trading);
       if (operation === 'RESET_RUN') return newRunOutcomeAnswer(params.key, trading);
+      if (operation === 'TOP_UP' || operation === 'WITHDRAW') return transferOutcomeAnswer(params.key, operation, trading);
       return outcomeAnswer(params.key, operation, trading);
     }),
   ),

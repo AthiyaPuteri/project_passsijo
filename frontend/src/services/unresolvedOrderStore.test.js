@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { createUnresolvedOrderStore, UNRESOLVED_MAX_AGE_MS, UNRESOLVED_ORDERS_KEY } from './unresolvedOrderStore.js';
+import { isTransferRequest } from '../utils/transferContract.js';
+import { createUnresolvedOrderStore, UNRESOLVED_MAX_AGE_MS, UNRESOLVED_ORDERS_KEY, UNRESOLVED_TRANSFERS_KEY } from './unresolvedOrderStore.js';
 
 const KEY = '3f0f6d0e-6a55-4b8e-9a55-0c2f6f3f7a11';
 const OTHER = '8a1b6d0e-6a55-4b8e-9a55-0c2f6f3f7a22';
@@ -48,6 +49,18 @@ describe('the note of an order without an answer', () => {
     const storage = memory();
     storage.setItem(UNRESOLVED_ORDERS_KEY, text);
     expect(createUnresolvedOrderStore(() => storage).find(place)).toBeNull();
+  });
+  it('notes of another kind of request live under their own name and do not touch the orders', () => {
+    const storage = memory();
+    const orders = createUnresolvedOrderStore(() => storage);
+    const transfers = createUnresolvedOrderStore(() => storage, { storageKey: UNRESOLVED_TRANSFERS_KEY, isRequest: isTransferRequest });
+    orders.save(record());
+    const transfer = record({ key: OTHER, label: '', request: { accountId: 1, paperRunId: 2, direction: 'TOP_UP', amount: '250000.00' } });
+    expect(transfers.save(transfer)).toBe(true);
+    expect(transfers.save(record())).toBe(false); // an order is not a transfer
+    expect(transfers.find(place)).toEqual(transfer);
+    transfers.clear();
+    expect(orders.find(place)).toEqual(record());
   });
   it('a browser that refuses storage breaks nothing: save answers false', () => {
     const store = createUnresolvedOrderStore(() => { throw new Error('denied'); });

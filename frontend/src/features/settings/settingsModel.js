@@ -1,5 +1,6 @@
 import { translate } from '../../i18n/translate.js';
 import { evaluateDeviceRevocation } from '../../utils/deviceContract.js';
+import { describePasswordIssue, describeTooMany } from '../auth/registerModel.js';
 import { SETTINGS_MESSAGES } from './messages.js';
 
 const wordsOf = (language) => (key, values) => translate(SETTINGS_MESSAGES, language, key, values);
@@ -106,6 +107,24 @@ export function describeChangeError(error, language = 'id') {
   return say('change.failed');
 }
 
+// ---------------------------------------------------------------- password (POST /auth/password)
+
+/**
+ * A password change that gave no success. `field`: where the words belong (null: above the form). Tone 'uncertain': the server may have changed it.
+ * @param {unknown} error an AppError
+ * @param {number} now milliseconds, for the time to try again after a 429
+ * @returns {{ tone: 'error' | 'uncertain', field: 'currentPassword' | 'newPassword' | null, text: string }}
+ */
+export function describePasswordError(error, now, language = 'id') {
+  const say = wordsOf(language);
+  if (error?.outcomeUncertain) return { tone: 'uncertain', field: null, text: say('password.unsure') };
+  if (error?.code === 'CURRENT_PASSWORD_WRONG') return { tone: 'error', field: 'currentPassword', text: say('password.wrong') };
+  const refused = error?.status === 400 ? error.details?.fieldErrors?.find((item) => item.field === 'newPassword') : undefined;
+  if (refused) return { tone: 'error', field: 'newPassword', text: refused.issue === 'SAME_AS_CURRENT' ? say('password.same') : describePasswordIssue(refused.issue, language) };
+  const { message } = describeTooMany(error, now, language);
+  return { tone: 'error', field: null, text: error?.status === 429 ? message : describeChangeError(error, language) };
+}
+
 // ---------------------------------------------------------------- notification preferences (GET /me/notification-preferences)
 
 export const CHANNELS = Object.freeze([
@@ -166,7 +185,7 @@ export function describeConsents(consents, textOf, language = 'id') {
   const say = wordsOf(language);
   return consents.map((consent) => {
     const status = Object.hasOwn(CONSENT_TONE, consent.status ?? '') ? consent.status : 'NO_DECISION';
-    const text = textOf(consent.purposeCode, language);
+    const text = textOf(consent);
     const action = consent.permitted ? 'REVOKE' : 'GRANT';
     const possible = consent.policyKind === 'CONSENT' && consent.allowedActions.includes(action) && (action === 'REVOKE' || text !== null);
     return {
@@ -175,7 +194,8 @@ export function describeConsents(consents, textOf, language = 'id') {
     change: possible ? action : null,
     label: PURPOSES.includes(consent.purposeCode) ? say(`purpose.${consent.purposeCode}`) : consent.purposeCode,
     version: consent.version,
-    status: { label: say(`consent.${status}`), tone: CONSENT_TONE[status] },
+    // Nobody is asked to accept newer terms again, so this only says that they are there.
+    status: status === 'OUTDATED' && consent.policyKind !== 'CONSENT' ? { label: say('consent.newTerms'), tone: 'netral' } : { label: say(`consent.${status}`), tone: CONSENT_TONE[status] },
     decidedAt: consent.lastDecision?.decidedAt ?? null,
     publishedAt: consent.publishedAt,
     };

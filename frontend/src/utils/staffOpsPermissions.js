@@ -14,6 +14,7 @@ import { readStaffGrants } from './staffPermissions.js';
  *   open an account, suspend or reinstate it,
  *   sign it out everywhere                       SECURITY_OPS, ADMIN   (a staff account: ADMIN only; never the own account or a SYSTEM one)
  *   the learning assistant (switch, approve)     AI_OPS, ADMIN
+ *   approve the terms                            ADMIN
  *
  * Being allowed to read is never being allowed to write, and ADMIN is not an all-domain superuser (it has no moderation or research). A user with several grants has the union of what each one allows.
  */
@@ -35,6 +36,7 @@ export const canReadRoleGrants = (user, now = Date.now()) => holds(user, ['SECUR
 export const canRevokeRole = (user, holderId, now = Date.now()) => holds(user, ['ADMIN'], now) && user.userId !== holderId;
 export const canChangeAccount = (user, target, now = Date.now()) => target.role !== 'SYSTEM' && user?.userId !== target.userId && holds(user, target.role === 'STAFF' ? ['ADMIN'] : ['SECURITY_OPS', 'ADMIN'], now);
 export const canRunAssistant = (user, now = Date.now()) => holds(user, ['AI_OPS', 'ADMIN'], now);
+export const canApproveLegalText = (user, now = Date.now()) => holds(user, ['ADMIN'], now);
 export const canReplayOutbox = (user, now = Date.now()) => holds(user, OPS_REPLAY_GRANTS, now);
 
 /** True when this user may switch THIS service. An unknown service is never allowed. */

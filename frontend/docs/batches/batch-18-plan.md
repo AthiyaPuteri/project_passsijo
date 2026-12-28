@@ -89,6 +89,8 @@ ConsentStep, RiskStep, ApplicationStep, ActivationStep, pengalihan onboarding, p
 
 ### 6.5 Langkah Ketentuan dan keselamatan konten hukum (D-04)
 > **Diganti 2026-12-22.** `termsContent.js` sudah dihapus. Teks kini datang dari `features/legal/legalContent.js`: draf (`draftLegalText.js`) bila `VITE_API_MODE=mock`, selain itu `null`. Perilaku `null` di bawah tetap berlaku untuk build dengan backend nyata, dan build itu tidak memuat draf. `/terms` dan `/privacy` memakai sumber yang sama.
+>
+> **Diganti lagi 2026-12-28.** Teks datang dari `GET /legal`, setelah ADMIN menyetujuinya di Kontrol Simulasi.
 
 `termsContent.js` `getTermsContent()` mengembalikan `null` (tanpa flag, query, penyimpanan, atau rute yang mengubahnya). Selama `null`: ringkasan metadata kebijakan DARI SERVER (versi, waktu terbit, posisi), catatan "Isi ketentuan belum tersedia", **tanpa kotak centang**, tombol "Setujui dan lanjutkan" **nonaktif** dengan alasan tertulis (`aria-describedby`), dan `useConsentAcceptance` menolak bekerja (`contentAvailable` false). Kebijakan privasi dan email riset tidak ditampilkan. Kemampuan (kotak centang, satu POST, baca-balik, konflik versi, hasil tak pasti, logout saat POST) diuji dengan teks palsu yang tidak pernah diberikan route produksi. **Alur ini CONTRACT PENDING sampai teks resmi ada.**
 

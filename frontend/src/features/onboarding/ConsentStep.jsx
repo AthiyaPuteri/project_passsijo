@@ -7,7 +7,7 @@ import { ONBOARDING_MESSAGES } from './messages.js';
  * Step 1 of the onboarding: "Baca dan setujui ketentuan" (organism; prototype s9/s10, as far as the contract and the legal-content rule allow).
  *
  * It shows what the SERVER lists for the terms (version, publication time, the customer's standing) and nothing else about them: no legal wording is written here (D-04).
- *   - `content` is the terms text the route supplies (features/legal/legalContent.js) or null. While it is null the step says so, has NO acceptance checkbox and a DISABLED button with the reason written next to it. There is no other control that records a decision.
+ *   - `content` is the approved terms text of this version that the route supplies (features/legal/useLegalText.js) or null. While it is null the step says so, has NO acceptance checkbox and a DISABLED button with the reason written next to it. There is no other control that records a decision.
  *   - With `content`, the customer reads it, ticks "Saya sudah membaca dan menyetujui…" (about THAT title and version) and presses "Setujui dan lanjutkan": the only moment a decision is sent.
  *   - A draft (`content.draft`, the demo only) is announced as one above the text; its title says it too, so the tick is about a draft.
  * The checkbox belongs to one version: when the server lists another version the box is a new one (key), so a decision is never sent for a version that was not read.

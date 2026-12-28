@@ -148,12 +148,12 @@ describe('UX-1B.8 Panduan Staf', () => {
 });
 
 describe('UX-1B.8 Pengaturan, avatar and the cards', () => {
-  it('Pengaturan says in words that nothing can be changed, with no control that suggests a saved change', async () => {
+  it('Pengaturan changes nothing but the own password, with no control that suggests another saved change', async () => {
     open('/staff/pengaturan', 'staf_semua_peran');
     await screen.findByRole('heading', { level: 1, name: 'Pengaturan' }, FIRST);
-    expect(pageMain().getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Tampilkan Nama pengguna']); // it only unmasks the own name
+    expect(pageMain().getAllByRole('button').map((button) => button.getAttribute('aria-label') ?? button.textContent)).toEqual(['Tampilkan Nama pengguna', 'Ganti sandi']); // the first only unmasks the own name
     for (const role of ['textbox', 'switch', 'checkbox', 'radio', 'combobox']) expect(pageMain().queryAllByRole(role)).toEqual([]);
-    expect(pageMain().getByText(/Belum ada pengaturan yang bisa diubah/)).toBeInTheDocument();
+
     expect(staffCalls()).toEqual([]);
   });
 

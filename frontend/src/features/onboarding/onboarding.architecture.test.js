@@ -61,19 +61,17 @@ describe('presentation', () => {
   });
 });
 
-describe('the terms text (D-04, revised 2026-12-22: a marked draft for the mock API only)', () => {
-  it('has no approved text yet, and nothing but the API mode of the build decides whether the draft is shown', () => {
-    const text = read('src/features/legal/legalContent.js');
-    expect(text).toMatch(/const APPROVED = Object\.freeze\(\{ terms: null, privacy: null \}\);/);
-    expect(new Set([...text.matchAll(/import\.meta\.env\.(\w+)/g)].map((m) => m[1]))).toEqual(new Set(['VITE_API_MODE', 'DEV']));
-    expect(text).not.toMatch(/location|URLSearchParams|process\.env|localStorage|sessionStorage|window\./);
+describe('the terms text (D-04): only what an admin approved on the server', () => {
+  it('no wording of the terms is in the app: the draft belongs to the mock API', () => {
+    expect(sources.filter((file) => !file.startsWith('src/mocks/') && importsOf(file).some((i) => /legalText\.js/.test(i) && !/useLegalText/.test(i)))).toEqual([]);
+    expect(sources.filter((file) => !file.startsWith('src/mocks/') && /BIONS adalah simulasi/.test(read(file)))).toEqual([]);
   });
-  it('the draft is reached only through legalContent.js, and that only by the two routes that show the text and the consents of Pengaturan (its version)', () => {
-    expect(sources.filter((file) => importsOf(file).some((i) => /draftLegalText/.test(i)))).toEqual(['src/features/legal/legalContent.js']);
-    expect(sources.filter((file) => importsOf(file).some((i) => /legalContent/.test(i))).sort()).toEqual(['src/app/pages/LegalRoute.jsx', 'src/app/pages/OnboardingRoute.jsx', 'src/features/settings/useSettingsReads.js']);
+  it('the text has one source, the public read, and no build setting or address decides about it', () => {
+    expect(sources.filter((file) => /getLegalApi\(/.test(read(file))).sort()).toEqual(['src/features/legal/useLegalText.js', 'src/features/settings/useSettingsReads.js', 'src/services/readTransport.js']);
+    for (const file of ['src/features/legal/useLegalText.js', 'src/services/legalApi.js', 'src/utils/legalContract.js']) expect(read(file), file).not.toMatch(/import\.meta\.env|location|URLSearchParams|localStorage|sessionStorage|window\./);
   });
-  it('the route is the only place that supplies the content, and it supplies only getLegalContent()', () => {
-    expect(read('src/app/pages/OnboardingRoute.jsx')).toMatch(/const content = getLegalContent\('terms', useLanguage\(\)\);/);
+  it('the route supplies only the text of the version the server lists', () => {
+    expect(read('src/app/pages/OnboardingRoute.jsx')).toMatch(/useLegalText\('terms', \{ enabled: onboarding\.state === 'consentPending', version: onboarding\.terms\?\.version \}\)/);
     expect(read('src/app/pages/OnboardingRoute.jsx')).not.toMatch(/(const|let|var)\s+content\s*=\s*\{/);
   });
 });
@@ -130,9 +128,9 @@ describe('the existing transports are NOT widened', () => {
       expect(read(file), file).not.toMatch(/me\/consents|onboardingWrite|recordConsent/);
     }
   });
-  it('the non-trading write allowlist is its twelve operations', async () => {
+  it('the non-trading write allowlist is its thirteen operations', async () => {
     const { WRITE_OPERATIONS } = await import('../../services/accountWritePolicy.js');
-    expect(WRITE_OPERATIONS.map((operation) => operation.name).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
+    expect(WRITE_OPERATIONS.map((operation) => operation.name).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'changePassword', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
   });
   it('the onboarding reads are GET only: the read service has no write', () => {
     const text = read('src/services/onboardingApi.js');

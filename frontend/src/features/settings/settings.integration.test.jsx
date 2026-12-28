@@ -3,6 +3,7 @@ import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { delay, http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MOCK_ONLY_SIGN_IN_PHRASE } from '../../mocks/auth/credentials.js';
 import * as mockAuth from '../../mocks/auth/index.js';
 import { consents, devices as seedDevices, notificationPreferences } from '../../mocks/data/index.js';
 import { apiPath } from '../../mocks/http.js';
@@ -206,6 +207,105 @@ describe('Profil (K3): the account as GET /me says it, read-only', () => {
     await swait(200);
     expect(screen.queryByText('raka.demo@example.test')).toBeNull();
     expect(screen.queryByText('r***@e***.test')).toBeNull();
+  });
+});
+
+describe('Sandi: the change of the password, next to the devices', () => {
+  const NEW = 'Sandi-baru-uji-34';
+  const changes = () => requests.filter((r) => r.method === 'POST' && r.path === '/auth/password');
+  const field = (name) => screen.getByLabelText(new RegExp(`^${name}`));
+  const send = () => within(screen.getByRole('dialog')).getByRole('button', { name: 'Ganti sandi' });
+  const openForm = async (user) => {
+    renderApp('/app/settings?tab=devices', { user: CUSTOMER });
+    await user.click(await screen.findByRole('button', { name: 'Ganti sandi' }, FIRST_RENDER_WAIT));
+    return screen.findByRole('dialog', { name: 'Ganti sandi' });
+  };
+  const fill = async (user, current = MOCK_ONLY_SIGN_IN_PHRASE, next = NEW) => {
+    await user.type(field('Sandi sekarang'), current);
+    await user.type(field('Sandi baru'), next);
+  };
+
+  it('sends one request once the rules are met, ends the other sessions, keeps this one and says so; nothing of it stays in the browser', async () => {
+    const user = userEvent.setup();
+    const elsewhere = mockAuth.createSession({ userId: CUSTOMER.userId }).sessionId;
+    await openForm(user);
+    expect(field('Sandi sekarang')).toHaveAttribute('autocomplete', 'current-password');
+    expect(field('Sandi baru')).toHaveAttribute('autocomplete', 'new-password');
+    expect(field('Sandi baru')).toHaveAttribute('type', 'password');
+    await fill(user, MOCK_ONLY_SIGN_IN_PHRASE, 'pendek');
+    expect(send()).toBeDisabled();
+    await user.clear(field('Sandi baru'));
+    await user.type(field('Sandi baru'), NEW);
+    await user.dblClick(send());
+    expect(await screen.findByText('Sandi sudah diganti. Perangkat lain harus masuk lagi.')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(changes()).toHaveLength(1);
+    expect(changes()[0].key).toBeNull();
+    expect(mockAuth.getSession(elsewhere).status).toBe('REVOKED');
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    expect(JSON.stringify([{ ...localStorage }, { ...sessionStorage }, window.location.href])).not.toContain(NEW);
+    await user.click(screen.getByRole('button', { name: 'Ganti sandi' }));
+    expect(field('Sandi sekarang')).toHaveValue('');
+  });
+
+  it('a wrong current password (403) is said at its field, which gets the focus; the session goes on and the form can be sent again', async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user, 'bukan-sandi-saya');
+    await user.click(send());
+    expect(await screen.findByText('Sandi sekarang salah')).toBeInTheDocument();
+    expect(field('Sandi sekarang')).toHaveFocus();
+    expect(field('Sandi sekarang')).toBeInvalid();
+    expect(useAuthStore.getState().status).toBe('authenticated');
+    await user.clear(field('Sandi sekarang'));
+    await user.type(field('Sandi sekarang'), MOCK_ONLY_SIGN_IN_PHRASE);
+    expect(screen.queryByText('Sandi sekarang salah')).toBeNull();
+    await user.click(send());
+    expect(await screen.findByText(/Sandi sudah diganti/)).toBeInTheDocument();
+  });
+
+  it('the same password again can not be sent', async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user, NEW, NEW);
+    expect(screen.getByText('Pilih sandi yang berbeda dari sandi sekarang')).toBeInTheDocument();
+    expect(send()).toBeDisabled();
+  });
+
+  it('a lost answer is "Belum pasti", never done or failed, and is not sent again', async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user);
+    server.use(http.post(apiPath('/auth/password'), () => HttpResponse.error()));
+    await user.click(send());
+    const said = await screen.findByText(/coba sandi baru dulu/);
+    expect(said).toHaveTextContent('Belum pasti');
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(changes()).toHaveLength(1);
+  });
+
+  it('too many tries (429) and an expired token (401) keep the form; after the second one a read renews the session', async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user);
+    server.use(http.post(apiPath('/auth/password'), () => ERR(429, 'RATE_LIMITED'), { once: true }));
+    await user.click(send());
+    expect(await screen.findByText('Terlalu banyak percobaan. Tunggu sebentar, lalu coba lagi.')).toBeInTheDocument();
+    server.use(http.post(apiPath('/auth/password'), () => ERR(401, 'TOKEN_EXPIRED'), { once: true }));
+    const reads = devicesReads().length;
+    await user.click(send());
+    expect(await screen.findByText(/ulangi tindakan Anda/)).toBeInTheDocument();
+    expect(devicesReads()).toHaveLength(reads + 1);
+    await user.click(send());
+    expect(await screen.findByText(/Sandi sudah diganti/)).toBeInTheDocument();
+  });
+
+  it('another user signs in: the open form and what was typed are gone', async () => {
+    const user = userEvent.setup();
+    await openForm(user);
+    await fill(user);
+    otherSession();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
 
@@ -548,17 +648,15 @@ describe('Notifikasi & izin: the switches and the optional consents', () => {
     expect(nonGet().map((r) => `${r.method} ${r.path}`)).toEqual(['POST /me/consents', 'POST /me/consents']);
   });
 
-  it('with a real backend there is no consent text yet, so nothing can be allowed here', async () => {
-    vi.stubEnv('VITE_API_MODE', 'real');
-    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+  it.each([['no text is approved', 404, 'LEGAL_TEXT_NOT_PUBLISHED'], ['the text can not be read', 503, 'DATABASE_BUSY']])('while %s nothing can be allowed here, and the policies still show', async (_, status, errorCode) => {
+    server.use(http.get(apiPath('/legal'), () => ERR(status, errorCode)));
     renderApp('/app/settings?tab=notifications', { user: CUSTOMER });
     await screen.findByRole('list', { name: 'Kebijakan' }, FIRST_RENDER_WAIT);
     expect(screen.queryByRole('button', { name: /^Izinkan/ })).toBeNull();
   });
 
-  it('with a real backend a withdrawal can not be undone here, so it asks first; "Batal" sends nothing', async () => {
-    vi.stubEnv('VITE_API_MODE', 'real');
-    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+  it('without an approved text a withdrawal can not be undone here, so it asks first; "Batal" sends nothing', async () => {
+    server.use(http.get(apiPath('/legal'), () => ERR(404, 'LEGAL_TEXT_NOT_PUBLISHED')));
     server.use(http.get(apiPath('/me/consents'), () => HttpResponse.json({ data: consents.map((row) => (row.purposeCode === 'ACCOUNT_LINK' ? { ...row, status: 'GRANTED', permitted: true } : row)) })));
     const user = userEvent.setup();
     renderApp('/app/settings?tab=notifications', { user: CUSTOMER });

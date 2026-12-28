@@ -4,7 +4,7 @@ import { readRequestContext, useRequestContext } from '../../hooks/requestContex
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { getOrderApi, getPortfolioApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
-import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
+import { selectHidesBalances, usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { buildPlaceOrderRequest, fingerprintOf } from '../../utils/placeOrderContract.js';
 import { describeEstimateFailure } from './estimateModel.js';
@@ -76,13 +76,13 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
   };
 
   const cash = useReadResource(({ signal }) => portfolio.getCash({ accountId, paperRunId: runId, signal }), { key: 'ticket:cash', context: requestContext, getContext: readRequestContext, enabled: workspaceKnown });
-  const submission = useOrderSubmission({ onAccepted: () => { cash.refresh(); detail.refreshHoldings(); } });
+  const submission = useOrderSubmission({ onSettled: () => { cash.refresh(); detail.refreshHoldings(); } });
   const isSending = submission.state.status === 'SUBMITTING';
   useLeaveGuard(isSending ? 'sending' : null);
 
   const instrument = detail.instrument.status === 'ready' ? detail.instrument.data : null;
   const quote = detail.quote.status === 'ready' ? detail.quote.data : null;
-  const isMasked = usePreferencesStore((state) => state.maskBalances); // the eye button: the sentences of the ticket do not tell the buying power either
+  const isMasked = usePreferencesStore(selectHidesBalances); // the eye button: the sentences of the ticket do not tell the buying power either
 
   // The side's own figure. BUY: the contract's buying power (never the cash balance). SELL: the contract's sellable quantity (never the shares owned). A figure that is not known is "unknown", never zero.
   let funds;
@@ -199,6 +199,7 @@ export function useOrderTicket({ instrumentId, detail, initialSide = 'BUY' }) {
       open: reviewed && asked.open,
       onOpen: () => {
         if (!submission.enabled) return;
+        if (detail.quote.isOld) detail.quote.retry(); // the page may have been open for a while: the review starts with a fresh price, like the phone's
         setAsked((previous) => ({ round: previous.round + 1, mark: fingerprintOf(request), open: true, problem: null }));
       },
       onClose: () => setAsked((previous) => ({ ...previous, open: false, problem: null })),

@@ -121,9 +121,10 @@ describe('the screen', () => {
   it.each([['/terms', 'Ketentuan Layanan'], ['/privacy', 'Kebijakan Privasi']])('%s holds no legal text with a real backend until one is approved (D-04)', async (path, title) => {
     vi.stubEnv('VITE_API_MODE', 'real');
     vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+    server.use(http.get('*/api/v1/legal', () => HttpResponse.json({ error: { code: 'LEGAL_TEXT_NOT_PUBLISHED', message: 'x', details: [], requestId: 'r-1' } }, { status: 404 })));
     renderApp(path, { status: 'anonymous' });
     expect(await screen.findByRole('heading', { level: 1, name: title }, FIRST_RENDER_WAIT)).toBeInTheDocument();
-    expect(screen.getByText(/belum diterbitkan/)).toBeInTheDocument();
+    expect(await screen.findByText(/belum diterbitkan/)).toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 

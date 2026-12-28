@@ -54,7 +54,7 @@ export function readSignOutMarker() {
   return parseMarker(result.value) ?? { status: 'malformed', allowsAutomaticRecovery: false };
 }
 
-/** Requires the shared auth lock and prior cookie ownership verification by the caller. */
+/** Requires the shared auth lock. The caller either verified who owns the cookie, or leaves without the server (signOutService.js). */
 export function writeSignOutMarker() {
   const marker = { v: VERSION, at: new Date(Date.now()).toISOString() };
   const result = accessStorage('setItem', JSON.stringify(marker));

@@ -6,10 +6,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as mockAuth from '../../mocks/auth/index.js';
 import { resetScenario } from '../../mocks/scenarios.js';
 import { server } from '../../mocks/server.js';
-import { resetAuthStoreForTests } from '../../stores/useAuthStore.js';
+import { UNRESOLVED_TRANSFERS_KEY } from '../../services/unresolvedOrderStore.js';
+import { resetAuthStoreForTests, useAuthStore } from '../../stores/useAuthStore.js';
 import { usePreferencesStore } from '../../stores/usePreferencesStore.js';
 import { resetWorkspaceStoreForTests } from '../../stores/useWorkspaceStore.js';
-import { CUSTOMER } from '../../test/authFixtures.js';
+import { CUSTOMER, sessionOf } from '../../test/authFixtures.js';
 import { setupMockServer } from '../../test/mockServer.js';
 import { currentLocation, renderApp } from '../../test/routerHelpers.jsx';
 import { resetTransferForTests } from './useTransfer.js';
@@ -20,8 +21,11 @@ import { resetTransferForTests } from './useTransfer.js';
 setupMockServer();
 
 let posts;
+let checks; // the receipts that were asked for
 const observe = ({ request }) => {
-  if (request.method === 'POST' && /\/transfers$/.test(new URL(request.url).pathname)) posts.push({ key: request.headers.get('Idempotency-Key'), body: request.clone().json() });
+  const { pathname, search } = new URL(request.url);
+  if (request.method === 'POST' && /\/transfers$/.test(pathname)) posts.push({ key: request.headers.get('Idempotency-Key'), body: request.clone().json() });
+  if (/\/requests\//.test(pathname)) checks.push(pathname.split('/').pop() + search);
 };
 
 beforeEach(() => {
@@ -32,9 +36,12 @@ beforeEach(() => {
   vi.stubEnv('VITE_API_MODE', 'mock');
   mockAuth.resetAuthMock({ now: Date.now() });
   posts = [];
+  checks = [];
+  sessionStorage.clear();
   server.events.on('request:start', observe);
 });
 afterEach(() => {
+  sessionStorage.clear();
   server.events.removeListener('request:start', observe);
   resetAuthStoreForTests();
   resetWorkspaceStoreForTests();
@@ -162,27 +169,172 @@ describe('switched on (VITE_ENABLE_TRANSFERS=true)', () => {
     expect(new Set(posts.map((post) => post.key)).size).toBe(1);
   });
 
-  it('closing the notice of a lost answer and leaving the page keeps the key; the same amount again says that nothing moved twice', async () => {
-    const user = userEvent.setup();
-    server.use(http.post('*/api/v1/accounts/:accountId/transfers', async ({ request }) => {
-      await fetch(new Request(request.url, { method: 'POST', headers: request.headers, body: await request.clone().text() })); // the server did it, the answer was lost
-      return HttpResponse.json({ error: { code: 'INTERNAL', message: 'x', details: [], requestId: 'r-1' } }, { status: 502 });
-    }, { once: true }));
-    renderApp('/app/funding', { user: CUSTOMER });
+  /** The server did (or refused) the transfer, but its answer does not arrive. */
+  const loseAnswer = () => server.use(http.post('*/api/v1/accounts/:accountId/transfers', async ({ request }) => {
+    await fetch(new Request(request.url, { method: 'POST', headers: request.headers, body: await request.clone().text() }));
+    return HttpResponse.json({ error: { code: 'INTERNAL', message: 'x', details: [], requestId: 'r-1' } }, { status: 502 });
+  }, { once: true }));
+  /** The request never reached the server. */
+  const loseRequest = () => server.use(http.post('*/api/v1/accounts/:accountId/transfers', () => HttpResponse.error(), { once: true }));
+  const noted = () => JSON.parse(sessionStorage.getItem(UNRESOLVED_TRANSFERS_KEY) ?? '[]');
+  async function sendAndLose(user, text = '250.000') {
+    const view = renderApp('/app/funding', { user: CUSTOMER });
     await ready();
-    await user.type(amount(), '250.000');
+    await user.type(amount(), text);
     await agreeAndSend(user, 'Tambah dana virtual');
     await screen.findByText(/belum pasti dananya sudah berpindah/);
-    await user.click(screen.getByRole('button', { name: 'Tutup' }));
+    return view;
+  }
+  const reload = (view) => {
+    view.unmount();
+    resetTransferForTests();
+    renderApp('/app/funding', { user: CUSTOMER });
+  };
+
+  it('while a transfer is unresolved nothing else can be sent: the form is closed, the notice says which one and can not be closed', async () => {
+    const user = userEvent.setup();
+    loseRequest();
+    await sendAndLose(user);
+    expect(screen.getByText('Tambah dana Rp250.000,00')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tutup' })).toBeNull();
+    expect(amount()).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tinjau tambah dana' })).toBeDisabled();
+    expect(screen.getByText('Selesaikan dulu pemindahan di atas')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Tarik dana' }));
+    expect(amount()).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Kirim ulang' }));
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan')).toBeInTheDocument();
+    await waitFor(() => expect(amount()).toBeEnabled());
+    expect(await posts[1].body).toEqual(await posts[0].body);
+    expect(posts[1].key).toBe(posts[0].key);
+    expect(noted()).toEqual([]);
+  });
+
+  it('leaving the page and coming back looks the receipt up: the first send did go through, and nothing is sent again', async () => {
+    const user = userEvent.setup();
+    loseAnswer();
+    await sendAndLose(user);
     await user.click(screen.getAllByRole('link', { name: 'Portofolio' })[0]);
     await waitFor(() => expect(currentLocation()).toBe('/app/portfolio'));
     await user.click((await screen.findAllByRole('link', { name: 'Tambah dana virtual' }, { timeout: 3000 }))[0]);
-    await waitFor(() => expect(amount()).toBeEnabled(), { timeout: 3000 });
-    await user.type(amount(), '250.000');
-    await agreeAndSend(user, 'Tambah dana virtual');
-    expect(await screen.findByText(/sudah ditambahkan pada pengiriman sebelumnya/)).toBeInTheDocument();
-    expect(new Set(posts.map((post) => post.key)).size).toBe(1);
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(checks).toEqual([`${posts[0].key}?operation=TOP_UP`]);
     expect(await history().findAllByRole('listitem')).toHaveLength(1);
+    expect(new Set(posts.map((post) => post.key)).size).toBe(1);
+    await waitFor(() => expect(amount()).toBeEnabled());
+  });
+
+  it('a reload keeps it; the receipt says it went through, and the form opens again', async () => {
+    const user = userEvent.setup();
+    loseAnswer();
+    const view = await sendAndLose(user);
+    expect(noted()).toMatchObject([{ key: posts[0].key, request: { direction: 'TOP_UP', amount: '250000.00' }, userId: CUSTOMER.userId }]);
+    const sent = posts.length;
+    reload(view);
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan', {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(posts).toHaveLength(sent);
+    expect(noted()).toEqual([]);
+    await waitFor(() => expect(amount()).toBeEnabled());
+  });
+
+  it('a reload without a receipt (404): still unresolved, and "Kirim ulang" uses the SAME key', async () => {
+    const user = userEvent.setup();
+    loseRequest();
+    const view = await sendAndLose(user);
+    reload(view);
+    expect(await screen.findByText(/Server belum menerima pemindahan ini/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(checks).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Kirim ulang' }));
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan')).toBeInTheDocument();
+    expect(posts.map((post) => post.key)).toEqual([posts[0].key, posts[0].key]);
+  });
+
+  it('a transfer that the server never received can be let go of, after a check, and another one sent', async () => {
+    const user = userEvent.setup();
+    loseRequest();
+    await sendAndLose(user);
+    expect(screen.queryByRole('button', { name: 'Lepaskan' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Periksa status' }));
+    await user.click(await screen.findByRole('button', { name: 'Lepaskan' }));
+    expect(await screen.findByText(/Pemindahan dilepas/)).toBeInTheDocument();
+    expect(checks).toHaveLength(2); // asked once more before letting go
+    expect(noted()).toEqual([]);
+    await waitFor(() => expect(amount()).toBeEnabled());
+    expect(new Set(posts.map((post) => post.key)).size).toBe(1);
+  });
+
+  it('letting go finds that the first send went through after all: it says so and forgets nothing', async () => {
+    const user = userEvent.setup();
+    loseAnswer();
+    await sendAndLose(user);
+    server.use(http.get('*/api/v1/requests/:key', () => HttpResponse.json({ error: { code: 'REQUEST_NOT_FOUND', message: 'x', requestId: 'r-1' } }, { status: 404 }), { once: true })); // still being handled
+    await user.click(screen.getByRole('button', { name: 'Periksa status' }));
+    await user.click(await screen.findByRole('button', { name: 'Lepaskan' }));
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan')).toBeInTheDocument();
+    expect(noted()).toEqual([]);
+  });
+
+  it('a status that can not be read does not offer to let go', async () => {
+    const user = userEvent.setup();
+    loseRequest();
+    await sendAndLose(user);
+    server.use(http.get('*/api/v1/requests/:key', () => HttpResponse.html('<h1>404</h1>', { status: 404 }), { once: true }));
+    await user.click(screen.getByRole('button', { name: 'Periksa status' }));
+    expect(await screen.findByText(/Status belum bisa dibaca/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Lepaskan' })).toBeNull();
+    expect(noted()).toHaveLength(1);
+  });
+
+  it('a note that is older than six hours: says that the result is not known, and the form is open', async () => {
+    const user = userEvent.setup();
+    loseAnswer();
+    const view = await sendAndLose(user);
+    sessionStorage.setItem(UNRESOLVED_TRANSFERS_KEY, JSON.stringify(noted().map((note) => ({ ...note, savedAt: note.savedAt - 7 * 60 * 60 * 1000 }))));
+    reload(view);
+    expect(await screen.findByText(/pemindahan Anda sebelumnya tidak sempat dipastikan/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(checks).toEqual([]);
+    await waitFor(() => expect(amount()).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Tutup' }));
+    expect(screen.queryByText(/tidak sempat dipastikan/)).toBeNull();
+  });
+
+  it('a receipt that says the server refused it: in words, and another amount may be sent', async () => {
+    const user = userEvent.setup();
+    loseAnswer();
+    const view = await sendAndLose(user, '100.000.001');
+    reload(view);
+    expect(await screen.findByText('Melebihi batas tambah dana per hari', {}, { timeout: 3000 })).toBeInTheDocument();
+    await waitFor(() => expect(amount()).toBeEnabled());
+    expect(noted()).toEqual([]);
+  });
+
+  it.each([
+    ['429', () => HttpResponse.json({ error: { code: 'RATE_LIMITED', message: 'x', details: [], requestId: 'r-1' } }, { status: 429 })],
+    ['the 403 page of a web filter', () => HttpResponse.html('<h1>Forbidden</h1>', { status: 403 })],
+  ])('a resend that only meets %s stays unresolved with its key: it says nothing about the first send', async (_name, reply) => {
+    const user = userEvent.setup();
+    loseRequest();
+    await sendAndLose(user);
+    server.use(http.post('*/api/v1/accounts/:accountId/transfers', reply, { once: true }));
+    await user.click(screen.getByRole('button', { name: 'Kirim ulang' }));
+    await waitFor(() => expect(posts).toHaveLength(2));
+    expect(await screen.findByText(/belum pasti dananya sudah berpindah/)).toBeInTheDocument();
+    expect(document.body).not.toHaveTextContent('Dana tidak berpindah');
+    await user.click(screen.getByRole('button', { name: 'Kirim ulang' }));
+    expect(await screen.findByText('Dana virtual Rp250.000,00 sudah ditambahkan')).toBeInTheDocument();
+    expect(new Set(posts.map((post) => post.key)).size).toBe(1);
+  });
+
+  it('an explicit sign-out forgets the note; a session that merely ended keeps it for the same customer', async () => {
+    const user = userEvent.setup();
+    loseRequest();
+    await sendAndLose(user);
+    const { generation, endSession, setSession } = useAuthStore.getState();
+    act(() => { endSession('SESSION_EXPIRED', generation); });
+    expect(noted()).toHaveLength(1);
+    act(() => { setSession(sessionOf(CUSTOMER)); });
+    act(() => { useAuthStore.getState().endSession('SIGN_OUT_UNCONFIRMED', useAuthStore.getState().generation); });
+    expect(noted()).toEqual([]);
   });
 
   it('every review asks for the consent again, and Enter in the form only opens the review', async () => {

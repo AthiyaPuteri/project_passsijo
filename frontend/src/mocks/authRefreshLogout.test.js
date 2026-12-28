@@ -28,6 +28,40 @@ async function signedIn() {
   return { access: answer.data.accessToken, refreshToken: auth.readRefreshCookie(), data: answer.data };
 }
 
+describe('POST /auth/password', () => {
+  const NEW = 'Sandi-baru-uji-34';
+  const change = (token, body) => settle(client.post('/auth/password', body, token === undefined ? {} : { headers: { Authorization: `Bearer ${token}` } }));
+  const loginWith = (password) => settle(client.post('/auth/login', { username: 'raka_demo', password }));
+
+  it('204 without a body: this session goes on, every other one of the user ends, and only the new password signs in', async () => {
+    const other = await signedIn();
+    const mine = await signedIn();
+    const sari = auth.issueAccessToken(auth.createSession({ userId: 2 }).sessionId).token;
+    const answer = await change(mine.access, { currentPassword: MOCK_ONLY_SIGN_IN_PHRASE, newPassword: NEW });
+    expect(answer).toMatchObject({ status: 204, data: null });
+    expect((await refresh()).status).toBe(200);
+    expect(await logout(other.access)).toMatchObject({ status: 401, code: 'SESSION_ENDED' });
+    expect((await logout(sari)).status).toBe(204);
+    expect(await loginWith(MOCK_ONLY_SIGN_IN_PHRASE)).toMatchObject({ status: 401, code: 'INVALID_CREDENTIALS' });
+    expect((await loginWith(NEW)).status).toBe(200);
+  });
+
+  it('refuses in the words of the contract, and then nothing changed', async () => {
+    const { access } = await signedIn();
+    const refused = async (currentPassword, newPassword) => {
+      const { status, code, details } = await change(access, { currentPassword, newPassword });
+      return [status, code, details?.fieldErrors?.[0]?.issue];
+    };
+    expect(await refused('salah', NEW)).toEqual([403, 'CURRENT_PASSWORD_WRONG', undefined]);
+    expect(await refused(MOCK_ONLY_SIGN_IN_PHRASE, 'pendek')).toEqual([400, 'VALIDATION_FAILED', 'TOO_SHORT']);
+    expect(await refused(MOCK_ONLY_SIGN_IN_PHRASE, 'é'.repeat(40))).toEqual([400, 'VALIDATION_FAILED', 'TOO_LONG']);
+    expect(await refused(MOCK_ONLY_SIGN_IN_PHRASE, MOCK_ONLY_SIGN_IN_PHRASE)).toEqual([400, 'VALIDATION_FAILED', 'SAME_AS_CURRENT']);
+    expect(await change(access, { currentPassword: MOCK_ONLY_SIGN_IN_PHRASE, newPassword: NEW, userId: 1 })).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+    expect(await change(undefined, { currentPassword: MOCK_ONLY_SIGN_IN_PHRASE, newPassword: NEW })).toMatchObject({ status: 401, code: 'AUTH_REQUIRED' });
+    expect((await loginWith(MOCK_ONLY_SIGN_IN_PHRASE)).status).toBe(200);
+  });
+});
+
 describe('POST /auth/refresh: 200', () => {
   it('answers a TokenResponse of the contract and nothing else, with no refresh token in the body', async () => {
     await signedIn();

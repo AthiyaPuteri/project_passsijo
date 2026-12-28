@@ -31,7 +31,7 @@ export function StaffActionDialog({ action, allowed, onRefresh, returnFocusId })
   const { target, submitting, problems } = action;
   const words = wordsOf(target);
   const optionWord = { severity: (code) => t(`severity.${code}`), serviceCode: (code) => serviceWord(code, language), eventType: (code) => t(`step.${code}`) };
-  const about = target.name === 'revokeRole' ? { role: describeGrant(target.subject.code, language), name: target.subject.user.username } : { number: target.subject?.incidentNumber, name: target.subject?.username };
+  const about = target.name === 'revokeRole' ? { role: describeGrant(target.subject.code, language), name: target.subject.user.username } : { number: target.subject?.incidentNumber, name: target.subject?.username ?? target.subject?.name };
   const submit = (event) => {
     event.preventDefault();
     action.submit(values);

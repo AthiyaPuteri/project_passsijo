@@ -3,9 +3,10 @@ import { isIdempotencyKey } from '../utils/idempotencyKey.js';
 import { isTransferRequest, normalizeTransfer, normalizeTransferPage, transferBodyOf, transferPathOf } from '../utils/transferContract.js';
 
 /**
- * Virtual funds (utils/transferContract.js). Two services, each on the transport it may use:
+ * Virtual funds (utils/transferContract.js). Three services, each on the transport it may use:
  *  - createTransferReadApi(readTransport): GET the transfers of a run (one page, newest first);
- *  - createTransferWriteApi(transport): POST one top-up or withdrawal, with the Idempotency-Key of THIS intent (it never makes one), as bearer, never replayed.
+ *  - createTransferWriteApi(transport): POST one top-up or withdrawal, with the Idempotency-Key of THIS intent (it never makes one), as bearer, never replayed;
+ *  - createTransferRecoveryApi(readTransport): GET what became of a transfer whose answer was lost, by its key.
  *
  * A success that cannot be read is reported as an outcome that is not certain: the money may have moved. Nothing here retries.
  */
@@ -22,6 +23,44 @@ export function createTransferReadApi(transport) {
       }
       if (answer.paperRunId !== paperRunId) throw new AppError('The answer is about another run.', { code: ERROR_CODES.INVALID_RESPONSE });
       return answer;
+    },
+  });
+}
+
+/**
+ * What became of a transfer whose answer was lost: GET /requests/{idempotencyKey}?operation=TOP_UP|WITHDRAW. It sends nothing and makes no key. Like services/orderRecoveryApi.js: a receipt that is not exactly about this
+ * request is INVALID_RESPONSE, and a 404 (REQUEST_NOT_FOUND) is not a result: the request may never have arrived, or may still be running.
+ */
+export function createTransferRecoveryApi(reads) {
+  if (!reads || typeof reads.get !== 'function') throw new TypeError('createTransferRecoveryApi needs a read transport.');
+  const unreadable = (message, cause) => new AppError(message, { status: 200, code: ERROR_CODES.INVALID_RESPONSE, cause });
+
+  return Object.freeze({
+    /**
+     * @param {{ key: string, request: object, generation?: number, signal?: AbortSignal }} input
+     * @returns {Promise<{ outcome: 'COMPLETED', transfer: object } | { outcome: 'REJECTED', httpStatus: number, code: string }>}
+     */
+    async getReceipt({ key, request, generation, signal } = {}) {
+      if (!isTransferRequest(request)) throw new AppError('The transfer request is not valid.', { code: ERROR_CODES.INVALID_REQUEST });
+      if (!isIdempotencyKey(key)) throw new AppError('The Idempotency-Key is not a UUID.', { code: ERROR_CODES.INVALID_REQUEST });
+      const options = { query: { operation: request.direction }, signal };
+      if (generation !== undefined) options.generation = generation;
+      const { data } = await reads.get(`/requests/${encodeURIComponent(key)}`, options);
+      if (data?.operation !== request.direction || String(data.idempotencyKey).toLowerCase() !== key.toLowerCase()) throw unreadable('The receipt is about another request.');
+      if (data.outcome === 'COMPLETED' && data.httpStatus === 201) {
+        let transfer;
+        try {
+          transfer = normalizeTransfer(data.response);
+        } catch (cause) {
+          throw unreadable('The transfer in the receipt could not be read.', cause);
+        }
+        if (transfer.direction !== request.direction || transfer.amount !== request.amount) throw unreadable('The receipt is about a different transfer than the one sent.');
+        if (data.resourceKey != null && data.resourceKey !== String(transfer.transferId)) throw unreadable('The receipt points to another transfer than its answer.');
+        return { outcome: 'COMPLETED', transfer };
+      }
+      const code = data.response?.error?.code;
+      if (data.outcome !== 'REJECTED' || ![409, 422].includes(data.httpStatus) || typeof code !== 'string' || code === '') throw unreadable('The receipt has an outcome that the contract does not list.');
+      return { outcome: 'REJECTED', httpStatus: data.httpStatus, code };
     },
   });
 }

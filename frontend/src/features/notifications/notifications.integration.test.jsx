@@ -422,7 +422,7 @@ describe('deep links (W17-04): only the pages the app has, never an external or 
     { ...base, notificationId: 4, title: 'Protocol relative', deepLink: '//evil.test' },
     { ...base, notificationId: 5, title: 'With query', deepLink: '/orders/1?x=1' },
     { ...base, notificationId: 6, title: 'Encoded', deepLink: '/orders/%32' },
-    { ...base, notificationId: 7, title: 'No account page', deepLink: '/accounts/1' },
+    { ...base, notificationId: 7, title: 'No page', deepLink: '/security' },
     { ...base, notificationId: 8, title: 'No link', deepLink: null },
     { ...base, notificationId: 9, title: 'App prefix', deepLink: '/app/orders/1' },
   ];
@@ -435,7 +435,7 @@ describe('deep links (W17-04): only the pages the app has, never an external or 
     expect(links).toHaveLength(1);
     expect(links[0]).toHaveAttribute('href', '/app/orders/7');
     for (const link of document.querySelectorAll('a')) expect(link.getAttribute('href')).not.toMatch(/evil|javascript|%32|\?x=/);
-    for (const title of ['External', 'Script', 'Protocol relative', 'With query', 'Encoded', 'No account page', 'App prefix']) {
+    for (const title of ['External', 'Script', 'Protocol relative', 'With query', 'Encoded', 'No page', 'App prefix']) {
       expect(within(within(list).getByRole('article', { name: `Belum dibaca: ${title}` })).getByText('Tujuan tidak tersedia di aplikasi ini')).toBeInTheDocument();
     }
     expect(within(within(list).getByRole('article', { name: 'Belum dibaca: No link' })).queryByText(/Tujuan tidak tersedia/)).toBeNull();
