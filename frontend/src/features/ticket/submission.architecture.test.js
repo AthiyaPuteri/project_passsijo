@@ -31,7 +31,9 @@ const importersOf = (file) => app.filter((p) => importsOf(p).some((spec) => reso
 describe('one way to send an order', () => {
   it('the services are reached through orderTransport.js only; the controller, the context and the transport through the hook only; the hook through the ticket hook only', () => {
     for (const file of SUBMISSION_SERVICES) expect(importersOf(file), file).toEqual(['src/services/orderTransport.js']);
-    for (const file of ['src/services/unresolvedOrderStore.js', 'src/features/ticket/submissionController.js', 'src/features/ticket/submissionContext.js']) expect(importersOf(file), file).toEqual(['src/features/ticket/useOrderSubmission.js']);
+    for (const file of ['src/features/ticket/submissionController.js', 'src/features/ticket/submissionContext.js']) expect(importersOf(file), file).toEqual(['src/features/ticket/useOrderSubmission.js']);
+    // the note of what has no answer yet: of an order, and (under its own name) of a virtual top-up or withdrawal
+    expect(importersOf('src/services/unresolvedOrderStore.js').sort()).toEqual(['src/features/funding/useTransfer.js', 'src/features/ticket/useOrderSubmission.js']);
     // the transport also builds the three other customer money writes; each is reached through its own hook (cancel.architecture.test.js, runCreation.architecture.test.js, and the funding hook)
     expect(importersOf('src/services/orderTransport.js').sort()).toEqual(['src/features/cancellation/useOrderCancel.js', 'src/features/funding/useTransfer.js', 'src/features/runCreation/useNewRun.js', 'src/features/ticket/useOrderSubmission.js']);
     expect(importersOf('src/features/ticket/useOrderSubmission.js')).toEqual(['src/features/ticket/useOrderTicket.js']);

@@ -29,6 +29,7 @@ dist-ssr
 !.env.example
 !.env.demo
 !.env.gateway
+!.env.aws
 
 # Test output
 coverage

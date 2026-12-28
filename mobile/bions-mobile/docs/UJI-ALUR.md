@@ -33,6 +33,7 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 | 2 | Masukkan kode | Masuk ke Beranda; label Simulasi terlihat | |
 | 3 | Beranda: pita Pantauan, total ekuitas, posisi saham, order terbaru, riset, komunitas | Saldo mulai tertutup; tombol mata membuka angka dari server, juga di Portofolio | |
 | 3a | Buka saldo, pindah ke app lain, lalu kembali | Saldo tertutup di Beranda dan Portofolio sampai tombol mata ditekan lagi | |
+| 3a2 | Android: buka saldo, tekan tombol pengalih aplikasi. Ulangi di Dana, isian order, tinjau order, hasil order, dan detail order | Gambar app di pengalih kosong; tangkapan layar ditolak. Dengan saldo tertutup, halaman terlihat seperti biasa | |
 | 3b | Ketuk kartu saldo satu kali, lalu dua kali cepat | Satu ketukan tidak membuka angka; dua ketukan membuka, dua lagi menutup | |
 | 3c | Tekan pintasan Pasar, Order, Dana, dan Dokumen di Beranda | Masing-masing membuka halamannya | |
 | 4 | Investasi → Pasar → pilih saham | Detail saham, grafik, aturan | |
@@ -84,6 +85,7 @@ Daftar ini dipakai saat menguji app di HP lewat Expo Go sebelum demo. Centang se
 | 20h | Matikan animasi di pengaturan aksesibilitas HP, ulangi 20f | Semua langsung berpindah tanpa gerakan | |
 | 21 | Pengaturan → saklar notifikasi | Saklar terkunci tidak bisa diubah; perubahan tersimpan | |
 | 22 | Pengaturan → Perangkat → cabut perangkat lain | Konfirmasi, lalu perangkat hilang dari daftar | |
+| 22a | (Backend asli) Masuk juga di web. Di HP: Pengaturan → Ganti sandi, sekali dengan sandi saat ini yang salah, lalu yang benar | Yang salah ditolak di kolomnya dan Anda tetap masuk; setelah berhasil, web keluar dan HP tetap masuk | |
 | 23 | Profil → Persetujuan → ubah persetujuan opsional | Tersimpan; syarat layanan tidak bisa dicabut dari app | |
 | 24 | Notifikasi → tap setiap jenis | Membuka layar yang sesuai (order, dokumen, postingan, pertanyaan, perangkat) | |
 | 25 | Profil → Keluar | Konfirmasi, lalu langsung kembali ke Login | |

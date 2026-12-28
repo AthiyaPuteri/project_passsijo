@@ -1,4 +1,5 @@
 import { translate } from '../../i18n/translate.js';
+import { UNINTERPRETABLE_CODES } from '../../services/appError.js';
 import { formatIDR, isCanonicalMoney, minorToMoney, moneyToMinor, parseMoneyInput } from '../../utils/money.js';
 import { FUNDING_MESSAGES } from './messages.js';
 
@@ -63,10 +64,12 @@ const money = (value) => (isCanonicalMoney(value) ? formatIDR(value) : null);
 /**
  * The words for a transfer that did not complete.
  * `uncertain`: the answer was lost (network, timeout, a 5xx or a success that could not be read), so the money MAY have moved: the same intent is sent again with the same key, never a new one.
+ * On a RESEND only the server's own refusal of the request (400, 404, 409, 422) settles it: an expired sign-in, a 429 or the 403 of a web filter comes before the server looked at the key, so it says nothing about the first send.
  * @param {boolean} [isMasked] balances are hidden (the eye button), so the available cash is not told
+ * @param {boolean} [isResend] the same key was sent before
  * @returns {{ tone: 'error' | 'uncertain', text: string, uncertain: boolean, requestId: string | null }}
  */
-export function describeTransferFailure(error, language = 'id', isMasked = false) {
+export function describeTransferFailure(error, language = 'id', isMasked = false, isResend = false) {
   const say = (key, values) => translate(FUNDING_MESSAGES, language, key, values);
   const status = error?.status ?? null;
   const code = error?.code ?? '';
@@ -74,6 +77,10 @@ export function describeTransferFailure(error, language = 'id', isMasked = false
   const requestId = error?.requestId ?? null;
   const definite = (text) => ({ tone: 'error', text, uncertain: false, requestId });
 
+  if (isResend && (error?.outcomeUncertain === true || ![400, 404, 409, 422].includes(status) || UNINTERPRETABLE_CODES.includes(code))) {
+    const words = status === 401 ? 'error.auth' : code === 'SERVICE_PAUSED' ? 'uncertain.paused' : status === 429 ? 'uncertain.busy' : 'uncertain';
+    return { tone: 'uncertain', text: say(words), uncertain: true, requestId };
+  }
   if (code === 'TRANSFERS_DISABLED') return definite(say('error.disabled'));
   if (status === 401) return definite(say('error.auth'));
   if (code === 'TOP_UP_LIMIT_REACHED') {

@@ -2,7 +2,7 @@
  * A DRAFT of the Terms of Service and the Privacy Policy, for the demo only (decision D-04 as revised 2026-12-22). It is NOT approved legal text: nobody in legal has read it, and it says so in its title and its first
  * paragraph. It only describes what the application and the backend do today, and its last section lists what legal still has to decide. Do not add promises here (how long data is kept, who is liable, which law applies).
  *
- * Only legalContent.js imports this file, and only for the mock API: a build for a real backend does not contain it.
+ * Only the mock API answers with it (handlers/legal.js). A real backend has its own text (backend/legal-content/), which nobody sees before an admin approved it.
  */
 /** What each optional consent allows, in one sentence. A draft like the text below. */
 export const DRAFT_CONSENT_TEXT = /* @__PURE__ */ Object.freeze({
@@ -26,7 +26,7 @@ export const DRAFT_LEGAL_TEXT = /* @__PURE__ */ Object.freeze({
         { title: 'Run simulasi', text: 'Memulai run baru menutup run yang sedang berjalan, dan ini tidak bisa diurungkan. Riwayat run lama tetap tersimpan.' },
         { title: 'Akun Anda', text: 'Jaga kerahasiaan sandi dan kode masuk Anda. Jangan membagikannya kepada siapa pun, termasuk orang yang mengaku dari tim BIONS. Masuk dari perangkat baru memerlukan kode dari email.' },
         { title: 'Riset dan komunitas', text: 'Riset dan tulisan di komunitas adalah bahan belajar, bukan saran untuk membeli atau menjual saham. Di komunitas, bahas idenya dan bukan orangnya, jangan menjanjikan untung, dan jangan membagikan data pribadi. Moderator dapat menahan atau menghapus tulisan yang melanggar.' },
-        { title: 'Versi ketentuan', text: 'Persetujuan Anda dicatat untuk versi yang Anda baca. Versi baru perlu disetujui lagi.' },
+        { title: 'Versi ketentuan', text: 'Persetujuan Anda dicatat untuk versi yang Anda baca. Versi baru tampil di halaman ini.' },
         { title: 'Yang belum ada di draf ini', text: 'Tim hukum masih perlu menentukan pihak penyelenggara, batas tanggung jawab, cara menutup akun, hukum yang berlaku, dan alamat kontak.' },
       ],
     },
@@ -40,7 +40,7 @@ export const DRAFT_LEGAL_TEXT = /* @__PURE__ */ Object.freeze({
         { title: 'Simulation runs', text: 'Starting a new run closes the current one, and this can not be undone. The history of the old run is kept.' },
         { title: 'Your account', text: 'Keep your password and sign-in codes secret. Do not share them with anyone, including people who say they are from the BIONS team. Signing in from a new device needs a code from your email.' },
         { title: 'Research and community', text: 'Research and community posts are for learning. They are not advice to buy or sell a stock. In the community, discuss the idea and not the person, do not promise profits, and do not share personal data. Moderators can hold or remove posts that break these rules.' },
-        { title: 'Versions of these terms', text: 'Your acceptance is recorded for the version you read. A new version needs to be accepted again.' },
+        { title: 'Versions of these terms', text: 'Your acceptance is recorded for the version you read. A new version is shown on this page.' },
         { title: 'Not in this draft yet', text: 'A legal team still has to decide who provides the service, the limits of liability, how an account is closed, which law applies and the contact address.' },
       ],
     },

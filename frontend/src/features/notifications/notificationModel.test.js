@@ -11,7 +11,7 @@ describe('describeNotification', () => {
   });
   it('a link the app may not open is no destination but is remembered, so the screen can say so; no link is no destination and no note', () => {
     expect(describeNotification(raw({ deepLink: 'https://evil.test' }))).toMatchObject({ destination: null, hadLink: true });
-    expect(describeNotification(raw({ deepLink: '/accounts/1' }))).toMatchObject({ destination: null, hadLink: true });
+    expect(describeNotification(raw({ deepLink: '/security' }))).toMatchObject({ destination: null, hadLink: true });
     expect(describeNotification(raw({ deepLink: null }))).toMatchObject({ destination: null, hadLink: false });
   });
 });

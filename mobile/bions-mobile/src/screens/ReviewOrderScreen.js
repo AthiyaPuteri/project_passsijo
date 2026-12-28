@@ -56,8 +56,8 @@ export default function ReviewOrderScreen({ navigation, route }) {
   const reloadKey = useFocusReload();
   const userId = useAuthStore((s) => s.user?.userId ?? null);
   const [isWhatNextOpen, setWhatNextOpen] = useState(false);
-  /** Total yang disetujui. Bila estimasi baru berbeda, persetujuannya gugur dan harus dicentang lagi. */
-  const [agreedTotal, setAgreedTotal] = useState(null);
+  /** Run dan total yang disetujui. Bila salah satunya berganti, persetujuannya gugur dan harus dicentang lagi. */
+  const [agreedTerms, setAgreedTerms] = useState(null);
 
   const order = useMemo(
     () =>
@@ -83,9 +83,10 @@ export default function ReviewOrderScreen({ navigation, route }) {
     (quote.data.isStale || Date.now() - quote.updatedAt > quote.data.maxQuoteAgeSeconds * 1000);
   // Harga bawaan formulir yang jawaban barunya masih ditunggu: order ditahan, tetapi belum ada yang perlu diperingatkan.
   const isFirstPrice = quote.isLoading && !quote.error && !quote.data?.isStale;
-  if (isPriceOld && agreedTotal !== null) setAgreedTotal(null); // disetujui sebelum harganya diperbarui
+  if (isPriceOld && agreedTerms !== null) setAgreedTerms(null); // disetujui sebelum harganya diperbarui
   const canAgree = data != null && userId != null && !isPriceOld;
-  const isAgreed = canAgree && agreedTotal === data.estimatedTotal;
+  const terms = data ? `${paperRunId}:${data.estimatedTotal}` : null;
+  const isAgreed = canAgree && agreedTerms === terms;
 
   // Dana yang tersedia sekarang (seperti web): daya beli untuk Beli, saham yang bisa dijual untuk Jual.
   const cash = useCash(isSell ? null : accountId, reloadKey);
@@ -245,7 +246,7 @@ export default function ReviewOrderScreen({ navigation, route }) {
         <AgreeRow
           label={texts.agreeOrder(side, formatInteger(lots), symbol)}
           checked={isAgreed}
-          onChange={(next) => setAgreedTotal(next ? data.estimatedTotal : null)}
+          onChange={(next) => setAgreedTerms(next ? terms : null)}
           disabled={!canAgree || isSubmitting}
         />
       </View>

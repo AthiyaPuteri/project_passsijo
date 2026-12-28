@@ -5,6 +5,7 @@
 import { jakartaDate } from '../utils/market';
 import { fail, invalid } from './failure';
 import { openAccount } from './ledger';
+import { LEGAL_TEXT } from './legalText';
 import { findInstrument, hash, quoteOf } from './market';
 
 const iso = (millis) => new Date(millis).toISOString();
@@ -127,6 +128,7 @@ const POLICIES = [
   { policyId: 3, purposeCode: 'OPTIONAL_ANALYTICS', policyKind: 'CONSENT', allowedActions: ['GRANT', 'REVOKE'] },
 ];
 const POLICY_VERSION = 1;
+const PUBLISHED_AT = '2026-12-01T02:00:00.000Z';
 const STATUS = { GRANT: 'GRANTED', REVOKE: 'REVOKED', ACCEPT: 'ACCEPTED', DECLINE: 'DECLINED' };
 
 function standing(user, purposeCode) {
@@ -136,8 +138,14 @@ function standing(user, purposeCode) {
   return { status: last.version === POLICY_VERSION ? STATUS[last.action] : 'OUTDATED', permitted, lastDecision: last };
 }
 
+/** Firebase tidak punya admin yang menyetujui, jadi teksnya langsung berlaku. */
+export const legalText = () => ({
+  version: POLICY_VERSION, publishedAt: PUBLISHED_AT, ...LEGAL_TEXT.TERMS_ACCEPTANCE,
+  consents: Object.fromEntries(POLICIES.filter((policy) => policy.policyKind === 'CONSENT').map(({ purposeCode }) => [purposeCode, { version: POLICY_VERSION, ...LEGAL_TEXT[purposeCode] }])),
+});
+
 export const consentsView = (user) =>
-  POLICIES.map((policy) => ({ ...policy, version: POLICY_VERSION, publishedAt: '2026-12-01T02:00:00.000Z', ...standing(user, policy.purposeCode) }));
+  POLICIES.map((policy) => ({ ...policy, version: POLICY_VERSION, publishedAt: PUBLISHED_AT, ...standing(user, policy.purposeCode) }));
 
 export function decideConsent(user, { purposeCode, version, action }, now) {
   const policy = POLICIES.find((item) => item.purposeCode === purposeCode) ?? fail(404, 'POLICY_NOT_FOUND');

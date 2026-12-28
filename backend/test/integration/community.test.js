@@ -154,6 +154,8 @@ describeOracle('Slice D1 community and moderation on Oracle', () => {
     expect(detail.flags[0]).toEqual(expect.objectContaining({ detectorCode: 'SIM-GUARANTEE', score: 0.95, evidence: { field: 'body', phrase: 'pasti naik' } }));
     expect(detail.actions).toEqual([expect.objectContaining({ action: 'HIDE', actorType: 'SYSTEM', policyVersion: 'SIM-MOD-1.0' })]);
     expect(detail.author.handle).toBe(author.handle);
+    // Nobody reported this author, but the moderator has to judge the post, so the full username opens.
+    await moderator.api.post('/api/v1/staff/username-reveals', { source: 'MODERATION_USER', sourceId: author.userId, userId: author.userId }).expect(200);
 
     // The author edits the claim away while it waits: the post stays held, and the old revision
     // can no longer be approved.
@@ -202,6 +204,11 @@ describeOracle('Slice D1 community and moderation on Oracle', () => {
     expect(own).toEqual(expect.objectContaining({ status: 'HIDDEN', moderation: expect.objectContaining({ action: 'HIDE', reason: 'Ajakan grup VIP berbayar.', decidedBy: 'HUMAN', revisionNo: 1 }) }));
     expect((await author.api.put(`/api/v1/posts/${post.postId}`, { ...analysis(), expectedRevisionNo: 2 }).expect(409)).body.error.code).toBe('POST_NOT_EDITABLE');
     expect((await moderator.api.get('/api/v1/staff/moderation/queue?pageSize=100').expect(200)).body.data.some((q) => q.postId === post.postId)).toBe(false);
+
+    // The full username: of the reported author, not of a reader nobody reported.
+    const reveal = ({ userId }) => moderator.api.post('/api/v1/staff/username-reveals', { source: 'MODERATION_USER', sourceId: userId, userId });
+    expect((await reveal(author).expect(200)).body.username).toBe(author.username);
+    expect((await reveal(alice).expect(404)).body.error.code).toBe('USER_NOT_FOUND');
 
     const audit = await db.withConnection((c) =>
       c.execute("SELECT actor_user_id, metadata_redacted FROM bns_audit_event WHERE action = 'MODERATION_DECISION' AND resource_key = :id", { id: String(first.postRevisionId) }),

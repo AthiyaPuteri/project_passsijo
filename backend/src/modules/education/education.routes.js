@@ -4,7 +4,8 @@
  *   POST /api/v1/ai/education/questions   body: { "question": "...", "language": "id" | "en", "history": [{ "question", "answer" }] }
  *        200 = ANSWERED, CHAT, NOT_FOUND or OUT_OF_SCOPE; 429 TOO_MANY_QUESTIONS (per day) or
  *        TOO_MANY_REQUESTS (at once); 502/503 AI_PROVIDER_ERROR when Gemini fails; 503 SERVICE_PAUSED when staff
- *        switched the AI service off; 503 CAPABILITY_DISABLED when EDUCATION is off or its model is not approved
+ *        switched the AI service off; 503 CAPABILITY_DISABLED when EDUCATION is off, its model is not approved or
+ *        the server has no Gemini key
  *
  * Research publishers, who write and approve the lessons (see research.routes.js):
  *   GET /api/v1/staff/ai/knowledge        every lesson, and why some are held back

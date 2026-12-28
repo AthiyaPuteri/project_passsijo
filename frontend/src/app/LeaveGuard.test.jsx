@@ -375,7 +375,7 @@ describe('while something is being sent', () => {
     expect(seen).toHaveLength(1);
   });
 
-  it('a transfer without an answer: a reload asks on every page, and sending it again holds the page too', async () => {
+  it('a transfer without an answer: closing the tab asks, because the note of it goes with the tab; sending it again holds the page too', async () => {
     vi.stubEnv('VITE_ENABLE_TRANSFERS', 'true');
     const { user, go } = await goTo('/app/funding');
     const amount = await screen.findByRole('textbox', { name: /Jumlah/ }, SLOW);

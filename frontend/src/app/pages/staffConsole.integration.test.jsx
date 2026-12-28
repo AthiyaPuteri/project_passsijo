@@ -187,6 +187,41 @@ describe('Insiden', () => {
   });
 });
 
+describe('Ketentuan dan privasi', () => {
+  it('an admin reads the waiting text, approves it with a reason, and customers then get the new version', async () => {
+    const versionNow = async () => (await (await fetch(`${window.location.origin}/api/v1/legal`)).json()).version;
+    const before = await versionNow();
+    open('/staff/kontrol-simulasi', 'admin_bayu');
+    const approve = await screen.findByRole('button', { name: 'Setujui teks ini' }, FIRST);
+    for (const title of ['Ketentuan Layanan (draf)', 'Kebijakan Privasi (draf)', 'Terms of Service (draft)', 'Privacy Policy (draft)']) expect(screen.getByText(title)).toBeInTheDocument();
+    await userEvent.click(approve);
+    const form = await dialog();
+    await userEvent.type(form.getByLabelText(/Alasan/), 'Teks sudah dibaca lengkap');
+    await userEvent.click(form.getByRole('button', { name: 'Setujui teks ini' }));
+    expect(await screen.findByText('Teks disetujui dan sudah berlaku', {}, FIRST)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Setujui teks ini' })).toBeNull());
+    expect(sent('POST')).toEqual(['/staff/legal/approval']);
+    expect(await versionNow()).toBe(before + 1);
+  });
+
+  it('a text that was replaced meanwhile is not approved, and the reason is said in words', async () => {
+    server.use(http.post(apiPath('/staff/legal/approval'), () => errorResponse({ status: 409, code: 'LEGAL_TEXT_NOT_WAITING', message: 'x' })));
+    open('/staff/kontrol-simulasi', 'admin_bayu');
+    await userEvent.click(await screen.findByRole('button', { name: 'Setujui teks ini' }, FIRST));
+    const form = await dialog();
+    await userEvent.type(form.getByLabelText(/Alasan/), 'Teks sudah dibaca lengkap');
+    await userEvent.click(form.getByRole('button', { name: 'Setujui teks ini' }));
+    expect(await form.findByText(/sudah disetujui atau sudah diganti/, {}, FIRST)).toBeInTheDocument();
+  });
+
+  it('AI_OPS uses the same page but is not shown the terms, and nothing is asked about them', async () => {
+    open('/staff/kontrol-simulasi', 'ops_ai_maya');
+    await screen.findByRole('button', { name: 'Matikan asisten belajar' }, FIRST);
+    expect(screen.queryByText('Ketentuan dan privasi')).toBeNull();
+    expect(calls.some((call) => call.url.pathname.includes('/staff/legal'))).toBe(false);
+  });
+});
+
 describe('Asisten belajar', () => {
   it('is switched off with a reason; the demo assistant then does not answer', async () => {
     open('/staff/kontrol-simulasi', 'ops_ai_maya');

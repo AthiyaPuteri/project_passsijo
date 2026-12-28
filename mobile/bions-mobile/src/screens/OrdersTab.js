@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
 import AppText from '../components/atoms/AppText';
+import Icon from '../components/atoms/Icon';
 import Loading from '../components/atoms/Loading';
+import PressFace from '../components/atoms/PressFace';
 import Skeleton from '../components/atoms/Skeleton';
 import ChipGroup from '../components/molecules/ChipGroup';
 import EmptyState from '../components/molecules/EmptyState';
@@ -12,12 +14,13 @@ import PageHero from '../components/molecules/PageHero';
 import Pager from '../components/molecules/Pager';
 import StaleNotice from '../components/molecules/StaleNotice';
 import { useAutoRefresh } from '../hooks/useAutoRefresh';
+import { useBalanceVisibility } from '../hooks/useBalanceVisibility';
 import { ORDER_PAGE_SIZE, useOrderList } from '../hooks/useInvestData';
 import { texts } from '../i18n/texts';
 import { useAccountStore } from '../store/useAccountStore';
 import { useScrollToTop } from '../hooks/useScrollToTop';
 import { useShownAccount } from '../hooks/useShownAccount';
-import { assistantClearance, cardMargin, space, useTheme } from '../theme';
+import { assistantClearance, cardMargin, minTouchSize, space, useTheme } from '../theme';
 import { formatDayHeading } from '../utils/datetime';
 import { canStillChange, groupOrdersByDay, orderCounts } from '../utils/orders';
 
@@ -27,6 +30,7 @@ import { canStillChange, groupOrdersByDay, orderCounts } from '../utils/orders';
  * dan jumlahnya dari server, jadi berlaku untuk seluruh run, bukan hanya halaman yang dimuat.
  * Tanggal settle per order tidak ada di daftar; tampil di Detail order. Tampilan: chip saring dengan jumlah, lalu
  * kartu order dikelompokkan per tanggal WIB. Selama ada order terbuka, daftar dimuat ulang otomatis.
+ * Nilai order ikut tertutup bersama saldo Beranda dan Portofolio; tombol matanya di sebelah chip saring.
  *
  * @param {object} props
  * @param {any} props.navigation
@@ -49,6 +53,7 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
   const [pullTick, setPullTick] = useState(0);
   const orders = useOrderList(accountId, paperRunId, filter, page, reloadKey + pullTick);
   const shownAccount = useShownAccount();
+  const { hidden, toggle } = useBalanceVisibility();
   const filters = [
     { key: 'all', label: texts.filterAll },
     { key: 'open', label: texts.filterOpen },
@@ -90,12 +95,24 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
 
   const controls = (
     <View style={styles.header}>
-      <ChipGroup
-        label={texts.orderFilterLabel}
-        items={chips}
-        value={filter}
-        onChange={(key) => onChangeParams({ filter: key, orderPage: 1 })}
-      />
+      <View style={styles.controls}>
+        <View style={styles.flex}>
+          <ChipGroup
+            label={texts.orderFilterLabel}
+            items={chips}
+            value={filter}
+            onChange={(key) => onChangeParams({ filter: key, orderPage: 1 })}
+          />
+        </View>
+        <PressFace
+          onPress={toggle}
+          hitSlop={(minTouchSize - 24) / 2}
+          accessibilityRole="button"
+          accessibilityLabel={hidden ? texts.showBalance : texts.hideBalance}
+        >
+          <Icon name={hidden ? 'eye-slash' : 'eye'} size={24} color={colors.ink2} />
+        </PressFace>
+      </View>
       {data && orders.error ? (
         <StaleNotice updatedAt={orders.updatedAt} error={orders.error} onRetry={orders.refetch} />
       ) : null}
@@ -168,6 +185,7 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
     <FlatList
       ref={listRef}
       data={data ? rows : []}
+      extraData={hidden}
       keyExtractor={(item) => item.key}
       style={styles.list}
       contentContainerStyle={styles.content}
@@ -180,7 +198,7 @@ export default function OrdersTab({ navigation, filter, page, onChangeParams, re
           </View>
         ) : (
           <View style={[styles.inset, styles.cardGap]}>
-            <OrderRow order={item.order} onPress={openOrder} />
+            <OrderRow order={item.order} onPress={openOrder} hidden={hidden} />
           </View>
         )
       }
@@ -213,6 +231,15 @@ const makeStyles = (colors) => StyleSheet.create({
     paddingTop: space.s12,
     paddingBottom: space.s4,
     paddingHorizontal: cardMargin,
+  },
+  controls: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.s12,
+    paddingRight: space.s12,
+  },
+  flex: {
+    flex: 1,
   },
   padded: {
     padding: cardMargin,

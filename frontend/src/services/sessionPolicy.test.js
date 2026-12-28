@@ -34,7 +34,7 @@ describe('session failure policy', () => {
   });
 
   it.each([
-    error('FORBIDDEN', 403), error('AUTH_REQUIRED', 403), error('INTERNAL_ERROR', 500),
+    error('FORBIDDEN', 403), error('AUTH_REQUIRED', 403), error('NON_JSON_ERROR_RESPONSE', 403), error('HTTP_ERROR', 403), error('INTERNAL_ERROR', 500),
     error('SERVICE_UNAVAILABLE', 503), error('REFRESH_TOKEN_INVALID', 503),
     error('NETWORK_ERROR'), error('REQUEST_TIMEOUT'), error('REQUEST_ABORTED'),
     error('VERIFICATION_DEFERRED'), error('VERIFICATION_EXHAUSTED', 503),

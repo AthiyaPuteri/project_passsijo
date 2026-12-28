@@ -16,6 +16,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { createApp } from '../../src/app.js';
 import { loadConfig } from '../../src/config.js';
+import { renderSeedPng } from '../../src/modules/files/files.fixtures.js';
 import { filesRepository } from '../../src/modules/files/files.repository.js';
 import { createReadiness } from '../../src/modules/health/health.routes.js';
 import { createStaffProvisioning } from '../../src/modules/identity/staffProvisioning.js';
@@ -416,10 +417,11 @@ describeOracle('Slice D2 uploads and research on Oracle', () => {
     const publicDoc = await publishedResearch('PUBLIC');
     const entitledDoc = await publishedResearch('ENTITLED');
 
-    const image = Buffer.concat([png, Buffer.from(`attachment-${Date.now()}`)]);
-    const uploaded = await upload(author.accessToken, '/api/v1/uploads', 'image/png', image).expect(202);
+    // What a camera or a program adds to the picture is not stored: from here on only `image` exists.
+    const image = renderSeedPng();
+    const uploaded = await upload(author.accessToken, '/api/v1/uploads', 'image/png', Buffer.concat([image, Buffer.from('GPS -6.2, 106.8')])).expect(202);
     const fileId = uploaded.body.fileId;
-    expect(uploaded.body).toMatchObject({ purpose: 'POST_ATTACHMENT', status: 'PENDING', type: 'image/png' });
+    expect(uploaded.body).toMatchObject({ purpose: 'POST_ATTACHMENT', status: 'PENDING', type: 'image/png', sizeBytes: image.length, sha256: sha256(image) });
 
     const content = {
       title: 'Lampiran uji',

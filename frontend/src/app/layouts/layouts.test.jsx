@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { resetAuthStoreForTests } from '../../stores/useAuthStore.js';
@@ -15,15 +15,6 @@ afterEach(() => {
 });
 
 describe('PublicLayout', () => {
-  it('no public page draws the simulation strip (2026-12-22, at the owner\'s request)', () => {
-    for (const path of ['/', '/login', '/register', '/verify-device', '/forgot-password', '/terms', '/privacy']) {
-      renderApp(path);
-      expect(screen.queryByRole('note'), path).not.toBeInTheDocument();
-      expect(document.body.textContent, path).not.toMatch(/tempat latihan: semua saldo/);
-      cleanup();
-    }
-  });
-
   it('has the logo, the sign-up action and the disclaimer', () => {
     renderApp('/login');
     const header = screen.getByRole('banner');
@@ -81,17 +72,15 @@ describe('CustomerLayout', () => {
     expect(within(header).getByRole('button', { name: 'Menu akun' })).toBeInTheDocument();
   });
 
-  it('draws no simulation strip (2026-12-22, at the owner\'s request); the explainer page still opens by its address', () => {
+  it('the explainer page opens by its address', () => {
     renderApp('/app/simulasi-dan-akun-asli', { user: CUSTOMER });
-    expect(screen.queryByRole('note')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Apa bedanya dengan akun asli?' })).not.toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Simulasi dan akun asli' })).toBeInTheDocument();
   });
 
-  it('keeps the disclaimer, and no simulation strip, on every customer page', () => {
+  it('keeps the disclaimer on every customer page', () => {
     for (const path of ['/app', '/app/orders', '/app/portfolio/', '/app/tidak-ada']) {
       const { unmount } = renderApp(path.replace(/\/$/, ''), { user: CUSTOMER });
-      expect(screen.queryByRole('note'), path).not.toBeInTheDocument();
       expect(screen.getByRole('contentinfo'), path).toHaveTextContent('simulasi dan tidak terhubung ke bursa, broker, atau rekening bank');
       expect(screen.getByRole('contentinfo').closest('.min-h-screen'), path).toBeNull();
       unmount();
@@ -289,10 +278,10 @@ describe('StaffLayout', () => {
     expect(screen.queryByText(/segera tersedia/)).not.toBeInTheDocument();
   });
 
-  it('always shows the simulation chip in the header', () => {
-    for (const path of ['/staff', '/staff/log-audit', '/staff/tidak-ada']) {
-      const { unmount } = renderApp(path, { user: STAFF_ALL });
-      expect(within(screen.getByRole('banner')).getByRole('note')).toHaveTextContent('Simulasi, uang virtual');
+  it('every page says in its header that the money is virtual: public, onboarding, customer and staff', () => {
+    for (const [path, user] of [['/'], ['/login'], ['/register'], ['/verify-device'], ['/forgot-password'], ['/terms'], ['/privacy'], ['/tidak-ada'], ['/onboarding', CUSTOMER], ['/app', CUSTOMER], ['/app/tidak-ada', CUSTOMER], ['/staff', STAFF_ALL], ['/staff/log-audit', STAFF_ALL], ['/staff/tidak-ada', STAFF_ALL]]) {
+      const { unmount } = renderApp(path, user ? { user } : undefined);
+      expect(within(screen.getByRole('banner')).getByRole('note'), path).toHaveTextContent('Simulasi — menggunakan uang virtual');
       unmount();
     }
   });

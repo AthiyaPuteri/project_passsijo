@@ -180,6 +180,7 @@ const ROUTES = [
   ['POST', '/auth/refresh', refresh, true],
   // Firebase tidak punya "akhiri satu sesi" dari sisi app; token di HP sudah dihapus sebelum ini dipanggil.
   ['POST', '/auth/logout', () => null, true],
+  ['POST', '/auth/password', notSupported],
   ['GET', '/me', async (ctx) => me.meView(await ctx.readUser())],
 
   ['GET', '/accounts', async (ctx) => {
@@ -258,6 +259,7 @@ const ROUTES = [
     const mark = me.deviceMark(await getOrCreateDeviceKey());
     return ctx.changeUser((user) => me.removeDevice(user, ctx.params.deviceId, mark));
   }],
+  ['GET', '/legal', () => me.legalText(), true],
   ['GET', '/me/consents', async (ctx) => ({ data: me.consentsView(await ctx.readUser()) })],
   ['POST', '/me/consents', (ctx) => ctx.changeUser((user) => me.decideConsent(user, ctx.body ?? {}, ctx.now))],
   ['GET', '/me/profile', community.myProfile],

@@ -5,7 +5,7 @@ import { Icon } from './Icon.jsx';
 
 /**
  * Marks data that comes from local sample (mock) data instead of the server.
- * Unrelated to SimulationBanner: real server data is still simulation data.
+ * Unrelated to SimulationNote: real server data is still simulation data.
  *
  * `visible` defaults to "the app runs in mock mode" (VITE_API_MODE=mock). Batch 4 will
  * replace that env read with the shared config module; callers may always pass `visible`.

@@ -34,7 +34,7 @@ describe('MockDataBadge', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('does not talk about simulation or real transactions (that is SimulationBanner)', () => {
+  it('does not talk about simulation or real transactions (that is SimulationNote)', () => {
     render(<MockDataBadge visible />);
     expect(document.body.textContent).not.toMatch(/simulasi|transaksi|akun asli/i);
   });

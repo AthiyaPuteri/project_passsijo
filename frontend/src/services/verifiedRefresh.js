@@ -1,4 +1,4 @@
-import { AppError, ERROR_CODES } from './appError.js';
+import { AppError, ERROR_CODES, UNINTERPRETABLE_CODES } from './appError.js';
 import { refreshHoldKind } from './sessionPolicy.js';
 
 const MAX_ATTEMPTS = 3;
@@ -15,7 +15,9 @@ function failure(code, options) {
 
 function isTemporary(error) {
   return error.code === ERROR_CODES.NETWORK_ERROR || error.code === ERROR_CODES.REQUEST_TIMEOUT ||
-    error.status === 429 || (error.status >= 500 && error.status <= 599);
+    error.status === 429 || (error.status >= 500 && error.status <= 599) ||
+    // A 403 that is not the BIONS server's own (a web filter in front of it): an outage, not a refusal.
+    (error.status === 403 && UNINTERPRETABLE_CODES.includes(error.code));
 }
 
 // Each run, including an R4 retry, executes under the coordinator's single-flight and Web Lock.

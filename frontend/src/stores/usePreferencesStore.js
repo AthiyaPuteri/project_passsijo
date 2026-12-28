@@ -50,6 +50,9 @@ export function sanitizePreferences(input) {
   return clean;
 }
 
+/** Whether balances are hidden now: by the eye button, or because the saved choice of this user is not known yet (src/app/usePreferenceSync.js). */
+export const selectHidesBalances = (state) => state.maskBalances || state.isMaskUnknown;
+
 /** Exactly the allowlisted fields of the state (this is what reaches storage). */
 export function partializePreferences(state) {
   const picked = {};
@@ -88,6 +91,8 @@ function safeLocalStorage() {
     },
     setItem(name, value) {
       try {
+        // Nothing stored and nothing chosen: there is nothing to keep (`isMaskUnknown` changes at every sign-in and is never part of `value`).
+        if (area()?.getItem(name) === null && JSON.stringify(value.state) === JSON.stringify(DEFAULT_PREFERENCES)) return;
         area()?.setItem(name, JSON.stringify(value));
       } catch {
         /* storage full or blocked: the preference simply is not remembered */
@@ -107,6 +112,8 @@ export const usePreferencesStore = create(
   persist(
     (set) => ({
       ...DEFAULT_PREFERENCES,
+      /** Never stored: true from sign-in until the user's own choice about hidden balances is read, or made with the eye button. */
+      isMaskUnknown: false,
 
       /** Change one or more allowlisted preferences. Throws TypeError for an unknown field or an invalid value. */
       setPreferences(changes) {
@@ -115,7 +122,7 @@ export const usePreferencesStore = create(
           if (!PERSISTED_PREFERENCE_KEYS.includes(key)) throw new TypeError(`Unknown preference "${key}".`);
           if (!VALIDATORS[key](value)) throw new TypeError(`Invalid value for preference "${key}".`);
         }
-        set({ ...changes });
+        set(Object.hasOwn(changes, 'maskBalances') ? { ...changes, isMaskUnknown: false } : { ...changes });
       },
 
       /** Back to the defaults, and forget what was stored. */

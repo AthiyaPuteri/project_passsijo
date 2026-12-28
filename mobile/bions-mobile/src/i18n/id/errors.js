@@ -32,6 +32,7 @@ export const errorTexts = {
 
   errors: {
     INVALID_CREDENTIALS: 'Nama pengguna atau sandi salah',
+    CURRENT_PASSWORD_WRONG: 'Sandi saat ini salah',
     CODE_INVALID: 'Kode salah',
     CODE_EXPIRED: 'Kode sudah kedaluwarsa. Silakan masuk ulang.',
     TOO_MANY_ATTEMPTS: 'Terlalu banyak percobaan. Silakan masuk ulang.',

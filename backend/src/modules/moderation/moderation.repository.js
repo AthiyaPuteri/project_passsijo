@@ -272,6 +272,22 @@ export const moderationRepository = {
     return row ? { userId: toId(row.USER_ID), username: row.USERNAME, role: row.ROLE, status: row.STATUS } : null;
   },
 
+  /** Did a post or comment of this user ever come before a moderator, through a report or the automatic screening? */
+  async wasReviewed(connection, userId) {
+    const result = await connection.execute(
+      `SELECT COUNT(*) AS n FROM dual
+        WHERE EXISTS (SELECT 1
+                        FROM bns_post_revision r
+                        JOIN bns_community_post p ON p.post_id = r.post_id
+                        JOIN bns_public_profile pr ON pr.profile_id = p.author_profile_id
+                       WHERE pr.user_id = :userId
+                         AND (EXISTS (SELECT 1 FROM bns_content_report c WHERE c.post_revision_id = r.post_revision_id)
+                              OR EXISTS (SELECT 1 FROM bns_automated_content_flag f WHERE f.post_revision_id = r.post_revision_id)))`,
+      { userId },
+    );
+    return toCount(result.rows[0].N) === 1;
+  },
+
   /** Locks the user row: restriction changes for one user happen one at a time. */
   async lockUser(connection, userId) {
     await connection.execute('SELECT user_id FROM bns_app_users WHERE user_id = :userId FOR UPDATE', { userId });

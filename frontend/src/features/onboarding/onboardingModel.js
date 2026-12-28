@@ -15,7 +15,7 @@ const wordsOf = (language) => (key, values) => translate(ONBOARDING_MESSAGES, la
  *   existingAccount           GET /accounts lists an account: onboarding is not needed
  *   consentLoading | consentError    no account; GET /me/consents not answered / failed
  *   consentUnavailable        no account; the server lists NO terms policy (TERMS_ACCEPTANCE): nothing to accept
- *   consentPending            no account; the terms are not accepted on their CURRENT version (no decision, an older version, or declined). Whether the customer CAN accept them depends on the legal text (features/legal/legalContent.js)
+ *   consentPending            no account; the terms are not accepted on their CURRENT version (no decision, an older version, or declined). Whether the customer CAN accept them depends on the legal text (features/legal/useLegalText.js)
  *   riskLoading | riskError   the terms are accepted; GET /risk-assessments and GET /applications not answered / one failed
  *   readyForRiskAssessment    the terms are accepted and there is no CURRENT assessment (none, or the newest is EXPIRED): the risk questionnaire is next
  *   readyForApplication       the terms are accepted and the newest assessment is CURRENT: the application is next

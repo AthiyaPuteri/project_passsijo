@@ -1,6 +1,7 @@
 /**
  * `npm run staff:create -- --username ops.ani --email ops.ani@bions.test --role TRADING_OPS --reason "First operator for the demo"`
- * (add `--role` again for more roles, and `--approval <ticket>` when you have one).
+ * (add `--role` again for more roles, `--expires 2027-06-30` for the last day the roles work, and
+ * `--approval <ticket>` when you have one).
  *
  * Creates one staff user with its roles and an audit record (developer guide D17: staff are
  * provisioned on purpose, never seeded). Use it after building a database with only the reference
@@ -13,8 +14,10 @@
  * - is stored only as a bcrypt hash and is never printed or written to the audit record.
  *
  * Safety:
- * - Runs only with BIONS_ENV=DEV or TEST and a non-production NODE_ENV. PAPER_PROD staff need an
- *   approved provisioning process, not a developer script.
+ * - With NODE_ENV=production (always so in PAPER_PROD) it runs only with `--approval`: the ticket or decision
+ *   that allows this person. It is stored with every role and in the audit record. This is also how the
+ *   first ADMIN of a new PAPER_PROD database is made; no API route gives a role.
+ * - Without `--expires` the roles never end by themselves; the script says so.
  * - Refuses an existing username (it never changes an existing user).
  * - The e-mail address is required: every staff sign-in sends a one-time code there (slice E1).
  */
@@ -25,7 +28,7 @@ import { parseArgs } from 'node:util';
 import { loadConfig } from '../src/config.js';
 import { createDatabase } from '../src/db/oracle.js';
 import { createPasswordService } from '../src/modules/identity/passwords.js';
-import { createStaffProvisioning } from '../src/modules/identity/staffProvisioning.js';
+import { createStaffProvisioning, staffGrantTerms } from '../src/modules/identity/staffProvisioning.js';
 import { auditRepository } from '../src/modules/ops/audit.repository.js';
 import { createSilentLogger } from '../src/shared/logger.js';
 import { toDbTimestamp } from '../src/shared/time.js';
@@ -67,16 +70,16 @@ async function main() {
       email: { type: 'string' },
       reason: { type: 'string' },
       approval: { type: 'string' },
+      expires: { type: 'string' },
     },
   });
   if (!values.username || !values.email || !values.role?.length || !values.reason) {
-    throw new Error('Usage: npm run staff:create -- --username <name> --email <e-mail> --role <ROLE> [--role <ROLE>] --reason "<why>" [--approval <ticket>]');
+    throw new Error('Usage: npm run staff:create -- --username <name> --email <e-mail> --role <ROLE> [--role <ROLE>] --reason "<why>" [--approval <ticket>] [--expires <YYYY-MM-DD>]');
   }
 
   const config = loadConfig(process.env);
-  if (!['DEV', 'TEST'].includes(config.bionsEnv) || config.isProduction) {
-    throw new Error('staff:create only runs with BIONS_ENV=DEV or TEST and a non-production NODE_ENV.');
-  }
+  const terms = staffGrantTerms({ isProduction: config.isProduction, approval: values.approval, expires: values.expires, now: new Date() });
+  if (!terms.expiresAt) console.warn('Warning: no --expires <YYYY-MM-DD>, so these roles never end by themselves.');
 
   const passwords = createPasswordService({ cost: config.auth.bcryptCost, minLength: config.auth.passwordMinLength });
   const password = await readPassword();
@@ -96,13 +99,13 @@ async function main() {
         passwordHash,
         roleCodes: values.role.flatMap((role) => role.split(',')),
         reason: values.reason,
-        approvalReference: values.approval ?? null,
+        ...terms,
         now: toDbTimestamp(new Date()),
         correlationId: `staff-create-${randomUUID()}`,
         operator: userInfo().username,
       }),
     );
-    console.log(`Staff user ${values.username.trim().toLowerCase()} created in ${config.db.user}: user id ${result.userId}, roles ${result.roles.join(', ')}, audit record ${result.auditEventId}.`);
+    console.log(`Staff user ${values.username.trim().toLowerCase()} created in ${config.db.user} (${config.bionsEnv}): user id ${result.userId}, roles ${result.roles.join(', ')}, audit record ${result.auditEventId}.`);
     console.log('Every staff sign-in e-mails a one-time code to that address (Mailpit in DEV: http://localhost:8025).');
   } finally {
     await db.close(0);

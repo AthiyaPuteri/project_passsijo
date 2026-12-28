@@ -37,6 +37,7 @@ import { AppError, ERROR_CODES } from './appError.js';
  *   incidents                 GET /staff/ops/incidents       TRADING_OPS, AI_OPS, SECURITY_OPS or ADMIN      query: openOnly
  *   incident                  GET /staff/ops/incidents/{id}  the same four: with its steps and switches
  *   assistantCapability       GET /staff/ai/capabilities     AI_OPS or ADMIN
+ *   legalText                 GET /staff/legal               ADMIN: the approved terms and the text that waits for approval
  *
  * Nothing is planned beyond this list in this file.
  */
@@ -63,6 +64,7 @@ export const STAFF_READ_OPERATIONS = Object.freeze([
   Object.freeze({ name: 'incidents', pattern: /^\/staff\/ops\/incidents$/, query: Object.freeze(['openOnly']) }),
   Object.freeze({ name: 'incident', pattern: /^\/staff\/ops\/incidents\/[1-9]\d{0,15}$/, query: Object.freeze([]) }),
   Object.freeze({ name: 'assistantCapability', pattern: /^\/staff\/ai\/capabilities$/, query: Object.freeze([]) }),
+  Object.freeze({ name: 'legalText', pattern: /^\/staff\/legal$/, query: Object.freeze([]) }),
 ]);
 
 const refuse = (message) => new AppError(message, { code: ERROR_CODES.INVALID_REQUEST });

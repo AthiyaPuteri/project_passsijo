@@ -1,9 +1,10 @@
 import { INCIDENT_SEVERITIES, INCIDENT_STEPS, buildIncident, buildIncidentStep, normalizeAssistant, normalizeIncident, normalizeRevokedUser, normalizeStaffUser } from '../utils/staffConsoleContract.js';
+import { buildLegalApproval, normalizeStaffLegalText } from '../utils/legalContract.js';
 import { SERVICE_ACTIONS, checkReason, isOffsetDateTime, isServiceCode, normalizeChangedControl, normalizeReplayedEvent } from '../utils/staffOpsContract.js';
 import { isValidId } from '../utils/identifiers.js';
 
 /**
- * The method and path ALLOWLIST of the Staff Ops write transport (Batch 21c). The list is closed and has NINE entries (OpenAPI Staff, backend/docs/openapi.yaml, read only):
+ * The method and path ALLOWLIST of the Staff Ops write transport (Batch 21c). The list is closed and has TEN entries (OpenAPI Staff, backend/docs/openapi.yaml, read only):
  *
  *   changeServiceControl   PUT  /staff/ops/service-controls/{serviceCode}     body { action, reason, expiresAt?, incidentId? }   200 ServiceControl     (400, 401, 403)
  *   replayOutboxEvent      POST /staff/ops/outbox/{outboxEventId}/replay      body { reason }                       200 OutboxEvent (RETRY) (400, 401, 403, 404 OUTBOX_EVENT_NOT_FOUND, 409 OUTBOX_EVENT_NOT_DEAD)
@@ -14,6 +15,7 @@ import { isValidId } from '../utils/identifiers.js';
  *   addIncidentStep        POST /staff/ops/incidents/{incidentId}/events      body { eventType, detail }            200 Incident           (400, 401, 403, 404, 409 INCIDENT_CLOSED)
  *   switchAssistant        PUT  /staff/ai/capabilities/EDUCATION              body { action, reason }               200 AiCapability       (400, 401, 403)
  *   approveAssistant       POST /staff/ai/capabilities/EDUCATION/approval     body { reason }                       200 AiCapability       (400, 401, 403, 409 EVALUATION_NOT_PASSED)
+ *   approveLegalText       POST /staff/legal/approval                         body { textSha256, reason }           201 StaffLegalText     (400, 401, 403, 409 LEGAL_TEXT_NOT_WAITING)
  *
  * NO Idempotency-Key: the contract has none for any of them, and none is invented. A write is sent ONCE and never replayed. `rejectionStatuses` are the statuses the contract documents for the operation: ONLY those are
  * read as "the server refused, nothing was done". Any other status (a 5xx, a 429, a 404 on a PUT) is an answer the contract does not promise, so the outcome is UNCERTAIN, never "failed".
@@ -184,6 +186,21 @@ export const STAFF_OPS_WRITE_OPERATIONS = Object.freeze([
       const assistant = normalizeAssistant(answer?.data);
       if (!assistant.modelApproved) throw new TypeError('The model is not approved.');
       return assistant;
+    },
+  }),
+  Object.freeze({
+    name: 'approveLegalText',
+    method: 'POST',
+    pattern: /^\/staff\/legal\/approval$/,
+    readParam: () => null,
+    validParam: () => true,
+    validBody: (body) => sameAsBuilt(body, buildLegalApproval),
+    statuses: Object.freeze([201]),
+    rejectionStatuses: Object.freeze([...REFUSED, 409]),
+    parse: (answer) => {
+      const legal = normalizeStaffLegalText(answer?.data);
+      if (legal.published === null || legal.waiting !== null) throw new TypeError('The text is not published.');
+      return legal;
     },
   }),
 ]);

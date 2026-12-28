@@ -46,7 +46,7 @@
 | 16 Worker, outbox, recovery | Done | 16 jobs with leases and fences. A test kills a real worker process and checks that the effect runs once. |
 | 17 Local setup and npm scripts | Done | All 13 required scripts exist. |
 | 18 Testing and acceptance | Partly | Every acceptance ID has a test except AI-01 to AI-03 (the assistant is not built). CI fails when an Oracle test is skipped. |
-| 19 Docker, CI/CD, deployment | Partly | Image and CI exist, with secret scans, JUnit reports and the image digest. Missing: a vulnerability scan of the image. Hosting is open (D15). |
+| 19 Docker, CI/CD, deployment | Partly | Image and CI exist, with secret scans, a scan of the image for known weak packages, JUnit reports and the image digest. Hosting is open (D15). |
 | 20 Monitoring and incidents | Done | Status page with every queue, service switches, incidents, a runbook and dead-event replay. |
 | 21 Team workflow | Done | The PR template is `.github/pull_request_template.md`. |
 | 23 Decisions to close | Done | D01–D19 are all in the decision log; the open ones are listed in section 6. |
@@ -107,7 +107,7 @@
 | 9 | 20.1 | Document, e-mail and file-scan backlogs on the staff status page. | Counts and five attention codes. |
 | 10 | 20.2 | Incident ids on service switches, and an incident runbook. | `/staff/ops/incidents`, `incidentId` on switches, and `docs/runbooks/incident.md`. |
 | 11 | 9.4, 9.6 | The price data a new order was checked against; a settlement due date per fill in the API. | `marketCheck` on the order and `settlement` on each fill. |
-| 12 | 19.2, 21.2 | Image and secret scans, Jest JUnit reports and the image digest in CI; a PR template. | **Partly.** Secret scans, JUnit reports, the digest and the PR template are in. The image is not scanned for known vulnerabilities (CI has `npm audit` for the packages only). |
+| 12 | 19.2, 21.2 | Image and secret scans, Jest JUnit reports and the image digest in CI; a PR template. | **Done** (27 December 2026). Secret scans, JUnit reports, the digest, the PR template and a scan of the image for known weak packages are in. |
 | 13 | 18.1, 18.2 | A test that stops a real worker process; a test for TRADE-06 (partial fill, then the DAY order expires). Weak tests: TRADE-05, TRADE-07, TRADE-09, TRADE-13, TRADE-14, JOB-01. | `workerKill.test.js`, TRADE-06, and stronger versions of the six weak tests. |
 
 ## 5. Doc errors (fixed in PR #25)
@@ -132,7 +132,6 @@ This list describes `f4406e0`. Each fix is in `log-doc-errors.md`.
 
 | Decision | What is open |
 | --- | --- |
-| D04 | A test for the uncertain-commit case (`OUTCOME_UNCONFIRMED`). |
 | D05 | Sign-in through an external identity provider, and account recovery. |
 | D13 | The whole AI assistant, including how it finds its sources (vector or keyword search). |
 | D14 | The generated frontend client. |

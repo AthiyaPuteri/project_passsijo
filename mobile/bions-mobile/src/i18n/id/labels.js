@@ -39,6 +39,7 @@ export const labelTexts = {
     EXPIRED: 'Kedaluwarsa',
     UNKNOWN: 'Hasil belum pasti',
   },
+  orderStatusUnrecognized: 'Status belum dikenal',
   /** Periode grafik (frame I3). */
   chartPeriods: { '1M': '1 bln', '3M': '3 bln', '6M': '6 bln', '1Y': '1 thn' },
   tradingStatus: {

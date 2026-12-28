@@ -60,10 +60,10 @@ export function EquitySummaryCard({ section }) {
                 <dl className="mt-3 flex flex-col gap-3">
                   <PortfolioMetric label={t('equity.unrealized')} value={equity.profitLoss.unrealized} tone="auto" />
                   <PortfolioMetric label={t('equity.realized')} value={equity.profitLoss.realized} />
-                  {hidden || equity.profitLoss.returnPercent === null ? null : (
+                  {hidden ? null : (
                     <div className="flex flex-col">
                       <dt className="text-label text-ink-2">{t('equity.return')}</dt>
-                      <dd className="mt-0.5 text-body tabular-nums text-ink">{formatPercent(equity.profitLoss.returnPercent)}</dd>
+                      <dd className="mt-0.5 text-body tabular-nums text-ink">{equity.profitLoss.returnPercent === null ? <span className="text-ink-2">{t('notAvailable')}</span> : formatPercent(equity.profitLoss.returnPercent)}</dd>
                     </div>
                   )}
                 </dl>

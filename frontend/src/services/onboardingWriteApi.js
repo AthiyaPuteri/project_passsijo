@@ -5,7 +5,7 @@ const TERMS = 'TERMS_ACCEPTANCE';
 
 /**
  * The onboarding write operations of Batch 18c as functions, on the onboarding write transport (onboardingWriteTransport.js) and ONE read that is given to it. Every function needs the `generation` the screen started under.
- * There is no screen in this file: the consent step calls it through a hook, and only when there is a terms text to read (see features/legal/legalContent.js).
+ * There is no screen in this file: the consent step calls it through a hook, and only when there is a terms text to read (see features/legal/useLegalText.js).
  *
  *   acceptTerms   POST /me/consents { TERMS_ACCEPTANCE, version, ACCEPT }, then a READ-BACK of GET /me/consents
  *   checkTerms    the READ-BACK alone (the "Periksa lagi" of an unclear outcome): it sends nothing

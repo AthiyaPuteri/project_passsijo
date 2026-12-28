@@ -60,7 +60,7 @@ export function AppRoutes() {
         <Route path="verify-device" element={<VerifyDeviceRoute />} />
         <Route path="forgot-password" element={<ForgotPasswordRoute />} />
         <Route path="forgot-password/staff" element={<ForgotPasswordRoute staff />} />
-        {/* linked from the registration card; the text comes from features/legal/legalContent.js (D-04) */}
+        {/* linked from the registration card; the text is the one an admin approved on the server (GET /legal, D-04) */}
         <Route path="terms" element={<LegalRoute name="terms" />} />
         <Route path="privacy" element={<LegalRoute name="privacy" />} />
 

@@ -7,8 +7,12 @@
  *
  * - The address is the one a browser would use (default http://localhost:5173, or give another one as an argument).
  *   The sign-in cookies only pass there, because the API accepts them only from an origin in CORS_ORIGINS.
- * - An https address is the gateway of infra/compose.yml, so its page, file and cookie rules are checked too.
- *   Its certificate is signed on this computer: name that authority in NODE_EXTRA_CA_CERTS (docs/integration/README.md).
+ * - An https address on this computer is the gateway of infra/compose.yml, so its page, file and cookie rules are
+ *   checked too. Its certificate is signed here: name that authority in NODE_EXTRA_CA_CERTS (docs/integration/README.md).
+ * - The AWS TEST address runs the same checks. Name its host in ACCEPTANCE_TEST_HOST as well, and forward the mailbox
+ *   of that server to this computer (MAILPIT_URL when it is not port 8025).
+ * - Nobody can open an account on the web before an ADMIN approved the terms (staff page of the service switches), so
+ *   S06 fails until then.
  * - Every run leaves two test customers (`uji.…`) in the database. The order it places is cancelled again.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
@@ -17,9 +21,11 @@ import { createServer } from 'node:http';
 const BASE = (process.argv[2] ?? 'http://localhost:5173').replace(/\/+$/, '');
 const MAILPIT = process.env.MAILPIT_URL ?? 'http://localhost:8025';
 
-// shortcut: this computer only, because it creates customers; allow the TEST host once there is one.
-if (!['localhost', '127.0.0.1'].includes(new URL(BASE).hostname)) {
-  console.error('The acceptance checks create test customers, so they only run against this computer.');
+// It creates customers, so another computer has to be named twice: as the address and as the TEST host.
+const { hostname, protocol } = new URL(BASE);
+const isLocal = ['localhost', '127.0.0.1'].includes(hostname);
+if (!isLocal && !(protocol === 'https:' && hostname === process.env.ACCEPTANCE_TEST_HOST)) {
+  console.error('The acceptance checks create test customers, so they only run against this computer, or over https against the one host in ACCEPTANCE_TEST_HOST.');
   process.exit(1);
 }
 
@@ -116,6 +122,8 @@ async function signIn(client, customer) {
 async function openAccount(client) {
   const consents = await expect(200, client, 'GET', '/me/consents');
   const terms = consents.data.find((consent) => consent.purposeCode === 'TERMS_ACCEPTANCE');
+  // The web lets nobody accept a text that cannot be read; without a token, as a visitor.
+  equal((await expect(200, newPhone(), 'GET', '/legal')).version, terms.version, 'the version of the published terms');
   await expect(201, client, 'POST', '/me/consents', { body: { purposeCode: terms.purposeCode, version: terms.version, action: 'ACCEPT' } });
   const { questionnaireVersion, questions } = await expect(200, client, 'GET', '/risk-questionnaire');
   const answers = Object.fromEntries(questions.map((question) => [question.id, question.options[1].code]));
@@ -166,11 +174,18 @@ async function main() {
       const page = await get('/app/market/1');
       equal([page.status, page.headers.get('cache-control')], [200, 'no-cache'], 'deep link');
       equal(page.headers.get('content-security-policy').includes("frame-ancestors 'none'"), true, 'content security policy');
-      const [file] = /\/assets\/[^"]+\.js/.exec(await page.text());
+      const html = await page.text();
+      const [file] = /\/assets\/[^"]+\.js/.exec(html);
       equal((await get(file)).headers.get('cache-control'), 'public, max-age=31536000, immutable', 'script file');
       const missing = await get('/assets/tidak-ada.js');
-      equal([missing.status, missing.headers.get('cache-control')], [404, null], 'missing file');
-      for (const path of ['/health/ready', '/docs', '/metrics']) equal((await get(path)).status, 404, path);
+      if (isLocal) {
+        equal([missing.status, missing.headers.get('cache-control')], [404, null], 'missing file');
+        for (const path of ['/health/ready', '/docs', '/metrics']) equal((await get(path)).status, 404, path);
+      } else {
+        // CloudFront: S3 says 403 or 404, and every other address opens the web app (infra/aws/page-rule.js).
+        equal([403, 404].includes(missing.status), true, 'missing file');
+        for (const path of ['/health/ready', '/docs', '/metrics']) equal((await (await get(path)).text()) === html, true, `${path} opens the web app`);
+      }
       const isSafe = (line) => ['HttpOnly', 'Secure', 'SameSite='].every((flag) => line.includes(`; ${flag}`));
       equal([web.cookieLines.length > 0, web.cookieLines.filter((line) => !isSafe(line)).length], [true, 0], 'cookies without a flag');
     });
@@ -189,6 +204,7 @@ async function main() {
   const cash = (client) => expect(200, client, 'GET', `/accounts/${ids.accountId}/cash?paperRunId=${ids.paperRunId}`);
   const orders = async (client) => (await expect(200, client, 'GET', `/orders?accountId=${ids.accountId}&paperRunId=${ids.paperRunId}`)).data;
   let order;
+  let orderKey;
   let intent;
   await check('S06', 'a BUY placed on the phone is the same order in the browser, with the same hold', async () => {
     const { data } = await expect(200, phone, 'GET', '/instruments?pageSize=100');
@@ -204,7 +220,14 @@ async function main() {
     equal(copies[1].body.orderId, copies[0].body.orderId, 'S07 one order for both');
     const changed = await call(phone, 'POST', '/orders', { key, body: { ...intent, quantity: intent.quantity * 2 } });
     equal([changed.status, changed.body.error.code], [409, 'IDEMPOTENCY_KEY_REUSED'], 'S07 same key, other order');
-    order = await expect(200, web, 'GET', `/orders/${copies[0].body.orderId}`);
+    // The market may accept the order between two reads; then both read it again.
+    let onPhone;
+    for (let tries = 0; tries < 3 && (!order || onPhone.version !== order.version); tries += 1) {
+      order = await expect(200, web, 'GET', `/orders/${copies[0].body.orderId}`);
+      onPhone = await expect(200, phone, 'GET', `/orders/${order.orderId}`);
+    }
+    equal(onPhone, order, 'the order on both');
+    orderKey = key;
     equal((await orders(web)).length, 1, 'orders in the browser');
     const after = await cash(web);
     equal(await cash(phone).then((view) => view.buyingPower), after.buyingPower, 'buying power on both');
@@ -230,6 +253,7 @@ async function main() {
     for (const path of [`/orders/${order.orderId}`, `/accounts/${ids.accountId}`, `/accounts/${ids.accountId}/cash?paperRunId=${ids.paperRunId}`]) {
       equal((await call(other, 'GET', path)).status, 404, `GET ${path}`);
     }
+    equal((await call(other, 'GET', `/requests/${orderKey}?operation=PLACE_ORDER`)).status, 404, 'the answer to the order');
     equal((await call(other, 'POST', `/orders/${order.orderId}/cancel`, { key: randomUUID(), body: {} })).status, 404, 'cancel');
     equal((await call(other, 'GET', '/staff/ops/status')).status, 403, 'staff address');
   });

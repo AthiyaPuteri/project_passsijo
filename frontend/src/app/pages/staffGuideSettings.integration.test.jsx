@@ -1,6 +1,8 @@
 // @vitest-environment jsdom
 import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MOCK_ONLY_SIGN_IN_PHRASE } from '../../mocks/auth/credentials.js';
 import * as mockAuth from '../../mocks/auth/index.js';
 import { server } from '../../mocks/server.js';
 import { resetAuthStoreForTests } from '../../stores/useAuthStore.js';
@@ -9,7 +11,7 @@ import { setupMockServer } from '../../test/mockServer.js';
 import { renderApp } from '../../test/routerHelpers.jsx';
 import { STAFF_USERS } from '../../test/staffFixtures.js';
 
-/** "Panduan staf" and "Pengaturan" (FigCraft "Staf · Panduan staf" / "Staf · Pengaturan"): built pages, plain and read only, open to every staff member, and they ask the server for nothing. */
+/** "Panduan staf" and "Pengaturan" (FigCraft "Staf · Panduan staf" / "Staf · Pengaturan"): built pages, plain, open to every staff member, and they ask the server for nothing. The one thing to change is the own password. */
 setupMockServer();
 let calls;
 const observe = ({ request }) => calls.push(new URL(request.url).pathname.replace('/api/v1', ''));
@@ -75,17 +77,30 @@ describe('Pengaturan', () => {
     expect(roles).toEqual(expect.arrayContaining(['Dukungan', 'Moderator']));
     expect(roles).toHaveLength(2);
     expect(within(main()).getByText('Verifikasi dua langkah')).toBeInTheDocument();
-    expect(within(main()).getByText(/Belum ada pengaturan yang bisa diubah/)).toBeInTheDocument();
+    expect(within(main()).getByText('Bahasa dipilih di bagian atas halaman')).toBeInTheDocument();
   });
 
-  it('is read only: no field or switch, no button but the one that shows the masked user name, and no request to the staff API', async () => {
+  it('changes nothing but the password: no field or switch, two buttons (the masked user name and "Ganti sandi"), and no request to the staff API', async () => {
     open('/staff/pengaturan', 'staf_semua_peran');
     await screen.findByRole('heading', { level: 1, name: 'Pengaturan' }, FIRST);
-    expect(within(main()).getAllByRole('button').map((button) => button.getAttribute('aria-pressed'))).toEqual(['false']); // "Tampilkan" of the masked user name
+    expect(within(main()).getAllByRole('button').map((button) => button.getAttribute('aria-pressed'))).toEqual(['false', null]); // "Tampilkan" of the masked user name, "Ganti sandi"
+    expect(within(main()).getByRole('button', { name: 'Ganti sandi' })).toBeInTheDocument();
     expect(within(main()).queryAllByRole('textbox')).toHaveLength(0);
     expect(within(main()).queryAllByRole('switch')).toHaveLength(0);
     expect(within(main()).queryAllByRole('checkbox')).toHaveLength(0);
     expect(calls.filter((path) => path.startsWith('/staff'))).toEqual([]);
+  });
+
+  it('a staff member changes their own password with the same form as a customer', async () => {
+    const user = userEvent.setup();
+    open('/staff/pengaturan', 'staf_multi_sari');
+    await user.click(await screen.findByRole('button', { name: 'Ganti sandi' }, FIRST));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Ganti sandi' }));
+    await user.type(dialog.getByLabelText(/^Sandi sekarang/), MOCK_ONLY_SIGN_IN_PHRASE);
+    await user.type(dialog.getByLabelText(/^Sandi baru/), 'Sandi-baru-uji-34');
+    await user.click(dialog.getByRole('button', { name: 'Ganti sandi' }));
+    expect(await screen.findByText('Sandi sudah diganti. Perangkat lain harus masuk lagi.')).toBeInTheDocument();
+    expect(calls.filter((path) => path === '/auth/password')).toHaveLength(1);
   });
 
   it('is reachable from the sidebar footer, and the guide too', async () => {

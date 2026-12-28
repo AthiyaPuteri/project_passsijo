@@ -1,10 +1,9 @@
 import { useCallback, useMemo } from 'react';
 import { useReadResource } from '../../hooks/useReadResource.js';
 import { useLanguage } from '../../i18n/index.js';
-import { getSettingsApi } from '../../services/readTransport.js';
+import { getLegalApi, getSettingsApi } from '../../services/readTransport.js';
 import { useAuthStore } from '../../stores/useAuthStore.js';
 import { describeSectionError } from '../dashboard/dashboardModel.js';
-import { getConsentText } from '../legal/legalContent.js';
 import { describeAccount, describeConsents, summarizeChannels } from './settingsModel.js';
 import { useSettingChanges } from './useSettingChanges.js';
 
@@ -27,7 +26,16 @@ function useSettingsRead(key, load, build) {
 
 const buildAccount = describeAccount;
 const buildPreferences = (preferences, language) => ({ channels: summarizeChannels(preferences, language), offered: preferences.length > 0 });
-const buildConsents = (consents, language) => ({ rows: describeConsents(consents, getConsentText, language) });
+/** What an optional consent allows, in the approved text of ITS version; without one it can only be withdrawn: nobody agrees to a text they could not read. */
+const buildConsents = ({ consents, legal }, language) => ({ rows: describeConsents(consents, (consent) => {
+  const text = legal?.consents[consent.purposeCode];
+  return text?.version === consent.version ? text[language] : null;
+}, language) });
+/** A text that can not be read is no reason to hide the consents. */
+const loadConsents = async ({ signal }) => {
+  const [consents, legal] = await Promise.all([getSettingsApi().listConsents({ signal }), getLegalApi().getLegalText({ signal }).catch(() => null)]);
+  return { consents, legal };
+};
 
 /** The account of the Profil tab: GET /me, read-only (K3). Not the Community profile. */
 export function useAccountProfile() {
@@ -39,7 +47,7 @@ export function useAccountProfile() {
 export function useNotificationSettings() {
   const api = getSettingsApi();
   const preferences = useSettingsRead('settings:preferences', ({ signal }) => api.listNotificationPreferences({ signal }), buildPreferences);
-  const consents = useSettingsRead('settings:consents', ({ signal }) => api.listConsents({ signal }), buildConsents);
+  const consents = useSettingsRead('settings:consents', loadConsents, buildConsents);
   const readPreferences = preferences.retry;
   const readConsents = consents.retry;
   const refresh = useCallback(() => Promise.all([readPreferences(), readConsents()]), [readPreferences, readConsents]);

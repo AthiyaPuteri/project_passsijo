@@ -3,7 +3,9 @@ import { createPasswordService } from '../../src/modules/identity/passwords.js';
 import { createTokenService } from '../../src/modules/identity/tokens.js';
 import { readCookie } from '../../src/modules/identity/refreshCookie.js';
 import { createFixedClock } from '../../src/shared/clock.js';
-import { redact } from '../../src/shared/logger.js';
+import { staffGrantTerms } from '../../src/modules/identity/staffProvisioning.js';
+import { createLogger, redact } from '../../src/shared/logger.js';
+import { errorHandler } from '../../src/middleware/errorHandler.js';
 
 describe('password service', () => {
   const passwords = createPasswordService({ cost: 4, minLength: 15 });
@@ -96,5 +98,52 @@ describe('helpers', () => {
       nested: { refreshToken: '[REDACTED]', ok: 1 },
       list: [{ Authorization: '[REDACTED]' }],
     });
+    const secrets = { currentPassword: 1, newPassword: 1, deviceKey: 1, challengeId: 1, signInCode: 1, email: 1, idempotencyKey: 1 };
+    expect(new Set(Object.values(redact(secrets)))).toEqual(new Set(['[REDACTED]']));
+    expect(redact({ code: 'INVALID_CREDENTIALS' })).toEqual({ code: 'INVALID_CREDENTIALS' });
+  });
+});
+
+describe('errors in the log', () => {
+  /** What the log holds after this error reached the client. */
+  function logged(error) {
+    const lines = [];
+    const res = { headersSent: false, setHeader() {}, status() { return this; }, json() { return this; } };
+    errorHandler(createLogger({ write: (line) => lines.push(line) }))(error, { id: 'req-1' }, res, () => {});
+    return lines.join('\n');
+  }
+
+  test('an Oracle error keeps its number, the constraint and the stack, never the values of the row', () => {
+    const message = "ORA-00001: unique constraint (BIONS.UQ_BNS_APP_USERS_USERNAME) violated on table BIONS.BNS_APP_USERS columns (USERNAME)\nORA-03301: (ORA-00001 details) row with column values (USERNAME:'sim.budi') already exists\nHelp: https://docs.oracle.com/error-help/db/ora-00001/";
+    const text = logged(Object.assign(new Error(message), { errorNum: 1, code: 'ORA-00001' }));
+    expect(text).not.toContain('sim.budi');
+    const line = JSON.parse(text);
+    expect(line).toMatchObject({ event: 'request_failed', errorCode: 'ORA-00001', errorMessage: 'ORA-00001 UQ_BNS_APP_USERS_USERNAME' });
+    expect(line.stack).toMatch(/^ORA-00001 UQ_BNS_APP_USERS_USERNAME\n\s+at /);
+  });
+
+  test('an uncertain commit says why', () => {
+    const uncertain = Object.assign(new Error('Commit outcome requires reconciliation', { cause: Object.assign(new Error('NJS-500: connection closed'), { code: 'NJS-500' }) }), { code: 'OUTCOME_UNCONFIRMED' });
+    expect(JSON.parse(logged(uncertain))).toMatchObject({ code: 'OUTCOME_UNCONFIRMED', causeCode: 'NJS-500', errorMessage: 'Commit outcome requires reconciliation' });
+  });
+});
+
+describe('staff:create terms', () => {
+  const now = new Date('2027-06-30T10:00:00.000Z');
+
+  test('production needs an approval; DEV does not', () => {
+    for (const approval of [undefined, '', '  ']) {
+      expect(() => staffGrantTerms({ isProduction: true, approval, now })).toThrow(/--approval/);
+    }
+    expect(staffGrantTerms({ isProduction: true, approval: ' OPS-12 ', now })).toEqual({ approvalReference: 'OPS-12', expiresAt: null });
+    expect(staffGrantTerms({ isProduction: false, now })).toEqual({ approvalReference: null, expiresAt: null });
+    expect(() => staffGrantTerms({ isProduction: true, approval: 'x'.repeat(121), now })).toThrow(/120/);
+  });
+
+  test('--expires is the last day the roles work, in Jakarta', () => {
+    const terms = (expires) => staffGrantTerms({ isProduction: false, expires, now });
+    expect(terms('2027-06-30').expiresAt).toBe('2027-06-30T17:00:00.000Z'); // today still counts
+    expect(() => terms('2027-06-29')).toThrow(/past/);
+    for (const wrong of ['2027-02-30', '30-06-2027', '']) expect(() => terms(wrong)).toThrow(/as a date/);
   });
 });

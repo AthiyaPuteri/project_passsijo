@@ -3,7 +3,7 @@
  * Memakai `jest.spyOn`, jadi `jest.restoreAllMocks()` mengembalikan `fetch` yang asli.
  *
  * @param {{ reads: Record<string, any>, writes?: Array<{ status: number, body: any } | Error> }} answers
- *   `reads` berkunci akhir path tanpa query, mis. "/cash". `writes`: Error berarti sambungan putus.
+ *   `reads` berkunci akhir path tanpa query, mis. "/cash"; isi dengan `error` dijawab 404. `writes`: Error berarti sambungan putus.
  * @returns {{ sent: Array<{ path: string, key: string, body: any }> }} Permintaan POST yang benar-benar keluar.
  */
 export function fakeServer({ reads, writes = [] }) {
@@ -24,7 +24,7 @@ export function fakeServer({ reads, writes = [] }) {
       return reply(answer.status, answer.body);
     }
     const found = Object.keys(reads).find((end) => path.endsWith(end));
-    if (found) return reply(200, reads[found]);
+    if (found) return reply(reads[found]?.error ? 404 : 200, reads[found]);
     return reply(404, { error: { code: 'REQUEST_NOT_FOUND', message: path } });
   });
   return { sent };

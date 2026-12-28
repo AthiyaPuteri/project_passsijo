@@ -28,12 +28,12 @@ export const ORDER_STATUS = {
 };
 
 /**
+ * Status baru dari server yang belum dikenal app tampil sebagai belum pasti, bukan seperti order yang dibatalkan.
  * @param {string} status
  * @returns {{ label: string, tone: string, icon: string }}
  */
 export function orderStatusInfo(status) {
-  const info = ORDER_STATUS[status] ?? { tone: 'neutral', icon: 'minus-circle' };
-  return { ...info, label: texts.orderStatus[status] ?? status };
+  return { ...(ORDER_STATUS[status] ?? ORDER_STATUS.UNKNOWN), label: texts.orderStatus[status] ?? texts.orderStatusUnrecognized };
 }
 
 /**

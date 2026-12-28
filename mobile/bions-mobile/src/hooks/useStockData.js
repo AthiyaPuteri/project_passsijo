@@ -1,5 +1,6 @@
 import * as accountService from '../services/accountService';
 import * as instrumentService from '../services/instrumentService';
+import { followRun } from '../store/useAccountStore';
 import { jakartaDate, periodRange } from '../utils/market';
 import { useRequest } from './useRequest';
 
@@ -57,6 +58,7 @@ export function usePosition(accountId, instrumentId, reloadKey) {
         accountService.getPositions(accountId, signal),
         accountService.getPerformance(accountId, signal),
       ]);
+      followRun(performance);
       const position = positions.find((item) => item.instrumentId === instrumentId);
       if (!position || position.totalQuantity <= 0) return null;
       const holding = (performance.holdings ?? []).find((item) => item.instrumentId === instrumentId) ?? null;

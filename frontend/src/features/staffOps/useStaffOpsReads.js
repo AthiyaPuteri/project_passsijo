@@ -37,3 +37,5 @@ export const useIncidents = ({ enabled, openOnly }) => useOpsRead('incidents', (
 export const useIncident = (incidentId) => useOpsRead('incident', ({ signal }) => getStaffOpsApi().getIncident({ incidentId, signal }), { enabled: true, extraKey: `:${incidentId}` });
 /** The learning assistant: on or off, and its model (GET /staff/ai/capabilities). */
 export const useAssistant = ({ enabled }) => useOpsRead('assistant', ({ signal }) => getStaffOpsApi().getAssistant({ signal }), { enabled });
+/** The approved terms and the text that waits (GET /staff/legal). */
+export const useStaffLegalText = ({ enabled }) => useOpsRead('legal', ({ signal }) => getStaffOpsApi().getLegalText({ signal }), { enabled });

@@ -25,9 +25,10 @@ const MOD = 'MODERATOR';
 const RES = 'RESEARCH_PUBLISHER';
 const ALL_GRANTS = [SUP, MOD, RES, T, AI, S, A];
 
-/** The 32 Staff operations (OpenAPI Staff tags, backend route files) and the grants that open each one. */
+/** The 34 Staff operations (OpenAPI Staff tags, backend route files) and the grants that open each one. */
 const OPERATIONS = [
   ['GET', '/staff/ops/status', [T, S, A]], ['GET', '/staff/ops/service-controls', [T, AI, S, A]], ['PUT', '/staff/ops/service-controls/AI', [T, AI, S, A]], ['GET', '/staff/ops/outbox/dead', [T, S, A]], ['POST', '/staff/ops/outbox/1/replay', [T, A]],
+  ['GET', '/staff/legal', [A]], ['POST', '/staff/legal/approval', [A]],
   ['GET', '/staff/support/cases', [SUP, A]], ['GET', '/staff/support/cases/901', [SUP, A]], ['POST', '/staff/support/cases/901/assign', [SUP, A]], ['POST', '/staff/support/cases/901/messages', [SUP, A]], ['POST', '/staff/support/cases/901/resolve', [SUP, A]],
   ['GET', '/staff/moderation/queue', [MOD]], ['GET', '/staff/moderation/revisions/202001', [MOD]], ['GET', '/staff/moderation/revisions/212001/attachments/5001', [MOD]], ['POST', '/staff/moderation/revisions/202001/actions', [MOD]],
   ['GET', '/staff/moderation/users/102/restrictions', [MOD]], ['POST', '/staff/moderation/users/102/restrictions', [MOD]], ['POST', '/staff/moderation/restrictions/1/revoke', [MOD]],
@@ -80,11 +81,11 @@ describe('the matrix is the BACKEND\'s: its own route files say which grants ope
     expect(source('ops/serviceControls.service.js')).toMatch(/SWITCH_ROLES = \[\.\.\.new Set\(SERVICE_CODES\.flatMap\(switchRoles\)\)\]/);
   });
 
-  it.skipIf(!has)('the backend has exactly the 32 Staff routes of the table above and the 3 without a screen (method and path, parameters ignored), no more and no fewer', () => {
-    const files = ['ops/opsStatus.routes.js', 'ops/outboxOps.routes.js', 'ops/serviceControls.routes.js', 'support/support.routes.js', 'moderation/moderation.routes.js', 'research/research.routes.js', 'education/education.routes.js'];
+  it.skipIf(!has)('the backend has exactly the 34 Staff routes of the table above and the 3 without a screen (method and path, parameters ignored), no more and no fewer', () => {
+    const files = ['ops/opsStatus.routes.js', 'ops/outboxOps.routes.js', 'ops/serviceControls.routes.js', 'support/support.routes.js', 'moderation/moderation.routes.js', 'research/research.routes.js', 'education/education.routes.js', 'consent/legalText.routes.js'];
     const shape = (path) => path.split('/').map((part) => (part.startsWith(':') || /^\d+$/.test(part) || part === 'AI' ? '{}' : part)).join('/');
     const backend = files.flatMap((file) => [...source(file).matchAll(/router\.(get|post|put|patch|delete)\(\s*'(\/staff\/[^']+)'/g)].map((match) => `${match[1].toUpperCase()} ${shape(match[2])}`)).sort();
-    expect(backend).toHaveLength(35);
+    expect(backend).toHaveLength(37);
     expect([...OPERATIONS.map(([method, path]) => `${method} ${shape(path)}`), ...API_ONLY].sort()).toEqual(backend);
   });
 });

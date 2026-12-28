@@ -33,17 +33,19 @@ export function createOrderLifecycleJobs({
 }) {
   const repos = { accountsRepository, executionRepository, positionsRepository };
 
-  /** Runs `work` for each order in its own transaction; one failure does not stop the others. */
+  /** Runs `work` for each order in its own transaction; one failure does not stop the others. Returns how many were done and how many failed. */
   async function forEachOrder(jobName, orders, work) {
     let done = 0;
+    let failed = 0;
     for (const ref of orders) {
       try {
         if (await db.withTransaction((connection) => work(connection, ref))) done += 1;
       } catch (error) {
+        failed += 1;
         logger.error({ event: 'order_job_failed', job: jobName, orderId: ref.orderId, code: error.code ?? error.message });
       }
     }
-    return done;
+    return { done, failed };
   }
 
   /** Moves the order to `status`, writes its event and an outbox event. Returns false if it changed meanwhile. */
@@ -80,7 +82,7 @@ export function createOrderLifecycleJobs({
       const queued = await db.withConnection((connection) =>
         executionRepository.listOrders(connection, { statuses: ['QUEUED'], sessionId: day.session.sessionId, limit: batchSize, onlyAccountId }),
       );
-      const activated = await forEachOrder('activate_queued', queued, async (connection, ref) => {
+      const { done: activated, failed } = await forEachOrder('activate_queued', queued, async (connection, ref) => {
         const { order } = await lockOrderWithRun(connection, repos, ref);
         if (order?.status !== 'QUEUED') return false;
 
@@ -114,7 +116,7 @@ export function createOrderLifecycleJobs({
         }
         return transition(connection, { order, ref, status: 'PENDING_ACK', eventType: 'DISPATCHED', eventKey: 'dispatched', nowText });
       });
-      return { activated };
+      return { activated, failed };
     },
 
     async acknowledge() {
@@ -125,20 +127,20 @@ export function createOrderLifecycleJobs({
       const pending = await db.withConnection((connection) =>
         executionRepository.listOrders(connection, { statuses: ['PENDING_ACK'], sessionId: day.session.sessionId, limit: batchSize, onlyAccountId }),
       );
-      const acknowledged = await forEachOrder('acknowledge', pending, async (connection, ref) => {
+      const { done: acknowledged, failed } = await forEachOrder('acknowledge', pending, async (connection, ref) => {
         // No money changes here, so only the order itself is locked.
         const order = await executionRepository.lockOrder(connection, ref.orderId);
         if (order?.status !== 'PENDING_ACK') return false;
         return transition(connection, { order, ref, status: 'WORKING', eventType: 'ACK', eventKey: 'ack', nowText });
       });
-      return { acknowledged };
+      return { acknowledged, failed };
     },
 
     async expire() {
       const now = clock.now();
       const nowText = toDbTimestamp(now);
       const due = await db.withConnection((connection) => executionRepository.listExpiredOrders(connection, { now: nowText, limit: batchSize, onlyAccountId }));
-      const expired = await forEachOrder('expire', due, async (connection, ref) => {
+      const { done: expired, failed } = await forEachOrder('expire', due, async (connection, ref) => {
         const { order } = await lockOrderWithRun(connection, repos, ref);
         const open = ['QUEUED', 'PENDING_ACK', 'WORKING', 'PARTIALLY_FILLED'].includes(order?.status);
         if (!open || new Date(order.expiresAt) > now) return false;
@@ -158,14 +160,14 @@ export function createOrderLifecycleJobs({
         if (ok) await tradingRepository.releaseReservation(connection, order.orderId);
         return ok;
       });
-      return { expired };
+      return { expired, failed };
     },
 
     async reconcileUnknown() {
       const now = clock.now();
       const nowText = toDbTimestamp(now);
       const unknown = await db.withConnection((connection) => executionRepository.listOrders(connection, { statuses: ['UNKNOWN'], limit: batchSize, onlyAccountId }));
-      const reconciled = await forEachOrder('reconcile_unknown', unknown, async (connection, ref) => {
+      const { done: reconciled, failed } = await forEachOrder('reconcile_unknown', unknown, async (connection, ref) => {
         const { order } = await lockOrderWithRun(connection, repos, ref);
         if (order?.status !== 'UNKNOWN') return false;
         const { status, terminalReasonCode } = reconciledStatus({
@@ -188,7 +190,7 @@ export function createOrderLifecycleJobs({
         if (ok && ['FILLED', 'EXPIRED', 'REJECTED'].includes(status)) await tradingRepository.releaseReservation(connection, order.orderId);
         return ok;
       });
-      return { reconciled };
+      return { reconciled, failed };
     },
   };
 }

@@ -93,8 +93,8 @@ describe('Batch 19b/19c: the customer Support feature', () => {
     expect(read('src/features/support/SupportReplyForm.jsx')).not.toMatch(/type="file"|tutup|buka kembali|prioritas|hapus/i);
   });
 
-  it('the existing write allowlists were NOT widened: the twelve operations of the account, the three of onboarding, one of registration; the order and community policies do not mention Support', () => {
-    expect([...read('src/services/accountWritePolicy.js').matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
+  it('the existing write allowlists were NOT widened: the thirteen operations of the account, the three of onboarding, one of registration; the order and community policies do not mention Support', () => {
+    expect([...read('src/services/accountWritePolicy.js').matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'changePassword', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
     expect([...read('src/services/onboardingWritePolicy.js').matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['recordConsent', 'submitApplication', 'submitRiskAssessment']);
     for (const file of ['src/services/accountWritePolicy.js', 'src/services/onboardingWritePolicy.js', 'src/services/orderWritePolicy.js', 'src/services/communityWritePolicy.js', 'src/services/registrationWritePolicy.js']) expect(read(file), file).not.toMatch(/\/support/);
   });

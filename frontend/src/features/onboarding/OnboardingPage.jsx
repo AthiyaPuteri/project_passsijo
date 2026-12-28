@@ -7,7 +7,7 @@ import { ConsentStep } from './ConsentStep.jsx';
 import { OnboardingStepper } from './OnboardingStepper.jsx';
 import { RiskStep } from './RiskStep.jsx';
 import { describeEligibility } from './applicationModel.js';
-import { describeSteps, describeTerms } from './onboardingModel.js';
+import { describeReadError, describeSteps, describeTerms } from './onboardingModel.js';
 
 /**
  * "Siapkan akun simulasi" (page; prototype s9-s13): the steps on the left, the current step on the right. Every state of the server-derived onboarding (onboardingModel.js) has its own text and its own step: loading, a failed read (never "no account"), no terms
@@ -17,14 +17,15 @@ import { describeSteps, describeTerms } from './onboardingModel.js';
  * @param {object} props
  * @param {ReturnType<typeof import('./useOnboardingState.js').useOnboardingState>} props.onboarding
  * @param {{ title: string, text: string } | null} props.content the terms text or null
+ * @param {ReturnType<typeof import('../legal/useLegalText.js').useLegalText>} [props.legal] the read behind `content`: while it runs or after it failed there is no statement about the text
  * @param {object} props.consent @param {object} props.risk @param {object} props.application the results of useConsentAcceptance, useRiskAssessment and useApplicationSubmission
  * @param {{ status: string, cash: object | null, refresh: () => void }} props.cash the cash of the confirmed account (useActivationCash)
  * @param {() => void} props.onOpenDashboard
  */
-export function OnboardingPage({ onboarding, content, consent, risk, application, cash, onOpenDashboard }) {
+export function OnboardingPage({ onboarding, content, legal = null, consent, risk, application, cash, onOpenDashboard }) {
   const activated = application.status === 'confirmed' && application.outcome?.account != null;
   const { state } = onboarding;
-  const waiting = ['accountLoading', 'consentLoading', 'riskLoading', 'existingAccount'].includes(state) || (state === 'readyForRiskAssessment' && risk.questionnaireStatus === 'loading');
+  const waiting = ['accountLoading', 'consentLoading', 'riskLoading', 'existingAccount'].includes(state) || (state === 'readyForRiskAssessment' && risk.questionnaireStatus === 'loading') || legal?.status === 'loading';
   const t = useT(ONBOARDING_MESSAGES);
   const language = useLanguage();
   const afterTerms = ['riskLoading', 'riskError', 'readyForRiskAssessment', 'readyForApplication', 'applicationPending', 'accountPending', 'existingAccount'].includes(state);
@@ -38,14 +39,14 @@ export function OnboardingPage({ onboarding, content, consent, risk, application
       <div className="flex min-w-0 flex-col gap-4">
         {afterTerms && consent.notice && !activated ? <InlineNotice tone={consent.notice.tone} onDismiss={consent.dismissNotice}>{consent.notice.text}</InlineNotice> : null}
         <Reveal status={waiting && !activated ? 'loading' : 'ready'}>
-          {renderStep({ onboarding, content, consent, risk, application, cash, activated, onOpenDashboard, t, language })}
+          {renderStep({ onboarding, content, legal, consent, risk, application, cash, activated, onOpenDashboard, t, language })}
         </Reveal>
       </div>
     </div>
   );
 }
 
-function renderStep({ onboarding, content, consent, risk, application, cash, activated, onOpenDashboard, t, language }) {
+function renderStep({ onboarding, content, legal, consent, risk, application, cash, activated, onOpenDashboard, t, language }) {
   const { state } = onboarding;
   if (activated) {
     return <ActivationStep mode="activated" application={application.outcome.application} account={application.outcome.account} cash={cash} notice={null} onRecheck={application.recheck} onOpenDashboard={onOpenDashboard} />;
@@ -114,6 +115,10 @@ function renderStep({ onboarding, content, consent, risk, application, cash, act
   }
   if (state === 'applicationPending') return <ActivationStep mode="pending" application={onboarding.application} account={null} cash={cash} notice={application.notice} onRecheck={application.recheck} onOpenDashboard={onOpenDashboard} />;
   if (state === 'accountPending') return <ActivationStep mode="accountPending" application={onboarding.application} account={null} cash={cash} notice={application.notice} onRecheck={application.recheck} onOpenDashboard={onOpenDashboard} />;
+  if (legal?.status === 'loading') return <LoadingState label={t('page.loadingAccount')} shape="text" rows={4} />;
+  if (legal?.status === 'error') {
+    return <ErrorState title={t('page.error')} message={describeReadError(legal.error, language)} requestId={legal.error?.requestId ?? null} onRetry={legal.refresh} retrying={legal.retrying} />;
+  }
   return (
     <ConsentStep
       terms={describeTerms(onboarding.terms, language)}

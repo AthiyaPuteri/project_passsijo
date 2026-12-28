@@ -1,5 +1,5 @@
 /**
- * Protects cookie-based routes (/auth/refresh and /auth/logout) against cross-site requests.
+ * Protects cookie-based routes (/auth/refresh, /auth/logout and /auth/password) against cross-site requests.
  *
  * Browsers send the refresh-token cookie automatically. If a request carries an `Origin` header,
  * it must be one of CORS_ORIGINS. Together with the SameSite=Strict cookie this stops another

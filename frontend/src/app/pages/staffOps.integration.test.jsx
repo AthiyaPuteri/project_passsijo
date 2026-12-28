@@ -69,7 +69,7 @@ describe('Kontrol simulasi: the six switches, as the server reports them', () =>
     expect(within(community).getByText('Mati')).toBeInTheDocument();
     expect(within(community).getByText(/Dimatikan sejak .*Berakhir otomatis/)).toBeInTheDocument();
     expect(within(community).getByText(/Alasan terakhir: Gelombang spam/)).toBeInTheDocument();
-    expect(calls.filter((call) => call.path.startsWith('/staff')).map((call) => `${call.method} ${call.path}`)).toEqual(['GET /staff/ai/capabilities', 'GET /staff/ops/service-controls']);
+    expect(calls.filter((call) => call.path.startsWith('/staff')).map((call) => `${call.method} ${call.path}`)).toEqual(['GET /staff/ai/capabilities', 'GET /staff/legal', 'GET /staff/ops/service-controls']);
   });
 
   it.each([

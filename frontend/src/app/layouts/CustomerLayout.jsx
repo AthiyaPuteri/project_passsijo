@@ -1,6 +1,6 @@
 import { useId, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet } from 'react-router';
-import { Button, Icon, MockDataBadge, ModeSwitch, StatusBadge } from '../../components/index.js';
+import { Button, Icon, MockDataBadge, ModeSwitch, SimulationNote } from '../../components/index.js';
 import { getConfig } from '../../config.js';
 import { AssistantChat } from '../../features/education/AssistantChat.jsx';
 import { PantauanContext } from '../../features/market/pantauanContext.js';
@@ -35,7 +35,7 @@ const FRAME = 'mx-auto w-full max-w-[1440px] px-4 md:px-6 xl:px-20';
  * strip (Batch 10d: ONE read of the customer's watchlists, drawn by PantauanStrip, and shared with Pasar and Detail saham through PantauanContext), the page, and the disclaimer.
  * The layout is only ever rendered for a signed-in customer (the route guard), so the read starts and stops with that session.
  *
- * The simulation strip (SimulationBanner) is not drawn (2026-12-22, at the owner's request); the header still says "Simulasi": the ModeSwitch from 1280px, a small badge under the logo below that.
+ * "Simulasi — menggunakan uang virtual" is a small line under the logo of every page (SimulationNote, 2026-12-28); there is no coloured strip (2026-12-22, at the owner's request).
  * MockDataBadge (where the data comes from) appears only while the mock API is in use.
  * The learning assistant (AssistantChat) is drawn only in a build that switches it on: its round button from 1280px, where the margin has room for it, and an entry of the menu below that. A page opens it with the function in the Outlet's context, which is undefined when there is no assistant.
  */
@@ -60,12 +60,12 @@ export function CustomerLayout() {
       </a>
       <header ref={boxRef} onBlur={onBlur} className="relative bg-panel">
         <div className={`${FRAME} flex flex-wrap items-center gap-x-4 gap-y-2 py-3 xl:flex-nowrap`}>
-          {/* the badge sits under the logo (a phone has no room beside it) and the negative margin keeps the header at 4.25rem */}
-          <div className="flex shrink-0 flex-col items-start max-xl:-my-1.5">
+          {/* the negative margins keep the header at 4.25rem; on a phone the note gets its own line (5rem), so the buttons stay next to the logo; at xl it takes two, so the menu keeps its room */}
+          <div className="contents sm:-my-1.5 sm:flex sm:shrink-0 sm:flex-col sm:items-start">
             <Link to="/app" aria-label={t('home')} className="focus-ring inline-flex min-h-11 items-center rounded-sm">
               <BrandLogo />
             </Link>
-            <StatusBadge tone="simulasi" className="-mt-1.5 !min-h-0 !py-0 xl:hidden">{t('simulation')}</StatusBadge>
+            <SimulationNote className="order-last -mt-3 basis-full sm:order-none sm:-mt-1.5 sm:basis-auto xl:max-w-44 xl:leading-tight 2xl:max-w-none 2xl:leading-normal" />
           </div>
 
           <div className="ml-auto flex items-center gap-3 xl:order-3 xl:ml-0">
@@ -77,10 +77,10 @@ export function CustomerLayout() {
             </Button>
           </div>
 
-          {/* z-20: over the page, under the panels of the bell and the avatar (z-30). 4.25rem is the height of the header. */}
-          <div id={panelId} className={`${menuOpen ? 'mo-pop flex' : 'hidden'} absolute inset-x-0 top-full z-20 max-h-[calc(100dvh-4.25rem)] min-w-0 flex-col gap-4 overflow-y-auto border-t border-line bg-panel px-4 pb-4 pt-3 shadow-overlay md:px-6 xl:static xl:z-auto xl:order-2 xl:flex xl:max-h-none xl:flex-1 xl:flex-row xl:items-center xl:justify-between xl:overflow-visible xl:border-0 xl:bg-transparent xl:p-0 xl:pl-6 xl:shadow-none`}>
+          {/* z-20: over the page, under the panels of the bell and the avatar (z-30). 5rem is the height of the header on a phone. */}
+          <div id={panelId} className={`${menuOpen ? 'mo-pop flex' : 'hidden'} absolute inset-x-0 top-full z-20 max-h-[calc(100dvh-5rem)] min-w-0 flex-col gap-4 overflow-y-auto border-t border-line bg-panel px-4 pb-4 pt-3 shadow-overlay md:px-6 xl:static xl:z-auto xl:order-2 xl:flex xl:max-h-none xl:flex-1 xl:flex-row xl:items-center xl:justify-between xl:overflow-visible xl:border-0 xl:bg-transparent xl:p-0 xl:pl-3 xl:shadow-none 2xl:pl-6`}>
             <nav aria-label={t('mainNav')}>
-              <ul className="flex flex-col gap-1 xl:flex-row xl:gap-6">
+              <ul className="flex flex-col gap-1 xl:flex-row xl:gap-5 2xl:gap-6">
                 {CUSTOMER_NAV.map((item) => (
                   <li key={item.to}>
                     <NavLink

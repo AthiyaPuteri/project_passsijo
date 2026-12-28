@@ -3,7 +3,7 @@ import { isValidId } from '../utils/identifiers.js';
 import { isOutboxEventId, isServiceCode } from '../utils/staffOpsContract.js';
 
 /**
- * The nine Staff Ops writes as functions, on the Staff Ops write transport (staffOpsWriteTransport.js). Every function needs the `generation` the screen started under. Nothing is sent twice by this file, it does not touch the
+ * The ten Staff Ops writes as functions, on the Staff Ops write transport (staffOpsWriteTransport.js). Every function needs the `generation` the screen started under. Nothing is sent twice by this file, it does not touch the
  * authentication state, it reads nothing and it never decides that a write that was not answered "did not happen": the screen reads the queue or the switches again (a read that sends nothing) and says it can not be sure.
  *
  *   changeServiceControl   PUT  /staff/ops/service-controls/{serviceCode}   -> the switch the server now holds
@@ -15,6 +15,7 @@ import { isOutboxEventId, isServiceCode } from '../utils/staffOpsContract.js';
  *   addIncidentStep        POST /staff/ops/incidents/{incidentId}/events    -> the incident with the step
  *   switchAssistant        PUT  /staff/ai/capabilities/EDUCATION            -> the learning assistant
  *   approveAssistant       POST /staff/ai/capabilities/EDUCATION/approval   -> the learning assistant
+ *   approveLegalText       POST /staff/legal/approval                       -> the terms customers see from now on
  *
  * @param {{ request: Function }} writeTransport
  */
@@ -68,5 +69,8 @@ export function createStaffOpsWriteApi({ writeTransport } = {}) {
 
     /** @param {{ reason: string, generation: number }} input */
     approveAssistant: async ({ reason, ...options } = {}) => write('POST', '/staff/ai/capabilities/EDUCATION/approval', { reason }, options),
+
+    /** @param {{ textSha256: string, reason: string, generation: number }} input `textSha256` names the text the admin read */
+    approveLegalText: async ({ textSha256, reason, ...options } = {}) => write('POST', '/staff/legal/approval', { textSha256, reason }, options),
   });
 }

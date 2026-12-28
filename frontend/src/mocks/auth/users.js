@@ -42,7 +42,7 @@ export const MOCK_USERS = deepFreeze([
  * The users made by POST /auth/register during this page's life (memory only; resetAuthMock forgets them). They are CUSTOMERs on a NEW device, their
  * e-mail is not verified, and they sign in like the fixture users: the password check, the 202 code, the session and GET /me all find them here.
  * The fixture list above is never changed. The synthetic password each one chose is kept as a one-way fingerprint of the MOCK (not of the app),
- * only so the mock can tell a right password from a wrong one; it is never returned and the app never sees it.
+ * only so the mock can tell a right password from a wrong one; it is never returned and the app never sees it. A fixture user gets one too once they change their password.
  */
 const registered = [];
 const fingerprints = new Map(); // userId -> fingerprint of the chosen password
@@ -75,13 +75,16 @@ export function createRegisteredUser({ username, email, password }) {
   const userId = Math.max(...[...MOCK_USERS, ...registered].map((candidate) => candidate.userId)) + 1; // the ids of the staff of staffUsers.js (901 and up) are not counted: a customer who registers keeps the next number
   const user = deepFreeze(person({ userId, username, role: 'CUSTOMER', email, emailVerified: false, device: 'NEW', registered: true }));
   registered.push(user);
-  fingerprints.set(userId, fingerprint(password));
+  setOwnPassword(userId, password);
   return user;
 }
 
-/** True for a user made by registering. The sign-in handler uses it to choose how the password is checked. */
+/** True for a user made by registering. */
 export const isRegisteredUser = (user) => user !== null && user !== undefined && user.registered === true;
-export const matchesRegisteredPassword = (userId, password) => typeof password === 'string' && fingerprints.get(userId) === fingerprint(password);
+/** Whether this user chose a password (by registering, or by changing it); every other mock user has the shared mock phrase. */
+export const hasOwnPassword = (userId) => fingerprints.has(userId);
+export const setOwnPassword = (userId, password) => void fingerprints.set(userId, fingerprint(password));
+export const matchesOwnPassword = (userId, password) => typeof password === 'string' && fingerprints.get(userId) === fingerprint(password);
 export const listRegisteredUsers = () => registered.map((user) => ({ ...user }));
 
 export function findMockUserById(userId) {

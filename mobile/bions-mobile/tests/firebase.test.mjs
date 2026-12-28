@@ -10,12 +10,14 @@ process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID = 'p';
 delete process.env.EXPO_PUBLIC_API_BASE_URL;
 
 const { useAuthStore } = await import('../src/store/useAuthStore.js');
+const { changePassword } = await import('../src/services/authService.js');
 const onboarding = await import('../src/services/onboardingService.js');
 const me = await import('../src/services/meService.js');
 const accounts = await import('../src/services/accountService.js');
 const orders = await import('../src/services/orderService.js');
 const instruments = await import('../src/services/instrumentService.js');
 const transfers = await import('../src/services/transferService.js');
+const { submitTransfer } = await import('../src/services/transferSubmission.js');
 const community = await import('../src/services/communityService.js');
 const support = await import('../src/services/supportService.js');
 const notifications = await import('../src/services/notificationService.js');
@@ -74,6 +76,13 @@ test('daftar, masuk, dan memulihkan sesi', async () => {
   assert.equal(useAuthStore.getState().status, 'signedIn');
   await useAuthStore.getState().logout();
   await rejects(useAuthStore.getState().login({ username: 'budi.tes_1', password: 'salah' }), 'INVALID_CREDENTIALS');
+});
+
+test('ganti sandi belum ada di Firebase: ditolak dengan jujur, sandi lama dan sesinya tetap', async () => {
+  await join('budi');
+  await rejects(changePassword({ currentPassword: PASSWORD, newPassword: 'Sandi baru yang ke-2' }), 'FIREBASE_NOT_SUPPORTED');
+  assert.equal(useAuthStore.getState().status, 'signedIn');
+  assert.equal([...firebase.accounts.values()][0].password, PASSWORD);
 });
 
 test('token kedaluwarsa diperbarui; GET diulang, POST tidak', async () => {
@@ -206,6 +215,21 @@ test('dana virtual: batas harian, penarikan, dan perubahan bersamaan dari HP lai
   assert.equal((await accounts.getCash(run.accountId)).buyingPower, '10500000.50');
   assert.deepEqual((await transfers.listTransfers({ accountId: run.accountId })).map((item) => item.status), ['COMPLETED', 'FAILED', 'FAILED']);
   await rejects(accounts.getCash(run.accountId + 1), 'ACCOUNT_NOT_FOUND');
+});
+
+test('5xx saat menyimpan tidak pasti: catatannya tetap, dan kirim ulang tidak menambah dana dua kali', async () => {
+  await join('budi');
+  const run = await openAccount();
+  const input = { transfer: { ...run, direction: 'TOP_UP', amount: '500000.00' }, userId: useAuthStore.getState().user.userId };
+  firebase.before = async (url, init) => {
+    if (!url.endsWith(':commit')) return null;
+    firebase.before = null;
+    await firebase.fetch(url, init); // tersimpan, tetapi jawabannya gagal
+    return firebase.failWith(503, 'UNAVAILABLE', 'x');
+  };
+  assert.equal((await submitTransfer(input)).kind, 'uncertain');
+  assert.equal((await submitTransfer(input)).kind, 'accepted');
+  assert.equal((await accounts.getCash(run.accountId)).buyingPower, '10500000.00');
 });
 
 test('pasar: harga tetap untuk waktu yang sama, di dalam batas dan pada fraksi', async () => {

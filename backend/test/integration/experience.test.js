@@ -21,6 +21,7 @@ import {
   apiClient,
   completeRiskProfile,
   createOracleTestApp,
+  demoPassword,
   describeOracle,
   newCustomer,
   openPaperAccount,
@@ -387,11 +388,19 @@ describeOracle('Slice C1 account experience on Oracle', () => {
       expect((await owner.api.post(`/api/v1/support/cases/${id}/messages`, { body: 'Terima kasih' }).expect(409)).body.error.code).toBe('CASE_CLOSED');
       expect((await winner.api.post(`/api/v1/staff/support/cases/${id}/resolve`, { note: 'Sekali lagi ditutup.' }).expect(409)).body.error.code).toBe('CASE_NOT_ASSIGNED_TO_YOU');
 
-      // Audit: who assigned and resolved, without the message text.
+      // An ADMIN can open the finished case of someone else.
+      const admin = await signIn(app, { username: 'sim.admin', password: demoPassword() });
+      await apiClient(app, admin.body.accessToken).get(`/api/v1/staff/support/cases/${id}`).expect(200);
+
+      // Audit: who assigned, resolved and looked in, without the message text.
       const audit = await db.withConnection((c) =>
         c.execute("SELECT action, actor_user_id, metadata_redacted FROM bns_audit_event WHERE resource_type = 'support_case' AND resource_key = :id ORDER BY audit_event_id", { id: String(id) }),
       );
-      expect(audit.rows.map((r) => [r.ACTION, Number(r.ACTOR_USER_ID)])).toEqual([['SUPPORT_CASE_ASSIGNED', winner.userId], ['SUPPORT_CASE_RESOLVED', winner.userId]]);
+      expect(audit.rows.map((r) => [r.ACTION, Number(r.ACTOR_USER_ID)])).toEqual([
+        ['SUPPORT_CASE_ASSIGNED', winner.userId],
+        ['SUPPORT_CASE_RESOLVED', winner.userId],
+        ['SUPPORT_CASE_VIEWED', admin.body.user.userId],
+      ]);
       expect(audit.rows.map((r) => r.METADATA_REDACTED).join(' ')).not.toMatch(/harga limit/i);
 
       // The reply and the resolution reach the customer as notifications that do not repeat the text.

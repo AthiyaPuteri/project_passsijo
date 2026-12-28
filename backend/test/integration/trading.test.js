@@ -10,7 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
-import { apiClient, createOracleTestApp, demoPassword, describeOracle, newCustomer } from '../helpers/oracleTestApp.js';
+import { apiClient, createOracleTestApp, demoPassword, describeOracle, newCustomer, openPaperAccount } from '../helpers/oracleTestApp.js';
 import { signIn } from '../helpers/signIn.js';
 
 const BNSA = 1; // instrument id; seed reference price 5,400, price step 25, lot 100
@@ -23,6 +23,7 @@ describeOracle('Slice B1 trading loop on Oracle', () => {
   let api;
   let accountId;
   let runId;
+  let orderKey; // the Idempotency-Key of the first order
   const placed = []; // orders to clean up
 
   const buy = (quantity, limitPrice = '5400.00', extra = {}) => ({
@@ -145,6 +146,7 @@ describeOracle('Slice B1 trading loop on Oracle', () => {
 
   test('a buy order holds value + fees; retry with the same key replays it (TRADE-10, TRADE-11)', async () => {
     const key = randomUUID();
+    orderKey = key;
     const res = await api.post('/api/v1/orders', buy(100), key).expect(201);
     placed.push(res.body.orderId);
     expect(res.headers.location).toBe(`/api/v1/orders/${res.body.orderId}`);
@@ -168,9 +170,12 @@ describeOracle('Slice B1 trading loop on Oracle', () => {
     expect(detail.body.events[0].eventType).toBe('SUBMITTED');
   });
 
-  test('not enough buying power -> 409 with the amounts', async () => {
-    const res = await api.post('/api/v1/orders', buy(19200)).expect(409);
+  test('not enough buying power -> 409 with the amounts; the refusal can be asked for again', async () => {
+    const key = randomUUID();
+    const res = await api.post('/api/v1/orders', buy(19200), key).expect(409);
     expect(res.body.error).toMatchObject({ code: 'INSUFFICIENT_BUYING_POWER', details: { available: '103459190.00' } });
+    const outcome = await api.get(`/api/v1/requests/${key}?operation=PLACE_ORDER`).expect(200);
+    expect(outcome.body).toMatchObject({ outcome: 'REJECTED', httpStatus: 409, response: { error: { code: 'INSUFFICIENT_BUYING_POWER' } } });
   });
 
   test('two buys at the same moment cannot spend the same cash (TRADE-01)', async () => {
@@ -219,6 +224,7 @@ describeOracle('Slice B1 trading loop on Oracle', () => {
     await other.get(`/api/v1/orders/${placed[0]}`).expect(404);
     await other.post(`/api/v1/orders/${placed[0]}/cancel`, {}).expect(404);
     await other.get(`/api/v1/accounts/${accountId}/cash`).expect(404);
+    expect((await other.get(`/api/v1/requests/${orderKey}?operation=PLACE_ORDER`).expect(404)).body.error.code).toBe('REQUEST_NOT_FOUND');
   });
 
   test('orders list is paged and filtered by status', async () => {
@@ -273,6 +279,22 @@ describeOracle('Slice B1 trading loop on Oracle', () => {
     await budi.post(`/api/v1/orders/${winner.body.orderId}/cancel`, {}).expect(200);
     const after = (await budi.get(`/api/v1/accounts/${account.accountId}/positions`).expect(200)).body.data.find((p) => p.symbol === 'BNSA');
     expect(after.sellableQuantity).toBe(bnsa.sellableQuantity);
+  });
+
+  test("the integration guide's example runs with its own numbers (Mock data 6)", async () => {
+    const trainee = apiClient(app, (await newCustomer(app)).accessToken);
+    const account = await openPaperAccount(trainee);
+    const run = { accountId: account.accountId, paperRunId: account.activeRun.paperRunId };
+    // An account starts with 100 million; the example starts with 10 million.
+    await trainee.post(`/api/v1/accounts/${run.accountId}/transfers`, { paperRunId: run.paperRunId, direction: 'WITHDRAW', amount: '90000000.00' }).expect(201);
+
+    const order = await trainee.post('/api/v1/orders', { ...buy(1000, '5000.00'), ...run }).expect(201);
+    expect(order.body).toMatchObject({ quantity: 1000, limitPrice: '5000.00', estimatedFees: '7500.00', reservedCash: '5007500.00' });
+    const during = (await trainee.get(`/api/v1/accounts/${run.accountId}/cash`).expect(200)).body;
+    expect(during).toMatchObject({ settledCash: '10000000.00', reservedForBuyOrders: '5007500.00', buyingPower: '4992500.00' });
+
+    await trainee.post(`/api/v1/orders/${order.body.orderId}/cancel`, {}).expect(200);
+    expect((await trainee.get(`/api/v1/accounts/${run.accountId}/cash`).expect(200)).body.buyingPower).toBe('10000000.00');
   });
 
   test('every journal balances and the validation view stays clean (LEDGER-01)', async () => {

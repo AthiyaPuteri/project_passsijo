@@ -24,7 +24,7 @@ const NOTICES = Object.freeze({
  * no Idempotency-Key, read-back of GET /me/consents). This is the only file of the feature that imports the write setup.
  *
  * Rules on top of the service:
- *  - It does NOTHING unless `contentAvailable` is true: while there is no terms text to read (features/legal/legalContent.js) a call is refused here, so no button, shortcut or second component can record a consent for text nobody could read.
+ *  - It does NOTHING unless `contentAvailable` is true: while there is no terms text to read (features/legal/useLegalText.js) a call is refused here, so no button, shortcut or second component can record a consent for text nobody could read.
  *  - ONE request at a time (a double click is one request), and only on the user's explicit call.
  *  - The version sent is the version of the policy the SERVER listed and the screen showed (`terms.version`), never another.
  *  - An uncertain outcome is read back; "Periksa lagi" is a READ. Nothing is sent again for the user.

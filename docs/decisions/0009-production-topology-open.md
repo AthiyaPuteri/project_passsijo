@@ -1,6 +1,6 @@
 # 0009. Production setup and targets
 
-- **Status:** Open
+- **Status:** Open. The AWS TEST server was decided on 27 December 2026, see below
 - **Related:** D15, developer guide 19 and 20
 - **Owner:** Scope and release, with Backend
 
@@ -12,6 +12,18 @@
 - The worker's health port has no sign-in, so it must stay on localhost or a private network.
 - A Docker image and CI exist ([0011](0011-docker-image-and-ci.md)), but the image is not pushed to a registry and nothing is deployed.
 - No metrics export.
+
+## Decided: the AWS TEST server
+
+For a short, closed demo with made-up data, everything except the web pages runs on **one private EC2 host, with Oracle Free 26ai in a container**. The owner chose this on 27 December 2026.
+
+- **Why:** the project is built and tested on 26ai. Amazon RDS offers 26ai only as Enterprise Edition with your own licence, and its cheaper edition stops at 21c, where nothing here was ever run.
+- **What it costs us:** Oracle Free has no security patches and no support, and stops at 2 CPUs, 2 GB memory and 12 GB data. If the host is lost, the demo is away until a snapshot is restored.
+- **What makes that acceptable:** the database has no port outside the host, the app signs in as a user that cannot change tables, the built-in admin accounts are closed, and there is no real customer data.
+- **Database connection without TLS:** it never leaves the host. A database on another machine needs TLS.
+- **How:** `infra/aws/` and the [runbook](../runbooks/aws-server.md).
+
+This is **not** the set-up for PAPER_PROD or real data. The list below is still open for that.
 
 ## To decide
 

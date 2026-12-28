@@ -106,10 +106,10 @@ describe('Staff layout (UX-1B.1)', () => {
     expect(header.queryByRole('heading')).not.toBeInTheDocument();
   });
 
-  it('keeps the simulation chip and a non-interactive avatar: no profile dropdown, no notification bell', () => {
+  it('keeps the simulation note and a non-interactive avatar: no profile dropdown, no notification bell', () => {
     renderApp('/staff', { user: STAFF_ALL });
     const header = within(screen.getByRole('banner'));
-    expect(header.getByRole('note')).toHaveTextContent('Simulasi, uang virtual');
+    expect(header.getByRole('note')).toHaveTextContent('Simulasi — menggunakan uang virtual');
     expect(header.getAllByRole('button').map((button) => button.getAttribute('aria-label'))).toEqual(['Sembunyikan navigasi']);
     expect(header.queryAllByRole('link')).toHaveLength(0);
     expect(header.queryByText(/notifikasi/i)).not.toBeInTheDocument();

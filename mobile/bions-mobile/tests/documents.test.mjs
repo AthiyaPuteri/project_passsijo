@@ -110,7 +110,7 @@ test('PDF is opened only when its SHA-256 matches', async () => {
 });
 
 test('header SHA is used when the document has none; no sharing means no download', async () => {
-  fakeFetch(() => new Response(PDF, { status: 200, headers: { 'X-Document-SHA256': 'cd'.repeat(32) } }));
+  fakeFetch(() => new Response(PDF, { status: 200, headers: { 'Content-Type': 'application/pdf', 'X-Document-SHA256': 'cd'.repeat(32) } }));
   await assert.rejects(docs.openDocumentPdf({ ...trade, sha256: null }, 't'), { code: 'FILE_CHECK_FAILED' });
 
   setAvailable(false);

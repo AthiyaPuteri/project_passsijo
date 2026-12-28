@@ -13,7 +13,7 @@
  * - A heartbeat log line every minute shows the worker is alive and what it did.
  * - Health endpoints on WORKER_HEALTH_PORT (see modules/ops/workerHealth.js) let a container
  *   platform or an operator check that ticks are still happening, and show the last scheduled
- *   data check (modules/ops/dataCheck.job.js).
+ *   data check (modules/ops/dataCheck.job.js) and the backlogs that need a person.
  * - Running two workers is safe (locks, unique keys and claim versions prevent double work),
  *   but one is enough.
  */
@@ -22,6 +22,8 @@ import { createDatabase } from './db/oracle.js';
 import { checkSchema } from './db/schemaCheck.js';
 import { systemClock } from './shared/clock.js';
 import { createLogger } from './shared/logger.js';
+import { opsStatusRepository } from './modules/ops/opsStatus.repository.js';
+import { createOpsStatusService } from './modules/ops/opsStatus.service.js';
 import { createWorkerHealth, startWorkerHealthServer } from './modules/ops/workerHealth.js';
 import { createWorkerJobs, runJobsOnce } from './workerJobs.js';
 
@@ -64,10 +66,11 @@ async function main() {
   const jobs = createWorkerJobs({ config, db, clock: systemClock, logger });
   const dataCheckJob = jobs.find((job) => job.name === 'data_check');
   const health = createWorkerHealth({ tickMs: config.worker.tickMs, details: () => ({ dataCheck: dataCheckJob?.status() ?? null }) });
+  const opsStatus = createOpsStatusService({ db, repository: opsStatusRepository, clock: systemClock, marketConfig: config.market, poolMax: config.db.poolMax });
   let healthServer = null;
   if (config.worker.healthPort > 0) {
     try {
-      healthServer = await startWorkerHealthServer({ health, db, port: config.worker.healthPort, host: config.http.host, logger });
+      healthServer = await startWorkerHealthServer({ health, db, port: config.worker.healthPort, host: config.http.host, logger, readAttention: opsStatus.getWorkerAttention });
     } catch (error) {
       // The worker still does its work; only the health endpoints are missing.
       logger.error({ event: 'worker_health_failed', port: config.worker.healthPort, code: error.code, message: error.message });

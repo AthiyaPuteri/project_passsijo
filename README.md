@@ -8,7 +8,7 @@ BIONS is a paper-trading app (all money and trades are simulated) built on **Ora
 | `backend/` | The API and the background worker (prices, matching, settlement), with a short summary and a check against the developer guide | [`backend/README.md`](backend/README.md), [`backend-summary.md`](backend/backend-summary.md), [`guide-check.md`](backend/guide-check.md) |
 | `docs/` | How to run and test the backend by hand, design decisions, the runbooks (incident, backup and restore), the localhost integration of all parts, and the log of what was built in each backend slice | [`docs/integration/`](docs/integration/README.md), [`docs/RUN-AND-TEST.md`](docs/RUN-AND-TEST.md), [`docs/decisions/`](docs/decisions/README.md), [`docs/runbooks/incident.md`](docs/runbooks/incident.md), `docs/logs/` (`log.md` is slice A, then `log-b1.md` onward) |
 | `frontend/`, `mobile/` | The web app and the mobile developer guide | [`frontend/README.md`](frontend/README.md) |
-| `infra/` | Docker Compose for running the API, the worker and the web behind one HTTPS address (step 8), and the command that creates the database user | `infra/compose.yml`, `infra/Caddyfile`, `infra/create-database-user.txt` |
+| `infra/` | Docker Compose for running the API, the worker and the web behind one HTTPS address (step 8), the command that creates the database user, and the files of the AWS TEST server ([runbook](docs/runbooks/aws-server.md)) | `infra/compose.yml`, `infra/Caddyfile`, `infra/create-database-user.txt`, `infra/aws/` |
 
 This page takes you from an empty computer to a running app in about 30 minutes; most of that is the first Oracle download. Steps 3–7 were tested from zero in a brand-new schema on Windows 11 with PowerShell 7 (3 December 2026). The `docker run` command in step 2 uses the same image and settings as the tested container.
 
@@ -202,7 +202,7 @@ npm run seed:test
 npm run test:integration
 ```
 
-Expected: 148 integration tests pass. A few of them (uploads and research, slice D2) need ClamAV: start it as shown in `backend/README.md` section 6i and set `UPLOADS_ENABLED=true` and `CLAMAV_HOST=127.0.0.1` in `.env.test`. Without it those are skipped. Sign-in codes are read from a fake mailer, so the tests need no Mailpit. Run `db:build:test` and `seed:test` again whenever you want clean test data.
+Expected: 155 integration tests pass. A few of them (uploads and research, slice D2) need ClamAV: start it as shown in `backend/README.md` section 6i and set `UPLOADS_ENABLED=true` and `CLAMAV_HOST=127.0.0.1` in `.env.test`. Without it those are skipped. Sign-in codes are read from a fake mailer, so the tests need no Mailpit. Run `db:build:test` and `seed:test` again whenever you want clean test data.
 
 **Checks** (read-only):
 

@@ -74,7 +74,7 @@ export function createAuthController({ authService, config }) {
       const fromBody = req.valid.body.refreshToken;
       const refreshToken = fromBody ?? readCookie(req, REFRESH_COOKIE_NAME);
       try {
-        const result = await authService.refresh({ refreshToken });
+        const result = await authService.refresh({ refreshToken }, { requestId: req.id });
         if (!fromBody) setRefreshCookie(res, result);
         res.setHeader('Cache-Control', 'no-store');
         res.status(200).json(toTokenResponse(result, { includeRefreshToken: Boolean(fromBody) }));
@@ -93,6 +93,13 @@ export function createAuthController({ authService, config }) {
     async logout(req, res) {
       const { clearCookie } = await authService.logout({ sessionId: req.auth.sessionId, refreshToken: readCookie(req, REFRESH_COOKIE_NAME) });
       if (clearCookie) clearRefreshCookie(res);
+      res.status(204).end();
+    },
+
+    /** POST /auth/password: this session, its cookies and its device stay as they are. */
+    async changePassword(req, res) {
+      const { userId, sessionId } = req.auth;
+      await authService.changePassword({ userId, sessionId, ...req.valid.body }, { requestId: req.id });
       res.status(204).end();
     },
 

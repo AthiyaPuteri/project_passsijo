@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useSyncExternalStore }
 import { getOrderRecoveryApi, getOrderSubmissionApi, isOrderSubmissionEnabled } from '../../services/orderTransport.js';
 import { getOrderApi } from '../../services/readTransport.js';
 import { createUnresolvedOrderStore } from '../../services/unresolvedOrderStore.js';
-import { useAuthStore } from '../../stores/useAuthStore.js';
+import { onExplicitSignOut, useAuthStore } from '../../stores/useAuthStore.js';
 import { useWorkspaceStore } from '../../stores/useWorkspaceStore.js';
 import { submissionContextOf } from './submissionContext.js';
 import { createSubmissionController } from './submissionController.js';
@@ -24,19 +24,10 @@ function getController() {
 }
 
 /**
- * An EXPLICIT sign-out (the customer asked to leave, confirmed or not: the session notice says `signedOut` or `signOutUnconfirmed`) clears what this tab remembered about unresolved orders. A session that merely ended (expired,
- * refused) does not: the same customer may sign in again in this tab and still check the order. Another user signing in removes the previous user's notes anyway (unresolvedOrderStore.js). Nothing is sent by this: it only forgets.
+ * An EXPLICIT sign-out clears what this tab remembered about unresolved orders. A session that merely ended (expired, refused) does not: the same customer may sign in again in this tab and still check the order. Another user
+ * signing in removes the previous user's notes anyway (unresolvedOrderStore.js). Nothing is sent by this: it only forgets.
  */
-let signOutCleanupInstalled = false;
-function installSignOutCleanup() {
-  if (signOutCleanupInstalled) return;
-  signOutCleanupInstalled = true;
-  useAuthStore.subscribe((state, previous) => {
-    const kind = state.sessionNotice?.kind;
-    if (previous.status === 'authenticated' && state.status === 'anonymous' && (kind === 'signedOut' || kind === 'signOutUnconfirmed')) unresolvedNotes.clear();
-  });
-}
-installSignOutCleanup();
+onExplicitSignOut(() => unresolvedNotes.clear());
 
 /** Tests only: forget every attempt in memory, as loading the page again does. */
 export function resetOrderSubmissionForTests() {
@@ -54,21 +45,23 @@ const getNote = () => getController().getNote();
  * The submission of the account and run the screen is in (FE side of POST /orders): the state of submissionController.js as React state, and the actions the screen may take. It decides nothing itself: which action is
  * allowed is the model's (submissionModel.js).
  *
- * @param {{ onAccepted: () => void }} options called once for every order the server accepted (also when a check found it), to read the cash and the positions again
+ * @param {{ onSettled: () => void }} options called once for every order the server accepted (also when a check found it) or refused because of the state of the account (409), to read the cash and the positions again
  */
-export function useOrderSubmission({ onAccepted }) {
+export function useOrderSubmission({ onSettled }) {
   const state = useSyncExternalStore(subscribe, getState);
   const note = useSyncExternalStore(subscribe, getNote);
   const enabled = isOrderSubmissionEnabled();
 
-  const acceptedId = state.status === SUBMISSION_STATUS.ACCEPTED ? state.outcome.order.orderId : null;
-  const latest = useRef(onAccepted);
+  let settled = null;
+  if (state.status === SUBMISSION_STATUS.ACCEPTED) settled = state.outcome.order.orderId;
+  else if (state.status === SUBMISSION_STATUS.REJECTED && state.outcome.status === 409) settled = state.attempt.key; // "saldo tidak cukup" beside the old buying power would look wrong
+  const latest = useRef(onSettled);
   useLayoutEffect(() => {
-    latest.current = onAccepted;
+    latest.current = onSettled;
   });
   useEffect(() => {
-    if (acceptedId !== null) latest.current();
-  }, [acceptedId]);
+    if (settled !== null) latest.current();
+  }, [settled]);
 
   /** Sends a NEW order. @returns {boolean} false when nothing was sent (no secure random generator, or another order is still open) */
   const submit = useCallback((request, label) => {

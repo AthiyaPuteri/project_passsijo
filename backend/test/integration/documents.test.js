@@ -17,6 +17,7 @@
 import { mkdtemp, rm, utimes } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { renewSeedDocuments } from '../../src/modules/documents/documents.fixtures.js';
 import { documentsRepository } from '../../src/modules/documents/documents.repository.js';
 import { CLAIM_SECONDS } from '../../src/modules/documents/documents.rules.js';
 import { filesRepository } from '../../src/modules/files/files.repository.js';
@@ -160,6 +161,23 @@ describeOracle('Slice C2 documents on Oracle', () => {
 
     const notReady = await api.get(`/api/v1/documents/${confirmationId}/download`).expect(409);
     expect(notReady.body.error.code).toBe('DOCUMENT_NOT_READY');
+  });
+
+  test('a seeded document names a file that nobody made: seed:dev hands it to the worker', async () => {
+    // The confirmation as database_template/db/02b-demo.sql would write it.
+    await db.withTransaction(async (c) => {
+      await documentsRepository.addEvent(c, { documentId: confirmationId, attemptNo: 1, eventType: 'SUCCEEDED', occurredAt: clock.now().toISOString() });
+      await c.execute("UPDATE bns_generated_document SET status = 'GENERATED', storage_key = 'sim/docs/conf-it.pdf', sha256 = RPAD('a', 64, 'a') WHERE generated_document_id = :id", { id: confirmationId });
+    });
+    expect((await api.get(`/api/v1/documents/${confirmationId}/download`).expect(503)).body.error.code).toBe('DOCUMENT_FILE_UNAVAILABLE');
+
+    expect(await renewSeedDocuments({ db })).toBeGreaterThanOrEqual(1); // sim.budi's own wait too, the first time
+    expect(await renewSeedDocuments({ db })).toBe(0);
+    expect((await generateUntilDone(confirmationId)).status).toBe('GENERATED');
+    const events = await db.withConnection((c) =>
+      c.execute("SELECT attempt_no, event_type FROM bns_document_generation_event WHERE generated_document_id = :id AND event_type <> 'REQUESTED' ORDER BY attempt_no, event_type", { id: confirmationId }),
+    );
+    expect(events.rows.map((r) => `${r.ATTEMPT_NO}:${r.EVENT_TYPE}`)).toEqual(['1:SUCCEEDED', '2:STARTED', '2:SUCCEEDED']);
   });
 
   test('the worker renders it; the download is the PDF with the saved fee total and SHA-256', async () => {

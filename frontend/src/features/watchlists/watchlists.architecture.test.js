@@ -50,8 +50,8 @@ describe.each([['watchlists', WATCHLIST_FILES], ['documents', DOCUMENT_FILES]])(
 });
 
 describe('Batch 17b: who may use the write setup and the document service', () => {
-  it('only one hook per kind of change (watchlists, notifications, devices, settings, statements, display preferences) imports the write setup; only the documents hooks import the document service, through the read transport', () => {
-    expect(all.filter((file) => importsOf(file).some((spec) => /accountWriteSetup/.test(spec)) && !/\.test\./.test(file)).sort()).toEqual(['src/app/usePreferenceSync.js', 'src/features/documents/useStatementRequest.js', 'src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/settings/useSettingChanges.js', 'src/features/watchlists/useWatchlistWrites.js']);
+  it('only one hook per kind of change (watchlists, notifications, devices, settings, statements, display preferences, the password) imports the write setup; only the documents hooks import the document service, through the read transport', () => {
+    expect(all.filter((file) => importsOf(file).some((spec) => /accountWriteSetup/.test(spec)) && !/\.test\./.test(file)).sort()).toEqual(['src/app/usePreferenceSync.js', 'src/features/documents/useStatementRequest.js', 'src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/settings/usePasswordChange.js', 'src/features/settings/useSettingChanges.js', 'src/features/watchlists/useWatchlistWrites.js']);
     expect(all.filter((file) => /getDocumentApi/.test(read(file)) && !/\.test\./.test(file) && !file.endsWith('readTransport.js')).sort()).toEqual(['src/features/documents/useDocumentDownload.js', 'src/features/documents/useDocumentsPage.js']);
   });
 
@@ -62,7 +62,7 @@ describe('Batch 17b: who may use the write setup and the document service', () =
 
   it('the allowlist of the write transport is exactly these operations', () => {
     const text = read('src/services/accountWritePolicy.js');
-    expect([...text.matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
+    expect([...text.matchAll(/name: '([A-Za-z]+)'/g)].map((m) => m[1]).sort()).toEqual(['addWatchlistItem', 'changeNotifications', 'changePassword', 'createWatchlist', 'decideConsent', 'deleteWatchlist', 'markAllNotificationsRead', 'markNotificationRead', 'removeWatchlistItem', 'renameDevice', 'requestStatement', 'revokeDevice', 'savePreferences']);
   });
 
   it('no trading mutation is reachable from these features: no order, run, cancellation, funding or statement path in their sources', () => {

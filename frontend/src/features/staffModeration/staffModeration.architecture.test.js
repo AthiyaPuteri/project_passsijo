@@ -64,7 +64,7 @@ describe('the write boundary', () => {
     expect(STAFF_MODERATION_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['decide', 'grantRestriction', 'revokeRestriction']);
     expect(STAFF_SUPPORT_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['assignCase', 'postMessage', 'resolveCase']);
     expect(SUPPORT_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['openCase', 'replyCase']);
-    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['changeServiceControl', 'replayOutboxEvent', 'revokeRole', 'setUserStatus', 'endSessions', 'openIncident', 'addIncidentStep', 'switchAssistant', 'approveAssistant']);
+    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => operation.name)).toEqual(['changeServiceControl', 'replayOutboxEvent', 'revokeRole', 'setUserStatus', 'endSessions', 'openIncident', 'addIncidentStep', 'switchAssistant', 'approveAssistant', 'approveLegalText']);
     expect(Array.isArray(COMMUNITY_WRITE_OPERATIONS) ? COMMUNITY_WRITE_OPERATIONS.some((operation) => /moderation/i.test(JSON.stringify(operation))) : false).toBe(false);
     expect(code('src/services/staffModerationWritePolicy.js')).not.toMatch(/'(PUT|PATCH|DELETE|GET)'|method:/);
   });

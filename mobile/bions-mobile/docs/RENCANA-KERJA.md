@@ -362,7 +362,7 @@ Mode dev memakai proyek Firebase (`src/firebase/`), build produksi tetap memakai
 
 1. **Tes layar** (`tests/screens/`, `npm run test:jest`), memakai layar yang asli dengan server tiruan:
    - `BalanceCard.test.jsx`: menyembunyikan saldo menghapus angkanya dari layar dan dari teks pembaca layar.
-   - `TransferScreen.test.jsx`: jumlah di atas kas ditolak tanpa permintaan ke server; server sibuk menampilkan pesan dan kiriman ulang memakai Idempotency-Key yang sama; sambungan putus membuat app memeriksa hasil, bukan mengirim lagi.
+   - `TransferScreen.test.jsx`: jumlah di atas kas ditolak tanpa permintaan ke server; server sibuk menampilkan pesan dan tidak meninggalkan catatan; sambungan putus membuat app memeriksa hasil, bukan mengirim lagi; kirim ulang memakai Idempotency-Key yang sama, dan catatannya bisa dilepas setelah server ditanya lagi.
 2. **Konfigurasi build.** Package, `versionCode`, ikon adaptif, gambar pembuka, dan tiga profil di `eas.json`. Ikon Android dan gambar pembuka sebelumnya masih bawaan contoh Expo.
 3. **Pilihan backend** sekarang ada di `src/firebase/config.js`: mode dev memakai Firebase, app yang dibangun memakai backend BIONS. File `.env.development` dihapus karena pemeriksaan rahasia di CI menolak file `.env` apa pun.
 

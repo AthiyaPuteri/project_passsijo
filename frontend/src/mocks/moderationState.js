@@ -289,6 +289,14 @@ export function attachmentFile(postRevisionId, attachmentId) {
   return { file: { type: found.type, bytes: PNG_BYTES } };
 }
 
+/** Did a post of this user ever come before a moderator? Only then the server gives the full username (backend moderation.service.js). */
+export function wasReviewed(userId) {
+  ensureSystemHolds();
+  const { posts } = communityForModeration();
+  const own = new Set(posts.filter((post) => post.authorUserId === userId).map((post) => post.postId));
+  return eventsOf(userId).length > 0 || reportList().some((report) => own.has(report.postId)) || flags.some((flag) => own.has(decodeRevisionId(flag.postRevisionId).postId));
+}
+
 /** GET /staff/moderation/users/{id}/restrictions: the answer, or { error } */
 export function restrictionsOf(userId) {
   const person = personOf(userId);

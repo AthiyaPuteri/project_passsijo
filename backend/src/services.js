@@ -16,6 +16,7 @@ import { preferencesRepository } from './modules/identity/preferences.repository
 import { createPreferencesService } from './modules/identity/preferences.service.js';
 import { consentRepository } from './modules/consent/consent.repository.js';
 import { createConsentService } from './modules/consent/consent.service.js';
+import { createLegalTextService } from './modules/consent/legalText.service.js';
 import { notificationRepository } from './modules/notification/notification.repository.js';
 import { createNotificationService } from './modules/notification/notification.service.js';
 import { documentsRepository } from './modules/documents/documents.repository.js';
@@ -202,10 +203,20 @@ export function createServices({
     serviceControls,
     incidents,
     staffUsers: createStaffUsersService({ db, repository: repos.staffUsers, auditRepository: repos.audit, clock, logger }),
-    usernameReveals: createUsernameRevealsService({ db, staffUsersRepository: repos.staffUsers, auditRepository: repos.audit, support, moderation, research, clock }),
+    usernameReveals: createUsernameRevealsService({
+      db,
+      staffUsersRepository: repos.staffUsers,
+      auditRepository: repos.audit,
+      support,
+      // Narrower than the page itself: see findModeratedUser.
+      moderation: { ...moderation, listRestrictions: moderation.findModeratedUser },
+      research,
+      clock,
+    }),
     auditLog: createAuditLogService({ db, repository: repos.audit }),
     idempotency,
     consent,
+    legalText: createLegalTextService({ db, repository: repos.consent, auditRepository: repos.audit, clock }),
     preferences: createPreferencesService({ db, repository: repos.preferences, clock }),
     notifications: createNotificationService({ db, repository: repos.notification, consent, clock, emailEnabled: config.email.enabled, pushEnabled: config.push.enabled }),
     documents,

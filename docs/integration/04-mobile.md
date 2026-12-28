@@ -1,6 +1,6 @@
 # Step 4: mobile
 
-**State: works on localhost** in Expo Go on an Android emulator (API 37). Not tried on a real phone, an iPhone or as an installed APK.
+**State: works on localhost** on an Android emulator (API 37), in Expo Go and as an installed release APK. Not tried on a real phone or an iPhone.
 
 The phone signs in on its own. It does not take over the browser's session, and it keeps its refresh token and device key in the phone's secure storage.
 
@@ -53,6 +53,42 @@ The full walk by hand is in [UJI-ALUR.md](../../mobile/bions-mobile/docs/UJI-ALU
 
 **For the reviewer:** the guides say an app must never change a removed device's identity to get around the removal. The app does make a new device key here, but it gets around nothing: the old key and its sessions stay blocked, and the person needs the password and a new code by e-mail, as on any new phone.
 
+## Changes of 28 December 2026
+
+From the check against the [four guides of version 1.2](09-four-guides-check.md).
+
+| Change | Why |
+| --- | --- |
+| The approved terms text is shown before a new customer accepts it | The phone recorded a "yes" to a text nobody saw |
+| "Ganti sandi" in the settings | A stolen password could not be replaced |
+| An order or transfer without a clear answer is settled first. After three checks the customer may let it go, with a warning | A second try could do it twice |
+| The eye button also on Order | Amounts stayed visible there |
+| A release build stops without a correct `https://` address, and holds no Firebase | A mistake was only seen in the finished app |
+| Each kind of build has its own app name, so they can be installed next to each other | The class version and the BIONS version looked the same |
+
+## The release APK, 28 December 2026
+
+Built on this computer, signed with a test key, for the address of the production run. It is not kept in the project, because it is of no use anywhere else. How to build one: [BUILD.md](../../mobile/bions-mobile/docs/BUILD.md) (Indonesian).
+
+| Check | Result |
+| --- | --- |
+| Starts and works without the development server | PASS |
+| Buy an order; the web shows the same one | PASS |
+| Withdraw, with the answer lost and the line dead: "Memastikan hasil transfer", then done once | PASS |
+| Old price: "Perbarui harga dulu sebelum mengirim", and sending is off | PASS |
+| Orders paused by an admin: says so, sends nothing | PASS |
+| App switcher on the review of a withdrawal | PASS: only black |
+| New password: signed out, and in again | PASS |
+| Signed out, closed and opened again: still signed out | PASS |
+
+## Different from the guide on purpose
+
+| The guide | Here | Why |
+| --- | --- | --- |
+| Read `GET /me` right after signing in | Not done | The answer of the sign-in already holds the same person |
+| After an ended token, repeat only reads | Changes are repeated too | The server refuses an ended token before it does anything, so nothing can happen twice |
+| Sign out when a refresh gets no answer | The session stays | Signing people out on a bad connection helps nobody; the server still decides |
+
 ## Checks on 27 December 2026
 
 | Check | Result |
@@ -67,24 +103,36 @@ The full walk by hand is in [UJI-ALUR.md](../../mobile/bions-mobile/docs/UJI-ALU
 | Two customers after each other on one phone | PASS: each saw only their own balance (Rp101.111.111 and Rp102.222.222), nothing of the other showed while loading, and the balance was hidden again after the switch |
 | App closed completely and opened again | PASS: still signed in |
 | Server not reachable when the app starts | PASS: "Sesi Anda belum bisa dibuka", with "Coba lagi" |
-| **Balance in Android's app switcher** | **FAIL**: when balances are visible, the switcher's picture shows them |
-| No private value in the bundle | PASS. It does contain Firebase's public addresses, not the project's key or id |
+| Balance in Android's app switcher | PASS since 28 December 2026, in Expo Go on the emulator: an empty page while money is visible |
+| No private value in the bundle | PASS. Since 28 December it has no Firebase in it at all |
 
-### The app switcher problem
+### The app switcher
 
-Balances start hidden, so this only happens after someone taps the eye. The app hides them the moment it goes to the background, but Android takes its picture before the app can redraw. Two ways to fix it, both in native code, so they work only in an installed app:
+Android takes its picture of the app before the app can cover the balance. So closing the balance was never enough, and the picture showed the full amount.
 
-1. **Hide only the switcher's picture** (`setRecentsScreenshotEnabled(false)`, Android 13 and newer). Screenshots still work. Recommended.
-2. **Block all screenshots** (`FLAG_SECURE`). Works on every Android version, but nobody can take a screenshot or record a demo any more.
+Since 28 December 2026 the app sets Android's own protection (`FLAG_SECURE`, through Expo's `expo-screen-capture`) while money is visible, and lifts it one second later (`src/hooks/useScreenShield.js`). The owner chose this over hiding only the switcher's picture, because it works on every Android version and could be tested without an APK.
 
-Do this together with the first APK, so the result can be seen on a phone.
+| Where | Protected |
+| --- | --- |
+| Beranda and Portofolio | While the balance is open (the eye) |
+| Transfer, its review and its result; order ticket and order review | Always, because they show cash without the eye |
+| All other screens | No |
+
+**The price:** on a protected screen nobody can take a screenshot or record a video on the phone. For a demo of ordering, record the emulator's window on the computer.
+
+Checked on the emulator (Android 17). Without the protection, the switcher showed the full balance. With it, the switcher's page was empty on Beranda, the transfer screen and the order review. On the other three cash screens Android reported the protection as on. Portofolio uses the same switch as Beranda and was not looked at separately. With the balance hidden, the switcher shows the page as before, and a screenshot of a stock page works.
 
 ## Open
 
-- A real phone, an iPhone and an APK (`docs/BUILD.md`), including tapping an order notification.
+- In Expo Go, a quick look at the switcher or the notification panel does not close the balance; really leaving the app does. The code expects Android to report the lost focus. Not looked at in the APK.
+- iPhone: the switcher was never looked at, and the protection above is for Android only.
+- A real phone and an iPhone, including tapping an order notification.
+- There is no lint for the phone app.
 - The features that only the web has, listed in [00-gaps.md](00-gaps.md#mobile).
 
 ## Log
 
+- **28 Dec 2026, later:** the changes above, and the release APK on the emulator. 315 logic and 51 screen tests pass.
+- **28 Dec 2026:** the app switcher fixed and seen on the emulator, with the real backend. 248 unit and 36 screen tests pass.
 - **27 Dec 2026:** the app ran on the real backend next to the web; the device key problem was found and fixed.
 - **27 Dec 2026:** switching accounts tried on the emulator (Android 17). Found why `10.0.2.2` does not work there. No change in the app.

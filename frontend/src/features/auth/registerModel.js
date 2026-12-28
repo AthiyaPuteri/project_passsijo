@@ -45,6 +45,18 @@ export function describeFormProblems(values, language = 'id') {
   return messages;
 }
 
+/** Why the server refused a password (details[].issue of a 400), in words. Also for a change of the password (features/settings). */
+export const describePasswordIssue = (issue, language = 'id') => fieldText('password', issue === 'TOO_LONG' ? 'tooLong' : 'tooShort', language);
+
+/** A 429 in words, with the time to try again when the server said how long. @returns {{ message: string, retryAt: number | null }} */
+export function describeTooMany(error, now, language = 'id') {
+  const say = wordsOf(language);
+  const seconds = Number.isInteger(error?.retryAfterSeconds) && error.retryAfterSeconds > 0 ? error.retryAfterSeconds : null;
+  if (seconds === null) return { message: say('tooMany'), retryAt: null };
+  const retryAt = now + seconds * 1000;
+  return { message: say('tooManyUntil', { time: formatTime(new Date(retryAt).toISOString(), { language }).replace(' WIB', '') }), retryAt };
+}
+
 const FIELDS = ['username', 'email', 'password'];
 
 /**
@@ -79,19 +91,12 @@ export function describeRegisterFailure(error, now, language = 'id') {
     const fieldErrors = {};
     for (const item of error?.details?.fieldErrors ?? []) {
       if (!FIELDS.includes(item.field) || fieldErrors[item.field]) continue;
-      if (item.field === 'password') fieldErrors.password = fieldText('password', item.issue === 'TOO_LONG' ? 'tooLong' : 'tooShort', language);
+      if (item.field === 'password') fieldErrors.password = describePasswordIssue(item.issue, language);
       else fieldErrors[item.field] = item.field === 'username' ? fieldText('username', 'pattern', language) : fieldText('email', 'format', language);
     }
     const known = Object.keys(fieldErrors).length > 0;
     return { ...base, kind: 'fields', message: say(known ? 'checkMarked' : 'notAccepted'), fieldErrors };
   }
-  if (status === 429) {
-    const seconds = Number.isInteger(error?.retryAfterSeconds) && error.retryAfterSeconds > 0 ? error.retryAfterSeconds : null;
-    const retryAt = seconds === null ? null : now + seconds * 1000;
-    const message = retryAt === null
-      ? say('tooMany')
-      : say('tooManyUntil', { time: formatTime(new Date(retryAt).toISOString(), { language }).replace(' WIB', '') });
-    return { ...base, kind: 'rateLimited', tone: 'warning', message, retryAt };
-  }
+  if (status === 429) return { ...base, kind: 'rateLimited', tone: 'warning', ...describeTooMany(error, now, language) };
   return base;
 }

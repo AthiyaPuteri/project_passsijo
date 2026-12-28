@@ -13,7 +13,7 @@ const AT = '2026-12-01T03:00:00.000Z';
 const BUDI = { userId: 1, username: 'budi' };
 const SARI = { userId: 2, username: 'sari' };
 
-/** Case 50 (budi) is taken by another agent, 51 is in the queue. Revision 60 is by budi, reported by sari. Document 70 is granted to sari. */
+/** Case 50 (budi) is taken by another agent, 51 is in the queue. Revision 60 is by budi, reported by sari; sari has no report or restriction. Document 70 is granted to sari. */
 function fakes() {
   const cases = [50, 51].map((caseId) => ({
     caseId, caseNumber: `SUP-${caseId}`, userId: BUDI.userId, customerUsername: BUDI.username, subject: 'Order', status: caseId === 50 ? 'ASSIGNED' : 'OPEN',
@@ -39,6 +39,7 @@ function fakes() {
     community: { revisionExtras: async (_c, [id]) => new Map([[id, { attachments: [], researchLinks: [] }]]) },
     moderation: {
       findUser,
+      wasReviewed: async (_c, userId) => userId === BUDI.userId,
       listRestrictionEvents: async () => [],
       findRevision: async (_c, id) => (id === 60 ? { postRevisionId: 60, postId: 6, revisionNo: 1, post: { currentRevisionNo: 1 }, author: { ...BUDI, handle: 'budi_s', displayName: 'Budi S' } } : null),
       listRevisionIds: async () => [],
@@ -94,10 +95,15 @@ test("no staff answer holds a customer's full username; colleagues' names stay r
   expect(answers[1]).toContain('"agent.lain"');
   expect((await t.get('/users/3').expect(200)).body.username).toBe('admin');
   expect(t.reveals()).toEqual([]);
+  // Case 50 belongs to another agent: only that view is recorded, not the one of the case in the queue.
+  expect(t.store.data.auditEvents.filter((e) => e.action === 'SUPPORT_CASE_VIEWED')).toEqual([
+    expect.objectContaining({ actorUserId: 3, resourceType: 'support_case', resourceKey: 50, metadata: { caseNumber: 'SUP-50', status: 'ASSIGNED', assignedUserId: 99 } }),
+  ]);
 });
 
 test.each([
   ['SUPPORT_CASE', 51, BUDI, 'SUPPORT'],
+  ['SUPPORT_CASE', 50, BUDI, 'ADMIN'],
   ['MODERATION_REVISION', 60, BUDI, 'MODERATOR'],
   ['MODERATION_REVISION', 60, SARI, 'MODERATOR'],
   ['MODERATION_USER', 1, BUDI, 'MODERATOR'],
@@ -114,6 +120,7 @@ test.each([
       occurredAt: expect.any(String), metadata: { field: 'username', source, sourceId },
     }),
   ]);
+  expect(t.store.data.auditEvents.filter((e) => e.action === 'SUPPORT_CASE_VIEWED')).toEqual([]);
 });
 
 test('without the role of that page nothing is shown and nothing is recorded', async () => {
@@ -134,6 +141,10 @@ test('a page this person may not open, or a user who is not on it, is a 404; a b
   await t.reveal('MODERATION_REVISION', 60, 3).expect(404);
   await t.reveal('RESEARCH_DOCUMENT', 70, 1).expect(404);
   await t.reveal('MODERATION_USER', 1, 2).expect(404);
+  // Their page opens, but a customer without a report or a restriction, and staff, keep their name.
+  await t.get('/moderation/users/2/restrictions').expect(200);
+  await t.reveal('MODERATION_USER', 2, 2).expect(404);
+  await t.reveal('MODERATION_USER', 3, 3).expect(404);
   await t.reveal('ELSEWHERE', 1, 1).expect(400);
   await t.post('/username-reveals', { source: 'SUPPORT_CASE', sourceId: 51, userId: 1, field: 'email' }).expect(400);
   expect(t.reveals()).toEqual([]);

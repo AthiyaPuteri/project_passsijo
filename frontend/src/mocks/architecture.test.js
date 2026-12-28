@@ -66,7 +66,7 @@ describe('the mock layer stays separate from the app', () => {
     // below; none is trading, none takes an Idempotency-Key).
     // handlers/community.js also answers PUT and DELETE for the community screens (profile, follow, block, reaction, writing and editing a post or a reply), and the upload of a post's picture. The contract has no route that deletes a post. They stay forbidden everywhere else, and PATCH everywhere.
     const COMMUNITY_WRITES = ['delete /posts/:postId', 'delete /posts/:postId/reaction', 'delete /profiles/:handle/block', 'delete /profiles/:handle/follow', 'post /posts', 'post /posts/:postId/replies', 'post /posts/:postId/reports', 'post /uploads', 'put /me/profile', 'put /posts/:postId', 'put /posts/:postId/reaction', 'put /profiles/:handle/block', 'put /profiles/:handle/follow'];
-    const SIGN_IN_POST_PATHS = ['/auth/register', '/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout']; // Batch 18b added /auth/register (public, creates a mock customer, no token)
+    const SIGN_IN_POST_PATHS = ['/auth/register', '/auth/login', '/auth/login/verify', '/auth/refresh', '/auth/logout', '/auth/password']; // Batch 18b added /auth/register (public, creates a mock customer, no token); /auth/password changes the own password
     const WATCHLIST_POST_PATHS = ['/watchlists', '/watchlists/:watchlistId/items'];
     const WATCHLIST_DELETE_PATHS = ['/watchlists/:watchlistId', '/watchlists/:watchlistId/items/:instrumentId'];
     const NOTIFICATION_POST_PATHS = ['/notifications/:notificationId/read', '/notifications/read-all']; // Batch 17c: marking as read; not trading, no Idempotency-Key
@@ -109,6 +109,12 @@ describe('the mock layer stays separate from the app', () => {
         // Batch 21c: the staff ops mock answers the two staff ops writes and nothing else that changes data: one PUT (a service switch) and one POST (a replay), each named here, both behind the staff gate. No PATCH, no DELETE.
         expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`).sort()).toEqual(['post /staff/ops/outbox/:outboxEventId/replay', 'put /staff/ops/service-controls/:serviceCode']);
         expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(2);
+        continue;
+      }
+      if (rel(path) === 'src/mocks/handlers/legal.js') {
+        // The terms: one write, the approval by an ADMIN, behind the staff gate.
+        expect([...text.matchAll(/http\.(post|put|patch|delete)\(\s*apiPath\('([^']+)'\)/g)].map((m) => `${m[1]} ${m[2]}`)).toEqual(['post /staff/legal/approval']);
+        expect(text.match(/http\.(post|put|patch|delete)\(/g)).toHaveLength(1);
         continue;
       }
       if (rel(path) === 'src/mocks/handlers/staffConsole.js') {

@@ -9,14 +9,14 @@ const pageOf = (raw) => (/^[1-9]\d{0,5}$/.test(raw ?? '') ? Number(raw) : 1);
 
 /**
  * Route element of /app/funding: "Dana virtual" with its data. The direction and the history page are part of the address (`?direction=WITHDRAW&page=2`), so the Portfolio's "Tarik dana" opens the form on a
- * withdrawal and a reload keeps what was shown. Anything else in them is ignored (a top-up, page 1). After every answer to a transfer, the balance and the history are read again.
+ * withdrawal and a reload keeps what was shown. Anything else in them is ignored (a top-up, page 1). Once it is known what became of a transfer, the balance and the history are read again.
  */
 export function FundingRoute() {
   const [params, setParams] = useSearchParams();
   const direction = directionOf(params.get('direction'));
   const page = pageOf(params.get('page'));
   const data = useFundingPage({ page });
-  const transfer = useTransfer({ onSettled: data.reload });
+  const transfer = useTransfer({ target: data.target, onSettled: data.reload });
   const go = (next) => {
     const search = new URLSearchParams();
     if (next.direction === 'WITHDRAW') search.set('direction', 'WITHDRAW');

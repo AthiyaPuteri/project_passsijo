@@ -30,6 +30,7 @@ export function createIndexLevelsJob({ db, marketDataRepository, marketRepositor
       const indices = await db.withConnection((connection) => marketDataRepository.listIndexMembers(connection, { sessionDate: day.sessionDate }));
 
       let indexBars = 0;
+      let failed = 0;
       for (const index of indices) {
         try {
           const wrote = await db.withTransaction(async (connection) => {
@@ -69,10 +70,11 @@ export function createIndexLevelsJob({ db, marketDataRepository, marketRepositor
           });
           if (wrote) indexBars += 1;
         } catch (error) {
+          failed += 1;
           logger.error({ event: 'index_levels_failed', index: index.code, code: error.code ?? error.message });
         }
       }
-      return { indexBars };
+      return { indexBars, failed };
     },
   };
 }

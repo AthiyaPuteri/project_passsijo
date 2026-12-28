@@ -194,6 +194,26 @@ describe('an exit the server did not simply confirm', () => {
     noPrivateDom();
   });
 
+  it.each([
+    ['the refresh before the exit fails (503)', 'refresh', () => errorResponse('SERVICE_UNAVAILABLE', 503)],
+    ['the browser is offline', 'refresh', () => HttpResponse.error()],
+    ['a firewall answers the refresh with its own 403 page', 'refresh', () => HttpResponse.html('<h1>Forbidden</h1>', { status: 403 })],
+    ['the identity check before the exit fails', 'me', () => errorResponse('SERVICE_UNAVAILABLE', 503)],
+  ])('%s: the private pages close anyway, the page says the server has not confirmed, and no logout is sent', async (_name, step, reply) => {
+    const user = userEvent.setup();
+    await establish('raka_demo', '/app');
+    server.use((step === 'me' ? http.get : http.post)('*' + paths[step], reply));
+    await exitCustomer(user);
+    await screen.findByRole('heading', { level: 1, name: 'Masuk' });
+    expect(screen.getByText(/Server belum mengonfirmasi bahwa sesi telah berakhir/)).toBeInTheDocument();
+    expect(store()).toMatchObject({ status: 'anonymous', accessToken: null, sessionNotice: { kind: 'signOutUnconfirmed' } });
+    expect(hits(paths.logout)).toHaveLength(0);
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
+    expect(hits(paths.refresh)).toHaveLength(1); // no automatic retry, and nothing brings the session back
+    expect(localStorage.getItem(SIGN_OUT_MARKER_KEY)).not.toBeNull();
+    noPrivateDom();
+  });
+
   it('after an unconfirmed exit, signing in again removes the marker through the approved sign-in path (not by hand)', async () => {
     const user = userEvent.setup();
     await establish('raka_demo', '/app');
@@ -218,29 +238,19 @@ describe('an exit that could not start: the user stays signed in on the same pag
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   };
 
-  it('the refresh before the exit fails (503): nothing is sent, no local fallback, no marker left, a clear message', async () => {
+  it('the refresh fails and the marker can not be written: the user stays, with a clear message', async () => {
     const user = userEvent.setup();
     await establish('raka_demo', '/app');
     server.use(http.post('*' + paths.refresh, () => errorResponse('SERVICE_UNAVAILABLE', 503)));
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('quota', 'QuotaExceededError'); });
     await exitCustomer(user);
     const alert = await exitAlert();
     expect(alert).toHaveTextContent('Keluar belum berhasil dijalankan. Anda masih masuk.');
     expect(alert).not.toHaveTextContent(/server text|503|token|cookie/i);
     expect(hits(paths.logout)).toHaveLength(0);
-    expect(localStorage.getItem(SIGN_OUT_MARKER_KEY)).toBeNull();
     stillThere('/app');
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 60)); });
     expect(hits(paths.refresh)).toHaveLength(1); // no automatic retry
-  });
-
-  it('the identity check before the exit fails: nothing is sent', async () => {
-    const user = userEvent.setup();
-    await establish('raka_demo', '/app');
-    server.use(http.get('*' + paths.me, () => errorResponse('SERVICE_UNAVAILABLE', 503), { once: true }));
-    await exitCustomer(user);
-    expect(await exitAlert()).toHaveTextContent('Anda masih masuk.');
-    expect(hits(paths.logout)).toHaveLength(0);
-    stillThere('/app');
   });
 
   it('the marker can not be read: stops before any request', async () => {
@@ -288,7 +298,8 @@ describe('an exit that could not start: the user stays signed in on the same pag
   it('the staff sidebar shows the same message', async () => {
     const user = userEvent.setup();
     await establish('sinta_ops', '/staff');
-    server.use(http.post('*' + paths.refresh, () => HttpResponse.error()));
+    restoreLocks();
+    restoreLocks = installLocks(undefined);
     await exitStaff(user);
     expect(await exitAlert()).toHaveTextContent('Anda masih masuk.');
     expect(store().status).toBe('authenticated');
@@ -299,9 +310,12 @@ describe('an exit that could not start: the user stays signed in on the same pag
   it('the user can press again after the failure: a new exit, not a hidden retry', async () => {
     const user = userEvent.setup();
     await establish('raka_demo', '/app');
-    server.use(http.post('*' + paths.refresh, () => errorResponse('SERVICE_UNAVAILABLE', 503), { once: true }));
+    restoreLocks();
+    restoreLocks = installLocks(undefined);
     await exitCustomer(user);
     await exitAlert();
+    restoreLocks();
+    restoreLocks = installLocks(createFakeLockManager());
     await user.click(screen.getByRole('button', { name: 'Keluar' }));
     expect(await screen.findByRole('heading', { level: 1, name: 'Masuk' })).toBeInTheDocument();
     expect(hits(paths.logout)).toHaveLength(1);

@@ -11,6 +11,9 @@
  * - Prints how many users changed, never the password or the hash.
  * - Safe to run again (for example after rebuilding the database).
  *
+ * The seeded documents of sim.budi (two confirmations and a statement) have no file: they go back to
+ * PENDING once, and the worker makes the PDF files.
+ *
  * DEV only (slice D2): the seeded research versions also get a small generated PDF, recorded as a
  * PENDING upload, and the seeded post attachments get a generated file under their seed key (back
  * to PENDING with the true size and hash). The worker scans them with ClamAV; after a CLEAN result
@@ -18,6 +21,7 @@
  */
 import { loadConfig } from '../src/config.js';
 import { createDatabase } from '../src/db/oracle.js';
+import { renewSeedDocuments } from '../src/modules/documents/documents.fixtures.js';
 import { attachSeedUploadFiles } from '../src/modules/files/files.fixtures.js';
 import { createPasswordService } from '../src/modules/identity/passwords.js';
 import { filesRepository } from '../src/modules/files/files.repository.js';
@@ -59,6 +63,7 @@ async function main() {
       return result.rowsAffected;
     });
     console.log(`Demo password set for ${changed} active demo user(s): ${DEMO_USERNAMES.join(', ')}.`);
+    console.log(`Seeded documents without a file handed to the worker: ${await renewSeedDocuments({ db })}.`);
     if (config.bionsEnv === 'DEV') {
       const storage = createFileStorage({ root: config.storage.root });
       const attached = await attachSeedResearchPdfs({ db, storage, filesRepository });

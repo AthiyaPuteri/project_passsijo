@@ -2,12 +2,14 @@
  * Prosedur kirim tambah/tarik dana virtual. Aturannya sama dengan order (services/orderSubmission, guide §12.1):
  * satu key per niat, disimpan SEBELUM request dikirim; hasil belum pasti dicek lewat
  * GET /requests/{key}?operation=TOP_UP|WITHDRAW, bukan dikirim ulang sebagai niat baru; tanpa retry otomatis.
+ * Kapan key dilepas atau dipertahankan: settleFailedSend.
  */
 import * as Crypto from 'expo-crypto';
 import { ApiError } from './apiClient';
 import { getRequestOutcome } from './orderService';
-import { classifySendError, readStoredOutcome, requireReply } from './orderSubmission';
+import { letGo, readStoredOutcome, settleFailedSend } from './orderSubmission';
 import { createPendingStorage } from './pendingIntentStorage';
+import { requireReply } from './requireReply';
 import { createTransfer } from './transferService';
 
 /** Terpisah dari niat order: keduanya boleh terbuka bersamaan. */
@@ -59,19 +61,23 @@ export async function confirmTransfer(pending, signal) {
   }
 }
 
+/** Lepas transfer yang belum pasti atas keputusan pengguna (lihat letGo). @param {PendingTransfer} pending */
+export const letGoTransfer = (pending) => letGo(pending, confirmTransfer, storage.clear);
+
 /**
  * Kirim satu niat transfer.
  *
- * @param {{ transfer: import('./transferService').TransferRequest, userId: number }} input
+ * @param {{ transfer: import('./transferService').TransferRequest, userId: number, idempotencyKey?: string|null }} input
+ *   `idempotencyKey`: key niat yang dikirim ulang, supaya tetap sama walau catatannya sudah hilang.
  * @returns {Promise<
  *   | { kind: 'accepted', transfer: any }
  *   | { kind: 'rejected', error: ApiError }
  *   | { kind: 'retryable', error: ApiError }
- *   | { kind: 'uncertain', pending: PendingTransfer }
+ *   | { kind: 'uncertain', pending: PendingTransfer, error: any }
  *   | { kind: 'blocked', pending: PendingTransfer }>}
  *   `blocked`: transfer lain belum pasti; pastikan dulu, jangan kirim yang baru.
  */
-export async function submitTransfer({ transfer, userId }) {
+export async function submitTransfer({ transfer, userId, idempotencyKey = null }) {
   let pending = await loadPendingTransfer(userId);
 
   if (pending && !sameTransfer(pending.transfer, transfer)) {
@@ -80,10 +86,11 @@ export async function submitTransfer({ transfer, userId }) {
     pending = null;
   }
 
+  const usedKey = pending?.idempotencyKey ?? idempotencyKey;
   const now = new Date().toISOString();
   pending = pending
     ? { ...pending, sentAt: now }
-    : { idempotencyKey: Crypto.randomUUID(), userId, transfer, savedAt: now, sentAt: now };
+    : { idempotencyKey: usedKey ?? Crypto.randomUUID(), userId, transfer, savedAt: now, sentAt: now };
   await storage.save(pending);
 
   try {
@@ -91,9 +98,6 @@ export async function submitTransfer({ transfer, userId }) {
     await storage.clear(pending);
     return { kind: 'accepted', transfer: done };
   } catch (error) {
-    const kind = classifySendError(error);
-    if (kind === 'uncertain') return { kind, pending };
-    if (kind === 'rejected') await storage.clear(pending);
-    return { kind, error };
+    return settleFailedSend({ error, pending, isResend: usedKey != null, clear: storage.clear });
   }
 }

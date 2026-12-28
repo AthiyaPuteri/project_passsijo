@@ -1,6 +1,6 @@
 import { http } from 'msw';
 import { apiPath, errorResponse, fieldIssue, jsonResponse, validationError } from '../http.js';
-import { restrictionsOf, revisionView, usernameOf } from '../moderationState.js';
+import { revisionView, usernameOf, wasReviewed } from '../moderationState.js';
 import { listGrants } from '../researchStaffState.js';
 import { seededCustomerName, staffAccess, staffLocateCase } from '../supportState.js';
 import { authenticateStaff } from './staffGate.js';
@@ -9,7 +9,7 @@ import { authenticateStaff } from './staffGate.js';
 const PAGES = {
   SUPPORT_CASE: { grants: ['SUPPORT', 'ADMIN'], users: (id, gate) => { const found = staffLocateCase(id); return found && staffAccess(found.record, { userId: gate.userId, roles: gate.active }).canView ? [found.ownerId] : null; } },
   MODERATION_REVISION: { grants: ['MODERATOR'], users: (id) => { const revision = revisionView(id); return revision && [revision.author.userId, ...revision.reports.map((report) => report.reporter.userId)]; } },
-  MODERATION_USER: { grants: ['MODERATOR'], users: (id) => (restrictionsOf(id).error ? null : [id]) },
+  MODERATION_USER: { grants: ['MODERATOR'], users: (id) => (wasReviewed(id) ? [id] : null) },
   RESEARCH_DOCUMENT: { grants: ['RESEARCH_PUBLISHER'], users: (id) => listGrants(id).result?.data.map((grant) => grant.userId) ?? null },
 };
 const isId = (value) => Number.isSafeInteger(value) && value > 0;

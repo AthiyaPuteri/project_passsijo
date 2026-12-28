@@ -13,6 +13,7 @@ import { isUniqueViolation, violatedConstraint } from '../../db/oracleErrors.js'
 import { conflict } from '../../shared/errors.js';
 import { toCount, toId } from '../../shared/ids.js';
 import { sqlTimestampParam as tsParam, sqlTimestampText as tsText } from '../../shared/time.js';
+import { staffUsersRepository } from './staffUsers.repository.js';
 
 const USER_COLUMNS = `
   u.user_id, u.username, u.password_hash, u.role, u.status, u.email_normalized,
@@ -88,12 +89,27 @@ export const authRepository = {
     return { locked: Number(result.outBinds.count[0]) === 0 };
   },
 
-  async recordSuccessfulLogin(connection, { userId }) {
-    await connection.execute(
-      `UPDATE bns_app_users SET failed_login_count = 0, locked_until = NULL WHERE user_id = :userId`,
-      { userId },
+  /** Returns false when the password changed after it was checked (`passwordHash` is the hash it was checked against). */
+  async recordSuccessfulLogin(connection, { userId, passwordHash }) {
+    const result = await connection.execute(
+      `UPDATE bns_app_users SET failed_login_count = 0, locked_until = NULL WHERE user_id = :userId AND password_hash = :passwordHash`,
+      { userId, passwordHash },
     );
+    return result.rowsAffected > 0;
   },
+
+  /** Replaces the password. Returns false when it is no longer `oldHash` (somebody else just changed it). */
+  async changePassword(connection, { userId, oldHash, newHash, now }) {
+    const result = await connection.execute(
+      `UPDATE bns_app_users SET password_hash = :newHash, password_changed_at = ${tsParam('now')} WHERE user_id = :userId AND password_hash = :oldHash`,
+      { userId, oldHash, newHash, now },
+    );
+    return result.rowsAffected > 0;
+  },
+
+  /** After a password change: ends every ACTIVE session of the user but this one. Returns how many ended. */
+  revokeOtherSessions: (connection, { userId, sessionId, now }) =>
+    staffUsersRepository.revokeAllSessions(connection, { userId, keepSessionId: sessionId, reason: 'PASSWORD_CHANGED', now }),
 
   /**
    * Starts a sign-in session on a device and returns its id.

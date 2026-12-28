@@ -5,7 +5,7 @@
  * Middleware order (from the developer guide):
  *  1. request id               every request gets an id
  *  2. request logger           one log line when the request ends
- *  3. security headers, CORS   helmet + exact origin allow-list
+ *  3. security headers, CORS   helmet + exact origin allow-list; no caching of API answers
  *  4. body parsing             JSON only, size-limited (upload routes read a raw file instead)
  *  5. public routes            health checks, API docs, register/login/refresh
  *  6. protected routes         each route adds `authenticate` (with the limit per user) and staff checks itself
@@ -37,6 +37,7 @@ import { createDevicesRouter } from './modules/identity/devices.routes.js';
 import { createDeepLinksRouter } from './modules/deeplinks/deepLinks.routes.js';
 import { createPreferencesRouter } from './modules/identity/preferences.routes.js';
 import { createConsentRouter } from './modules/consent/consent.routes.js';
+import { createLegalTextRouter } from './modules/consent/legalText.routes.js';
 import { createNotificationRouter } from './modules/notification/notification.routes.js';
 import { createDocumentsRouter } from './modules/documents/documents.routes.js';
 import { createSupportRouter } from './modules/support/support.routes.js';
@@ -82,6 +83,10 @@ export function createApp({ config, logger, db, readiness, services }) {
   app.use(helmet());
   app.use(cors({ origin: config.http.corsOrigins, credentials: true, exposedHeaders: ['X-Request-Id', 'Retry-After', 'Location', 'Idempotency-Replayed', 'Content-Disposition', 'X-Document-SHA256'], allowedHeaders: ['Authorization', 'Content-Type', 'Idempotency-Key'] }));
 
+  // Balances and orders must not stay in the cache of a shared browser (the file routes say their own).
+  // Before the body is read, so an error about the body carries it too.
+  app.use('/api/v1', (_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
   // 4. Body parsing
   app.use(requireJson({ rawBodyPaths: UPLOAD_PATHS }));
   app.use(express.json({ limit: config.http.jsonBodyLimit, type: 'application/json' }));
@@ -97,13 +102,12 @@ export function createApp({ config, logger, db, readiness, services }) {
   // 6. Business API under /api/v1
   const authenticate = [createAuthenticate({ tokens: services.tokens, authService: services.auth }), userRateLimit(config.http.userRateLimit)];
   const api = express.Router();
-  // Balances and orders must not stay in the cache of a shared browser (the file routes say their own).
-  api.use((_req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
   api.use(createAuthRouter({ controller: createAuthController({ authService: services.auth, config }), authenticate, config }));
   api.use(createDevicesRouter({ devicesService: services.devices, authenticate }));
   api.use(createDeepLinksRouter({ deepLinksService: services.deepLinks, authenticate }));
   api.use(createPreferencesRouter({ preferencesService: services.preferences, authenticate }));
   api.use(createConsentRouter({ consentService: services.consent, authenticate }));
+  api.use(createLegalTextRouter({ legalTextService: services.legalText, authService: services.auth, authenticate, config }));
   api.use(createNotificationRouter({ notificationService: services.notifications, authenticate }));
   api.use(createOnboardingRouter({ onboardingService: services.onboarding, authenticate }));
   api.use(createAccountsRouter({ controller: createAccountsController({ accountsService: services.accounts }), authenticate }));

@@ -1,6 +1,7 @@
 /**
  * The part of the restore check (S16) that the other checks do not cover: do the files belong to the restored
- * database, and does the API on it still give a document to its owner only? Changes nothing but two sign-ins.
+ * database, does the API on it still give a document to its owner only, and is a request from before the backup
+ * still answered by its key? Changes nothing but two sign-ins.
  *
  * Runs inside the isolated copy of infra/restore-check.yml, after `db:check` and `check:data`. Steps for a backup
  * and a real recovery: docs/runbooks/backup-restore.md.
@@ -13,8 +14,8 @@ import { createSilentLogger } from '../src/shared/logger.js';
 
 const API = 'http://api:3000/api/v1';
 const MAILPIT = 'http://mailpit:8025/api/v1';
-// The database scripts name these documents without delivering a file, so no environment has them.
-const SAMPLE_DOCUMENTS = 'sim/docs/';
+// The database scripts name these documents and uploads without delivering a file; the app never makes such a key.
+const SAMPLE_FILES = 'sim/%';
 
 let failed = 0;
 function report(passed, text) {
@@ -79,18 +80,35 @@ async function main() {
          JOIN bns_investment_account a ON a.account_id = d.account_id
          JOIN bns_app_users u ON u.user_id = a.user_id
         WHERE d.status = 'GENERATED' AND d.storage_key NOT LIKE :sample`,
-      { sample: `${SAMPLE_DOCUMENTS}%` },
+      { sample: SAMPLE_FILES },
     );
-    const uploads = await rowsOf("SELECT storage_key, sha256 FROM bns_stored_file WHERE status = 'CLEAN' AND purged_at IS NULL");
+    const uploads = await rowsOf("SELECT storage_key, sha256 FROM bns_stored_file WHERE status = 'CLEAN' AND purged_at IS NULL AND storage_key NOT LIKE :sample", { sample: SAMPLE_FILES });
     await checkFiles([...documents, ...uploads], createFileStorage({ root: config.storage.root }));
 
     const own = documents.find((row) => row.USERNAME === 'sim.budi');
     if (!own) throw new Error('sim.budi has no document to test with: ask for a statement in the app, then make the backup again');
     const path = `/documents/${own.GENERATED_DOCUMENT_ID}/download`;
-    const download = await call(path, { token: await signIn('sim.budi') });
+    const token = await signIn('sim.budi');
+    const download = await call(path, { token });
     const sha256 = createHash('sha256').update(Buffer.from(await download.arrayBuffer())).digest('hex');
     report(download.status === 200 && sha256 === own.SHA256.toLowerCase(), 'the owner downloads a document, and it is the original');
     report((await call(path, { token: await signIn('sim.rina') })).status === 404, 'another customer gets 404 for the same document');
+
+    // A phone that never saw the answer to an order asks for it by its key, also after a restore.
+    const [receipt] = await rowsOf(
+      `SELECT i.idempotency_key, i.operation_code, i.outcome, i.http_status, i.resource_key
+         FROM bns_api_idempotency i JOIN bns_app_users u ON u.user_id = i.user_id
+        WHERE u.username = 'sim.budi' AND i.completed_at IS NOT NULL
+        ORDER BY i.completed_at DESC FETCH FIRST 1 ROW ONLY`,
+    );
+    if (receipt) {
+      const answer = await call(`/requests/${receipt.IDEMPOTENCY_KEY}?operation=${receipt.OPERATION_CODE}`, { token });
+      const found = await answer.json();
+      const isSame = found.outcome === receipt.OUTCOME && String(found.httpStatus) === receipt.HTTP_STATUS && found.resourceKey === receipt.RESOURCE_KEY;
+      report(answer.status === 200 && isSame, "the owner's newest request still has its answer");
+    } else {
+      console.log('info sim.budi never sent an order or a transfer, so no request was looked up');
+    }
   } finally {
     await db.close(0);
   }

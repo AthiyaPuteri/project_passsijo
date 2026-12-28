@@ -1,5 +1,6 @@
 import { useLanguage } from '../../i18n/index.js';
 import { AssistantSection } from './AssistantSection.jsx';
+import { LegalTextSection } from './LegalTextSection.jsx';
 import { describeOpsRole } from './staffOpsModel.js';
 import { ServiceChangeDialog } from './ServiceChangeDialog.jsx';
 import { CONTROLS_HEADING_ID, ServiceControlsPage } from './ServiceControlsPage.jsx';
@@ -21,6 +22,7 @@ export function ServiceControlsScreen({ user }) {
     <>
       <ServiceControlsPage roleText={describeOpsRole(user, 'controls', language)} read={read} canSwitch={(code) => canSwitchService(user, code)} writing={change.submitting} notice={change.notice} onSwitch={change.open} onDismissNotice={change.dismissNotice}>
         <AssistantSection user={user} />
+        <LegalTextSection user={user} />
       </ServiceControlsPage>
       {change.target ? (
         <ServiceChangeDialog

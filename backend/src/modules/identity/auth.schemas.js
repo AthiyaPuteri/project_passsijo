@@ -57,6 +57,10 @@ export const verifyCodeBodySchema = z
   })
   .strict();
 
+export const changePasswordBodySchema = z.object({ currentPassword: password, newPassword: password }).strict();
+
+export const emptyBodySchema = z.object({}).strict();
+
 // Web clients send nothing (the cookie carries the token). Mobile clients send the token here.
 export const refreshBodySchema = z
   .object({

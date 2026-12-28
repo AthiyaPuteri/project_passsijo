@@ -4,7 +4,8 @@
  *   Receive    authenticated route, purpose and type allowed, size limit, hourly limit;
  *              the server makes the storage key
  *   Quarantine the bytes are streamed into the private store while their size and SHA-256 are
- *              counted; the type is checked from the first bytes; the row starts as PENDING
+ *              counted; the type is checked from the first bytes; a picture is stored again
+ *              without its metadata (imageMetadata.js); the row starts as PENDING
  *   Scan       the worker streams the file to ClamAV and records the scanner version and result
  *   Promote    only CLEAN files can be attached, published, downloaded or (later) indexed
  *   Download   callers recheck their own permission first, then `readClean` checks status and hash
@@ -27,6 +28,7 @@ import {
   nextScanDelayMs,
   scanDecision,
 } from './files.rules.js';
+import { withoutMetadata } from './imageMetadata.js';
 
 const unsupportedType = (purpose) =>
   new AppError(415, 'UNSUPPORTED_FILE_TYPE', `Allowed types for this upload: ${ALLOWED_TYPES[purpose].join(', ')}.`);
@@ -69,18 +71,21 @@ export function createFilesService({ db, repository, communityRepository, storag
       }
 
       const detectedType = detectType(stored.head);
-      const problem =
-        stored.size === 0
-          ? new AppError(400, 'EMPTY_FILE', 'The file is empty.')
-          : detectedType !== declaredType
-            ? new AppError(415, 'FILE_TYPE_MISMATCH', 'The content of the file does not match its type.', { declaredType, detectedType })
-            : null;
+      const wrongType = () => new AppError(415, 'FILE_TYPE_MISMATCH', 'The content of the file does not match its type.', { declaredType, detectedType });
+      const problem = stored.size === 0 ? new AppError(400, 'EMPTY_FILE', 'The file is empty.') : detectedType !== declaredType ? wrongType() : null;
       if (problem) {
         await storage.delete(storageKey);
         throw problem;
       }
 
       try {
+        // Readers must not learn where a photo was taken. A picture is at most a few MB, so it fits in memory.
+        if (detectedType.startsWith('image/')) {
+          const picture = withoutMetadata(await storage.read(storageKey), detectedType);
+          if (!picture) throw wrongType();
+          await storage.delete(storageKey);
+          stored = await storage.put(storageKey, picture);
+        }
         return await db.withTransaction(async (connection) => {
           const fileId = await repository.insertFile(connection, {
             purpose,
@@ -95,7 +100,7 @@ export function createFilesService({ db, repository, communityRepository, storag
           return fileView(await repository.findFile(connection, fileId));
         });
       } catch (error) {
-        await storage.delete(storageKey); // no row, so the file would never be found again
+        await storage.delete(storageKey); // refused, or no row, so the file would never be found again
         throw error;
       }
     },

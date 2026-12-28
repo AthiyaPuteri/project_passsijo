@@ -5,18 +5,45 @@
  * (00-run-reference.sql) has no users at all; the first operator is created here, on purpose, by
  * someone who runs `npm run staff:create`. One transaction writes:
  *   - the user (role STAFF, with a bcrypt password hash),
- *   - one BNS_USER_ROLE grant per staff role, with the reason and an optional approval reference,
+ *   - one BNS_USER_ROLE grant per staff role, with the reason, an optional approval reference (needed in
+ *     production) and an optional end date,
  *   - one STAFF_USER_CREATED audit record (no password, no hash).
  * If any part fails, nothing is saved.
  *
  * The audit repository belongs to the ops module, so it is passed in (createStaffProvisioning)
  * instead of imported: modules only reach each other's data through what they are given.
  */
+import { z } from 'zod';
 import { badRequest } from '../../shared/errors.js';
 import { authRepository } from './auth.repository.js';
-import { sqlTimestampParam as tsParam } from '../../shared/time.js';
+import { jakartaDayRange, sqlTimestampParam as tsParam, toDbTimestamp } from '../../shared/time.js';
+import { utf8Bytes } from '../../shared/text.js';
 
 export const STAFF_USERNAME_PATTERN = /^[a-z0-9._]{3,50}$/;
+
+/**
+ * Checks `--approval` and `--expires` of `npm run staff:create` before anything is written.
+ * Production (NODE_ENV=production, always so in PAPER_PROD) needs an approval: the ticket or decision that allows this person.
+ * @param {object} input
+ * @param {boolean} input.isProduction   config.isProduction
+ * @param {string} [input.approval]
+ * @param {string} [input.expires]       "YYYY-MM-DD": the last day the roles work, in Jakarta
+ * @param {Date} input.now
+ * @returns {{ approvalReference: string|null, expiresAt: string|null }} for provisionStaffUser
+ */
+export function staffGrantTerms({ isProduction, approval, expires, now }) {
+  const approvalReference = approval?.trim() || null;
+  if (isProduction && !approvalReference) {
+    throw badRequest('VALIDATION_FAILED', 'In production a staff user needs an approval: add --approval <ticket or decision>.');
+  }
+  if (utf8Bytes(approvalReference ?? '') > 120) throw badRequest('VALIDATION_FAILED', 'Use at most 120 characters for --approval.');
+  if (expires === undefined) return { approvalReference, expiresAt: null };
+
+  if (!z.iso.date().safeParse(expires).success) throw badRequest('VALIDATION_FAILED', 'Write --expires as a date, for example 2027-06-30.');
+  const { end } = jakartaDayRange(new Date(`${expires}T00:00:00+07:00`));
+  if (end <= now) throw badRequest('VALIDATION_FAILED', '--expires must not be in the past.');
+  return { approvalReference, expiresAt: toDbTimestamp(end) };
+}
 
 /**
  * @param {object} deps
@@ -37,12 +64,13 @@ export function createStaffProvisioning({ auditRepository }) {
  * @param {string[]} input.roleCodes      staff role codes from BNS_ROLE, for example ['TRADING_OPS']
  * @param {string} input.reason           why this person gets these roles (stored on each grant)
  * @param {string|null} [input.approvalReference]  ticket or approval id, when there is one
+ * @param {string|null} [input.expiresAt] when the roles end by themselves (database timestamp text); null = never
  * @param {string} input.now              database timestamp text (toDbTimestamp)
  * @param {string} input.correlationId    ties the audit record to this run of the script
  * @param {string} input.operator         who ran the script (the OS user name)
  * @returns {Promise<{ userId: number, roles: string[], auditEventId: number }>}
  */
-async function provisionStaffUser(connection, { username, email = null, passwordHash, roleCodes, reason, approvalReference = null, now, correlationId, operator }, { auditRepository }) {
+async function provisionStaffUser(connection, { username, email = null, passwordHash, roleCodes, reason, approvalReference = null, expiresAt = null, now, correlationId, operator }, { auditRepository }) {
   const name = String(username ?? '').trim().toLowerCase();
   if (!STAFF_USERNAME_PATTERN.test(name)) {
     throw badRequest('VALIDATION_FAILED', 'Use 3-50 characters for the username: letters, numbers, dots or underscores.');
@@ -65,9 +93,9 @@ async function provisionStaffUser(connection, { username, email = null, password
   const userId = await authRepository.createUser(connection, { username: name, email, passwordHash, role: 'STAFF', now });
   for (const code of wanted) {
     await connection.execute(
-      `INSERT INTO bns_user_role (user_id, role_id, granted_by_user_id, valid_from, grant_reason, approval_reference)
-       VALUES (:userId, :roleId, NULL, ${tsParam('now')}, :reason, :approvalReference)`,
-      { userId, roleId: roleIds.get(code), now, reason: String(reason).trim().slice(0, 400), approvalReference },
+      `INSERT INTO bns_user_role (user_id, role_id, granted_by_user_id, valid_from, expires_at, grant_reason, approval_reference)
+       VALUES (:userId, :roleId, NULL, ${tsParam('now')}, ${tsParam('expiresAt')}, :reason, :approvalReference)`,
+      { userId, roleId: roleIds.get(code), now, expiresAt, reason: String(reason).trim().slice(0, 400), approvalReference },
     );
   }
   const auditEventId = await auditRepository.addEvent(connection, {
@@ -77,7 +105,7 @@ async function provisionStaffUser(connection, { username, email = null, password
     resourceKey: userId,
     correlationId,
     occurredAt: now,
-    metadata: { username: name, roles: wanted, reason: String(reason).trim().slice(0, 200), approvalReference, operator, via: 'npm run staff:create' },
+    metadata: { username: name, roles: wanted, reason: String(reason).trim().slice(0, 200), approvalReference, expiresAt, operator, via: 'npm run staff:create' },
   });
   return { userId, roles: wanted, auditEventId };
 }

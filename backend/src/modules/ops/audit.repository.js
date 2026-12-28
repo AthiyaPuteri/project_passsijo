@@ -9,19 +9,23 @@
  *   tokens, message text or full request bodies.
  *
  * Actions written so far (search the code for `action: '` to find each one):
- *   Sign-in and devices   ACCOUNT_LOCKED, SIGN_IN_CODE_FAILED, DEVICE_TRUSTED, DEVICE_REVOKED,
- *                         EMAIL_ADDRESS_BOUNCED
+ *   Sign-in and devices   ACCOUNT_LOCKED, SIGN_IN_CODE_FAILED, SIGN_IN_CODE_LIMIT_REACHED, REFRESH_TOKEN_REUSED,
+ *                         PASSWORD_CHANGED, DEVICE_TRUSTED, DEVICE_REVOKED, EMAIL_ADDRESS_BOUNCED
  *   Staff and users       STAFF_USER_CREATED, STAFF_ROLE_REVOKED, USER_SUSPENDED, USER_REINSTATED,
  *                         USER_SESSIONS_REVOKED, PERSONAL_DATA_REVEALED (the field and the page, never the value)
  *   Operations            SERVICE_CONTROL_CHANGED, INCIDENT_OPENED, INCIDENT_STEP,
  *                         OUTBOX_EVENT_REPLAYED, ORPHAN_FILES_REMOVED
  *   Trading               PAPER_RUN_RESET
- *   Support               SUPPORT_CASE_ASSIGNED, SUPPORT_CASE_RESOLVED (the note itself is not copied)
+ *   Support               SUPPORT_CASE_ASSIGNED, SUPPORT_CASE_RESOLVED (the note itself is not copied),
+ *                         SUPPORT_CASE_VIEWED (ADMIN opened another agent's case)
  *   Community             MODERATION_DECISION, USER_RESTRICTION_GRANTED, USER_RESTRICTION_REVOKED
  *   Research              RESEARCH_AUTHOR_CREATED, RESEARCH_DOCUMENT_CREATED, RESEARCH_DOCUMENT_UPDATED,
- *                         RESEARCH_VERSION_CREATED, RESEARCH_VERSION_UPDATED, RESEARCH_VERSION_PUBLISHED,
+ *                         RESEARCH_VERSION_CREATED, RESEARCH_VERSION_UPDATED, RESEARCH_VERSION_SUBMITTED,
+ *                         RESEARCH_VERSION_CHANGES_REQUESTED, RESEARCH_VERSION_APPROVED,
+ *                         RESEARCH_VERSION_PUBLISHED, RESEARCH_VERSION_WITHDRAWN,
  *                         RESEARCH_ACCESS_GRANTED, RESEARCH_ACCESS_REVOKED
  *   Learning assistant    AI_CAPABILITY_CHANGED, AI_MODEL_APPROVED
+ *   Terms and privacy     LEGAL_TEXT_APPROVED
  */
 import { returningId } from '../../db/oracle.js';
 import { toId } from '../../shared/ids.js';

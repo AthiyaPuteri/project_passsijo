@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { apiPath } from '../mocks/http.js';
 import { server } from '../mocks/server.js';
 import { resetAuthStoreForTests, useAuthStore } from '../stores/useAuthStore.js';
-import { usePreferencesStore } from '../stores/usePreferencesStore.js';
+import { selectHidesBalances, usePreferencesStore } from '../stores/usePreferencesStore.js';
 import { CUSTOMER, sessionOf } from '../test/authFixtures.js';
 import { setupMockServer } from '../test/mockServer.js';
 import { usePreferenceSync } from './usePreferenceSync.js';
@@ -80,6 +80,33 @@ describe('usePreferenceSync', () => {
     await waitFor(() => expect(puts).toEqual([{ theme: 'LIGHT' }]));
     await settle();
     expect(store().theme).toBe('light');
+  });
+
+  it('balances are hidden until the choice of THIS user is read; choosing the theme meanwhile does not leave them hidden', async () => {
+    const gate = Promise.withResolvers();
+    serve({ updatedAt: '2026-12-01T00:00:00Z' }, { gate: gate.promise });
+    renderHook(() => usePreferenceSync());
+    expect(selectHidesBalances(store())).toBe(false); // signed out: nothing to hide
+    signIn();
+    expect(selectHidesBalances(store())).toBe(true);
+    act(() => store().setPreferences({ theme: 'dark' }));
+    expect(selectHidesBalances(store())).toBe(true);
+    gate.resolve();
+    await waitFor(() => expect(selectHidesBalances(store())).toBe(false));
+    expect(store().theme).toBe('dark');
+    expect(puts).toEqual([{ theme: 'DARK' }]);
+  });
+
+  it('after a failed read they stay hidden, and the eye button shows them and saves that choice', async () => {
+    serve({}, { getStatus: 503 });
+    renderHook(() => usePreferenceSync());
+    signIn();
+    await settle();
+    expect(selectHidesBalances(store())).toBe(true);
+    expect(store().maskBalances).toBe(false); // not stored as a choice
+    act(() => store().setPreferences({ maskBalances: false }));
+    expect(selectHidesBalances(store())).toBe(false);
+    await waitFor(() => expect(puts).toEqual([{ hideBalances: false }]));
   });
 
   it('nothing is read or saved without a session, and a failed read changes nothing', async () => {

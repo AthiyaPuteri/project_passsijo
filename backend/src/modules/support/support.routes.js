@@ -22,6 +22,7 @@ import { pageQuerySchema, pageResponse } from '../../shared/pagination.js';
 import { boundedText, idParam, safeId } from '../../shared/schemas.js';
 import { CUSTOMER_CATEGORIES } from './support.rules.js';
 
+const emptyBody = z.object({}).strict();
 const caseParams = z.object({ caseId: idParam }).strict();
 const messageText = boundedText({ max: 4000, clean: true });
 const openBody = z
@@ -70,10 +71,10 @@ export function createSupportRouter({ supportService, authService, authenticate,
   });
 
   router.get('/staff/support/cases/:caseId', authenticate, supportStaff, validate({ params: caseParams }), async (req, res) => {
-    res.json(await supportService.getStaffCase({ ...staff(req), ...req.valid.params }));
+    res.json(await supportService.getStaffCase({ ...staff(req), ...req.valid.params, requestId: req.id }));
   });
 
-  router.post('/staff/support/cases/:caseId/assign', authenticate, supportStaff, validate({ params: caseParams }), async (req, res) => {
+  router.post('/staff/support/cases/:caseId/assign', authenticate, supportStaff, validate({ params: caseParams, body: emptyBody }), async (req, res) => {
     res.json(await supportService.assignToMe({ ...staff(req), ...req.valid.params, requestId: req.id }));
   });
 

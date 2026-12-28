@@ -22,6 +22,7 @@ export function createSettlementJob({ db, executionRepository, positionsReposito
       const due = await db.withConnection((connection) => executionRepository.listDueSettlements(connection, { now: nowText, limit: batchSize, onlyAccountId }));
 
       let settled = 0;
+      let failed = 0;
       for (const item of due) {
         try {
           const done = await db.withTransaction(async (connection) => {
@@ -65,10 +66,11 @@ export function createSettlementJob({ db, executionRepository, positionsReposito
           });
           if (done) settled += 1;
         } catch (error) {
+          failed += 1;
           logger.error({ event: 'settlement_failed', settlementId: item.settlementId, code: error.code ?? error.message });
         }
       }
-      return { settled };
+      return { settled, failed };
     },
   };
 }

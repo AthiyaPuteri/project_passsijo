@@ -505,7 +505,7 @@ components:
         datasetName: { type: string }
         synthetic: { type: boolean }
         ageSeconds: { type: integer }
-        isStale: { type: boolean, description: True when older than the active simulator rule allows (about age alone, so also true after the close). Never trade on a stale quote while the market trades. }
+        isStale: { type: boolean, description: True when older than the active simulator rule allows (about age alone, so also true after the close). The simulator never fills an order on a stale quote; clients do not offer a new order on one while the market trades. }
         maxQuoteAgeSeconds: { type: [integer, 'null'] }
         asOf: { type: string, format: date-time }
 
@@ -870,6 +870,65 @@ components:
             action: { type: string, enum: [GRANT, REVOKE, ACCEPT, DECLINE] }
             version: { type: integer }
             decidedAt: { type: string, format: date-time }
+
+    LegalDocument:
+      type: object
+      description: One document in Indonesian (`id`) and English (`en`).
+      required: [id, en]
+      additionalProperties:
+        type: object
+        required: [title, intro, sections]
+        properties:
+          title: { type: string }
+          intro: { type: string }
+          sections:
+            type: array
+            items:
+              type: object
+              required: [title, text]
+              properties:
+                title: { type: string }
+                text: { type: string }
+
+    LegalText:
+      type: object
+      description: The approved text of the current versions.
+      properties:
+        version: { type: integer, description: The version of TERMS_ACCEPTANCE this text belongs to. }
+        publishedAt: { type: string, format: date-time }
+        terms: { $ref: '#/components/schemas/LegalDocument' }
+        privacy: { $ref: '#/components/schemas/LegalDocument' }
+        consents:
+          type: object
+          description: What each optional consent allows, by purpose code. Only purposes with an approved text are listed.
+          additionalProperties:
+            type: object
+            properties:
+              version: { type: integer }
+              id: { type: string }
+              en: { type: string }
+
+    StaffLegalText:
+      type: object
+      properties:
+        published:
+          description: The text customers see now; null when none is approved.
+          oneOf: [{ $ref: '#/components/schemas/LegalText' }, { type: 'null' }]
+        waiting:
+          description: The newest text, when it still waits for approval; otherwise null.
+          type: [object, 'null']
+          properties:
+            name: { type: string, description: The date of the text. }
+            textSha256: { type: string, description: Send this back to approve exactly this text. }
+            terms: { $ref: '#/components/schemas/LegalDocument' }
+            privacy: { $ref: '#/components/schemas/LegalDocument' }
+            consents:
+              type: object
+              additionalProperties:
+                type: object
+                properties:
+                  id: { type: string }
+                  en: { type: string }
 
     WatchlistItem:
       type: object
@@ -1624,6 +1683,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { description: 'REFRESH_TOKEN_INVALID, REFRESH_TOKEN_REUSED or SESSION_EXPIRED' }
         '403': { description: ORIGIN_NOT_ALLOWED }
+        '429': { description: 'More than 300 refused tokens from one address in 15 minutes (see Retry-After). The cookie stays.', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /api/v1/auth/logout:
     post:
@@ -1636,8 +1696,38 @@ paths:
         never signs out another.
       responses:
         '204': { description: Signed out }
+        '400': { description: 'VALIDATION_FAILED: this route takes no body (or an empty object)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { description: ORIGIN_NOT_ALLOWED (a browser request from an origin not in CORS_ORIGINS) }
+
+  /api/v1/auth/password:
+    post:
+      tags: [Auth]
+      summary: Change my password
+      description: |
+        For customers and staff. On success every other session of the user ends at once, and a sign-in that still waits
+        for its e-mailed code can no longer be finished. This session, its cookies and the trusted devices stay. The
+        change is in the audit log (PASSWORD_CHANGED) and the owner gets a short e-mail.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            example:
+              currentPassword: my-long-test-password
+              newPassword: my-other-long-test-password
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, newPassword]
+              properties:
+                currentPassword: { type: string, maxLength: 200 }
+                newPassword: { type: string, description: 'At least PASSWORD_MIN_LENGTH characters (15 by default), at most 72 bytes, and not the current one.' }
+      responses:
+        '204': { description: Changed }
+        '400': { description: 'VALIDATION_FAILED. In error.details, field newPassword with issue TOO_SHORT, TOO_LONG or SAME_AS_CURRENT', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: 'CURRENT_PASSWORD_WRONG (the session goes on), or ORIGIN_NOT_ALLOWED', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '429': { description: 'Too many refused tries of this user (LOGIN_RATE_LIMIT_PER_15_MIN); see Retry-After', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
 
   /api/v1/me:
     get:
@@ -2292,7 +2382,7 @@ paths:
         |---|---|---|
         | SUPPORT_CASE | caseId | SUPPORT or ADMIN |
         | MODERATION_REVISION | postRevisionId (its author or a reporter) | MODERATOR |
-        | MODERATION_USER | userId | MODERATOR |
+        | MODERATION_USER | userId (a customer who was reported or restricted) | MODERATOR |
         | RESEARCH_DOCUMENT | documentId (a reader with a grant) | RESEARCH_PUBLISHER |
         | STAFF_USER | userId | SECURITY_OPS or ADMIN |
 
@@ -2968,6 +3058,8 @@ paths:
         (409 INSUFFICIENT_BUYING_POWER); SELL needs settled shares not held by other orders (409 INSUFFICIENT_SHARES),
         and a SELL whose fees would be at least its value is refused (400 VALIDATION_FAILED with FEES_EXCEED_VALUE).
         During trading hours the order is PENDING_ACK; outside them it is QUEUED for the next trading day.
+        The age of the price is not a reason to refuse: an order placed while no fresh quote arrives is accepted
+        and holds cash or shares at its own limit price, but nothing fills before a fresh quote is there.
         Paused with 503 SERVICE_PAUSED when ORDER_SUBMISSION is off. Refused with 503 SETTLEMENT_CALENDAR_MISSING
         when the calendar does not reach the order's settlement day (no date is ever guessed).
         Fees can have a minimum and a cap per fill, so a partly filled order may pay more in total
@@ -3210,6 +3302,51 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: POLICY_NOT_FOUND }
         '409': { description: POLICY_VERSION_OUTDATED (details.currentVersion) }
+
+  /api/v1/legal:
+    get:
+      tags: [Me]
+      summary: The approved terms and privacy policy
+      description: |
+        Open to everybody, because people read it before they register. Show the text of the `version` that
+        GET /me/consents lists before you send an ACCEPT for it.
+      security: []
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/LegalText' } } } }
+        '404': { description: LEGAL_TEXT_NOT_PUBLISHED (an ADMIN has not approved a text yet) }
+        '429': { description: TOO_MANY_REQUESTS (per IP address) }
+  /api/v1/staff/legal:
+    get:
+      tags: [Staff]
+      summary: The approved terms and the text that waits for approval
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/StaffLegalText' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: 'STAFF_ONLY, MFA_REQUIRED or ROLE_REQUIRED (ADMIN)' }
+  /api/v1/staff/legal/approval:
+    post:
+      tags: [Staff]
+      summary: Approve the waiting terms, privacy policy and consent texts
+      description: |
+        Publishes the next version of every policy whose text changed. Customers then decide again on those
+        policies. Writes an audit record (LEGAL_TEXT_APPROVED).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [textSha256, reason]
+              properties:
+                textSha256: { type: string, pattern: '^[0-9a-f]{64}$', description: The text the ADMIN read. }
+                reason: { type: string, minLength: 10, maxLength: 400 }
+      responses:
+        '201': { description: Approved, content: { application/json: { schema: { $ref: '#/components/schemas/StaffLegalText' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: 'STAFF_ONLY, MFA_REQUIRED or ROLE_REQUIRED (ADMIN)' }
+        '409': { description: LEGAL_TEXT_NOT_WAITING (already approved, or another text is newer) }
 
   /api/v1/watchlists:
     get:
@@ -3512,6 +3649,7 @@ paths:
     get:
       tags: [Staff, Support]
       summary: A queued case or one of mine, with INTERNAL notes (ADMIN can open any case)
+      description: An ADMIN who opens a case assigned to another agent, also a finished one, is audited (SUPPORT_CASE_VIEWED).
       parameters:
         - { name: caseId, in: path, required: true, schema: { type: integer, minimum: 1 } }
       responses:
@@ -4326,7 +4464,10 @@ paths:
     post:
       tags: [Uploads, Community]
       summary: Upload a post attachment (customers)
-      description: An image (PNG, JPEG, WebP; 5 MiB by default) or a PDF (10 MiB). Attach it to a post with `attachments`.
+      description: |
+        An image (PNG, JPEG, WebP; 5 MiB by default) or a PDF (10 MiB). Attach it to a post with `attachments`.
+        An image is stored without its metadata (camera, position, text, previews); only the orientation is
+        kept. So `sizeBytes` and `sha256` can differ from the file that was sent.
       requestBody:
         required: true
         description: The raw file. Content-Type must be the file's real type; it is checked against the first bytes.
@@ -4420,7 +4561,7 @@ paths:
         '502':
           description: AI_PROVIDER_ERROR (Gemini refused the call, failed, or sent no complete answer)
         '503':
-          description: SERVICE_PAUSED (the AI switch is off), CAPABILITY_DISABLED (EDUCATION is off, or its model is not approved in PAPER_PROD) or AI_PROVIDER_ERROR (no API key, timeout or rate limit at Gemini)
+          description: SERVICE_PAUSED (the AI switch is off), CAPABILITY_DISABLED (EDUCATION is off, the server has no Gemini key, or the model is not approved in PAPER_PROD) or AI_PROVIDER_ERROR (timeout or rate limit at Gemini)
   /api/v1/staff/ai/knowledge:
     get:
       tags: [Staff, Education]

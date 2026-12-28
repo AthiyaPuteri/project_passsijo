@@ -1,5 +1,5 @@
 /**
- * The e-mail that carries a one-time sign-in code (slice E1).
+ * The e-mail that carries a one-time sign-in code (slice E1), and the short notice after a password change.
  *
  * The code is sent during the sign-in request, not through the outbox: the outbox would have to
  * store the code until the worker sends it, and the code must never be stored. If sending fails,
@@ -39,6 +39,21 @@ export function renderSignInCodeEmail({ code, purpose, ttlSeconds, username }) {
     ].join('\n'),
   };
 }
+
+/** Tells the owner that the password was changed. No code, link or address in it. */
+export const renderPasswordChangedEmail = ({ username }) => ({
+  subject: '[SIMULASI] Kata sandi BIONS diganti',
+  text: [
+    `Halo ${username},`,
+    '',
+    'Kata sandi akun BIONS Anda baru saja diganti. Perangkat lain yang masih masuk sudah dikeluarkan.',
+    'Jika bukan Anda yang menggantinya, segera hubungi dukungan BIONS.',
+    '',
+    'Your BIONS password was just changed and your other devices were signed out. If this was not you, contact BIONS support now.',
+    '',
+    '-- BIONS (aplikasi simulasi, bukan layanan efek sungguhan)',
+  ].join('\n'),
+});
 
 /** A stable Message-ID per challenge, so a resent copy is recognisable. */
 export const signInCodeMessageId = (verificationId) => `<bions-signin-${verificationId}@${EMAIL_DOMAIN}>`;

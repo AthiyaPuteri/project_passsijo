@@ -24,17 +24,17 @@ export function createPasswordService({ cost, minLength }) {
   };
 
   return {
-    /** Throws VALIDATION_FAILED when the password breaks the policy. */
-    checkPolicy(password) {
+    /** Throws VALIDATION_FAILED when the password breaks the policy. `field` is its name in the request. */
+    checkPolicy(password, field = 'password') {
       const bytes = Buffer.byteLength(password, 'utf8');
       if (password.length < minLength) {
         throw badRequest('VALIDATION_FAILED', 'Please check the highlighted fields.', [
-          { location: 'body', field: 'password', issue: 'TOO_SHORT', message: `Use at least ${minLength} characters.` },
+          { location: 'body', field, issue: 'TOO_SHORT', message: `Use at least ${minLength} characters.` },
         ]);
       }
       if (bytes > BCRYPT_MAX_BYTES) {
         throw badRequest('VALIDATION_FAILED', 'Please check the highlighted fields.', [
-          { location: 'body', field: 'password', issue: 'TOO_LONG', message: `Use at most ${BCRYPT_MAX_BYTES} bytes.` },
+          { location: 'body', field, issue: 'TOO_LONG', message: `Use at most ${BCRYPT_MAX_BYTES} bytes.` },
         ]);
       }
     },

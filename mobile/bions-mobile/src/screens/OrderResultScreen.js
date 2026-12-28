@@ -12,7 +12,7 @@ import { useHardwareBack } from '../hooks/useHardwareBack';
 import { texts } from '../i18n/texts';
 import { leaveFlow } from '../navigation/leaveFlow';
 import { refreshAfter } from '../query/queryClient';
-import { confirmOutcome, submitOrder } from '../services/orderSubmission';
+import { classifySendError, confirmOutcome, letGoOrder, submitOrder } from '../services/orderSubmission';
 import { useAccountStore } from '../store/useAccountStore';
 import { cardMargin, space, useTheme } from '../theme';
 import { formatShortDate, formatTimeWib } from '../utils/datetime';
@@ -22,7 +22,7 @@ import { formatInteger, formatRupiah } from '../utils/money';
 /** Pemeriksaan otomatis GET /requests/{key}: tiap 5 detik, paling lama 2 menit, lalu manual. */
 const POLL_MS = 5000;
 const POLL_LIMIT = 24;
-/** Tombol kirim ulang (key sama) baru muncul setelah beberapa kali server belum punya hasil. */
+/** Kirim ulang (key sama), Daftar order, dan lepaskan catatan baru muncul setelah beberapa kali server belum punya hasil. */
 const RESEND_AFTER = 3;
 const ORDER_FLOW = ['OrderForm', 'ReviewOrder', 'OrderResult'];
 
@@ -44,31 +44,39 @@ export default function OrderResultScreen({ navigation, route }) {
   });
   const [misses, setMisses] = useState(0);
   const [isBusy, setBusy] = useState(false);
-  const isChecking = useRef(false);
+  const running = useRef(null);
   const reloadAccount = useAccountStore((s) => s.load);
 
   const isUncertain = state.result === 'uncertain' || state.result === 'blocked';
 
-  const showAccepted = useCallback((order) => {
-    setState({ result: 'accepted', order, error: null });
-    refreshAfter('order');
+  /** Tampilkan hasil yang sudah pasti. @returns {boolean} false bila belum pasti. */
+  const apply = useCallback((outcome) => {
+    if (outcome.kind === 'accepted') {
+      setState({ result: 'accepted', order: outcome.order, error: null });
+      refreshAfter('order');
+    } else if (outcome.kind === 'rejected')
+      setState({ result: 'rejected', order: null, error: plainError(outcome.error) });
+    else return false;
+    return true;
   }, []);
 
-  const check = useCallback(async () => {
-    if (isChecking.current) return;
-    isChecking.current = true;
+  /** Memeriksa, mengirim ulang, dan melepas catatan bergantian: catatan tidak dilepas selama kiriman ulang masih berjalan. */
+  const oneAtATime = useCallback((work) => {
+    if (running.current) return;
     setBusy(true);
-    try {
-      const outcome = await confirmOutcome(intent);
-      if (outcome.kind === 'accepted') showAccepted(outcome.order);
-      else if (outcome.kind === 'rejected')
-        setState({ result: 'rejected', order: null, error: plainError(outcome.error) });
-      else setMisses((count) => count + 1);
-    } finally {
-      isChecking.current = false;
+    running.current = work().finally(() => {
+      running.current = null;
       setBusy(false);
-    }
-  }, [intent, showAccepted]);
+    });
+  }, []);
+
+  const check = useCallback(
+    () =>
+      oneAtATime(async () => {
+        if (!apply(await confirmOutcome(intent))) setMisses((count) => count + 1);
+      }),
+    [intent, apply, oneAtATime],
+  );
 
   // Pemeriksaan otomatis dan berulang selama hasil belum pasti (S8b "Otomatis, berulang").
   useEffect(() => {
@@ -82,19 +90,34 @@ export default function OrderResultScreen({ navigation, route }) {
   }, [state.result, state.error, reloadAccount]);
 
   /** Kirim ulang niat yang SAMA: submitOrder memakai key yang tersimpan, jadi tidak ada order ganda. */
-  const resend = async () => {
-    setBusy(true);
-    try {
+  const resend = () =>
+    oneAtATime(async () => {
       const outcome = await submitOrder(intent);
-      if (outcome.kind === 'accepted') showAccepted(outcome.order);
-      else if (outcome.kind === 'rejected')
-        setState({ result: 'rejected', order: null, error: plainError(outcome.error) });
-      else if (outcome.kind === 'retryable') Alert.alert(texts.sendFailedTitle, orderErrorMessage(outcome.error));
+      if (apply(outcome)) return;
+      if (classifySendError(outcome.error) === 'retryable') showStillUnsure(outcome.error);
       else setMisses(0);
-    } finally {
-      setBusy(false);
-    }
+    });
+
+  /** Kiriman ulang atau pemeriksaan ini gagal; order yang pertama tetap belum pasti dan tetap diperiksa. */
+  const showStillUnsure = (error) => {
+    Alert.alert(texts.confirmingBadge, orderErrorMessage(error));
+    setMisses((count) => count + 1);
   };
+
+  const toOrders = () => navigation.popTo('Main', { screen: 'Invest', params: { tab: 'orders', filter: 'all' } });
+  const letGo = async () => {
+    await running.current; // pemeriksaan otomatis tetap berjalan selama dialog terbuka; jawaban pengguna tidak boleh hilang
+    oneAtATime(async () => {
+      const outcome = await letGoOrder(intent);
+      if (outcome.kind === 'released') toOrders();
+      else if (!apply(outcome)) showStillUnsure(outcome.error);
+    });
+  };
+  const askLetGo = () =>
+    Alert.alert(texts.letGoOrderTitle, texts.letGoOrderBody, [
+      { text: texts.cancel, style: 'cancel' },
+      { text: texts.letGo, style: 'destructive', onPress: letGo },
+    ]);
 
   const symbol = intent.symbol;
   const lotSize = intent.lotSize;
@@ -174,10 +197,7 @@ export default function OrderResultScreen({ navigation, route }) {
   if (state.result === 'accepted' && isSell) {
     actions = (
       <>
-        <Button
-          title={texts.allOrdersButton}
-          onPress={() => navigation.popTo('Main', { screen: 'Invest', params: { tab: 'orders', filter: 'all' } })}
-        />
+        <Button title={texts.allOrdersButton} onPress={toOrders} />
         <Button
           variant="secondary"
           title={texts.backToPortfolio}
@@ -211,7 +231,11 @@ export default function OrderResultScreen({ navigation, route }) {
       <>
         <Button variant="secondary" title={texts.checkNow} onPress={check} loading={isBusy} />
         {misses >= RESEND_AFTER ? (
-          <Button variant="link" title={texts.resendSame} onPress={resend} disabled={isBusy} />
+          <>
+            <Button variant="link" title={texts.resendSame} onPress={resend} disabled={isBusy} />
+            <Button variant="link" title={texts.allOrdersButton} onPress={toOrders} />
+            <Button variant="link" title={texts.letGo} onPress={askLetGo} disabled={isBusy} />
+          </>
         ) : null}
       </>
     );

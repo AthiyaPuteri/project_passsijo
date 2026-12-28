@@ -39,6 +39,7 @@ export const labelTexts = {
     EXPIRED: 'Expired',
     UNKNOWN: 'Result not certain yet',
   },
+  orderStatusUnrecognized: 'Status not known yet',
   chartPeriods: { '1M': '1 mo', '3M': '3 mo', '6M': '6 mo', '1Y': '1 yr' },
   tradingStatus: { TRADING: 'Trading', HALTED: 'Halted', SUSPENDED: 'Suspended', CLOSED: 'Market closed' },
   researchTypes: {

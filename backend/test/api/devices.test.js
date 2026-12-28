@@ -137,12 +137,16 @@ describe('wrong, old and expired codes', () => {
   });
 
   test('at most SIGN_IN_CODES_PER_15_MIN codes per user', async () => {
-    const { app, clock } = await buildTestApp({ configOverrides: { SIGN_IN_CODES_PER_15_MIN: '2' } });
+    const { app, clock, store } = await buildTestApp({ configOverrides: { SIGN_IN_CODES_PER_15_MIN: '2' } });
     await loginOn(app, PHONE).expect(202);
     await loginOn(app, TABLET).expect(202);
     const res = await loginOn(app, PHONE).expect(429);
     expect(res.body.error.code).toBe('TOO_MANY_CODES');
     expect(res.headers['retry-after']).toBe('900'); // the 15-minute window
+    // Security staff can see it in the audit log.
+    expect(store.data.auditEvents).toEqual([
+      expect.objectContaining({ action: 'SIGN_IN_CODE_LIMIT_REACHED', actorUserId: null, resourceType: 'app_user', resourceKey: 1, metadata: { purpose: 'NEW_DEVICE_SIGN_IN', codesPer15Min: 2 } }),
+    ]);
     clock.advance(15 * 60 * 1000 + 1000);
     await loginOn(app, PHONE).expect(202);
   });

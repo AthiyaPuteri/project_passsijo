@@ -66,6 +66,20 @@ export const useAccountStore = create((set) => ({
   },
 }));
 
+/**
+ * Kas dan kinerja dijawab server untuk run yang aktif di sana. Bila itu bukan run yang diketahui app (run baru dimulai di
+ * web), konteks akun dimuat ulang, supaya nomor run dan daftar order ikut berganti.
+ *
+ * @template {{ paperRunId?: number }} T
+ * @param {T} answer
+ * @returns {T}
+ */
+export function followRun(answer) {
+  const { activePaperRunId, load } = useAccountStore.getState();
+  if (activePaperRunId != null && answer?.paperRunId != null && answer.paperRunId !== activePaperRunId) load();
+  return answer;
+}
+
 // Saat keluar (atau sesi berakhir), konteks akun dibuang (guide §7.3).
 useAuthStore.subscribe((state, previous) => {
   if (previous.status === 'signedIn' && state.status !== 'signedIn') {

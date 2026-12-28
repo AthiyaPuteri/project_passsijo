@@ -75,6 +75,7 @@ export function createMarketFeedJob({ db, marketDataRepository, marketRepository
       const writeQuotes = feedOn && Boolean(day.phase?.allowsMatching);
 
       let quotes = 0;
+      let failed = 0;
       for (const instrument of instruments) {
         try {
           const wrote = await db.withTransaction(async (connection) => {
@@ -112,10 +113,11 @@ export function createMarketFeedJob({ db, marketDataRepository, marketRepository
           });
           if (wrote) quotes += 1;
         } catch (error) {
+          failed += 1;
           logger.error({ event: 'market_feed_failed', symbol: instrument.symbol, code: error.code ?? error.message });
         }
       }
-      return { quotes, finalizedBars };
+      return { quotes, finalizedBars, failed };
     },
   };
 }

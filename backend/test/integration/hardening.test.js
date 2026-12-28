@@ -623,10 +623,14 @@ describeOracle('Hard cases on Oracle (slices B3 and B4)', () => {
         );
         if (Number(fresh[0].N) === 0) break;
       }
+      // An order may still be placed on the old price (the hold is on its own limit price), but it waits.
+      const late = (await (await as(trader)).post('/api/v1/orders', body).expect(201)).body.orderId;
       const results = await tick(jobs);
       expect(results.matching).toMatchObject({ fills: 0 });
       expect(results.matching.noFreshQuote).toBeGreaterThanOrEqual(1);
       expect((await getOrder(trader, order)).filledQuantity).toBe(0);
+      expect(await getOrder(trader, late)).toMatchObject({ status: 'WORKING', filledQuantity: 0 });
+      await (await as(trader)).post(`/api/v1/orders/${late}/cancel`, {}).expect(200);
     } finally {
       await feed('ENABLE');
     }

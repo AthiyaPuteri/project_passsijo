@@ -8,6 +8,7 @@ import {
   createChallenge,
   createRegisteredUser,
   createSession,
+  endOtherSessions,
   expireChallengeIfDue,
   findMockUserByUsername,
   getBrowserDevice,
@@ -15,17 +16,17 @@ import {
   getDeviceStatus,
   getMockUser,
   getSession,
+  hasOwnPassword,
   isAccountLocked,
   isCodeDeliveryFailing,
   isEmailTaken,
-  isRegisteredUser,
   isRegistrationResponseLost,
   isMockSignInPhrase,
   issueAccessToken,
   issueRefreshToken,
   markChallengeVerified,
   markEmailVerified,
-  matchesRegisteredPassword,
+  matchesOwnPassword,
   maskEmail,
   readRefreshCookie,
   recordFailedLogin,
@@ -33,6 +34,7 @@ import {
   recordWrongCode,
   revokeSession,
   rotateRefreshToken,
+  setOwnPassword,
   setRefreshCookie,
   toUserResponse,
   trustDevice,
@@ -53,6 +55,7 @@ import { withScenario } from '../scenarios.js';
  *   POST /api/v1/auth/login/verify   200 TokenResponse | 400 | 401 | 403
  *   POST /api/v1/auth/refresh        200 TokenResponse | 400 | 401 REFRESH_TOKEN_INVALID / _REUSED / SESSION_EXPIRED
  *   POST /api/v1/auth/logout         204 | 401 AUTH_REQUIRED / TOKEN_INVALID / TOKEN_EXPIRED / SESSION_ENDED
+ *   POST /api/v1/auth/password       204 | 400 | 401 (as logout) | 403 CURRENT_PASSWORD_WRONG
  *
  * The state (users, sessions, tokens, the cookie jar, challenges, locks, the clock) lives in src/mocks/auth. This file
  * only decides the answer. Not here: GET /me (a later sub-batch), the MOBILE client, and the Origin check
@@ -131,6 +134,15 @@ function checkLoginBody(body) {
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+/** The backend's password policy. ASUMSI: the minimum length is the backend's DEFAULT (15); a deployment may configure another. */
+function checkPasswordPolicy(name, password, problems) {
+  if (password.length < PASSWORD_MIN_LENGTH) problems.push(issue(name, 'TOO_SHORT', `Use at least ${PASSWORD_MIN_LENGTH} characters.`));
+  else if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) problems.push(issue(name, 'TOO_LONG', `Use at most ${PASSWORD_MAX_BYTES} bytes.`));
+}
+
+/** Everyone who chose a password has that one; every other mock user has the shared mock phrase. Always evaluated, whatever the account. */
+const passwordMatches = (userId, password) => (hasOwnPassword(userId) ? matchesOwnPassword(userId, password) : isMockSignInPhrase(password));
+
 /** POST /auth/register: the backend's registerBodySchema (strict) and then its password policy, in its order. */
 function checkRegisterBody(body) {
   if (body === null || typeof body !== 'object' || Array.isArray(body)) return { problems: [issue(null, 'INVALID_TYPE', 'The body must be an object.')] };
@@ -138,12 +150,18 @@ function checkRegisterBody(body) {
   const username = textField(body, 'username', { min: 1, pattern: USERNAME, trim: true, lower: true }, problems);
   const password = textField(body, 'password', { min: 1, max: 200 }, problems);
   const email = textField(body, 'email', { min: 1, max: 400, pattern: EMAIL, trim: true, lower: true }, problems);
-  if (problems.length === 0) {
-    // ASUMSI: the minimum length is the backend's DEFAULT (15); a deployment may configure another.
-    if (password.length < PASSWORD_MIN_LENGTH) problems.push(issue('password', 'TOO_SHORT', `Use at least ${PASSWORD_MIN_LENGTH} characters.`));
-    else if (new TextEncoder().encode(password).length > PASSWORD_MAX_BYTES) problems.push(issue('password', 'TOO_LONG', `Use at most ${PASSWORD_MAX_BYTES} bytes.`));
-  }
+  if (problems.length === 0) checkPasswordPolicy('password', password, problems);
   return { problems, username, password, email };
+}
+
+function checkPasswordChangeBody(body) {
+  if (body === null || typeof body !== 'object' || Array.isArray(body)) return { problems: [issue(null, 'INVALID_TYPE', 'The body must be an object.')] };
+  const problems = unknownFields(body, ['currentPassword', 'newPassword']);
+  const currentPassword = textField(body, 'currentPassword', { min: 1, max: 200 }, problems);
+  const newPassword = textField(body, 'newPassword', { min: 1, max: 200 }, problems);
+  if (problems.length === 0) checkPasswordPolicy('newPassword', newPassword, problems);
+  if (problems.length === 0 && newPassword === currentPassword) problems.push(issue('newPassword', 'SAME_AS_CURRENT', 'Choose a password that differs from the current one.'));
+  return { problems, currentPassword, newPassword };
 }
 
 function checkVerifyBody(body) {
@@ -209,8 +227,7 @@ export const authHandlers = [
       const user = findMockUserByUsername(username);
       const locked = user !== null && isAccountLocked(user.userId);
       const canSignIn = user !== null && user.status === 'ACTIVE' && user.role !== 'SYSTEM' && !locked;
-      // A user made by registering signs in with the password they chose; every other mock user with the shared mock phrase. Always evaluated, whatever the account.
-      const phraseMatches = isRegisteredUser(user) ? matchesRegisteredPassword(user.userId, password) : isMockSignInPhrase(password);
+      const phraseMatches = passwordMatches(user?.userId, password);
       if (!canSignIn || !phraseMatches) {
         if (user !== null && canSignIn) recordFailedLogin(user.userId); // a real account, wrong password: count it, maybe lock
         return invalidCredentials();
@@ -373,6 +390,24 @@ export const authHandlers = [
 
       revokeSession(sessionId, 'LOGOUT'); // the session and all its refresh tokens
       clearRefreshCookie();
+      return new Response(null, { status: 204, headers: { 'X-Request-Id': nextRequestId(), ...NO_STORE } });
+    }),
+  ),
+
+  /** The signed-in user replaces their own password: every other session of theirs ends, this one goes on. ASUMSI: as at the sign-in, a 429 is only reached through a scenario. */
+  http.post(
+    apiPath('/auth/password'),
+    withScenario('auth', async ({ request }) => {
+      const caller = authenticateBearer(request);
+      if (caller.response) return caller.response;
+      const read = await readJson(request);
+      if (read.response) return read.response;
+      const { problems, currentPassword, newPassword } = checkPasswordChangeBody(read.body);
+      if (problems.length > 0) return validationFailed(problems);
+      if (!passwordMatches(caller.userId, currentPassword)) return errorResponse({ status: 403, code: 'CURRENT_PASSWORD_WRONG', message: 'The current password is not correct.' });
+
+      setOwnPassword(caller.userId, newPassword);
+      endOtherSessions(caller.userId, caller.sessionId);
       return new Response(null, { status: 204, headers: { 'X-Request-Id': nextRequestId(), ...NO_STORE } });
     }),
   ),

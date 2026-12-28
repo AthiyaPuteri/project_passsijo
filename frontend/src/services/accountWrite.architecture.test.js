@@ -14,7 +14,7 @@ const importsOf = (file) => [...read(file).matchAll(/(?:from|import)\s*\(?\s*['"
 const sources = walk(src).map(rel).filter((file) => /\.jsx?$/.test(file) && !/\.test\./.test(file) && !file.startsWith('src/mocks/') && !file.startsWith('src/test/'));
 const WRITE_FILES = ['src/services/accountWritePolicy.js', 'src/services/accountWriteTransport.js', 'src/services/accountWriteApi.js', 'src/services/accountWriteSetup.js', 'src/services/deviceApi.js', 'src/utils/deviceContract.js'];
 
-const WRITE_HOOKS = ['src/app/usePreferenceSync.js', 'src/features/documents/useStatementRequest.js', 'src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/settings/useSettingChanges.js', 'src/features/watchlists/useWatchlistWrites.js'];
+const WRITE_HOOKS = ['src/app/usePreferenceSync.js', 'src/features/documents/useStatementRequest.js', 'src/features/notifications/useNotificationWrites.js', 'src/features/settings/useDeviceManagement.js', 'src/features/settings/usePasswordChange.js', 'src/features/settings/useSettingChanges.js', 'src/features/watchlists/useWatchlistWrites.js'];
 
 describe('Batch 17a boundaries (non-trading writes)', () => {
   it('only accountWriteSetup.js composes the write API, and one hook per kind of change uses it', () => {
@@ -23,7 +23,7 @@ describe('Batch 17a boundaries (non-trading writes)', () => {
   });
 
   it('the pure files import only the error helpers and the contract helpers: no store, no HTTP client, no auth service, no read transport', () => {
-    expect(importsOf('src/services/accountWritePolicy.js')).toEqual(['../utils/deviceContract.js', '../utils/documentContract.js', '../utils/identifiers.js', '../utils/settingsContract.js']);
+    expect(importsOf('src/services/accountWritePolicy.js')).toEqual(['../utils/deviceContract.js', '../utils/documentContract.js', '../utils/identifiers.js', '../utils/registerContract.js', '../utils/settingsContract.js']);
     expect(importsOf('src/services/accountWriteTransport.js').sort()).toEqual(['./accountWritePolicy.js', './appError.js']);
     expect(importsOf('src/services/accountWriteApi.js').sort()).toEqual(['../utils/deviceContract.js', './appError.js']);
     expect(importsOf('src/services/deviceApi.js').sort()).toEqual(['../utils/deviceContract.js', './appError.js']);
@@ -52,9 +52,10 @@ describe('Batch 17a boundaries (non-trading writes)', () => {
     expect(text.match(/transport\.(get|put|patch|request)\b/g)).toBeNull();
   });
 
-  it('the allowlist names no trading, run, funding or authentication path', () => {
-    const text = read('src/services/accountWritePolicy.js');
-    expect(text).not.toMatch(/\/orders|\/runs|\/cancel|\/funding|\/transfers|\/auth\b|\/paper|push-registration/);
+  it('the allowlist names no trading, run or funding path, and of the authentication only the change of a password', () => {
+    const text = read('src/services/accountWritePolicy.js').replaceAll('\\/', '/');
+    expect(text).not.toMatch(/\/orders|\/runs|\/cancel|\/funding|\/transfers|\/paper|push-registration/);
+    expect(text.match(/\/auth\b[^$]*/g)).toEqual(['/auth/password']); // the sign-in, refresh and sign-out stay with authTransport.js
   });
 
   it('the read transport was not widened: it still offers get only and does not know the write files', () => {

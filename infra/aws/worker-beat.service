@@ -1,0 +1,10 @@
+# /etc/systemd/system/worker-beat.service on the AWS TEST server, started by worker-beat.timer.
+[Unit]
+Description=Tell CloudWatch that the BIONS worker does its work
+
+[Service]
+Type=oneshot
+# Only AWS_REGION is used.
+EnvironmentFile=/etc/bions/release.env
+ExecStart=/usr/bin/bash /opt/bions/infra/aws/worker-beat.sh
+TimeoutStartSec=45

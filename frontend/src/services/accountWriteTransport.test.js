@@ -71,6 +71,8 @@ describe('the changes of lists, devices, settings and statements (against the ha
     expect((await send('POST', '/me/consents', { purposeCode: 'PORTFOLIO_AI', version: 1, action: 'GRANT' })).permitted).toBe(true);
     expect(await send('PUT', '/me/preferences', { theme: 'DARK', hideBalances: true })).toMatchObject({ theme: 'DARK', hideBalances: true, languageCode: 'id' });
     expect(await send('POST', '/accounts/1/statements', { month: '2026-11', paperRunId: 1 })).toEqual({ documentId: 3, alreadyThere: true });
+    server.use(http.post(apiPath('/auth/password'), async ({ request }) => new HttpResponse(null, { status: Object.keys(await request.json()).join() === 'currentPassword,newPassword' ? 204 : 400 })));
+    expect(await send('POST', '/auth/password', { currentPassword: 'Sandi-lama-uji-12', newPassword: 'Sandi-baru-uji-34' })).toEqual({ changed: true });
   });
 
   it('an answer that does not show the change is INVALID_RESPONSE, and an uncertain outcome', async () => {

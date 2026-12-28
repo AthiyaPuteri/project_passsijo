@@ -18,6 +18,7 @@ import { CATEGORIES, CHANNELS } from './notification.rules.js';
 const listQuery = pageQuerySchema
   .extend({ unreadOnly: z.enum(['true', 'false']).default('false').transform((value) => value === 'true') })
   .strict();
+const emptyBody = z.object({}).strict();
 const notificationParams = z.object({ notificationId: idParam }).strict();
 const preferencesBody = z
   .object({
@@ -37,11 +38,11 @@ export function createNotificationRouter({ notificationService, authenticate }) 
     res.json({ ...pageResponse(result.data, { page, pageSize }, result.total), unreadCount: result.unreadCount });
   });
 
-  router.post('/notifications/read-all', authenticate, async (req, res) => {
+  router.post('/notifications/read-all', authenticate, validate({ body: emptyBody }), async (req, res) => {
     res.json(await notificationService.markAllRead(req.auth.userId));
   });
 
-  router.post('/notifications/:notificationId/read', authenticate, validate({ params: notificationParams }), async (req, res) => {
+  router.post('/notifications/:notificationId/read', authenticate, validate({ params: notificationParams, body: emptyBody }), async (req, res) => {
     res.json(await notificationService.markRead({ userId: req.auth.userId, ...req.valid.params }));
   });
 

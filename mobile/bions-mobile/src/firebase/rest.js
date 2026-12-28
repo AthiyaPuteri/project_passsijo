@@ -162,7 +162,13 @@ export function openDatabase(token, signal) {
       const rows = await call(`${FIRESTORE}/${databasePath()}:runQuery`, { json: { structuredQuery } });
       return rows.filter((row) => row.document).map((row) => toRow(row.document));
     },
-    /** Semua tulisan berhasil, atau tidak satu pun. */
-    commit: (writes) => call(`${FIRESTORE}/${databasePath()}:commit`, { json: { writes } }),
+    /**
+     * Semua tulisan berhasil, atau tidak satu pun. Gangguan server (5xx) saat menyimpan: mungkin sudah tersimpan, jadi
+     * kodenya sama dengan backend yang commit-nya tidak terjawab.
+     */
+    commit: (writes) =>
+      call(`${FIRESTORE}/${databasePath()}:commit`, { json: { writes } }).catch((error) => {
+        throw error.status === 503 ? new BackendFailure(503, 'OUTCOME_UNCONFIRMED') : error;
+      }),
   };
 }

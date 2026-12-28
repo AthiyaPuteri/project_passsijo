@@ -18,29 +18,31 @@ import { isPlaceOrderRequest } from '../utils/placeOrderContract.js';
  *
  * What it does not cover: closing the tab, another tab or another device (sessionStorage is per tab: the order list of the server is the place to look then), and a browser that refuses storage (the order is still sent; only the
  * reload protection is missing). A record that can not be read is dropped, never repaired.
+ *
+ * Virtual top-ups and withdrawals keep the same kind of note under a name of their own (`storageKey`, `isRequest`; features/funding/useTransfer.js). The list to look in is then the history of the run.
  */
 export const UNRESOLVED_ORDERS_KEY = 'bions:orders:unresolved';
+export const UNRESOLVED_TRANSFERS_KEY = 'bions:transfers:unresolved';
 /** A local bound: how long this tab keeps the handle on an order without an answer. Six hours. */
 export const UNRESOLVED_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const MAX_LABEL = 40;
-
-const isRecord = (value) => value !== null && typeof value === 'object' && isIdempotencyKey(value.key) && isPlaceOrderRequest(value.request) && isValidId(value.userId)
-  && typeof value.label === 'string' && value.label.length <= MAX_LABEL && Number.isFinite(value.savedAt);
 
 const plain = ({ key, request, label, userId }) => ({ key, request, label, userId });
 
 /**
  * @param {() => Storage | null} [getStorage]
- * @param {{ now?: () => number }} [options] the clock (tests give a fake one)
+ * @param {{ now?: () => number, storageKey?: string, isRequest?: (value: unknown) => boolean }} [options] the clock (tests give a fake one); where the notes are kept and what a request in them is (orders when left out)
  */
-export function createUnresolvedOrderStore(getStorage = () => globalThis.sessionStorage, { now = () => Date.now() } = {}) {
+export function createUnresolvedOrderStore(getStorage = () => globalThis.sessionStorage, { now = () => Date.now(), storageKey = UNRESOLVED_ORDERS_KEY, isRequest = isPlaceOrderRequest } = {}) {
+  const isRecord = (value) => value !== null && typeof value === 'object' && isIdempotencyKey(value.key) && isRequest(value.request) && isValidId(value.userId)
+    && typeof value.label === 'string' && value.label.length <= MAX_LABEL && Number.isFinite(value.savedAt);
   const expired = (record) => {
     const age = now() - record.savedAt;
     return age < 0 || age > UNRESOLVED_MAX_AGE_MS;
   };
   function read() {
     try {
-      const list = JSON.parse(getStorage().getItem(UNRESOLVED_ORDERS_KEY) ?? '[]');
+      const list = JSON.parse(getStorage().getItem(storageKey) ?? '[]');
       return Array.isArray(list) ? list.filter(isRecord) : [];
     } catch {
       return [];
@@ -48,8 +50,8 @@ export function createUnresolvedOrderStore(getStorage = () => globalThis.session
   }
   function write(records) {
     try {
-      if (records.length === 0) getStorage().removeItem(UNRESOLVED_ORDERS_KEY);
-      else getStorage().setItem(UNRESOLVED_ORDERS_KEY, JSON.stringify(records));
+      if (records.length === 0) getStorage().removeItem(storageKey);
+      else getStorage().setItem(storageKey, JSON.stringify(records));
       return true;
     } catch {
       return false;

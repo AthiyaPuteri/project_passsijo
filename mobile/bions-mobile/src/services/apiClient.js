@@ -9,6 +9,7 @@
  * Isi file (`file`) dikirim apa adanya lewat jalur yang sama, dengan jenis file itu sebagai Content-Type.
  *
  * Dengan Firebase (mode dev, lihat src/firebase/config.js), permintaan yang sama dijawab src/firebase/backend.js.
+ * App yang dibangun untuk backend BIONS tidak memuat file itu (metro.config.js).
  */
 import { onlineManager } from '@tanstack/react-query';
 import { answer } from '../firebase/backend';
@@ -77,8 +78,12 @@ async function send(path, { method, body, file, headers: extraHeaders, token, si
       headers,
       body: file?.bytes ?? (body === undefined ? undefined : JSON.stringify(body)),
       signal: controller.signal,
+      redirect: 'error', // server BIONS tidak pernah mengalihkan: yang mengalihkan bukan server BIONS
     });
     if (binary && response.ok) {
+      if (!response.headers.get('Content-Type')?.startsWith(binary)) {
+        throw new ApiError({ status: response.status, code: 'INVALID_RESPONSE' });
+      }
       return { bytes: new Uint8Array(await response.arrayBuffer()), headers: response.headers };
     }
     const text = await response.text();
@@ -129,7 +134,7 @@ async function send(path, { method, body, file, headers: extraHeaders, token, si
  * @param {string} [options.binary] Jenis isi yang diminta, mis. "application/pdf". Jawaban sukses dikembalikan
  *   sebagai `{ bytes: Uint8Array, headers: Headers }`; jawaban gagal tetap dibaca sebagai error JSON.
  * @returns {Promise<any>} Body JSON, atau null untuk jawaban tanpa isi (204).
- * @throws {ApiError} `INVALID_RESPONSE` bila server menjawab sukses dengan isi yang tidak terbaca.
+ * @throws {ApiError} `INVALID_RESPONSE` bila server menjawab sukses dengan isi yang tidak terbaca atau jenis file yang salah.
  */
 export async function request(
   path,

@@ -21,9 +21,9 @@ function setup({ put, post, auth = { status: 'authenticated', generation: 1 } } 
 const failure = (promise) => promise.then(() => null, (error) => error);
 const refused = (status, code = 'ROLE_REQUIRED') => new AppError('x', { status, code });
 
-describe('the allowlist (closed: nine operations)', () => {
-  it('names exactly the nine operations', () => {
-    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => [operation.name, operation.method])).toEqual([['changeServiceControl', 'PUT'], ['replayOutboxEvent', 'POST'], ['revokeRole', 'POST'], ['setUserStatus', 'PUT'], ['endSessions', 'POST'], ['openIncident', 'POST'], ['addIncidentStep', 'POST'], ['switchAssistant', 'PUT'], ['approveAssistant', 'POST']]);
+describe('the allowlist (closed: ten operations)', () => {
+  it('names exactly the ten operations', () => {
+    expect(STAFF_OPS_WRITE_OPERATIONS.map((operation) => [operation.name, operation.method])).toEqual([['changeServiceControl', 'PUT'], ['replayOutboxEvent', 'POST'], ['revokeRole', 'POST'], ['setUserStatus', 'PUT'], ['endSessions', 'POST'], ['openIncident', 'POST'], ['addIncidentStep', 'POST'], ['switchAssistant', 'PUT'], ['approveAssistant', 'POST'], ['approveLegalText', 'POST']]);
     expect(Object.isFrozen(STAFF_OPS_WRITE_OPERATIONS)).toBe(true);
   });
 

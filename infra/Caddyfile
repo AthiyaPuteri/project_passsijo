@@ -19,7 +19,11 @@
 
 	# A missing file is a 404, never the web page.
 	handle /assets/* {
-		header Cache-Control "public, max-age=31536000, immutable"
+		# Only these two get a new name when they change. Logos and icons keep their name, so browsers must ask again.
+		@renamed path /assets/index-*.js /assets/index-*.css
+		header @renamed Cache-Control "public, max-age=31536000, immutable"
+		@same not path /assets/index-*.js /assets/index-*.css
+		header @same Cache-Control no-cache
 		file_server
 	}
 

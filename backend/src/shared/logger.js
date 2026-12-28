@@ -5,7 +5,7 @@
  *   {"time":"2026-12-02T07:00:00.000Z","level":"info","event":"server_started","port":3000}
  *
  * Secret-looking fields (passwords, tokens, cookies, ...) are replaced with "[REDACTED]" before
- * writing, so a careless log call cannot leak them.
+ * writing, so a careless log call cannot leak them. Of an Oracle error text only the safe part stays.
  */
 
 import { currentRequestId } from './requestContext.js';
@@ -29,10 +29,31 @@ const SECRET_KEYS = new Set([
   'smtppassword',
   'apikey',
   'x-goog-api-key',
+  'currentpassword',
+  'newpassword',
+  'devicekey',
+  'challengeid',
+  'signincode', // never plain "code": error codes use that name
+  'email',
+  'idempotencykey',
+  'idempotency-key',
 ]);
+
+/**
+ * Oracle can put the values of a row in the text of an error ("... row with column values (USERNAME:'budi')").
+ * Of such a text only the ORA number, the constraint and the stack lines stay.
+ */
+function withoutRowValues(text) {
+  const number = /ORA-\d{5}(?=:)/.exec(text)?.[0];
+  if (!number) return text;
+  const constraint = /constraint \((?:[\w$#]+\.)?([\w$#]+)\)/.exec(text)?.[1];
+  const stack = text.split('\n').filter((line) => /^\s+at /.test(line));
+  return [constraint ? `${number} ${constraint}` : number, ...stack].join('\n');
+}
 
 /** Returns a copy of `value` with secret fields replaced. Handles nested objects and arrays. */
 export function redact(value, depth = 0) {
+  if (typeof value === 'string') return withoutRowValues(value);
   if (value === null || typeof value !== 'object' || depth > 5) return value;
   if (Array.isArray(value)) return value.map((item) => redact(item, depth + 1));
   const copy = {};

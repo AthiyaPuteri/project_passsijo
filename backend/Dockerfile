@@ -10,8 +10,8 @@
 # Files (FILE_STORAGE_DIR, default /app/var/files) need a mounted volume: the container's own
 # filesystem is not durable.
 
-# Node 24.21.0 on Debian bookworm (slim), pinned by digest. Change both together after testing.
-ARG NODE_IMAGE=node:24.21.0-bookworm-slim@sha256:d6aa754f16b3197301076f047b5def2f02ea1dbbc2ca920407d46d7ec7f87b20
+# Node 24.24.0 on Debian bookworm (slim), pinned by digest. Change both together after testing.
+ARG NODE_IMAGE=node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
 
 FROM ${NODE_IMAGE} AS dependencies
 WORKDIR /app
@@ -30,11 +30,14 @@ LABEL org.opencontainers.image.title="bions-backend" \
 ENV NODE_ENV=production \
     TZ=UTC
 WORKDIR /app
+# The server only needs node. The package managers bring known weak packages of their own.
+RUN rm -rf /usr/local/lib/node_modules /opt/yarn-* /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 # The code belongs to root and is read-only for the process; only var/ is writable.
 COPY --from=dependencies /app/node_modules ./node_modules
 COPY backend/package.json ./package.json
 COPY backend/src ./src
 COPY backend/education-content ./education-content
+COPY backend/legal-content ./legal-content
 COPY backend/docs/openapi.yaml ./docs/openapi.yaml
 RUN mkdir -p var/files && chown -R node:node var
 USER node

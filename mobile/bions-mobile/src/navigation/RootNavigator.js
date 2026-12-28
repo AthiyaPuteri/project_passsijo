@@ -1,10 +1,12 @@
 import { useEffect } from 'react';
 import { Platform } from 'react-native';
+import { useIsFocused } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import GrowScreen from './GrowScreen';
 import MainTabs from './MainTabs';
 import { texts } from '../i18n/texts';
 import AssistantScreen from '../screens/AssistantScreen';
+import ChangePasswordScreen from '../screens/ChangePasswordScreen';
 import CommunityProfileScreen from '../screens/CommunityProfileScreen';
 import ComposeScreen from '../screens/ComposeScreen';
 import ConsentsScreen from '../screens/ConsentsScreen';
@@ -30,12 +32,14 @@ import OrderFormScreen from '../screens/OrderFormScreen';
 import OrderResultScreen from '../screens/OrderResultScreen';
 import ResearchDetailScreen from '../screens/ResearchDetailScreen';
 import ReviewOrderScreen from '../screens/ReviewOrderScreen';
+import LegalTextScreen from '../screens/LegalTextScreen';
 import LoginScreen from '../screens/LoginScreen';
 import StockDetailScreen from '../screens/StockDetailScreen';
 import SessionScreen from '../screens/SessionScreen';
 import VerifyCodeScreen from '../screens/VerifyCodeScreen';
 import { useOrderNoticeTap } from '../hooks/useOrderNotices';
 import { usePrivacyGuard } from '../hooks/usePrivacyGuard';
+import { useScreenShield } from '../hooks/useScreenShield';
 import { useAuthStore } from '../store/useAuthStore';
 import { useLanguage } from '../theme';
 
@@ -43,6 +47,11 @@ const Stack = createNativeStackNavigator();
 
 /** Di Android halaman asalnya harus tetap tergambar di bawah; kalau tidak, layar berkedip putih saat memudar. */
 const GROWING = { animation: 'fade', presentation: Platform.OS === 'android' ? 'transparentModal' : 'card' };
+
+function ShieldedScreen({ children }) {
+  useScreenShield(useIsFocused());
+  return children;
+}
 
 /**
  * Penjaga akses (guide §6.3): Auth stack bila belum masuk, layar utama bila sudah.
@@ -72,20 +81,29 @@ export default function RootNavigator() {
           <Stack.Group screenOptions={GROWING} screenLayout={({ children }) => <GrowScreen>{children}</GrowScreen>}>
             <Stack.Screen name="StockDetail" component={StockDetailScreen} />
             {/* getId: notifikasi order lain membuka layar baru, bukan mengganti isi detail yang sedang terbuka. */}
-            <Stack.Screen name="OrderDetail" component={OrderDetailScreen} getId={({ params }) => String(params?.orderId)} />
+            <Stack.Screen
+              name="OrderDetail"
+              component={OrderDetailScreen}
+              getId={({ params }) => String(params?.orderId)}
+              // Menggantikan bungkus grupnya: detail order menampilkan dana yang ditahan.
+              layout={({ children }) => <ShieldedScreen><GrowScreen>{children}</GrowScreen></ShieldedScreen>}
+            />
             <Stack.Screen name="ResearchDetail" component={ResearchDetailScreen} />
             <Stack.Screen name="PostDetail" component={PostDetailScreen} />
             <Stack.Screen name="PublicProfile" component={PublicProfileScreen} />
             <Stack.Screen name="SupportCase" component={SupportCaseScreen} />
             <Stack.Screen name="Assistant" component={AssistantScreen} />
           </Stack.Group>
-          <Stack.Screen name="OrderForm" component={OrderFormScreen} options={{ animation: 'slide_from_bottom' }} />
-          <Stack.Screen name="ReviewOrder" component={ReviewOrderScreen} />
-          <Stack.Screen name="OrderResult" component={OrderResultScreen} options={{ gestureEnabled: false }} />
+          {/* Saldo atau dana yang ditahan di layar-layar ini selalu terlihat, tanpa tombol mata. */}
+          <Stack.Group screenLayout={({ children }) => <ShieldedScreen>{children}</ShieldedScreen>}>
+            <Stack.Screen name="OrderForm" component={OrderFormScreen} options={{ animation: 'slide_from_bottom' }} />
+            <Stack.Screen name="ReviewOrder" component={ReviewOrderScreen} />
+            <Stack.Screen name="OrderResult" component={OrderResultScreen} options={{ gestureEnabled: false }} />
+            <Stack.Screen name="Funds" component={FundsScreen} />
+            <Stack.Screen name="FundsReview" component={FundsReviewScreen} />
+            <Stack.Screen name="FundsResult" component={FundsResultScreen} options={{ gestureEnabled: false }} />
+          </Stack.Group>
           <Stack.Screen name="Notifications" component={NotificationsScreen} />
-          <Stack.Screen name="Funds" component={FundsScreen} />
-          <Stack.Screen name="FundsReview" component={FundsReviewScreen} />
-          <Stack.Screen name="FundsResult" component={FundsResultScreen} options={{ gestureEnabled: false }} />
           <Stack.Screen name="Compose" component={ComposeScreen} options={{ animation: 'slide_from_bottom' }} />
           <Stack.Screen name="CommunityProfile" component={CommunityProfileScreen} />
           <Stack.Screen name="FollowList" component={FollowListScreen} />
@@ -94,7 +112,9 @@ export default function RootNavigator() {
           <Stack.Screen name="NewSupportCase" component={NewSupportCaseScreen} />
           <Stack.Screen name="Settings" component={SettingsScreen} />
           <Stack.Screen name="Devices" component={DevicesScreen} />
+          <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} />
           <Stack.Screen name="Consents" component={ConsentsScreen} />
+          <Stack.Screen name="LegalText" component={LegalTextScreen} />
           <Stack.Screen name="OnboardingConsent" component={OnboardingConsentScreen} />
           <Stack.Screen name="OnboardingRisk" component={OnboardingRiskScreen} />
           <Stack.Screen name="OnboardingReady" component={OnboardingReadyScreen} options={{ gestureEnabled: false }} />

@@ -24,14 +24,20 @@ The guide asks for one image for the API and the worker, built from the reposito
 - Two jobs. The first runs lint, `check:openapi`, unit tests, API tests, and an audit of production dependencies only. The second runs Oracle integration tests, builds and checks the image, and runs a contract smoke test against it.
 - Oracle Free (`23.26.4.0-lite`, the same tag as local), Mailpit and ClamAV run as plain containers. Each run creates `passsijo_test` with fresh random passwords that are masked in the log, so no repository secrets exist and forked pull requests are safe.
 - The API from the image runs with `NODE_ENV=production` against the fresh schema. The Bruno contract runs against it, including the e-mailed code from Mailpit, and its JUnit report is kept for 14 days.
-- Actions are pinned to commit SHAs. The permissions are `contents: read`, and a concurrency group cancels older runs of the same branch.
+- Actions are pinned to commit SHAs. The permissions are `contents: read`, and a concurrency group cancels older runs of the same branch, except a run that uploads to AWS.
 
 ## Consequences
 
-- The image is built and tested on every pull request, but it is not pushed. The registry, deployment, TLS and backups stay with D15 ([0009](0009-production-topology-open.md)).
+- The image is built and tested on every pull request, but it is not pushed (changed on 27 December 2026, see below). The registry, deployment, TLS and backups stay with D15 ([0009](0009-production-topology-open.md)).
 - The Oracle job takes several minutes, mostly pulling and starting Oracle.
 - The guide's frontend, Playwright and deploy stages are not part of CI yet. There is no frontend.
 - `npm audit` blocks only high advisories in production packages. The moderate dev-tool advisories stay documented in [0002](0002-node-24-and-pinned-versions.md).
+
+## Changed on 27 December 2026
+
+- **Base image:** `node:24.24.0-bookworm-slim`, and the runtime stage removes npm, yarn and corepack. The server never uses them, and they had 22 serious weak points.
+- **Scan:** CI runs Grype, pinned by digest, on the finished image. It fails on a high or critical weak point that has a fix. It is a plain container, not a third-party action, and it gets a copy of the image instead of access to Docker.
+- **Upload:** a manual run on `main` can send that same image to the registry of the AWS TEST server. The job signs in to AWS with GitHub's own identity (OIDC), so the repository still has no stored secrets. Set-up: [runbook](../runbooks/aws-server.md#2-upload-the-image).
 
 ## Evidence
 

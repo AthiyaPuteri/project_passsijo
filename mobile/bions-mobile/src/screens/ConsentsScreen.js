@@ -6,22 +6,23 @@ import Skeleton from '../components/atoms/Skeleton';
 import ConsentRow from '../components/molecules/ConsentRow';
 import Divider from '../components/molecules/Divider';
 import InlineError from '../components/molecules/InlineError';
+import LegalLinks from '../components/molecules/LegalLinks';
 import Notice from '../components/molecules/Notice';
 import PageIntro from '../components/molecules/PageIntro';
 import Screen from '../components/molecules/Screen';
 import Toast from '../components/molecules/Toast';
-import { useConsents } from '../hooks/useAccountData';
+import { useConsents, useLegalText } from '../hooks/useAccountData';
 import { useFocusReload } from '../hooks/useFocusReload';
 import { texts } from '../i18n/texts';
 import { decideConsent } from '../services/meService';
 import { cardMargin, space, useTheme } from '../theme';
-import { consentAction, isRequired, shownConsents } from '../utils/consents';
+import { consentAction, consentText, isRequired, shownConsents } from '../utils/consents';
 import { errorMessage } from '../utils/errors';
 
 /**
  * Persetujuan dan privasi (menu Profil dan Pengaturan). Setiap perubahan langsung dicatat di server untuk
  * versi yang sedang ditampilkan (POST /me/consents, keputusan yang sama tidak menambah apa pun).
- * Syarat layanan yang sudah disetujui tidak bisa dibatalkan dari app.
+ * Syarat layanan yang sudah disetujui tidak bisa dibatalkan dari app. Yang teksnya belum ada hanya bisa ditarik.
  *
  * @returns {JSX.Element}
  */
@@ -30,6 +31,7 @@ export default function ConsentsScreen({ navigation }) {
   const focusTick = useFocusReload();
   const [tick, setTick] = useState(0);
   const query = useConsents(focusTick + tick);
+  const legal = useLegalText(focusTick + tick).data;
   const [list, setList] = useState(null);
   const [savingCode, setSavingCode] = useState(null);
   const [failure, setFailure] = useState(null);
@@ -64,14 +66,16 @@ export default function ConsentsScreen({ navigation }) {
       <Card>
         {shownConsents(list).map((consent, index) => {
           const lockedOn = isRequired(consent) && consent.permitted;
+          const text = consentText(consent, legal);
           return (
             <Fragment key={consent.purposeCode}>
               {index > 0 ? <Divider kind="line" /> : null}
               <ConsentRow
                 consent={consent}
+                text={text}
                 checked={consent.permitted}
                 onChange={(next) => change(consent, next)}
-                disabled={lockedOn || savingCode !== null || !consentAction(consent, !consent.permitted)}
+                disabled={lockedOn || savingCode !== null || (!text && !consent.permitted) || !consentAction(consent, !consent.permitted)}
               />
             </Fragment>
           );
@@ -87,6 +91,7 @@ export default function ConsentsScreen({ navigation }) {
         {toast ? <Toast message={toast} onHide={() => setToast(null)} /> : null}
         {failure ? <Notice kind="error" title={texts.settingsSaveFailed} body={errorMessage(failure)} /> : null}
         {body}
+        {legal?.version ? <LegalLinks navigation={navigation} /> : null}
         <View style={styles.note}>
           <AppText variant="caption" color={colors.ink3}>
             {texts.consentTermsNote}

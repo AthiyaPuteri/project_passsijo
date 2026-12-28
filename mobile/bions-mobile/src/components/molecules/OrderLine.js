@@ -3,7 +3,7 @@ import { texts } from '../../i18n/texts';
 import { space, useTheme } from '../../theme';
 import { formatDateTimeWib } from '../../utils/datetime';
 import { formatPrice } from '../../utils/money';
-import { fillProgress, formatLots } from '../../utils/orders';
+import { fillProgress, formatLots, orderStatusInfo } from '../../utils/orders';
 import AppText from '../atoms/AppText';
 import LotBar from '../atoms/LotBar';
 import OrderStatusBadge from '../atoms/OrderStatusBadge';
@@ -29,7 +29,7 @@ export default function OrderLine({ order, onPress }) {
     <Pressable
       onPress={() => onPress(order)}
       accessibilityRole="button"
-      accessibilityLabel={[title, line, texts.orderStatus[order.status], filled, when].filter(Boolean).join(', ')}
+      accessibilityLabel={[title, line, orderStatusInfo(order.status).label, filled, when].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       <StockLogo symbol={order.symbol} />

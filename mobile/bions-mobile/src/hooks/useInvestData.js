@@ -1,6 +1,7 @@
 import * as accountService from '../services/accountService';
 import * as instrumentService from '../services/instrumentService';
 import * as orderService from '../services/orderService';
+import { followRun } from '../store/useAccountStore';
 import { latestPricedBar, periodRange } from '../utils/market';
 import { ORDER_GROUPS } from '../utils/orders';
 import { useRequest } from './useRequest';
@@ -96,10 +97,11 @@ export function usePositions(accountId, reloadKey) {
  * @param {number} reloadKey
  */
 export function usePerformance(accountId, reloadKey) {
-  return useRequest((signal) => accountService.getPerformance(accountId, signal), `performance:${accountId}`, {
-    enabled: accountId != null,
-    reloadKey,
-  });
+  return useRequest(
+    async (signal) => followRun(await accountService.getPerformance(accountId, signal)),
+    `performance:${accountId}`,
+    { enabled: accountId != null, reloadKey },
+  );
 }
 
 /**

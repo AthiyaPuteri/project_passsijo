@@ -98,6 +98,7 @@ const reportBody = z
   })
   .strict();
 
+const emptyBody = z.object({}).strict();
 const handleParams = z.object({ handle: z.string().toLowerCase().regex(/^[a-z0-9_]{1,40}$/) }).strict();
 const postParams = z.object({ postId: idParam }).strict();
 const feedQuery = pageQuerySchema
@@ -165,7 +166,7 @@ export function createCommunityRouter({ communityService, moderationService, aut
     ['follow', 'follow', 'unfollow'],
     ['block', 'block', 'unblock'],
   ]) {
-    router.put(`/profiles/:handle/${path}`, authenticate, validate({ params: handleParams }), async (req, res) => {
+    router.put(`/profiles/:handle/${path}`, authenticate, validate({ params: handleParams, body: emptyBody }), async (req, res) => {
       res.json(await communityService[add]({ ...who(req), ...req.valid.params }));
     });
     router.delete(`/profiles/:handle/${path}`, authenticate, validate({ params: handleParams }), async (req, res) => {

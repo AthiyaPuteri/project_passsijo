@@ -1,6 +1,6 @@
 /**
- * Slice D2 uploads without a database: the type and scan rules, streaming into storage, the clamd
- * client (against a small fake clamd on a local port) and the raw-body exception of requireJson.
+ * Slice D2 uploads without a database: the type and scan rules, removing picture metadata, streaming
+ * into storage, the clamd client (against a small fake clamd on a local port) and the raw-body exception of requireJson.
  * The real ClamAV is used by the Oracle integration test (FILE-01).
  */
 import { createHash } from 'node:crypto';
@@ -22,6 +22,8 @@ import {
   SCAN_MAX_ATTEMPTS,
   scanDecision,
 } from '../../src/modules/files/files.rules.js';
+import { createFilesService } from '../../src/modules/files/files.service.js';
+import { withoutMetadata } from '../../src/modules/files/imageMetadata.js';
 import { createFileStorage } from '../../src/shared/fileStorage.js';
 import { createClamdScanner } from '../../src/shared/virusScanner.js';
 
@@ -93,6 +95,72 @@ describe('upload rules', () => {
     const pdf = await renderSeedPdf(input);
     expect(detectType(pdf)).toBe('application/pdf');
     expect((await renderSeedPdf(input)).equals(pdf)).toBe(true);
+  });
+});
+
+describe('picture metadata', () => {
+  const bytes = (...parts) => Buffer.concat(parts.map((p) => (typeof p === 'string' ? Buffer.from(p, 'latin1') : Buffer.from(p))));
+  const number = (value, method) => {
+    const buffer = Buffer.alloc(4);
+    buffer[method](value);
+    return buffer;
+  };
+  /** EXIF with a camera name and a position besides the orientation; both byte orders exist in real photos. */
+  const tiff = (orientation, order = 'MM') => {
+    const u16 = (n) => (order === 'MM' ? [n >> 8, n & 255] : [n & 255, n >> 8]);
+    const u32 = (n) => (order === 'MM' ? [0, 0, ...u16(n)] : [...u16(n), 0, 0]);
+    return bytes(order, u16(42), u32(8), u16(3), u16(0x010f), u16(2), u32(9), u32(50), u16(0x0112), u16(3), u32(1), u16(orientation), [0, 0], u16(0x8825), u16(4), u32(1), u32(60), u32(0), 'SECRETCAM\0', 'SECRETGPS');
+  };
+  /** What is left of such a block. */
+  const kept = (orientation) => bytes('MM', [0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0]);
+
+  test('JPEG: camera, position, comments, previews and what follows the picture go; colours and orientation stay', () => {
+    const segment = (marker, content) => bytes([0xff, marker, (content.length + 2) >> 8, (content.length + 2) & 255], content);
+    const jfif = segment(0xe0, bytes('JFIF\0', [1, 1, 0, 0, 1, 0, 1, 0, 0]));
+    const profile = segment(0xe2, bytes('ICC_PROFILE\0', [1, 1], 'colours'));
+    const adobe = segment(0xee, bytes('Adobe', [0, 100, 0, 0, 0, 0, 1]));
+    const table = segment(0xdb, Buffer.alloc(65, 7));
+    // Two scans, as in a progressive JPEG; 0xff00 and 0xffd0 are part of the picture data.
+    const scan = bytes(segment(0xda, Buffer.from([1, 1, 0, 0, 63, 0])), [1, 2, 0xff, 0x00, 3, 0xff, 0xd0, 4]);
+    const photo = (exif) =>
+      bytes([0xff, 0xd8], jfif, segment(0xe1, bytes('Exif\0\0', exif)), segment(0xe1, bytes('http://ns.adobe.com/xap/1.0/\0SECRETXMP')), segment(0xe0, bytes('JFXX\0SECRETPREVIEW')), segment(0xed, bytes('Photoshop 3.0\0SECRETNAME')), segment(0xe2, bytes('MPF\0SECRETSECOND')), profile, adobe, segment(0xfe, bytes('SECRETNOTE')), table, scan, segment(0xfe, bytes('SECRETLATE')), scan, [0xff, 0xd9], 'SECRETVIDEO');
+    const clean = (orientation) => bytes([0xff, 0xd8], jfif, ...(orientation ? [segment(0xe1, bytes('Exif\0\0', kept(orientation)))] : []), profile, adobe, table, scan, scan, [0xff, 0xd9]);
+
+    for (const order of ['MM', 'II']) expect(withoutMetadata(photo(tiff(6, order)), 'image/jpeg').equals(clean(6))).toBe(true);
+    expect(withoutMetadata(photo(tiff(1)), 'image/jpeg').equals(clean(null))).toBe(true); // upright: nothing to keep
+    expect(withoutMetadata(photo(bytes('MM', [0, 42, 0, 0, 0xff, 0xff])), 'image/jpeg').equals(clean(null))).toBe(true); // unreadable EXIF
+    expect(withoutMetadata(clean(6), 'image/jpeg').equals(clean(6))).toBe(true);
+  });
+
+  test('PNG: text, date and EXIF chunks go, the orientation stays with a right checksum', () => {
+    const png = renderSeedPng({ width: 8, height: 8 });
+    const chunk = (type, content) => bytes(number(content.length, 'writeUInt32BE'), type, content, number(crc32(bytes(type, content)), 'writeUInt32BE'));
+    const [start, rest] = [png.subarray(0, 33), png.subarray(33)]; // the signature with IHDR, and what follows
+    const extra = [chunk('tEXt', bytes('Author\0SECRETNAME')), chunk('iTXt', bytes('XML:com.adobe.xmp\0SECRETXMP')), chunk('tIME', Buffer.alloc(7)), chunk('caBX', bytes('SECRETMAKER'))];
+    expect(withoutMetadata(bytes(start, ...extra, chunk('eXIf', tiff(8)), rest, 'SECRETTAIL'), 'image/png').equals(bytes(start, chunk('eXIf', kept(8)), rest))).toBe(true);
+    expect(withoutMetadata(bytes(start, ...extra, chunk('eXIf', tiff(1)), rest), 'image/png').equals(png)).toBe(true);
+  });
+
+  test('WebP: EXIF and XMP go with their flags, the size is right again and the orientation stays', () => {
+    const chunk = (type, content) => bytes(type, number(content.length, 'writeUInt32LE'), content, Buffer.alloc(content.length % 2));
+    const file = (...chunks) => bytes('RIFF', number(4 + bytes(...chunks).length, 'writeUInt32LE'), 'WEBP', ...chunks);
+    const header = (flags) => chunk('VP8X', bytes([flags], Buffer.alloc(9)));
+    const picture = [chunk('ICCP', bytes('colours')), chunk('ALPH', bytes('abc')), chunk('VP8 ', bytes('pixels!'))];
+    const secrets = (orientation) => [chunk('EXIF', tiff(orientation, 'II')), chunk('XMP ', bytes('SECRETXMP'))];
+    expect(withoutMetadata(bytes(file(header(0x3c), ...picture, ...secrets(6)), 'SECRETTAIL'), 'image/webp').equals(file(header(0x38), ...picture, chunk('EXIF', kept(6))))).toBe(true);
+    expect(withoutMetadata(file(header(0x3c), ...picture, ...secrets(1)), 'image/webp').equals(file(header(0x30), ...picture))).toBe(true);
+  });
+
+  test('a cut-off or broken picture gives null, never an exception or half a file', () => {
+    const whole = {
+      'image/png': renderSeedPng({ width: 8, height: 8 }),
+      'image/jpeg': bytes([0xff, 0xd8, 0xff, 0xdb, 0, 4, 1, 2, 0xff, 0xda, 0, 3, 1, 9, 9, 0xff, 0xd9]),
+      'image/webp': bytes('RIFF', [16, 0, 0, 0], 'WEBPVP8 ', [4, 0, 0, 0], 'abcd'),
+    };
+    for (const [type, data] of Object.entries(whole)) {
+      expect(withoutMetadata(data, type).equals(data)).toBe(true);
+      for (let length = 12; length < data.length; length += 1) expect(withoutMetadata(data.subarray(0, length), type)).toBeNull();
+    }
   });
 });
 
@@ -177,6 +245,28 @@ describe('streaming into storage', () => {
     });
     await expect(storage.putStream(key, broken, { maxBytes: 1000 })).rejects.toMatchObject({ code: 'ECONNRESET' });
     await expect(storage.read(key)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  test('an uploaded picture is stored without its metadata, with the size and hash of what is stored; a cut-off one is refused', async () => {
+    const rows = [];
+    const files = createFilesService({
+      db: { withConnection: (work) => work({}), withTransaction: (work) => work({}) },
+      repository: { countUploadsSince: async () => 0, insertFile: async (_c, row) => rows.push({ ...row, status: 'PENDING' }), findFile: async (_c, fileId) => rows[fileId - 1] },
+      storage,
+      serviceControls: { assertEnabled: async () => {} },
+      config: { uploads: { enabled: true, perHour: 5, maxBytes: { pdf: 5000, image: 5000 } } },
+      clock: { now: () => new Date() },
+    });
+    const receive = (body) => files.receive({ userId: 1, purpose: 'POST_ATTACHMENT', contentType: 'image/png', contentLength: body.length, body: Readable.from([body]) });
+    const picture = renderSeedPng({ width: 8, height: 8 });
+
+    const file = await receive(Buffer.concat([picture, Buffer.from('SECRETGPS')]));
+    expect(file).toMatchObject({ type: 'image/png', sizeBytes: picture.length, sha256: createHash('sha256').update(picture).digest('hex') });
+    expect((await storage.read(rows[0].storageKey)).equals(picture)).toBe(true);
+
+    await expect(receive(picture.subarray(0, 60))).rejects.toMatchObject({ status: 415, code: 'FILE_TYPE_MISMATCH' });
+    expect(rows).toHaveLength(1);
+    expect((await storage.listFiles({ olderThanMs: -60_000, limit: 10 })).keys).toEqual([rows[0].storageKey]);
   });
 
   test('old temporary files from a crash are removed, new ones kept', async () => {

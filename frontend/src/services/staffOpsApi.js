@@ -1,9 +1,10 @@
 import { AppError, ERROR_CODES } from './appError.js';
 import { normalizeAssistants, normalizeAuditEvents, normalizeIncident, normalizeIncidents, normalizeRoleGrants, normalizeStaffUser } from '../utils/staffConsoleContract.js';
+import { normalizeStaffLegalText } from '../utils/legalContract.js';
 import { normalizeDeadOutbox, normalizeOpsStatus, normalizeServiceControls } from '../utils/staffOpsContract.js';
 
 /**
- * The READS of Staff Operations on the staff read transport (staffReadTransport.js): the six service switches, the operations status, the dead outbox queue, the audit log, the role grants, one user account, the incidents and the learning assistant. Each makes ONE GET, nothing is kept, nothing is polled.
+ * The READS of Staff Operations on the staff read transport (staffReadTransport.js): the six service switches, the operations status, the dead outbox queue, the audit log, the role grants, one user account, the incidents, the learning assistant and the terms. Each makes ONE GET, nothing is kept, nothing is polled.
  * A failure of the transport is passed on as its AppError (a 403 ROLE_REQUIRED or MFA_REQUIRED stays a 403 for the screen to word); an answer that is not what the contract promises is INVALID_RESPONSE, and the text of the problem is
  * never shown. The payload of an outbox event is not in the contract and is not read.
  * @param {{ get: (path: string, options?: object) => Promise<{ data: unknown }> }} transport services/staffReadTransport.js
@@ -32,5 +33,6 @@ export function createStaffOpsApi(transport) {
     listIncidents: ({ openOnly = false, signal } = {}) => read('/staff/ops/incidents', normalizeIncidents, { signal, query: { openOnly: String(openOnly) } }),
     getIncident: ({ incidentId, signal } = {}) => read(`/staff/ops/incidents/${incidentId}`, normalizeIncident, { signal }),
     getAssistant: ({ signal } = {}) => read('/staff/ai/capabilities', normalizeAssistants, { signal }),
+    getLegalText: ({ signal } = {}) => read('/staff/legal', normalizeStaffLegalText, { signal }),
   });
 }

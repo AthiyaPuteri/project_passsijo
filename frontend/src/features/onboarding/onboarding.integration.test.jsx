@@ -23,7 +23,7 @@ import { maskEmail } from '../../utils/credentialMask.js';
 
 /**
  * Onboarding step 1 (Batch 18c) through the real routes, services and the ownership-aware mock. It proves behaviour against the MOCK, not the real backend. The terms below are a synthetic fixture, NOT legal text, and
- * "the capability" tests render the step with a fake `content` that no route supplies (features/legal/legalContent.js has the real source).
+ * "the capability" tests render the step with a fake `content` that no route supplies (features/legal/useLegalText.js has the real source).
  */
 setupMockServer();
 const FIRST_RENDER_WAIT = { timeout: 5000 }; // F-26: one local wait on the first assertion of a test (a cold worker)
@@ -222,10 +222,9 @@ describe('the read states (never read as "no account")', () => {
   });
 });
 
-describe('the consent step with a real backend: no approved text exists, so nothing can be accepted (D-04)', () => {
+describe('the consent step while no text is approved: nothing can be accepted (D-04)', () => {
   beforeEach(() => {
-    vi.stubEnv('VITE_API_MODE', 'real');
-    vi.stubEnv('VITE_API_BASE_URL', '/api/v1');
+    server.use(http.get('*/api/v1/legal', () => HttpResponse.json({ error: { code: 'LEGAL_TEXT_NOT_PUBLISHED', message: 'x' } }, { status: 404 })));
   });
   async function openStep() {
     const { profile, token } = registeredCustomer();
@@ -295,6 +294,31 @@ describe('the consent step with a real backend: no approved text exists, so noth
     expect(hits('GET', '/api/v1/accounts')).toHaveLength(1);
     expect(hits('GET', '/api/v1/me/consents')).toHaveLength(1);
     expect(requests.filter((request) => request.method !== 'GET')).toEqual([]);
+  });
+});
+
+describe('the consent step and the version of the text', () => {
+  const heading = () => screen.findByRole('heading', { name: 'Baca dan setujui ketentuan' }, FIRST_RENDER_WAIT);
+  it('a text of another version than the server lists is not shown and can not be accepted', async () => {
+    const { profile, token } = registeredCustomer();
+    const legal = await (await fetch(`${window.location.origin}/api/v1/legal`)).json();
+    server.use(http.get('*/api/v1/legal', () => HttpResponse.json({ ...legal, version: legal.version + 1 })));
+    renderAt('/onboarding', { profile, token });
+    await heading();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Setujui dan lanjutkan' })).toBeDisabled();
+  });
+
+  it('a text that can not be read is an error with a retry, never a statement that there is none', async () => {
+    const user = userEvent.setup();
+    const { profile, token } = registeredCustomer();
+    server.use(http.get('*/api/v1/legal', () => HttpResponse.json({ error: { code: 'DATABASE_BUSY', message: 'x' } }, { status: 503 }), { once: true }));
+    renderAt('/onboarding', { profile, token });
+    const retry = await screen.findByRole('button', { name: 'Coba lagi' }, FIRST_RENDER_WAIT);
+    expect(screen.queryByText(/belum tersedia/)).not.toBeInTheDocument();
+    await user.click(retry);
+    await heading();
+    expect(screen.getByRole('checkbox')).toBeInTheDocument();
   });
 });
 

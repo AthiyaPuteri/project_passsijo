@@ -31,6 +31,8 @@ export const texts = {
   cancel: 'Cancel',
   loading: 'Checking your session…',
   retry: 'Try again',
+  screenBrokenTitle: 'This screen could not be shown',
+  screenBrokenBody: 'Try again opens the app from the start',
   sessionRestoreFailed: 'Your session could not be opened',
 
   loginTitle: 'Sign in to BIONS',
@@ -334,6 +336,10 @@ export const texts = {
   checkNow: 'Check the status now',
   resendSame: 'Send the same request again',
   resendNote: 'Safe to send again: the order will not be recorded twice',
+  letGo: 'Let go of the record',
+  letGoOrderTitle: 'Let go of the record of this order?',
+  letGoOrderBody:
+    'Look at all your orders first. If this order is there, do not send it again. After you let go, you can send another order.',
   viewOrder: 'See order detail',
   backToStock: (symbol) => `Back to ${symbol}`,
   pendingBannerTitle: 'The result of an order is not certain yet',
@@ -543,6 +549,9 @@ export const texts = {
   transferBlockedTitle: 'Your earlier transfer is not certain yet',
   transferBlockedBody: 'Check the result of the earlier transfer before you send a new one',
   transferResendNote: 'Safe to send again: the funds will not be recorded twice',
+  letGoTransferTitle: 'Let go of the record of this transfer?',
+  letGoTransferBody:
+    'Look at the Virtual funds history first. If this transfer is there, do not send it again. After you let go, you can enter another amount.',
   runChangedNote:
     'The simulation run has changed. The account was reloaded; enter the amount again before you send it.',
 
