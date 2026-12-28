@@ -1,0 +1,11 @@
+# /etc/systemd/system/worker-beat.timer on the AWS TEST server. It does not depend on bions.service: when that is
+# stopped, the message has to stay away.
+[Unit]
+Description=Every minute: tell CloudWatch that the BIONS worker does its work
+
+[Timer]
+OnCalendar=minutely
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

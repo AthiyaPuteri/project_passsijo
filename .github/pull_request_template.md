@@ -10,6 +10,7 @@
 ## API, schema and data
 
 - [ ] No API change, or `backend/docs/openapi.yaml` is updated (`npm run check:openapi` passes)
+- [ ] New or changed route: <!-- owner, kind of data, who may call it, who may not, and the test that proves it; or "none" -->
 - [ ] No schema change, or the generator/DDL, `npm run schema:manifest` and the data dictionary are updated
 - [ ] Migration and rollback: <!-- what happens to existing rows; how to undo; "none" if no data changes -->
 
@@ -24,8 +25,12 @@
 
 - [ ] Rules, authorization, ownership, errors and concurrency are handled; audit and logs where relevant
 - [ ] Recovery and idempotency behavior is clear (retries, duplicates, a crash half way)
+- [ ] Sign-in or session change: a late answer cannot open the account of the person before
 - [ ] The decision log, README or runbook is updated when behavior changed; no old contract is left beside the new one
 - [ ] No secrets in code, logs or test reports (`node backend/scripts/secret-scan.js`); dependency changes are pinned and reviewed
+- [ ] No personal data, balances or receipt keys in pictures and logs (this repository is public)
+- [ ] New permission, secret or outside address: it has an end date or a person who checks it again <!-- which -->
+- [ ] Accepted risk: what can happen, what protects us now, who owns it and until when <!-- or "none" -->
 - [ ] Someone else can run the flow from the documented setup
 
 ## Reviewer

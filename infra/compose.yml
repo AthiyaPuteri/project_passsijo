@@ -22,6 +22,8 @@ x-backend: &backend
   environment: &backend-env
     TZ: UTC
     NODE_ENV: production
+    # To run with the label of the AWS server, set BIONS_ENV=TEST for this one command. The database stays the same one.
+    BIONS_ENV: ${BIONS_ENV:-DEV}
     HOST: 0.0.0.0
     TRUST_PROXY: "1"
     CORS_ORIGINS: https://localhost,http://localhost:5173

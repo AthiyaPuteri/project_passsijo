@@ -1,0 +1,23 @@
+# /etc/systemd/system/bions.service on the AWS TEST server. The project is in /opt/bions.
+[Unit]
+Description=BIONS TEST server
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=/srv/bions-test
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+# BIONS_IMAGE, SITE_ORIGIN and AWS_REGION. No secrets.
+EnvironmentFile=/etc/bions/release.env
+ExecStart=/usr/bin/bash /opt/bions/infra/aws/start.sh
+ExecStop=/usr/bin/docker compose -f /opt/bions/infra/aws/compose.yml stop
+TimeoutStartSec=900
+TimeoutStopSec=240
+# A short failure at boot, for example of Secrets Manager, must not leave the server down until somebody looks.
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

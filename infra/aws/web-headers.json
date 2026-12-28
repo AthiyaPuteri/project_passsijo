@@ -1,0 +1,18 @@
+{
+  "Name": "bions-test-web",
+  "Comment": "The headers of frontend/vercel.json, for the web pages and assets. The API sends its own.",
+  "SecurityHeadersConfig": {
+    "ContentSecurityPolicy": {
+      "Override": true,
+      "ContentSecurityPolicy": "default-src 'self'; img-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+    },
+    "FrameOptions": { "Override": true, "FrameOption": "DENY" },
+    "ContentTypeOptions": { "Override": true },
+    "ReferrerPolicy": { "Override": true, "ReferrerPolicy": "same-origin" },
+    "StrictTransportSecurity": { "Override": true, "IncludeSubdomains": false, "Preload": false, "AccessControlMaxAgeSec": 31536000 }
+  },
+  "CustomHeadersConfig": {
+    "Quantity": 1,
+    "Items": [{ "Header": "Permissions-Policy", "Value": "camera=(), microphone=(), geolocation=()", "Override": true }]
+  }
+}
